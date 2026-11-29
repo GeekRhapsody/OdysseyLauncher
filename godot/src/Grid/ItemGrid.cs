@@ -245,6 +245,16 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private readonly float[] _labelScale;
     private int _labelsVersion;
 
+    // Where the focused item and the one it left are drawn this frame (in the grid's root), and the screen they cover,
+    // which the labels leave to them (Screens/GridLabels.cs).
+    private Transform3D _focusDrawn;
+    private Transform3D _previousDrawn;
+    private Projection _focusedCover = NoCover;
+    private Projection _previousCover = NoCover;
+
+    /// <summary>A cover of nothing (shaders/grid_label.gdshader): its own label's share down is below the screen's top.</summary>
+    private static readonly Projection NoCover = new(new Vector4(0, 0, 0, -1), Vector4.Zero, Vector4.Zero, Vector4.Zero);
+
     private float _scroll;
     private float _scrollVelocity;
     private float _targetScroll;
@@ -443,6 +453,15 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
 
     /// <summary>The room under each row for its labels, as a share of the view's height.</summary>
     public float LabelRoomShare => LabelRoom * OverlayScale;
+
+    /// <summary>
+    /// Where the focused item, and the one it left (easing back), show, as shaders/grid_label.gdshader takes it: the
+    /// labels hide there, so an item that grows over another's label draws over it.
+    /// </summary>
+    public Projection FocusedCover => _focusedCover;
+
+    /// <inheritdoc cref="FocusedCover"/>
+    public Projection PreviousCover => _previousCover;
 
     /// <summary>
     /// The cell's label, if the layout has labels and the cell is bound: its title, where its top middle shows (shares of

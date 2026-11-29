@@ -53,6 +53,42 @@ public sealed partial class ItemGrid
         {
             _labelsVersion++;
         }
+
+        _focusedCover = CoverOf(_focusCell, _focusDrawn);
+        _previousCover = CoverOf(_previousCell, _previousDrawn);
+    }
+
+    /// <summary>
+    /// Where a focused item (or one easing back), drawn at <paramref name="transform"/>, shows, for shaders/grid_label.gdshader
+    /// (which says how it's laid out): the camera's ray through a point on screen, taken into the item's box as a unit
+    /// box, and the share down from which its own label shows, which it never covers; with no cell, it covers nothing.
+    /// Only these two items outgrow their cells, so only they can cover another's label.
+    /// </summary>
+    private Projection CoverOf(int cell, Transform3D transform)
+    {
+        if (cell < 0 || _cellItem[cell] < 0)
+        {
+            return NoCover;
+        }
+
+        // The view's world (Project's) to the grid's root, to the item, to its box: the model stands on its origin,
+        // centred on its vertical (docs/THEMING.md's model spec).
+        var rootScale = _scale * _zoom;
+        var size = DrawnSize(cell);
+        var toRoot = new Transform3D(Basis.Identity.Scaled(Vector3.One / rootScale), -_rootOrigin / rootScale);
+        var toBox = Transform3D.Identity.Scaled(Vector3.One / size.Max(new Vector3(0.0001f, 0.0001f, 0.0001f))) * transform.AffineInverse() * toRoot;
+
+        // A point on screen meets the grid's plane (z = 0, the view's height tall) on the camera's ray.
+        var wide = _viewHeight * _viewAspect;
+        var across = toBox.Basis * new Vector3(wide, 0, 0);
+        var down = toBox.Basis * new Vector3(0, -_viewHeight, 0);
+        var topLeft = toBox * new Vector3(-wide / 2, _viewHeight / 2, 0);
+        var camera = toBox * new Vector3(0, 0, _cameraDistance);
+        return new Projection(
+            new Vector4(across.X, across.Y, across.Z, _labelAt[cell].Y),
+            new Vector4(down.X, down.Y, down.Z, 0),
+            new Vector4(topLeft.X, topLeft.Y, topLeft.Z, 0),
+            new Vector4(camera.X, camera.Y, camera.Z, 0));
     }
 
     /// <summary>
@@ -184,14 +220,16 @@ public sealed partial class ItemGrid
                 launch = Math.Min(1, _launchTime / LaunchFallbackSeconds);
             }
 
-            SetCellTransform(_focusCell, FocusTransform(_focusCell, _focusBlend, _swayTime, launch, _turnYaw, _turnPitch, _inspectBlend));
+            _focusDrawn = FocusTransform(_focusCell, _focusBlend, _swayTime, launch, _turnYaw, _turnPitch, _inspectBlend);
+            SetCellTransform(_focusCell, _focusDrawn);
         }
 
         if (_previousCell >= 0)
         {
             _previousBlend = Math.Max(0, _previousBlend - dt * FocusBlendPerSecond);
             _previousInspect = Math.Max(0, _previousInspect - dt * InspectBlendPerSecond);
-            SetCellTransform(_previousCell, FocusTransform(_previousCell, _previousBlend, 0, 0, _previousYaw, _previousPitch, _previousInspect));
+            _previousDrawn = FocusTransform(_previousCell, _previousBlend, 0, 0, _previousYaw, _previousPitch, _previousInspect);
+            SetCellTransform(_previousCell, _previousDrawn);
 
             // A batched model's clip has blended back to rest by now (ClipBlendSeconds), so it can rejoin its MultiMesh.
             if (_previousBlend <= 0 && _previousInspect <= 0 && _focusTime >= ClipBlendSeconds)

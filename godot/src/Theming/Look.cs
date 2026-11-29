@@ -386,4 +386,8 @@ public static class ShaderParams
     public static readonly StringName BackgroundWallpaperA = "bg_wallpaper_a";
     public static readonly StringName BackgroundWallpaperB = "bg_wallpaper_b";
     public static readonly StringName BackgroundWallpaperState = "bg_wallpaper_state";
+
+    /// <summary>grid_label.gdshader's: where the focused item and the one it left show, hiding the labels there.</summary>
+    public static readonly StringName[] FocusedCover = ["focused_cover_0", "focused_cover_1", "focused_cover_2", "focused_cover_3"];
+    public static readonly StringName[] PreviousCover = ["previous_cover_0", "previous_cover_1", "previous_cover_2", "previous_cover_3"];
 }

@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using Launcher.App.Grid;
+using Launcher.App.Theming;
 using Launcher.App.Ui;
 using Launcher.Core.Theming;
 
@@ -11,15 +12,21 @@ namespace Launcher.App.Screens;
 /// up to two lines a column wide, its top middle where the grid says its item's foot shows (<see
 /// cref="ItemGrid.TryGetLabel"/>), so it follows the scroll, the focused item's growth and the transitions. Drawn in the
 /// overlay rather than the 3D, so the text is sharp at any resolution (the 3D is rendered at 1080p at most); under the
-/// scrims, so the rows at the top and the bottom darken with their items. Labels change only when the grid says one may
-/// have (<see cref="ItemGrid.LabelsVersion"/>), and a frame allocates nothing. Part of the overlay, at its base size.
+/// scrims, so the rows at the top and the bottom darken with their items. Being over the 3D, they hide where the focused
+/// item and the one it left show (<see cref="ItemGrid.FocusedCover"/>, shaders/grid_label.gdshader), so an item grown over
+/// a label draws over it. Labels change only when the grid says one may have (<see cref="ItemGrid.LabelsVersion"/>), and
+/// a frame allocates nothing. Part of the overlay, at its base size.
 /// </summary>
 public sealed partial class GridLabels : Control
 {
     private const int FontSize = 16;
+    private static readonly Shader CoverShader = GD.Load<Shader>("res://shaders/grid_label.gdshader");
 
     private readonly LabelSettings _plain;
     private readonly LabelSettings _focused;
+    private readonly ShaderMaterial _covered = new() { Shader = CoverShader };
+    private Projection _focusedCover;
+    private Projection _previousCover;
     private Label[] _labels = [];
     private string?[] _titles = [];
     private Vector2[] _positions = [];
@@ -75,6 +82,14 @@ public sealed partial class GridLabels : Control
         {
             _alpha = alpha;
             Modulate = new Color(1, 1, 1, alpha);
+        }
+
+        if (grid.FocusedCover != _focusedCover || grid.PreviousCover != _previousCover)
+        {
+            _focusedCover = grid.FocusedCover;
+            _previousCover = grid.PreviousCover;
+            SetCover(ShaderParams.FocusedCover, _focusedCover);
+            SetCover(ShaderParams.PreviousCover, _previousCover);
         }
 
         var size = Size;
@@ -156,6 +171,15 @@ public sealed partial class GridLabels : Control
         }
     }
 
+    /// <summary>A cover as grid_label.gdshader's four vec4s: a Projection parameter would allocate each frame.</summary>
+    private void SetCover(StringName[] names, Projection cover)
+    {
+        _covered.SetShaderParameter(names[0], cover.X);
+        _covered.SetShaderParameter(names[1], cover.Y);
+        _covered.SetShaderParameter(names[2], cover.Z);
+        _covered.SetShaderParameter(names[3], cover.W);
+    }
+
     /// <summary>A label per pool cell, made the first time the grid shows labels.</summary>
     private void MakeLabels(int count)
     {
@@ -176,6 +200,7 @@ public sealed partial class GridLabels : Control
             _labels[cell] = new Label
             {
                 LabelSettings = _plain,
+                Material = _covered,
                 MouseFilter = MouseFilterEnum.Ignore,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 HorizontalAlignment = HorizontalAlignment.Center,
