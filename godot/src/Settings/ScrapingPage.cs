@@ -14,12 +14,15 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// Scraping (M7): "Scrape what's missing" (on the main page until 2026-11-07), the provider asked first (left and right change it in place), the fallbacks and their order, the
-/// media to download, the regions preferred and their order (2026-10-04), and each provider's credentials. The page says which providers are ready, which have no credentials, and whether an
+/// media to download, the regions preferred and their order (2026-10-04), the minimum match a game's search lists (2026-11-29), and each provider's credentials. The page says which providers are ready, which have no credentials, and whether an
 /// <c>ODYSSEY_*</c> variable sets them.
 /// </summary>
 public sealed partial class ScrapingPage : ListPanel
 {
     private static readonly string[] Providers = [ScraperIds.ScreenScraper, ScraperIds.LaunchBox, ScraperIds.Igdb, ScraperIds.SteamGridDb, ScraperIds.Steam];
+
+    /// <summary>The minimum matches offered; settings.toml can name any percentage, which left and right step on from.</summary>
+    private static readonly int[] MinMatchLevels = [0, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
 
     private readonly SettingsController _settings;
     private readonly Dictionary<string, SettingRow> _credentialRows = new(StringComparer.Ordinal);
@@ -104,6 +107,20 @@ public sealed partial class ScrapingPage : ListPanel
         AddRow("Media to scrape", ScrapeMediaPage.Summary(scraping.Media), null, () => Layer.Push(new ScrapeMediaPage(_settings)));
         AddRow("Preferred regions", RegionsPage.Summary(scraping.Regions), null, () => Layer.Push(new RegionsPage(_settings)));
 
+        AddSection("Matching");
+        var minMatch = AddRow("Minimum match", "When you search for a game, names less like the search than this are hidden",
+            MinMatchTitle(scraping.MinMatch), ChooseMinMatch);
+        minMatch.Adjuster = direction =>
+        {
+            var next = direction > 0
+                ? MinMatchLevels.FirstOrDefault(level => level > scraping.MinMatch, -1)
+                : MinMatchLevels.LastOrDefault(level => level < scraping.MinMatch, -1);
+            if (next >= 0)
+            {
+                SetMinMatch(next);
+            }
+        };
+
         AddSection("Providers");
         foreach (var id in Providers)
         {
@@ -176,6 +193,35 @@ public sealed partial class ScrapingPage : ListPanel
             new ConfigEdit(ConfigFileKind.Settings, ["scraping", "provider"], provider),
             new ConfigEdit(ConfigFileKind.Settings, ["scraping", "fallback"], fallback),
         ], $"{NameOf(provider)} is asked first now.");
+    }
+
+    // ---- Minimum match ---------------------------------------------------------------------------------
+
+    private static string MinMatchTitle(int percent) => percent == 0 ? "Off" : percent.ToString(CultureInfo.InvariantCulture) + "%";
+
+    private void ChooseMinMatch()
+    {
+        var choices = MinMatchLevels.Select(level => new Choice(level.ToString(CultureInfo.InvariantCulture), MinMatchTitle(level), level switch
+        {
+            0 => "Every result is listed",
+            ConfigLoader.DefaultMinMatch => "The default",
+            100 => "Only the same name",
+            _ => null,
+        })).ToList();
+        Layer.Push(new ChoicePanel("Minimum match", "How like the search a game's name must be to be listed; the file's own match always is", choices,
+            _settings.Services.Config.Settings.Scraping.MinMatch.ToString(CultureInfo.InvariantCulture),
+            choice => SetMinMatch(int.Parse(choice.Id, CultureInfo.InvariantCulture))));
+    }
+
+    private void SetMinMatch(int percent)
+    {
+        if (percent == _settings.Services.Config.Settings.Scraping.MinMatch)
+        {
+            return;
+        }
+
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["scraping", "min_match"], (long)percent)],
+            percent == 0 ? "A game's search lists every result now." : $"A game's search lists names at least {percent}% like it now.");
     }
 
     // ---- Scrape all missing ---------------------------------------------------------------------------

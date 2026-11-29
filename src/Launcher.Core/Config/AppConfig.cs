@@ -547,6 +547,12 @@ public sealed record ScrapingSettings(
 {
     /// <summary>The provider, then each fallback.</summary>
     public IReadOnlyList<string> ProviderOrder => [Provider, .. Fallback];
+
+    /// <summary>
+    /// <c>min_match</c> (2026-11-29): a manual match search's title hits less like the search than this percentage
+    /// (<see cref="Scraping.TitleMatcher.Similarity"/>) are left out; 0 lists every hit.
+    /// </summary>
+    public int MinMatch { get; init; } = ConfigLoader.DefaultMinMatch;
 }
 
 public enum RomDirSource

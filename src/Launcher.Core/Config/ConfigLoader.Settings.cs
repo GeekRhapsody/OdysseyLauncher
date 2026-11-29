@@ -132,6 +132,7 @@ public sealed partial class ConfigLoader
                     ? "box_texture isn't scraped any more, so it's left out (your own box textures still show)"
                     : null) ?? [MediaKinds.Cover];
             var hashLimitMb = SettingInteger(tree, defaults, "scraping", "hash_limit_mb", 0, 65536) ?? DefaultHashLimitMb;
+            var minMatch = (int)(SettingInteger(tree, defaults, "scraping", "min_match", 0, 100) ?? DefaultMinMatch);
             _globalExcludes = SettingStrings(tree, defaults, "scanning", "exclude",
                 value => GlobPattern.Validate(value) is { } problem ? $"'{value}': {problem}" : null) ?? [];
 
@@ -164,7 +165,7 @@ public sealed partial class ConfigLoader
                     Favourites = favouritesView,
                     AllGames = allGamesView,
                 },
-                new ScrapingSettings(provider, fallback, regions, languages, media, hashLimitMb * 1024 * 1024),
+                new ScrapingSettings(provider, fallback, regions, languages, media, hashLimitMb * 1024 * 1024) { MinMatch = minMatch },
                 new ScanningSettings(_globalExcludes, SettingBool(tree, defaults, "scanning", "scan_at_launch") ?? false),
                 uiSettings)
             {

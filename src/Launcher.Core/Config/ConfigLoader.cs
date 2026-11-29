@@ -24,6 +24,9 @@ public sealed partial class ConfigLoader : IConfigLoader
     /// <summary>Used when <c>scraping.hash_limit_mb</c> is missing or invalid.</summary>
     public const long DefaultHashLimitMb = 64;
 
+    /// <summary>Used when <c>scraping.min_match</c> is missing or invalid.</summary>
+    public const int DefaultMinMatch = 75;
+
     private static readonly string[] SettingsRootKeys = ["format", "paths", "scanning", "variables", "display", "ui", "scraping"];
     private static readonly string[] SystemsRootKeys = ["format", "systems"];
     private static readonly string[] EmulatorsRootKeys = ["format", "emulators"];
@@ -47,7 +50,7 @@ public sealed partial class ConfigLoader : IConfigLoader
     // show_performance, the FPS and VRAM readout's (2026-10-08 to 2026-11-07), is still known so a file that turned it on
     // loads without a warning; nothing reads it.
     private static readonly string[] UiKeys = ["show_clock", "show_battery", "show_network", "show_performance", "navigation_sounds", "button_icons", "size"];
-    private static readonly string[] ScrapingKeys = ["provider", "fallback", "regions", "languages", "media", "hash_limit_mb"];
+    private static readonly string[] ScrapingKeys = ["provider", "fallback", "regions", "languages", "media", "hash_limit_mb", "min_match"];
     private static readonly string[] ScanningKeys = ["exclude", "scan_at_launch"];
 
     private static readonly string[] SystemKeys =

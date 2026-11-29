@@ -241,7 +241,7 @@ public sealed class ScrapeService : IDisposable
         var file = term is null ? FileQueryAsync(context, system, settings, linked.Token) : null;
         var searches = order.Concat(ConfigLoader.Scrapers).Concat(_scrapers.Keys).Distinct(StringComparer.Ordinal)
             .Where(_scrapers.ContainsKey)
-            .Select(id => SearchProviderAsync(_scrapers[id], order.Contains(id), context, system, search, file, linked.Token))
+            .Select(id => SearchProviderAsync(_scrapers[id], order.Contains(id), context, system, search, settings.MinMatch, file, linked.Token))
             .ToList();
         var providers = await Task.WhenAll(searches).ConfigureAwait(false);
         return new MatchSearch(game, search, providers);
@@ -330,8 +330,9 @@ public sealed class ScrapeService : IDisposable
             context.SizeBytes, hashes, new HashSet<string>(StringComparer.Ordinal));
     }
 
+    /// <param name="minMatch">The similarity a title hit needs to be listed, in percent (<see cref="ScrapingSettings.MinMatch"/>); the file's own hit is always listed.</param>
     private async Task<ProviderMatches> SearchProviderAsync(IScraper scraper, bool inOrder, GameContext context, SystemConfig system, string term,
-        Task<ScrapeQuery>? file, CancellationToken cancellationToken)
+        int minMatch, Task<ScrapeQuery>? file, CancellationToken cancellationToken)
     {
         var id = scraper.Id;
         var (current, manual) = context.ManualMatches.TryGetValue(id, out var own) ? (own, true)
@@ -362,7 +363,8 @@ public sealed class ScrapeService : IDisposable
 
         try
         {
-            // The file's own match (the ROM index) first, then the title search's hits, closest name first.
+            // The file's own match (the ROM index) first, whatever its name, then the title search's hits close
+            // enough to the search, closest name first.
             var identify = file is null ? Task.FromResult<ScrapeCandidate?>(null) : IdentifyAsync(scraper, file, cancellationToken);
             var hits = term.Length == 0 ? [] : await scraper.SearchAsync(term, system, cancellationToken).ConfigureAwait(false);
             var fileHit = await identify.ConfigureAwait(false);
@@ -372,6 +374,8 @@ public sealed class ScrapeService : IDisposable
                 .DistinctBy(h => h.ProviderGameId, StringComparer.Ordinal)
                 .Where(h => h.ProviderGameId != fileHit?.ProviderGameId)
                 .Select((h, index) => (Candidate: new MatchCandidate(h.ProviderGameId, h.Name, h.Year, TitleMatcher.Similarity(term, h.Name), Cover: Cover(h)), Index: index))
+                // Compared as the panel shows it, a whole percentage, so a hit shown as 75% is listed at 75.
+                .Where(c => Math.Round(c.Candidate.Similarity * 100, MidpointRounding.AwayFromZero) >= minMatch)
                 .OrderByDescending(c => c.Candidate.Similarity)
                 .ThenBy(c => c.Index)
                 .Select(c => c.Candidate)

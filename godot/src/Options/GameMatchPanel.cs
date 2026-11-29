@@ -23,7 +23,8 @@ namespace Launcher.App.Options;
 /// result shows its cover, so games of one name can be told apart: downloaded small and decoded off the main thread,
 /// each provider's from the top of its list, two at a time, and kept while the panel is open (a search for another
 /// name shows the ones it already has at once). From 2026-10-15, choosing a game whose provider has several images of a
-/// wanted kind (SteamGridDB) first opens the art chooser (<see cref="GameArtPanel"/>); B there comes back here.
+/// wanted kind (SteamGridDB) first opens the art chooser (<see cref="GameArtPanel"/>); B there comes back here. From
+/// 2026-11-29 a title search's names less like the search than <c>[scraping] min_match</c> aren't listed.
 /// </summary>
 public sealed partial class GameMatchPanel : ListPanel
 {
@@ -105,7 +106,6 @@ public sealed partial class GameMatchPanel : ListPanel
                 new MatchCandidate("1187", term, "1994", 1, MatchMethods.Filename),
                 new MatchCandidate("1190", term + " & Knuckles", "1994", 0.9),
                 new MatchCandidate("52211", term + " (Prototype)", null, 0.9),
-                new MatchCandidate("3402", "Sonic Spinball", "1993", 0.41),
             ], null, "1187", false),
             new ProviderMatches(ScraperIds.LaunchBox, "LaunchBox Games DB", true,
             [
@@ -115,7 +115,6 @@ public sealed partial class GameMatchPanel : ListPanel
             new ProviderMatches(ScraperIds.Igdb, "IGDB", true,
             [
                 new MatchCandidate("1234", term, "1994", 1),
-                new MatchCandidate("99", "Sonic Mania", "2017", 0.38),
             ], null, "8800", true),
             new ProviderMatches(ScraperIds.SteamGridDb, "SteamGridDB", true, [], null, null, false),
             new ProviderMatches(ScraperIds.Steam, "Steam store", false, [], $"{systemName} has no steam_store in systems.toml", null, false),

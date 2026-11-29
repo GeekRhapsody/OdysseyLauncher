@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Changed
+
+- When you search for a game to scrape, results whose names are far from what you searched for are hidden: only those at least 75% alike show. Change it in Settings > Scraping > Minimum match. A game found by its file always shows.
+
 ### Fixed
 
 - Stopping a scrape just as it moved on to its next game no longer stops the other scrapes waiting with an error.

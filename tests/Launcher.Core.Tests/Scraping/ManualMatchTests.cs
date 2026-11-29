@@ -11,6 +11,7 @@ public sealed class ManualMatchTests : IAsyncLifetime
 {
     private const string Sonic = "megadrive/Sonic the Hedgehog 3 (Europe).md";
     private const string Odd = "megadrive/Zz Unknown Prototype.md";
+    private const string Media = "media = [\"cover\", \"label\", \"spine\"]";
 
     private ScrapeBed _bed = null!;
 
@@ -20,7 +21,8 @@ public sealed class ManualMatchTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _bed = await ScrapeBed.CreateAsync("media = [\"cover\", \"label\", \"spine\"]");
+        // Every hit listed, however unlike the search: most of these tests use the fixtures' weaker names.
+        _bed = await ScrapeBed.CreateAsync(Media + "\nmin_match = 0");
 
         // ScreenScraper's search finds Sonic 3 and Sonic & Knuckles.
         _bed.Http.On("GET", u => ScrapeBed.Is(u, "screenscraper.fr", "jeuRecherche.php"), r =>
@@ -83,6 +85,33 @@ public sealed class ManualMatchTests : IAsyncLifetime
         Assert.Equal(0, _bed.Http.Count("steamgriddb.com/api/v2/grids"));
         Assert.Null((await _bed.Game("megadrive", "Sonic the Hedgehog 3 (Europe).md")).Scrape);
         Assert.All(search.Providers, p => Assert.Null(p.Current));
+    }
+
+    [Fact]
+    public async Task Only_names_at_least_min_match_like_the_search_are_listed_75_percent_by_default()
+    {
+        _bed.Rom(Sonic);
+        await _bed.ScanAsync();
+        _bed.Reconfigure(Media);
+        using var service = _bed.Service();
+
+        var search = (await service.SearchMatchesAsync(Key(Sonic), null, Ct))!;
+
+        Assert.Equal(75, _bed.Config.Settings.Scraping.MinMatch);
+        ProviderMatches Of(MatchSearch s, string provider) => s.Providers.Single(p => p.Provider == provider);
+        foreach (var (provider, listed) in (ReadOnlySpan<(string, string)>)[("screenscraper", "1187"), ("igdb", "1234"), ("steamgriddb", "5170")])
+        {
+            Assert.Equal([listed], Of(search, provider).Candidates.Select(c => c.ProviderGameId));
+        }
+
+        Assert.All(search.Providers.SelectMany(p => p.Candidates), c => Assert.True(c.Similarity >= 0.75, c.Name));
+
+        // At 0, every hit is listed again.
+        _bed.Reconfigure(Media + "\nmin_match = 0");
+        var all = (await service.SearchMatchesAsync(Key(Sonic), null, Ct))!;
+        Assert.Equal(["1187", "1190"], Of(all, "screenscraper").Candidates.Select(c => c.ProviderGameId));
+        Assert.Equal(["1234", "99"], Of(all, "igdb").Candidates.Select(c => c.ProviderGameId));
+        Assert.Equal(["5170", "1"], Of(all, "steamgriddb").Candidates.Select(c => c.ProviderGameId));
     }
 
     [Fact]
@@ -202,6 +231,7 @@ public sealed class ManualMatchTests : IAsyncLifetime
         const string Arcade = "arcade/3kokushi.zip";
         _bed.Rom(Arcade);
         await _bed.ScanAsync();
+        _bed.Reconfigure(Media);                                                      // the default min_match, 75
 
         // ScreenScraper's ROM index knows the set by its file name (its hash differs); its title search has nothing
         // for "3kokushi".
@@ -215,6 +245,7 @@ public sealed class ManualMatchTests : IAsyncLifetime
         Assert.Contains(_bed.Http.Requests, r => r.Query("recherche") == "3kokushi");
         var hit = Assert.Single(search.Providers[0].Candidates);
         Assert.Equal(("1187", "Sonic the Hedgehog 3", MatchMethods.Filename), (hit.ProviderGameId, hit.Name, hit.MatchedBy));
+        Assert.True(hit.Similarity < 0.75);                                         // the file's own match, however unlike its name
         var lookup = Assert.Single(_bed.Http.Requests, r => r.Query("romnom") is not null);
         Assert.Equal(("75", "rom"), (lookup.Query("systemeid"), lookup.Query("romtype")));
         Assert.NotNull(lookup.Query("crc"));                                          // hashed, as a scrape would

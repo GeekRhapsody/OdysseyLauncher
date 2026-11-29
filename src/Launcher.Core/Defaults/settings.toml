@@ -114,3 +114,6 @@ media = ["cover", "back", "spine", "screenshot", "logo"]
 # ROMs up to this size are hashed (CRC32, MD5, SHA-1) once, for ScreenScraper lookups, which ask for a hash.
 # Bigger files (disc images) are looked up by name and size only. 0 hashes nothing.
 hash_limit_mb = 64
+# A manual match search (a game's options, "Scrape this game") lists only the results whose names are at least this
+# like the search, in percent (0 to 100; 0 lists them all). The file's own match (found by its name or contents) always shows.
+min_match = 75

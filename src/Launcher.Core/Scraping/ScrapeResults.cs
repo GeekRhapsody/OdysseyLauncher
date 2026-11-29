@@ -165,7 +165,7 @@ public sealed record ArtChoices(string Provider, string ProviderGameId, IReadOnl
 
 /// <summary>One provider's answer to a manual match search.</summary>
 /// <param name="InOrder">Whether config's provider and fallback list names it; one that doesn't is still used for the game if the user chooses one of its results.</param>
-/// <param name="Candidates">The file's own match first (<see cref="MatchCandidate.MatchedBy"/>), then the closest name; empty when nothing was found or it wasn't searched.</param>
+/// <param name="Candidates">The file's own match first (<see cref="MatchCandidate.MatchedBy"/>), then the closest name, each at least <see cref="Config.ScrapingSettings.MinMatch"/> like the search; empty when nothing was found or it wasn't searched.</param>
 /// <param name="Problem">Why it wasn't searched (no credentials, no id for the system, resting) or why the search failed, written for the user; null when it was searched.</param>
 /// <param name="Current">The game's match on this provider now: the user's own, else the one found automatically; null when it has none.</param>
 public sealed record ProviderMatches(

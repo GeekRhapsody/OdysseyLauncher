@@ -429,6 +429,7 @@ public sealed class ScraperUnitTests
         Assert.Equal(["screenscraper", "launchbox", "igdb", "steamgriddb"], settings.ProviderOrder);
         Assert.Equal(["cover", "back", "spine", "screenshot", "logo"], settings.Media);   // not fan art, support textures or videos
         Assert.Equal(64L * 1024 * 1024, settings.HashLimitBytes);
+        Assert.Equal(75, settings.MinMatch);
         Assert.Equal([18, 99], systems.FindSystem("nes")!.IgdbPlatforms);
         Assert.Equal([29], systems.FindSystem("megadrive")!.IgdbPlatforms);
         Assert.Equal(["Sega Genesis"], systems.FindSystem("megadrive")!.LaunchBoxPlatforms);
@@ -449,16 +450,18 @@ public sealed class ScraperUnitTests
                 provider = "screenscrapper"
                 media = ["cover", "screnshot"]
                 hash_limit_mb = -1
+                min_match = 101
                 """),
         });
 
-        Assert.Equal(3, result.Diagnostics.Count(d => d.IsError));
+        Assert.Equal(4, result.Diagnostics.Count(d => d.IsError));
         Assert.Contains(result.Diagnostics, d => d.Message.Contains("did you mean 'screenscraper'?", StringComparison.Ordinal));
         Assert.Contains(result.Diagnostics, d => d.Message.Contains("did you mean 'screenshot'?", StringComparison.Ordinal));
         var settings = result.Config.Settings.Scraping;
         Assert.Equal("screenscraper", settings.Provider);
         Assert.Equal(["cover", "back", "spine", "screenshot", "logo"], settings.Media);
         Assert.Equal(64L * 1024 * 1024, settings.HashLimitBytes);
+        Assert.Equal(75, settings.MinMatch);
     }
 
     [Fact]
