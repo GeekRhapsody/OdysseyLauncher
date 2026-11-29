@@ -19,6 +19,13 @@ public sealed partial class SettingsHome : ListPanel
 {
     private static readonly Hint[] Hints = [new("Choose", Prompt.Accept), new("Close", Prompt.Back, Prompt.Menu)];
 
+    /// <summary>
+    /// Taller than the other pages, so its eight rows fit without a scroll bar: 720 is all the room medium's 800 has
+    /// (<see cref="UiStyle.ScreenEdgeY"/>). Large has less, so the page is cut to fit there and scrolls as before, as it
+    /// does while jobs' rows are showing.
+    /// </summary>
+    private static readonly Vector2 HomeSize = new(PageSize.X, 720);
+
     private readonly SettingsController _settings;
     private readonly SettingRow _library;
     private readonly SettingRow _scraping;
@@ -29,7 +36,7 @@ public sealed partial class SettingsHome : ListPanel
     private readonly VBoxContainer _jobs;
 
     public SettingsHome(SettingsController settings)
-        : base("Settings")
+        : base("Settings", HomeSize)
     {
         _settings = settings;
 

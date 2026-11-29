@@ -18,6 +18,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - In the grid with labels, the selected game now covers the title above it as it grows, instead of the title showing over its box.
 - Stopping a scrape just as it moved on to its next game no longer stops the other scrapes waiting with an error.
+- The main Settings page is a little taller, so all its pages show without a scroll bar.
 
 ## 1.2.1 (2026-11-11)
 
