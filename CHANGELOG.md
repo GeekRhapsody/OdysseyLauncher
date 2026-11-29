@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Fixed
+
+- Stopping a scrape just as it moved on to its next game no longer stops the other scrapes waiting with an error.
+
 ## 1.2.1 (2026-11-11)
 
 ### Changed

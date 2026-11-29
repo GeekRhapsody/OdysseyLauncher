@@ -860,7 +860,17 @@ public sealed class ScrapeService : IDisposable
         }
 
         await AnnounceBatchAsync(job.BatchId).ConfigureAwait(false);
-        var before = await _library.ReadAsync(c => ScrapeStore.GetBatch(c, job.BatchId), token).ConfigureAwait(false);
+        ScrapeBatchInfo? before;
+        try
+        {
+            before = await _library.ReadAsync(c => ScrapeStore.GetBatch(c, job.BatchId), token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Cancelled or paused as the game started: as below, not a failure of the queue.
+            return;
+        }
+
         if (before is null || before.Finished)
         {
             return;

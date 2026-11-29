@@ -594,6 +594,32 @@ public sealed class ScrapeServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_batch_cancelled_as_its_next_game_starts_is_cancelled_and_the_queue_keeps_working()
+    {
+        _bed.Rom(Sonic);
+        await _bed.ScanAsync();
+        using var service = _bed.Service(ScrapeBed.Accounts(igdb: false, steamGridDb: false));
+
+        // BatchStarted comes as the batch's first game starts, before it reads the batch: a cancel landing there is
+        // the race a cancel after one game can lose to the next game.
+        var cancelOnce = 0;
+        service.BatchStarted += (_, e) =>
+        {
+            if (Interlocked.Exchange(ref cancelOnce, 1) == 0)
+            {
+                _ = service.CancelBatchAsync(e.Result.BatchId);
+            }
+        };
+
+        var cancelled = await service.ScrapeGameAsync(Key(Sonic), Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.True(cancelled.Cancelled);
+        Assert.DoesNotContain(_bed.Log.Lines, l => l.Contains("Scrape queue stopped", StringComparison.Ordinal));
+        var next = await service.ScrapeGameAsync(Key(Sonic), Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.True((1, 0) == (next.Done, next.Failed), string.Join(" | ", _bed.Log.Lines));
+    }
+
+    [Fact]
     public async Task Cancelling_the_callers_token_cancels_the_batch()
     {
         _bed.Rom(Sonic);
