@@ -6,7 +6,7 @@ namespace Launcher.App.Tools;
 /// <summary>
 /// Generates the built-in models procedurally and exports each with Godot's glTF exporter (A7): the built-in theme's
 /// box templates, its arcade cabinet (<see cref="ArcadeCabinetBuilder"/>), its television (<see cref="CrtTvBuilder"/>) and
-/// Saturn (JP)'s jewel case (<see cref="SaturnJewelCaseBuilder"/>) in
+/// its jewel cases (<see cref="JewelCaseBuilder"/>) in
 /// <c>godot/themes/memory-card/models/templates/</c> and its generic system model in
 /// <c>godot/themes/memory-card/models/systems/</c>, the Slab theme's card in <c>godot/themes/slab/models/systems/</c>,
 /// the Classic View theme's flat card (<see cref="FlatBuilder"/>) in <c>godot/themes/classic-view/models/systems/</c>,
@@ -62,21 +62,6 @@ public partial class BoxTemplateGenerator : Node
         // PS2 and GameCube: a black DVD keep case, 135 x 190 x 14, with the art under a clear sleeve.
         new("dvd_case", 135, 190, 14, SpineRadius: 2.5f, OpeningRadius: 3.5f, Bevel: 1.2f,
             CaseColour: new Color("#121216"), CaseRoughness: 0.4f, ArtRoughness: 0.3f),
-
-        // PlayStation, Saturn and Dreamcast: a CD jewel case, 142 x 125 x 10.4. The front's hinge strip is clear
-        // plastic; the booklet sits to its right.
-        new("jewel_case", 142, 125, 10.4f, SpineRadius: 0.8f, OpeningRadius: 0.8f, Bevel: 0.8f,
-            CaseColour: new Color("#2A2D35"), CaseRoughness: 0.2f, ArtRoughness: 0.22f,
-            Split: FrontSplit.SpineStrip, SplitAt: 15),
-
-        // PlayStation: the same jewel case sized by ScreenScraper's PAL art, so none of it is cut off: a 680 x 680 front
-        // (1:1), a 765 x 680 back (1.125) and a 65 x 680 spine (0.0956). The art spans the caps inside the chamfers, and
-        // the corners' radii are the bevel's, so the caps are square-cornered: the cover is 123.4 x 123.4 beside a
-        // 16.23 mm hinge strip, the back 138.83 x 123.4, and the spine wall 11.8 x 123.4 (deeper than a real case's
-        // 10.4, which would crop the spine's ends). The theme's psx_jewel_case.
-        new("psx_jewel_case", 140.43f, 125, 13.4f, SpineRadius: 0.8f, OpeningRadius: 0.8f, Bevel: 0.8f,
-            CaseColour: new Color("#2A2D35"), CaseRoughness: 0.2f, ArtRoughness: 0.22f,
-            Split: FrontSplit.SpineStrip, SplitAt: 16.23f, ArtInsideBevels: true),
 
         // NES, N64 and Game Boy Advance: a cardboard box, 135 x 185 x 32, printed on both sides.
         new("cartridge_box", 135, 185, 32, SpineRadius: 0.6f, OpeningRadius: 0.6f, Bevel: 0.5f,
@@ -193,8 +178,11 @@ public partial class BoxTemplateGenerator : Node
         ok &= ExportMesh(ArcadeCabinetBuilder.Build(out var cabinetTriangles), "arcade_cabinet", cabinetTriangles, $"{TemplatesDir}/arcade_cabinet.glb");
         ok &= ExportMesh(CrtTvBuilder.Build(out var tvTriangles), "crt_tv_90s", tvTriangles, $"{TemplatesDir}/crt_tv_90s.glb");
 
-        // Saturn (JP)'s jewel case: a lid, a tray and a disc, with a launch clip, so a node tree (SaturnJewelCaseBuilder).
-        ok &= ExportScene(SaturnJewelCaseBuilder.Build(out var saturnTriangles), saturnTriangles, ProjectSettings.GlobalizePath($"{TemplatesDir}/saturn_jewel_case.glb"));
+        // The jewel cases: each a lid, a tray and a disc, with a launch clip, so a node tree (JewelCaseBuilder).
+        foreach (var spec in JewelCaseBuilder.Cases)
+        {
+            ok &= ExportScene(JewelCaseBuilder.Build(spec, out var caseTriangles), caseTriangles, ProjectSettings.GlobalizePath($"{TemplatesDir}/{spec.Id}.glb"));
+        }
 
         // Flat cards, chosen per game or system, each shaped by its art (the theme's shape = "media"): the cover (3:4
         // without one), and the screenshot (4:3 and dark without one).

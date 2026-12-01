@@ -1,9 +1,8 @@
-"""The Mega-CD's and Sega CD's game cases' texture, for memory-card's megacd_case and segacd_case templates
-(tools/console-models/sega_cd_case.py).
+"""The Sega CD's game case's texture, for memory-card's segacd_case template (tools/console-models/sega_cd_case.py).
 
-Draws one small image, laid out as sega_cd_case_layout.py places it: a column of swatches the cases' faces take their
-colours from (the clear plastic over the black tray, its edges and rims, the seam, the tray). Both cases share it. Run
-it with the system Python (Pillow):
+Draws one small image, laid out as sega_cd_case_layout.py places it: a column of swatches the case's faces take their
+colours from (the clear plastic over the black tray, its edges and rims, the seam, the tray). Run it with the system
+Python (Pillow):
 
     python tools/console-models/sega_cd_case_print.py <out folder>
 

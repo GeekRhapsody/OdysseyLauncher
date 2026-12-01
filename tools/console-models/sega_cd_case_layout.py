@@ -1,18 +1,13 @@
-"""The Mega-CD's and Sega CD's game cases' measurements, shared by sega_cd_case_print.py (their case texture) and
-sega_cd_case.py (memory-card's megacd_case and segacd_case templates).
+"""The Sega CD's game case's measurements, shared by sega_cd_case_print.py (its case texture) and sega_cd_case.py
+(memory-card's segacd_case template).
 
-Two cases, one shape: a box with small rounded corners and a chamfer round its front and back, a clear lid over the
-front insert, an opaque black tray behind it, the seam where the lid meets the base round the top, the opening side and
-the bottom, and the inlay's one spine seen through the base's hinge side. Each kind (KINDS) gives its size and its
-art's, taken from ScreenScraper's scans (the owner's Mega-CD library), so none of the art is cropped:
+A box with small rounded corners and a chamfer round its front and back, a clear lid over the front insert, an opaque
+black tray behind it, the seam where the lid meets the base round the top, the opening side and the bottom, and the
+inlay's one spine seen through the base's hinge side. Its kind (KINDS) gives its size and its art's, taken from
+ScreenScraper's scans (the owner's Mega-CD library), so none of the art is cropped. (The PAL Mega-CD's double jewel case,
+megacd, was a kind here too until 2026-12-01: its measurements and references are now in
+godot/src/Tools/JewelCaseBuilder.cs, which builds it to open at launch.)
 
-- megacd: the PAL Mega-CD case, the double jewel case European Mega-CD games came in (Sega Retro: "the jewel case quad
-  variation, where one half would be used to store the often large multi-language instruction manuals"; sellers of
-  originals and of reproductions call it a double jewel case). A CD jewel case's face, 142 x 125 mm, its front insert
-  covering it nearly whole (an 801 x 680 scan), a 799 x 680 back and a 73 x 680 spine. The inlay is 118 mm high: the
-  back scan's EAN-13 is 183 of its 680 pixels long, which at the barcode's nominal 31.35 mm makes the scan 116.5 mm
-  high, a jewel case inlay's height (118). The depth isn't measured: it's the spine (12.7 mm at that height) and what a
-  CD jewel case has round its own (10.4 mm less a 6.5 mm spine), 16.5 mm.
 - segacd: the North American Sega CD long box, Sega's tall plastic case for Sega CD (and later Saturn) games: 144 x
   207 x 21 mm (20.7 x 14.4 x 2.1 cm on racketboy.com's forum, from an original); the inlay 201.6 mm high (an original
   back insert, 5 9/16 x 7 15/16 in, on Sega-16's forum), its 476 x 680 back scan 141.1 mm wide at that height, as the
@@ -25,7 +20,6 @@ All in millimetres.
 # Each kind: the case's width, height and depth; the scans' sizes in pixels (front, back, spine); the inlay's height
 # (the front insert's too).
 KINDS = {
-    "megacd": dict(size=(142.0, 125.0, 16.5), front=(801, 680), back=(799, 680), spine=(73, 680), inlay=118.0),
     "segacd": dict(size=(144.0, 207.0, 21.5), front=(481, 680), back=(476, 680), spine=(67, 680), inlay=201.6),
 }
 

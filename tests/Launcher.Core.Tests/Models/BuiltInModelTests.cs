@@ -177,18 +177,29 @@ public sealed class BuiltInModelTests
         Assert.Equal(spine / 680f, model.Aspects["spine"], 0.001f);
     }
 
-    [Fact]
-    public void The_Dreamcast_jewel_cases_faces_have_the_PAL_scans_proportions()
+    [Theory]
+    [InlineData("saturn_jewel_case", 680, 680, 792, 37)]
+    [InlineData("psx_jewel_case", 680, 680, 765, 65)]
+    [InlineData("dreamcast_jewel_case", 640, 640, 784, 87)]
+    [InlineData("megacd_case", 801, 680, 799, 73)]
+    public void The_jewel_cases_faces_have_their_scans_proportions(string template, int front, int frontHeight, int back, int spine)
     {
-        // Sized by ScreenScraper's PAL scans (a 640 x 640 front, a 784 x 680 back, an 87 x 680 spine), so none of the art
-        // is cropped (tools/console-models/README.md, "The Dreamcast jewel case").
+        // Sized by ScreenScraper's scans (a back and a spine 680 high), each face's art spanning it whole, so none of it
+        // is cropped or hidden under the chamfers: Saturn (JP)'s Japanese art, the PlayStation's and the Dreamcast's PAL
+        // art, the PAL Mega-CD's (JewelCaseBuilder). The disc's face is the label.
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
-        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["dreamcast_jewel_case"].Model);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
 
-        Assert.Equal(["case", "cover", "back", "spine"], model.Materials);
-        Assert.Equal(640 / 640f, model.Aspects["cover"], 0.001f);
-        Assert.Equal(784 / 680f, model.Aspects["back"], 0.001f);
-        Assert.Equal(87 / 680f, model.Aspects["spine"], 0.001f);
+        Assert.Equivalent((string[])["case", "cover", "back", "spine", "label"], model.Materials, strict: true);
+        Assert.Equal(front / (float)frontHeight, model.Aspects["cover"], 0.001f);
+        Assert.Equal(back / 680f, model.Aspects["back"], 0.001f);
+        Assert.Equal(spine / 680f, model.Aspects["spine"], 0.001f);
+        Assert.Equal(1f, model.Aspects["label"], 0.001f);
+        Assert.All(["cover", "back", "spine", "label"], slot =>
+        {
+            Assert.Equal(0f, model.SlotUvRanges[slot].Min, 0.0001f);
+            Assert.Equal(1f, model.SlotUvRanges[slot].Max, 0.0001f);
+        });
     }
 
     [Fact]
@@ -200,20 +211,18 @@ public sealed class BuiltInModelTests
         Assert.Equal("jewel_case", systems["dreamcastnajp"].GameTemplate);
     }
 
-    [Theory]
-    [InlineData("megacd_case", 801, 799, 73)]
-    [InlineData("segacd_case", 481, 476, 67)]
-    public void The_Mega_CD_and_Sega_CD_cases_faces_have_their_scans_proportions(string template, int front, int back, int spine)
+    [Fact]
+    public void The_Sega_CD_long_boxs_faces_have_its_scans_proportions()
     {
-        // Sized by ScreenScraper's scans, each 680 high: the PAL double jewel case's and the North American long box's
-        // (tools/console-models/sega_cd_case_layout.py), so none of the art is cropped.
+        // Sized by ScreenScraper's North American scans, each 680 high (tools/console-models/sega_cd_case_layout.py), so
+        // none of the art is cropped.
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
-        var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["segacd_case"].Model);
 
         Assert.Equal(["case", "cover", "back", "spine"], model.Materials);
-        Assert.Equal(front / 680f, model.Aspects["cover"], 0.001f);
-        Assert.Equal(back / 680f, model.Aspects["back"], 0.001f);
-        Assert.Equal(spine / 680f, model.Aspects["spine"], 0.001f);
+        Assert.Equal(481 / 680f, model.Aspects["cover"], 0.001f);
+        Assert.Equal(476 / 680f, model.Aspects["back"], 0.001f);
+        Assert.Equal(67 / 680f, model.Aspects["spine"], 0.001f);
     }
 
     [Fact]
@@ -248,37 +257,30 @@ public sealed class BuiltInModelTests
         Assert.Equal("saturn_jewel_case", theme.Systems["saturnjp"].GameTemplate);
     }
 
-    [Fact]
-    public void The_Saturn_jewel_cases_faces_have_the_Japanese_scans_proportions()
-    {
-        // Sized by ScreenScraper's Japanese scans (a 680 x 680 front, a 792 x 680 back, a 37 x 680 spine), each face's
-        // art spanning it whole, so none of it is cropped or hidden under the chamfers. The disc's face is the label.
-        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
-        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["saturn_jewel_case"].Model);
-
-        Assert.Equivalent((string[])["case", "cover", "back", "spine", "label"], model.Materials, strict: true);
-        Assert.Equal(1f, model.Aspects["cover"], 0.001f);
-        Assert.Equal(792 / 680f, model.Aspects["back"], 0.001f);
-        Assert.Equal(37 / 680f, model.Aspects["spine"], 0.001f);
-        Assert.Equal(1f, model.Aspects["label"], 0.001f);
-        Assert.All(["cover", "back", "spine", "label"], slot => Assert.Equal((0f, 1f), model.SlotUvRanges[slot]));
-    }
-
-    [Fact]
-    public void The_Saturn_jewel_case_opens_when_its_game_launches_with_its_disc_hidden_inside_until_then()
+    [Theory]
+    [InlineData("saturn_jewel_case")]
+    [InlineData("jewel_case")]
+    [InlineData("psx_jewel_case")]
+    [InlineData("dreamcast_jewel_case")]
+    [InlineData("megacd_case")]
+    public void The_jewel_cases_open_when_their_game_launches_with_the_disc_hidden_inside_until_then(string template)
     {
         // Only a launch clip, under A7's 2 s, so the grid batches every case but the one launching; at rest the disc is
-        // inside the closed case, behind the cover and in front of the back, so it never shows while browsing.
+        // inside the closed case, under the lid and behind its front, in front of the back, so it never shows while
+        // browsing. The disc shows its scan, else the model's own blank disc (not a printed title).
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
-        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["saturn_jewel_case"].Model);
-        var (disc, cover, back) = (model.Bounds["label"], model.Bounds["cover"], model.Bounds["back"]);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
+        var (disc, lid, cover, back) = (model.Parts["disc"], model.Parts["lid"], model.Bounds["cover"], model.Bounds["back"]);
 
         Assert.Equal(["launch"], model.Clips.Keys);
         Assert.InRange(model.Clips["launch"], 0.5f, 2f);
-        Assert.InRange(disc.Min[0], cover.Min[0], cover.Max[0]);
-        Assert.InRange(disc.Max[0], cover.Min[0], cover.Max[0]);
-        Assert.InRange(disc.Min[1], cover.Min[1], cover.Max[1]);
-        Assert.InRange(disc.Max[1], cover.Min[1], cover.Max[1]);
+        Assert.Equal([SlotSource.Media(MediaSlots.Label), SlotSource.Authored], theme.Templates[template].ChainFor(MediaSlots.Label).Sources);
+        for (var axis = 0; axis < 2; axis++)
+        {
+            Assert.InRange(disc.Min[axis], lid.Min[axis], lid.Max[axis]);
+            Assert.InRange(disc.Max[axis], lid.Min[axis], lid.Max[axis]);
+        }
+
         Assert.InRange(disc.Min[2], back.Max[2], cover.Min[2]);
         Assert.InRange(disc.Max[2], back.Max[2], cover.Min[2]);
     }
@@ -331,6 +333,7 @@ public sealed class BuiltInModelTests
     }
 
     /// <param name="Bounds">Each material's positions' bounds, over all its primitives.</param>
+    /// <param name="Parts">Each named node's mesh's positions' bounds, as its mesh has them (a part of a model with clips).</param>
     /// <param name="Clips">Each animation's length in seconds: its samplers' last key.</param>
     private sealed record Model(
         List<string> Materials,
@@ -341,6 +344,7 @@ public sealed class BuiltInModelTests
         Dictionary<string, (float Min, float Max)> SlotUvRanges,
         Dictionary<string, float> Aspects,
         Dictionary<string, (float[] Min, float[] Max)> Bounds,
+        Dictionary<string, (float[] Min, float[] Max)> Parts,
         Dictionary<string, float> Clips);
 
     /// <param name="whiteSlots">Slot materials are white, as art multiplies them (every model but one made to show logos only).</param>
@@ -383,9 +387,12 @@ public sealed class BuiltInModelTests
         var max = new[] { float.MinValue, float.MinValue, float.MinValue };
         var uvs = new Dictionary<string, (float Min, float Max)>(StringComparer.Ordinal);
         var bounds = new Dictionary<string, (float[] Min, float[] Max)>(StringComparer.Ordinal);
+        var meshBounds = new List<(float[] Min, float[] Max)>();
         var triangles = 0;
         foreach (var mesh in root.GetProperty("meshes").EnumerateArray())
         {
+            var whole = (Min: new[] { float.MaxValue, float.MaxValue, float.MaxValue }, Max: new[] { float.MinValue, float.MinValue, float.MinValue });
+            meshBounds.Add(whole);
             foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray())
             {
                 var attributes = primitive.GetProperty("attributes");
@@ -403,6 +410,7 @@ public sealed class BuiltInModelTests
                     var highest = position.GetProperty("max")[axis].GetSingle();
                     (min[axis], max[axis]) = (Math.Min(min[axis], lowest), Math.Max(max[axis], highest));
                     (box.Min[axis], box.Max[axis]) = (Math.Min(box.Min[axis], lowest), Math.Max(box.Max[axis], highest));
+                    (whole.Min[axis], whole.Max[axis]) = (Math.Min(whole.Min[axis], lowest), Math.Max(whole.Max[axis], highest));
                 }
 
                 triangles += accessors[primitive.GetProperty("indices").GetInt32()].GetProperty("count").GetInt32() / 3;
@@ -423,6 +431,15 @@ public sealed class BuiltInModelTests
             }
         }
 
+        var parts = new Dictionary<string, (float[] Min, float[] Max)>(StringComparer.Ordinal);
+        foreach (var node in root.GetProperty("nodes").EnumerateArray())
+        {
+            if (node.TryGetProperty("mesh", out var mesh) && node.TryGetProperty("name", out var name))
+            {
+                parts[name.GetString()!] = meshBounds[mesh.GetInt32()];
+            }
+        }
+
         var clips = new Dictionary<string, float>(StringComparer.Ordinal);
         if (root.TryGetProperty("animations", out var animations))
         {
@@ -434,6 +451,6 @@ public sealed class BuiltInModelTests
             }
         }
 
-        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, clips);
+        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, parts, clips);
     }
 }

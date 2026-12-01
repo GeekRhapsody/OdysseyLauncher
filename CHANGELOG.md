@@ -12,7 +12,11 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- Saturn (JP) games open their case when you start them: the lid swings open and the game's disc comes out, showing your scraped disc art (or a plain silver disc without it).
+- Games in a CD jewel case open it when you start them: PlayStation, Dreamcast, Mega-CD, Saturn (JP) and the other CD systems. The lid swings open and the game's disc comes out of its tray, showing your scraped disc art (or a plain silver disc without it).
+
+### Changed
+
+- The CD jewel case used for Dreamcast (NA/JP), Mega-CD (JP) and the other CD systems now shows the whole height of most spines, where it cut off their ends. The PlayStation's case is a little deeper, with its lid.
 
 ### Fixed
 

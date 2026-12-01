@@ -1,14 +1,13 @@
-"""The PAL Dreamcast jewel case's texture, for memory-card's dreamcast_jewel_case template
-(tools/console-models/dreamcast_jewel_case.py).
+"""The PAL Dreamcast jewel case's band, for memory-card's dreamcast_jewel_case template (godot/src/Tools/JewelCaseBuilder.cs,
+which puts it in the case's texture beside its colours).
 
-Draws one image, laid out as dreamcast_jewel_case_layout.py places it: the tray's hinge band as the front shows it (its
-pocket's floor: the tray's blue, the panel moulded into it with its light rim, and Dreamcast in the panel, read from the
-bottom up, set in Segoe UI, which is close to the case's lettering), padded with the band's blue; and the swatches the
-case's other faces take their colours from. Run it with the system Python (Pillow):
+Draws the tray's hinge band as the front shows it, as dreamcast_jewel_case_layout.py places it: the tray's blue, the
+panel moulded into it with its light rim, and Dreamcast in the panel, read from the bottom up, set in Segoe UI, which is
+close to the case's lettering. Run it with the system Python (Pillow) when the band changes, then generate the models:
 
-    python tools/console-models/dreamcast_jewel_case_print.py <out folder>
+    python tools/console-models/dreamcast_jewel_case_print.py tools/console-models
 
-It writes dreamcast_jewel_case.png there.
+It writes dreamcast_jewel_case_band.png there, which is committed: the models' generator reads it.
 """
 
 import os
@@ -43,7 +42,7 @@ def lettering(size, ink):
 def band():
     """The band's pocket floor, as the front shows it, at its size in the atlas."""
     w_mm, h_mm = L.BAND_RIGHT - L.BAND_LEFT, L.BAND_TOP - L.BAND_BOTTOM
-    w, h = L.BAND_PIXELS * SS, L.ATLAS[1] * SS
+    w, h = L.BAND_PIXELS * SS, L.BAND_HEIGHT * SS
     sx, sy = w / w_mm, h / h_mm
     blue = rgb(L.COLOURS["band"])
     image = Image.new("RGBA", (w, h), blue + (255,))
@@ -61,19 +60,13 @@ def band():
     size = round(trial * L.LETTERING * sy / lettering(trial, ink).width)
     line = lettering(size, ink).rotate(90, expand=True)
     image.alpha_composite(line, (round((x0 + x1 - line.width) / 2), round((y0 + y1 - line.height) / 2)))
-    return image.convert("RGB").resize((L.BAND_PIXELS, L.ATLAS[1]), Image.LANCZOS)
+    return image.convert("RGB").resize((L.BAND_PIXELS, L.BAND_HEIGHT), Image.LANCZOS)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", L.ATLAS, rgb(L.COLOURS["band"]))
-    image.paste(band(), (0, 0))
-    d = ImageDraw.Draw(image)
-    for i, name in enumerate(L.SWATCHES):
-        y = i * L.SWATCH_SIZE
-        d.rectangle([L.SWATCH_X, y, L.SWATCH_X + L.SWATCH_SIZE - 1, y + L.SWATCH_SIZE - 1], fill=rgb(L.COLOURS[name]))
-    path = os.path.join(out, "dreamcast_jewel_case.png")
-    image.save(path, optimize=True)
+    path = os.path.join(out, "dreamcast_jewel_case_band.png")
+    band().save(path, optimize=True)
     print(path)
 
 

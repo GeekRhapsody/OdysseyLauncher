@@ -1,11 +1,10 @@
-"""Memory-card's Mega-CD and Sega CD game case templates (godot/themes/memory-card/models/templates/megacd_case.glb and
-segacd_case.glb).
+"""Memory-card's Sega CD game case template (godot/themes/memory-card/models/templates/segacd_case.glb).
 
-The case each region's games came in, as one closed solid: the case's outer hull, nothing inside it. megacd is the PAL
-Mega-CD's double jewel case, a CD jewel case's face, 142 x 125 mm, 16.5 mm deep; segacd the North American Sega CD's
-long box, 144 x 207 x 21.5 mm. Both have small rounded corners, a chamfer round the front and the back, and a seam where
-the clear lid meets the base round the top, the opening side and the bottom (not the hinge side). The measurements
-and their references are in sega_cd_case_layout.py.
+The case North American Sega CD games came in, as one closed solid: the case's outer hull, nothing inside it: the long
+box, 144 x 207 x 21.5 mm, with small rounded corners, a chamfer round the front and the back, and a seam where the clear
+lid meets the base round the top, the opening side and the bottom (not the hinge side). The measurements and their
+references are in sega_cd_case_layout.py. (It built the PAL Mega-CD's double jewel case too, megacd_case, until that
+became one of godot/src/Tools/JewelCaseBuilder.cs's cases, which open at launch, on 2026-12-01.)
 
 The art is the hull's own faces, each sized by ScreenScraper's scans, so none of it is cropped: the `cover` slot is the
 front insert under the lid, centred on the front; the `back` slot the inlay's back seen through the base, centred on
@@ -18,7 +17,6 @@ largest side 1 m.
 Four materials and one 64 x 256 texture, within the game template budget. Run from the repo root:
 
     python tools/console-models/sega_cd_case_print.py artifacts/console-models/sega_cd_case
-    blender -b --factory-startup --python tools/console-models/sega_cd_case.py -- megacd artifacts/console-models/sega_cd_case godot/themes/memory-card/models/templates/megacd_case.glb
     blender -b --factory-startup --python tools/console-models/sega_cd_case.py -- segacd artifacts/console-models/sega_cd_case godot/themes/memory-card/models/templates/segacd_case.glb
 """
 

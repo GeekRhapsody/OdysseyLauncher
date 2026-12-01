@@ -54,19 +54,21 @@ def bounds(points):
 
 
 def template(system):
-    """A system's template, imported: one mesh in millimetres, as it stands in the spec (on z = 0, its cover to -y)."""
+    """A system's template, imported: one mesh in millimetres, as it stands in the spec (on z = 0, its cover to -y). A
+    template with clips (a jewel case's base, lid and disc) is its parts joined as they stand at rest."""
     name, side = L.TEMPLATES[system]
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(TEMPLATES, name))
     new = [o for o in bpy.data.objects if o not in before]
-    obj = next(o for o in new if o.type == "MESH")
-    world = obj.matrix_world.copy()
-    obj.parent = None
-    obj.matrix_world = Matrix.Identity(4)
-    obj.data.transform(world)
+    parts = [(o, o.matrix_world.copy()) for o in new if o.type == "MESH"]
+    for o, world in parts:
+        o.parent = None
+        o.matrix_world = Matrix.Identity(4)
+        o.data.transform(world)
     for o in new:
-        if o is not obj:
+        if o.type != "MESH":
             bpy.data.objects.remove(o)
+    obj = parts[0][0] if len(parts) == 1 else join([o for o, _ in parts], name.removesuffix(".glb"))
     lo, hi = bounds([v.co for v in obj.data.vertices])
     obj.data.transform(Matrix.Scale(side / max(hi - lo), 4))
     return obj
