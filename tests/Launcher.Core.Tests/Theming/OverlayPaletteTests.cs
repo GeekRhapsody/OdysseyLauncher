@@ -18,7 +18,6 @@ public sealed class OverlayPaletteTests
         // The values InfoOverlay and TitleList had before they followed the theme.
         Assert.Equal(new Rgba(0.35f, 0.5f, 1.0f, 0.55f), OverlayPalette.Legacy.Glow);
         Assert.Equal(new Rgba(0xB8 / 255f, 0xC4 / 255f, 0xE6 / 255f), OverlayPalette.Legacy.Subtitle);
-        Assert.Equal(new Rgba(0x9A / 255f, 0xA6 / 255f, 0xCC / 255f), OverlayPalette.Legacy.Hint);
         Assert.Equal(new Rgba(0xC9 / 255f, 0xD0 / 255f, 0xE6 / 255f), OverlayPalette.Legacy.ListPlain);
         Assert.Equal(new Rgba(0x8E / 255f, 0x9C / 255f, 0xC6 / 255f), OverlayPalette.Legacy.ListSystem);
         Assert.Equal(new Rgba(0.16f, 0.24f, 0.62f, 0.7f), OverlayPalette.Legacy.ListFocusBox);
@@ -29,10 +28,9 @@ public sealed class OverlayPaletteTests
     {
         var menu = new ThemeMenu(DarkGrey, NearWhite, LightGrey, null);
         var overlay = OverlayPalette.For(menu);
-        var menus = MenuPalette.For(menu);
 
         Assert.NotSame(OverlayPalette.Legacy, overlay);
-        Assert.Equal(menus.Dim, overlay.Hint);
+        Assert.Equal(OverlayPalette.Derive(DarkGrey, NearWhite, LightGrey), overlay);
     }
 
     [Fact]
@@ -40,7 +38,7 @@ public sealed class OverlayPaletteTests
     {
         var overlay = OverlayPalette.Derive(DarkGrey, NearWhite, LightGrey);
 
-        foreach (var colour in new[] { overlay.Glow, overlay.Subtitle, overlay.Hint, overlay.ListPlain, overlay.ListSystem, overlay.ListFocusBox })
+        foreach (var colour in new[] { overlay.Glow, overlay.Subtitle, overlay.ListPlain, overlay.ListSystem, overlay.ListFocusBox })
         {
             Assert.Equal(colour.R, colour.G);
             Assert.Equal(colour.G, colour.B);
@@ -59,7 +57,7 @@ public sealed class OverlayPaletteTests
         Assert.True(overlay.Subtitle.Luminance > overlay.ListSystem.Luminance);
 
         // WCAG 4.5:1 against the background for every line of text.
-        foreach (var colour in new[] { overlay.Subtitle, overlay.Hint, overlay.ListPlain, overlay.ListSystem })
+        foreach (var colour in new[] { overlay.Subtitle, overlay.ListPlain, overlay.ListSystem })
         {
             Assert.InRange(Rgba.Contrast(colour, behind), 4.5, 21);
         }

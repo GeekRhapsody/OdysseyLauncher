@@ -59,7 +59,7 @@ public static class UiStyle
     /// <summary>The menus' text.</summary>
     public static Color Text => Colour(MenuRole.Text);
 
-    /// <summary>Details and hints.</summary>
+    /// <summary>Details.</summary>
     public static Color Dim => Colour(MenuRole.Dim);
 
     /// <summary>Notes, placeholders and what's off.</summary>
@@ -87,7 +87,15 @@ public static class UiStyle
 
     public static LabelSettings Subtitle { get; } = Keep(new LabelSettings { FontSize = DetailSize, FontColor = Dim });
 
-    public static LabelSettings Hint { get; } = Keep(new LabelSettings { FontSize = ControlsSize, FontColor = Dim });
+    /// <summary>The focused system's or game's title over the grids (<c>InfoOverlay</c>): the same in every theme (A6 Menus).</summary>
+    public static readonly Color HeadingTitle = Colors.White;
+
+    /// <summary>
+    /// The controls' hints on every screen, over the grids and on the menus: the colour of the title over the grids, with
+    /// a dark outline to read over bright art (2026-12-01). Not kept in step with the menus' palette, as the title isn't,
+    /// and <see cref="Apply"/> leaves the hints alone.
+    /// </summary>
+    public static LabelSettings Hint { get; } = new() { FontSize = ControlsSize, FontColor = HeadingTitle, OutlineSize = 4, OutlineColor = new Color(0, 0, 0, 0.85f) };
 
     public static LabelSettings Body { get; } = Keep(new LabelSettings { FontSize = 18, FontColor = Text });
 
@@ -371,6 +379,9 @@ public static class UiStyle
     {
         switch (node)
         {
+            case HintBar:
+                // The title's colour in every theme (Hint): a theme whose text is that colour would otherwise map them to the next one's.
+                return;
             case Label { LabelSettings: { } settings }:
                 Remap(settings, from, to, seen);
                 break;

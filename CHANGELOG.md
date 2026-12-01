@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The button hints along the bottom of the screen are easier to read: they're the colour of the game or system name, with a dark border, so they stand out over bright covers and backgrounds. The settings, details, manual and picture screens show them the same way.
 - The mouse pointer is hidden. It shows when you move the mouse or click, and hides again after 3 seconds, or as soon as you press a button on your controller or keyboard.
 - When you search for a game to scrape, results whose names are far from what you searched for are hidden: only those at least 75% alike show. Change it in Settings > Scraping > Minimum match. A game found by its file always shows.
 

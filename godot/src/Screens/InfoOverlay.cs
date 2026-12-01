@@ -155,7 +155,7 @@ public sealed partial class InfoOverlay : CanvasLayer
 
         _title = new Label
         {
-            LabelSettings = new LabelSettings { FontSize = 34, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero },
+            LabelSettings = new LabelSettings { FontSize = 34, FontColor = UiStyle.HeadingTitle, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero },
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             MaxLinesVisible = 2,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
@@ -180,7 +180,7 @@ public sealed partial class InfoOverlay : CanvasLayer
         subtitleRow.AddChild(_favouriteSeparator);
         subtitleRow.AddChild(_favourite);
 
-        _hints = new HintBar(new LabelSettings { FontSize = UiStyle.ControlsSize });
+        _hints = new HintBar(UiStyle.Hint);
         _root.AddChild(_hints);
         _hints.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomRight);
         _hints.OffsetLeft = -Margin - 1000;
@@ -269,7 +269,6 @@ public sealed partial class InfoOverlay : CanvasLayer
     private void Paint()
     {
         _subtitle.LabelSettings.FontColor = UiStyle.Colour(_palette.Subtitle);
-        _hints.Settings.FontColor = UiStyle.Colour(_palette.Hint);
         List.Use(_palette);
         Showcase.Use(_palette);
         SystemLabels.Use(_palette);
