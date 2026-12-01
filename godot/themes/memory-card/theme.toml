@@ -51,8 +51,11 @@ model = "models/templates/jewel_case.glb"
 [templates.psx_jewel_case]         # PlayStation: the jewel case sized by ScreenScraper's PAL art (1:1 front, 765 x 680 back, 65 x 680 spine): 140.43 x 125 x 13.4 mm
 model = "models/templates/psx_jewel_case.glb"
 
-[templates.saturn_jewel_case]      # Saturn (JP): the jewel case sized by ScreenScraper's Japanese art (1:1 front, 792 x 680 back, 37 x 680 spine): 145.32 x 125 x 8.31 mm
-model = "models/templates/saturn_jewel_case.glb"
+[templates.saturn_jewel_case]      # Saturn (JP): the jewel case sized by ScreenScraper's Japanese art (1:1 front, 792 x 680 back, 37 x 680 spine): 145.32 x 125 x 10.4 mm
+model = "models/templates/saturn_jewel_case.glb"   # built by SaturnJewelCaseBuilder: its launch clip opens the lid and lifts the disc out
+
+[templates.saturn_jewel_case.slots]
+label = ["label", "authored"]      # the disc: its scan, else the model's own blank silver disc
 
 [templates.dreamcast_jewel_case]   # Dreamcast: the PAL case, its blue tray's band down the front, its art sized by ScreenScraper's PAL scans (1:1 front, 784 x 680 back, 87 x 680 spine): 142 x 125 x 19 mm
 model = "models/templates/dreamcast_jewel_case.glb"  # built by tools/console-models/dreamcast_jewel_case.py

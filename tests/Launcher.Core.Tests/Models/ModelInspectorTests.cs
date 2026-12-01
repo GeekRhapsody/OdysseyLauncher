@@ -53,6 +53,18 @@ public sealed class ModelInspectorTests
     }
 
     [Fact]
+    public void A_game_template_may_have_five_materials_and_a_per_game_model_four()
+    {
+        // A case's cover, back, spine and plain case, and a disc's label for its launch clip (A7, 2026-12-01).
+        var five = ModelFixtures.Model(100, ["cover", "back", "spine", "label", "case"]);
+        var six = ModelFixtures.Model(100, ["cover", "back", "spine", "label", "case", "a"]);
+
+        Assert.Empty(Inspect(five, ModelKind.GameTemplate).Warnings);
+        Assert.Contains("6 materials, over the 5", Assert.Single(Inspect(six, ModelKind.GameTemplate).Warnings), StringComparison.Ordinal);
+        Assert.Contains("5 materials, over the 4", Assert.Single(Inspect(five, ModelKind.PerGame).Warnings), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_texture_over_the_budgets_side_is_noted_for_scaling_not_rejected()
     {
         var report = Inspect(ModelFixtures.Model(100, ["cover", "case"], [(64, 64), (2048, 512)]));

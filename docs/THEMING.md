@@ -327,7 +327,7 @@ Every model is drawn with the launcher's one shader, so a theme can't slow the r
 
 | Model | Triangles | Base colour textures (not counting slot art) | Materials |
 |---|---|---|---|
-| Game template | ≤ 2,000 | ≤ 2, each ≤ 1024² | ≤ 4 |
+| Game template | ≤ 2,000 | ≤ 2, each ≤ 1024² | ≤ 5 |
 | A user's per-game model | ≤ 5,000 | ≤ 2, each ≤ 1024² | ≤ 4 |
 | System model | ≤ 30,000 | ≤ 4, each ≤ 2048² | ≤ 8 |
 
@@ -360,7 +360,7 @@ A model can have up to three clips. Clip names are matched like slot names (case
 
 - Clips can move, rotate and scale nodes, so split the model into objects to animate its parts (like the sample's aerials). Armatures and shape keys work too, but haven't been tested on a real model yet: if you try one, check it in the launcher. Other clips are logged as ignored.
 - The grid always lifts the focused item towards the viewer and grows it a little. For any state without a clip, it also adds its own motion: a gentle bob while idle, a sway while focused, and a spin on launch. So a `focused` clip replaces the sway, and a `launch` clip replaces the spin. Your theme's `[motion]` (section 3) sets how far the sway and bob go.
-- While a clip plays, the focused item is drawn on its own copy of the model, and then blended back to its rest pose. Clips should start and end near the rest pose.
+- While a clip plays, the focused item is drawn on its own copy of the model, and then blended back to its rest pose. A `focused` clip should start and end near the rest pose. A `launch` clip can end anywhere: the screen goes dark when it ends, and the item closes back up as you return from the game (Memory Card's `saturn_jewel_case` ends open, its disc out).
 - When the user inspects a game (R3, or Z on a keyboard), it fills about 75% of the window's height, plays its `focused` clip and can be turned with the right stick (or W, A, S and D). Make sure your templates' textures hold up at that size.
 
 ## 9. Making models in Blender
@@ -441,7 +441,7 @@ It scrolls the biggest system from the first row to the last, and reports frame 
 - `theme.toml` loads with no errors or warnings
 - every model passes `inspect-model` with no warnings
 - the theme looks right both with games that have art and with games that have none (a synthetic library has both)
-- the `focused` and `launch` clips return to the rest pose
+- the `focused` clip returns to the rest pose
 
 ## 11. Troubleshooting
 

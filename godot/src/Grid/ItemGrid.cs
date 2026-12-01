@@ -1254,9 +1254,17 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     public void StopLaunch()
     {
         _launchTime = -1;
-        if (_focusCell >= 0)
+        if (_focusCell < 0)
         {
-            OnFocusEnter(_focusCell);
+            return;
+        }
+
+        OnFocusEnter(_focusCell);
+
+        // With no focused clip to take over, a model would stay as its launch clip left it (a case open, its disc out).
+        if (_cellModel[_focusCell] is { } model && model.HasClip(ModelClip.Launch) && !model.HasClip(ModelClip.Focused))
+        {
+            PlayClip(_focusCell, RestClip, ClipBlendSeconds);
         }
     }
 

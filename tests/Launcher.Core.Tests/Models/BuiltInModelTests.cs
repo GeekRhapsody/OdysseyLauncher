@@ -43,7 +43,7 @@ public sealed class BuiltInModelTests
 
         // No slot is required (A7), but a built-in template shows some art: a box its cover, the arcade cabinet its screen.
         Assert.Contains(model.Materials, Slots.Contains);
-        Assert.True(model.Materials.Count <= 4, $"{id} has {model.Materials.Count} materials; the budget is 4.");
+        Assert.True(model.Materials.Count <= 5, $"{id} has {model.Materials.Count} materials; the budget is 5.");
         Assert.True(model.Triangles <= 2000, $"{id} has {model.Triangles} triangles; the budget is 2,000.");
         AssertShape(id, model);
     }
@@ -252,15 +252,35 @@ public sealed class BuiltInModelTests
     public void The_Saturn_jewel_cases_faces_have_the_Japanese_scans_proportions()
     {
         // Sized by ScreenScraper's Japanese scans (a 680 x 680 front, a 792 x 680 back, a 37 x 680 spine), each face's
-        // art spanning it whole, so none of it is cropped or hidden under the chamfers.
+        // art spanning it whole, so none of it is cropped or hidden under the chamfers. The disc's face is the label.
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
         var model = Load(ThemeFixtures.BaseFolder, theme.Templates["saturn_jewel_case"].Model);
 
-        Assert.Equivalent((string[])["case", "cover", "back", "spine"], model.Materials, strict: true);
+        Assert.Equivalent((string[])["case", "cover", "back", "spine", "label"], model.Materials, strict: true);
         Assert.Equal(1f, model.Aspects["cover"], 0.001f);
         Assert.Equal(792 / 680f, model.Aspects["back"], 0.001f);
         Assert.Equal(37 / 680f, model.Aspects["spine"], 0.001f);
-        Assert.All(["cover", "back", "spine"], slot => Assert.Equal((0f, 1f), model.SlotUvRanges[slot]));
+        Assert.Equal(1f, model.Aspects["label"], 0.001f);
+        Assert.All(["cover", "back", "spine", "label"], slot => Assert.Equal((0f, 1f), model.SlotUvRanges[slot]));
+    }
+
+    [Fact]
+    public void The_Saturn_jewel_case_opens_when_its_game_launches_with_its_disc_hidden_inside_until_then()
+    {
+        // Only a launch clip, under A7's 2 s, so the grid batches every case but the one launching; at rest the disc is
+        // inside the closed case, behind the cover and in front of the back, so it never shows while browsing.
+        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["saturn_jewel_case"].Model);
+        var (disc, cover, back) = (model.Bounds["label"], model.Bounds["cover"], model.Bounds["back"]);
+
+        Assert.Equal(["launch"], model.Clips.Keys);
+        Assert.InRange(model.Clips["launch"], 0.5f, 2f);
+        Assert.InRange(disc.Min[0], cover.Min[0], cover.Max[0]);
+        Assert.InRange(disc.Max[0], cover.Min[0], cover.Max[0]);
+        Assert.InRange(disc.Min[1], cover.Min[1], cover.Max[1]);
+        Assert.InRange(disc.Max[1], cover.Min[1], cover.Max[1]);
+        Assert.InRange(disc.Min[2], back.Max[2], cover.Min[2]);
+        Assert.InRange(disc.Max[2], back.Max[2], cover.Min[2]);
     }
 
     [Fact]
@@ -311,6 +331,7 @@ public sealed class BuiltInModelTests
     }
 
     /// <param name="Bounds">Each material's positions' bounds, over all its primitives.</param>
+    /// <param name="Clips">Each animation's length in seconds: its samplers' last key.</param>
     private sealed record Model(
         List<string> Materials,
         int Triangles,
@@ -319,7 +340,8 @@ public sealed class BuiltInModelTests
         float[] Max,
         Dictionary<string, (float Min, float Max)> SlotUvRanges,
         Dictionary<string, float> Aspects,
-        Dictionary<string, (float[] Min, float[] Max)> Bounds);
+        Dictionary<string, (float[] Min, float[] Max)> Bounds,
+        Dictionary<string, float> Clips);
 
     /// <param name="whiteSlots">Slot materials are white, as art multiplies them (every model but one made to show logos only).</param>
     private static Model Load(string folder, string relative, bool whiteSlots = true)
@@ -401,6 +423,17 @@ public sealed class BuiltInModelTests
             }
         }
 
-        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds);
+        var clips = new Dictionary<string, float>(StringComparer.Ordinal);
+        if (root.TryGetProperty("animations", out var animations))
+        {
+            foreach (var animation in animations.EnumerateArray())
+            {
+                var length = animation.GetProperty("samplers").EnumerateArray()
+                    .Max(sampler => accessors[sampler.GetProperty("input").GetInt32()].GetProperty("max")[0].GetSingle());
+                clips[animation.GetProperty("name").GetString()!] = length;
+            }
+        }
+
+        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, clips);
     }
 }

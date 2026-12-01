@@ -10,6 +10,14 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- Saturn (JP) games open their case when you start them: the lid swings open and the game's disc comes out, showing your scraped disc art (or a plain silver disc without it).
+
+### Fixed
+
+- A theme's game model that has a launch animation, but none for when it's selected, now closes back up when you return from the game, instead of staying as the animation left it.
+
 ## 1.3.0 (2026-12-01)
 
 ### New

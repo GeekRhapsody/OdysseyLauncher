@@ -28,7 +28,8 @@ public sealed record ModelBudget(int Triangles, int Textures, int TextureSide, i
     /// <summary>Morph targets per mesh (A7).</summary>
     public const int MorphTargets = 8;
 
-    public static ModelBudget GameTemplate { get; } = new(2_000, 2, 1024, 4);
+    // Five materials (2026-12-01): a case's three art faces and its plain case, and a disc's label for a launch clip.
+    public static ModelBudget GameTemplate { get; } = new(2_000, 2, 1024, 5);
 
     public static ModelBudget PerGame { get; } = new(5_000, 2, 1024, 4);
 
