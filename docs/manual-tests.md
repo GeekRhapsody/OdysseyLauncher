@@ -869,3 +869,17 @@ This checks L5 (ROADMAP.md): the release workflow's Linux job, and a released Ap
 
 - Step 1's job times, and anything that failed, with its step's log.
 - Anything that differed in steps 2 and 4 to 7, with the VM, and `~/.local/share/OdysseyLauncher/logs/update.log` (or `userdata/logs/update.log` beside a portable AppImage).
+
+## Cleaning up the media folder
+
+This checks the media clean-up (ARCHITECTURE.md A4, "Cleaning up the media folder") on a copy of your real library, so nothing of yours is touched. Copy your user folder (settings, `library.db`, `userdata.db` and the media folder, or a few systems' media) to `artifacts\cleanup-real`, and run `godot --path godot -- --user-dir=$PWD\artifacts\cleanup-real` (point `[paths] media` in its `settings.toml` at its own media folder).
+
+1. **One system.** Settings > Systems, a system with games you've removed, Media > Clean up unused media. It rescans, then lists the files by kind. Move them to Archived media: they're in `media\Archived media\<date and time>\<system>\<kind folder>\`, and no other system's files moved. Its games' art in the grid is unchanged.
+2. **Every system.** Settings > Library > Media folder > Clean up unused media. It lists the files by system; archive them. ES-DE's own folders (`fanart`, `miximages`, `3dboxes`...) and any folder that isn't a system's are where they were.
+3. **Delete.** Put a few files back from the archive into a system's `covers` (named after games you don't have), clean up again and choose Delete them: it asks first, and "Keep them" changes nothing; then delete. `logs\media-cleanup.log` lists each file.
+4. **A share that's down.** With a NAS system's share disconnected (or its `rom_dirs` folder renamed), clean up every system: that system is named under "Not checked", and its media is all still there. Its own page says its ROM folders can't be reached.
+
+### Send back
+
+- Anything archived or deleted that was a game's you still have, with the file's name and the game's ROM name.
+- How long the look took on the NAS, and the counts it showed.

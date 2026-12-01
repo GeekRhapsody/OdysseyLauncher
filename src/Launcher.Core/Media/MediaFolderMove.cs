@@ -301,18 +301,22 @@ public sealed class MediaMove
         _madeFolders.Add(folder);
     }
 
-    private static void TryRemoveEmpty(string folder)
+    /// <summary>Removes a folder if it's empty; false if it isn't there, isn't empty, or couldn't be removed.</summary>
+    internal static bool TryRemoveEmpty(string folder)
     {
         try
         {
             if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
             {
                 Directory.Delete(folder);
+                return true;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // A folder something else is using stays.
         }
+
+        return false;
     }
 }

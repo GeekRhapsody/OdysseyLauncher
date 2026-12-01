@@ -207,7 +207,7 @@ public static class MediaScanner
     /// The match keys a file may have to belong to one of the games: each <c>path_key</c>, and each one without the ROM's
     /// extension (as <c>LibraryStore</c> matches them, and <see cref="MediaStore.NameOf"/> names them).
     /// </summary>
-    private static HashSet<string> MatchKeys(IReadOnlyCollection<string> gameKeys)
+    internal static HashSet<string> MatchKeys(IReadOnlyCollection<string> gameKeys)
     {
         var keys = new HashSet<string>(gameKeys.Count * 2, StringComparer.Ordinal);
         foreach (var key in gameKeys)
@@ -219,7 +219,11 @@ public static class MediaScanner
         return keys;
     }
 
-    private static List<(string RelPath, long Size, long MtimeMs)> List(string root, IReadOnlyList<string> extensions, List<Diagnostic> diagnostics)
+    /// <summary>
+    /// The files under a kind's folder (<paramref name="root"/>) with one of its <paramref name="extensions"/>, hidden
+    /// and system ones left out; <see cref="MediaCleanup"/> lists them the same way, so it judges what a scan indexes.
+    /// </summary>
+    internal static List<(string RelPath, long Size, long MtimeMs)> List(string root, IReadOnlyList<string> extensions, List<Diagnostic> diagnostics)
     {
         var options = new EnumerationOptions
         {

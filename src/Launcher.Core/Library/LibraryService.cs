@@ -491,6 +491,114 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         }
     }
 
+    /// <summary>The media clean-up's log, <c>DataDir/logs/media-cleanup.log</c>: every file archived or deleted.</summary>
+    public string MediaCleanupLogPath() => Path.Combine(DataDir, "logs", MediaCleanup.LogFileName);
+
+    /// <summary>
+    /// What a media clean-up would take on (A4, "Cleaning up the media folder"): one system's (<paramref name="systemId"/>)
+    /// or every enabled system's media no game would use. It rescans the ROM folders first, so a drive back since the last
+    /// scan brings its games back before anything counts as unused, and it leaves out a system whose ROM folders can't
+    /// all be reached now, or that was never scanned, naming it when it has a media folder.
+    /// </summary>
+    /// <exception cref="ArgumentException"><paramref name="systemId"/> isn't an enabled system.</exception>
+    public async Task<MediaCleanupPlan> PlanMediaCleanupAsync(string? systemId, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
+    {
+        await RescanAsync(systemId, RescanMedia.SystemsWithNewGames, progress, cancellationToken).ConfigureAwait(false);
+        var config = Config;
+        var systems = systemId is null ? config.Systems : [config.FindSystem(systemId)!];
+        await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var (scanned, keys) = await _readers.RunAsync(c => (
+                LibraryStore.GetSystems(c, config).Where(s => s.ScannedAt is not null).Select(s => s.SystemId).ToHashSet(StringComparer.Ordinal),
+                systems.ToDictionary(s => s.Id, s => KeepKeys(c, s.Id), StringComparer.Ordinal)), cancellationToken).ConfigureAwait(false);
+            var mediaDir = MediaDir;
+            return await Task.Run(() =>
+            {
+                var files = new List<MediaCleanupFile>();
+                var skipped = new List<string>();
+                var diagnostics = new List<Diagnostic>();
+                foreach (var system in systems)
+                {
+                    if (!scanned.Contains(system.Id) || !RomFoldersThere(system))
+                    {
+                        if (Directory.Exists(Path.Combine(mediaDir, system.Id)))
+                        {
+                            skipped.Add(system.Id);
+                        }
+
+                        continue;
+                    }
+
+                    files.AddRange(MediaCleanup.Find(mediaDir, system.Id, keys[system.Id], diagnostics, cancellationToken));
+                }
+
+                var log = new FileLog(MediaCleanupLogPath(), "media-cleanup.1.log", _clock);
+                foreach (var diagnostic in diagnostics)
+                {
+                    log.Write(LogLevel.Warning, diagnostic.ToString());
+                }
+
+                return new MediaCleanupPlan(systemId, files, files.Sum(f => f.SizeBytes), skipped);
+            }, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _jobLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Archives or deletes a clean-up's files (<see cref="PlanMediaCleanupAsync"/>), each one logged. A file a game now
+    /// uses (a scan added the game since the plan) is left alone. No library row changes: no game used these files.
+    /// Cancelling stops between files; the result says what was done.
+    /// </summary>
+    public async Task<MediaCleanupResult> CleanUpMediaAsync(
+        MediaCleanupPlan plan, MediaCleanupAction action, IProgress<MediaMoveProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var systems = plan.Files.Select(f => f.SystemId).Distinct(StringComparer.Ordinal).ToList();
+            var keep = await _readers.RunAsync(
+                c => systems.ToDictionary(id => id, id => MediaScanner.MatchKeys(KeepKeys(c, id)), StringComparer.Ordinal),
+                cancellationToken).ConfigureAwait(false);
+            var files = plan.Files.Where(f => !keep[f.SystemId].Contains(f.MatchKey)).ToList();
+            var mediaDir = MediaDir;
+            var log = new FileLog(MediaCleanupLogPath(), "media-cleanup.1.log", _clock);
+            log.Write(LogLevel.Info, string.Create(CultureInfo.InvariantCulture,
+                $"{(action == MediaCleanupAction.Archive ? "Archiving" : "Deleting")} {files.Count} unused file(s) in {mediaDir}{(plan.SystemId is { } id ? $", {id} only" : string.Empty)}."));
+            var result = await Task.Run(
+                () => MediaCleanup.Run(mediaDir, files, action, _clock.GetLocalNow(), log, progress, cancellationToken),
+                CancellationToken.None).ConfigureAwait(false);
+            return result with { Kept = plan.Files.Count - files.Count };
+        }
+        finally
+        {
+            _jobLock.Release();
+        }
+    }
+
+    /// <summary>The keys a system's media may be named after: its games', and the files its playlists hide, which are on disk too.</summary>
+    private static List<string> KeepKeys(SqliteConnection connection, string systemId)
+    {
+        var keys = LibraryStore.LoadGameKeys(connection, systemId);
+        foreach (var playlist in LibraryStore.LoadPlaylists(connection, systemId).Values)
+        {
+            keys.AddRange(playlist.Refs);
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// Whether a scan now would see the system's games: its default folder (or an alias's) exists, or every folder it
+    /// lists does. Otherwise its games may just be out of sight (A4 Missing folders), so its media isn't judged.
+    /// </summary>
+    private static bool RomFoldersThere(SystemConfig system) =>
+        system.RomDirSource == RomDirSource.Default ? system.RomDirs.Any(Directory.Exists) : system.RomDirs.All(Directory.Exists);
+
     /// <summary>
     /// Indexes one game's files of one <paramref name="kind"/> again (the art and model services, after they write or
     /// remove one), with every game sharing their name (<see cref="MediaStore.NameOf"/>), by looking up the names the

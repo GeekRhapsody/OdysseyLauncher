@@ -76,6 +76,7 @@ public sealed partial class GameMediaPanel : UiPanel
         MediaKinds.Hero => "Hero art",
         MediaKinds.Video => "Video",
         MediaKinds.Manual => "Manual",
+        MediaKinds.Model => "Model",
         _ => kind,
     };
 

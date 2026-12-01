@@ -55,6 +55,7 @@ public sealed partial class MediaFolderPage : ListPanel
         var isDefault = _settings.Services.Config.Settings.MediaDir is null;
         AddRow("Folder", Current, "Change", ChooseFolder);
         AddRow("Use the default folder", DefaultFolder, isDefault ? "In use" : null, UseDefault).ValueColour = UiStyle.Good;
+        AddRow("Clean up unused media", "Art, videos, manuals and models of games no longer in your ROM folders: archive or delete them", null, CleanUp);
         _contents = AddNote("Counting its files…");
         AddNote("Every game's covers, screenshots, logos, videos and models, scraped or your own, with a folder per system in it. "
             + "When you choose another folder, your media can move there with it, and every game keeps its art.");
@@ -130,6 +131,14 @@ public sealed partial class MediaFolderPage : ListPanel
         if (!Busy())
         {
             Change(DefaultFolder);
+        }
+    }
+
+    private void CleanUp()
+    {
+        if (!Busy())
+        {
+            Layer.Push(new MediaCleanupPanel(_settings, null, Count));
         }
     }
 

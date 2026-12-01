@@ -25,7 +25,7 @@ namespace Launcher.App.Settings;
 /// the systems grid, and the template its games use: one of the theme's, or the user's own <c>.glb</c>), and
 /// how its games are shown (its own layout, its grid's columns and rows, and their order, or the Appearance page's), "scrape this system", which says how many games it
 /// will take on first (and since 2026-10-04 three narrower scrapes: games without a front cover, without a screenshot,
-/// or not scraped in the last 30 days), and "import gamelist.xml" (ES-DE's metadata and media, copied in; 2026-10-04). The settings screen opens it from ROM
+/// or not scraped in the last 30 days), "import gamelist.xml" (ES-DE's metadata and media, copied in; 2026-10-04) and "clean up unused media" (2026-12-01). The settings screen opens it from ROM
 /// folders, and X on a system in the grid opens it too. Saving folders rescans the system; a model change reloads the
 /// theme, so the grid shows it without a restart.
 /// </summary>
@@ -129,7 +129,7 @@ public sealed partial class SystemPage : GamesViewPanel
         if (Options is null)
         {
             _card = _template = null;
-            AddImport();
+            AddImportAndMedia();
             return;
         }
 
@@ -145,16 +145,31 @@ public sealed partial class SystemPage : GamesViewPanel
             _scrapeRows.Add((AddRow(ScrapeTitle(filter), "Counting its games…", activated: () => ScrapeSystem(captured)), filter));
         }
 
-        AddImport();
+        AddImportAndMedia();
         ShowModels();
         ShowScrapeState();
     }
 
-    private void AddImport()
+    private void AddImportAndMedia()
     {
         AddSection("Import");
         _import = AddRow("Import gamelist.xml", "ES-DE's titles, metadata, covers, screenshots, logos and videos, copied in", activated: ImportGamelist);
         ShowImportState();
+        AddSection("Media");
+        AddRow("Clean up unused media", "Art, videos, manuals and models of games no longer in its ROM folders: archive or delete them",
+            activated: CleanUpMedia);
+    }
+
+    /// <summary>The media clean-up (2026-12-01) for this system alone; not while something writes to the media folder.</summary>
+    private void CleanUpMedia()
+    {
+        if (_settings.Jobs.UsingMedia is { } busy)
+        {
+            ConfirmDialog.Tell(Layer, "Not now", $"Wait for {busy} to finish first: it uses the media folder. Its progress is on the settings screen.");
+            return;
+        }
+
+        Layer.Push(new MediaCleanupPanel(_settings, _systemId, static () => { }));
     }
 
     public override bool Handle(NavCommand command)

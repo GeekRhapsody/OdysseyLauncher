@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Added
+
+- Clean up unused media: covers, screenshots, videos, manuals and models of games that are no longer in your ROM folders. Find it in Settings > Library > Media folder for every system, or on a system's own page (Settings > Systems, or X on its card) for that system. Choose to move the files into an Archived media folder inside your media folder, in a folder named after the date and time, or to delete them. Systems whose ROM folders can't be reached (an unplugged drive, a share that's offline) are left alone, and other programs' folders, such as ES-DE's fanart and miximages, are never touched.
+
 ### Changed
 
 - Clamshell cases for games without spine art are thinner, the depth of a PS2 case.
