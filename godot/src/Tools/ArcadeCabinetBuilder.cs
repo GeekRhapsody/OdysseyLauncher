@@ -74,9 +74,6 @@ public sealed class ArcadeCabinetBuilder
         new("#0D0D10"), // dust washers
     ];
 
-    private const int PaletteSwatch = 16;
-    private const int PaletteColumns = 4;
-
     private readonly Dictionary<string, Surface> _surfaces = new(StringComparer.Ordinal);
     private readonly List<string> _order = [];
 
@@ -324,7 +321,7 @@ public sealed class ArcadeCabinetBuilder
             var r1 = u * MathF.Cos(a1) + v * MathF.Sin(a1);
             var s = SurfaceFor("case");
             var first = s.Count;
-            var uv = Swatch(colour);
+            var uv = CasePalette.Uv((int)colour);
             s.Add(top + r0 * radius, r0, uv);
             s.Add(top + r1 * radius, r1, uv);
             s.Add(@base + r1 * radius, r1, uv);
@@ -339,7 +336,7 @@ public sealed class ArcadeCabinetBuilder
     private void Sphere(Paint colour, Vector3 centre, float radius, int slices, int stacks)
     {
         var s = SurfaceFor("case");
-        var uv = Swatch(colour);
+        var uv = CasePalette.Uv((int)colour);
         for (var stack = 0; stack < stacks; stack++)
         {
             var p0 = Mathf.Pi * stack / stacks;
@@ -395,7 +392,7 @@ public sealed class ArcadeCabinetBuilder
     {
         var s = SurfaceFor("case");
         var normal = outward.Normalized();
-        var uv = Swatch(colour);
+        var uv = CasePalette.Uv((int)colour);
         var first = s.Count;
         s.Add(a, normal, uv);
         s.Add(b, normal, uv);
@@ -415,13 +412,6 @@ public sealed class ArcadeCabinetBuilder
         s.Add(bl, normal, new Vector2(0, 1));
         s.Facing(first, first + 1, first + 2, normal);
         s.Facing(first, first + 2, first + 3, normal);
-    }
-
-    /// <summary>The middle of a colour's swatch in the palette texture.</summary>
-    private static Vector2 Swatch(Paint colour)
-    {
-        var i = (int)colour;
-        return new Vector2((i % PaletteColumns + 0.5f) / PaletteColumns, (i / PaletteColumns + 0.5f) / PaletteColumns);
     }
 
     private Surface SurfaceFor(string material)
@@ -489,7 +479,7 @@ public sealed class ArcadeCabinetBuilder
                 {
                     ResourceName = name,
                     AlbedoColor = Colors.White,
-                    AlbedoTexture = ImageTexture.CreateFromImage(PaletteImage()),
+                    AlbedoTexture = ImageTexture.CreateFromImage(CasePalette.Image(Palette)),
                     Roughness = 0.45f,
                     Metallic = 0,
                 },
@@ -509,23 +499,6 @@ public sealed class ArcadeCabinetBuilder
         // The face's aspect ratio (A7): the screen is tilted, so measuring its bounds would get it wrong.
         material.SetMeta("extras", new Godot.Collections.Dictionary { ["aspect"] = aspect });
         return material;
-    }
-
-    /// <summary>The case's colours, a 16-pixel swatch each.</summary>
-    private static Image PaletteImage()
-    {
-        const int Side = PaletteSwatch * PaletteColumns;
-        var image = Image.CreateEmpty(Side, Side, false, Image.Format.Rgb8);
-        for (var y = 0; y < Side; y++)
-        {
-            for (var x = 0; x < Side; x++)
-            {
-                var i = y / PaletteSwatch * PaletteColumns + x / PaletteSwatch;
-                image.SetPixel(x, y, i < Palette.Length ? Palette[i] : Palette[0]);
-            }
-        }
-
-        return image;
     }
 
     /// <summary>A switched-off CRT, 4:3: dark glass, a little lighter in the middle, with faint scanlines.</summary>
