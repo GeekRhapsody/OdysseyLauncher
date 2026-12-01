@@ -1653,7 +1653,7 @@ emulator = "lichii"
 alt_emulators = ["eglantine", "anka", "run-file"]
 auto_configure_controllers = true
 screenscraper_id = 296
-igdb_platforms = [130]
+igdb_platforms = [508]
 launchbox_platforms = ["Nintendo Switch 2"]
 
 [systems.symbian]
