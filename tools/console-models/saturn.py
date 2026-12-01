@@ -1,5 +1,8 @@
 """The console theme's Sega Saturn system model (godot/themes/console/models/systems/saturn.glb): the black Model 1
-Saturn and its control pad.
+Saturn and its control pad. With saturnjp, Saturn (JP)'s card (saturnjp.glb, from saturnjp_print.png): the white Saturn
+of Japan, the HST-3220, and its white pad (saturn_layout.MK2): round POWER and RESET, a magenta OPEN, its one light
+POWER's (green while it's on: it has no ACCESS light), no vents in its right side; its clip presses POWER again at the
+end, so the light is off when it loops.
 
 Built in Blender (saturn_layout.py has the measurements, taken from photographs and published figures). The console is
 its side outline extruded across its width and cut round its plan's corners; the ports' band is cut back under the brow,
@@ -23,6 +26,11 @@ Two materials (case, disc) and one 1024² texture, within the system model budge
 
     python tools/console-models/saturn_print.py artifacts/saturn
     blender -b --factory-startup --python tools/console-models/saturn.py -- artifacts/saturn godot/themes/console/models/systems/saturn.glb
+
+and for Saturn (JP):
+
+    python tools/console-models/saturn_print.py artifacts/saturn saturnjp
+    blender -b --factory-startup --python tools/console-models/saturn.py -- artifacts/saturn godot/themes/console/models/systems/saturnjp.glb saturnjp
 """
 
 import math
@@ -132,11 +140,13 @@ def console(m):
     colour(body, m["case"], "case")
     paint(body, m["case"], top_uv, lambda c, n_, kind: n_.z > 0.5 and c.z > L.HEIGHT - 2.5)
     paint(body, m["case"], lambda co: FRONT(co.x + half, L.HEIGHT - co.z), lambda c, n_, kind: n_.y < -0.9)
+    vents = n > 0
 
     def dark(c, n):
         """In the well, or in a vent."""
         return (math.hypot(c.x - wx, c.y - wy) < wr + 0.5 and c.z < L.HEIGHT - 2.5
-                or half - 3.5 < c.x and vy0 - 1.0 < c.y < vy1 + 1.0 and vz0 - 0.5 < c.z < vz1 + 0.5 and n.x < 0.9)
+                or vents and half - 3.5 < c.x and vy0 - 1.0 < c.y < vy1 + 1.0 and vz0 - 0.5 < c.z < vz1 + 0.5
+                and n.x < 0.9)
     paint(body, m["case"], swatch("dark"), lambda c, n_, kind: dark(c, n_))
     spindle = disc("spindle", wx, wy, 7.0, L.HEIGHT - L.WELL["depth"] - 1.0, L.HEIGHT - L.WELL["depth"] + 9.0,
                    m["case"], 20)
@@ -158,7 +168,7 @@ def buttons(m):
     (rx, ry, rr) = L.BUTTONS["reset"]
     reset = disc("reset", 0.0, 0.0, rr, -1.0, 2.2, m["case"], 24)
     for name, part, (x, y) in (("power", power, (px, py)), ("open", opener, (ox, oy)), ("reset", reset, (rx, ry))):
-        colour(part, m["case"], "button")
+        colour(part, m["case"], L.TONES.get(name, "button"))
         paint(part, m["case"], lambda co, x=x, y=y: top_uv(Vector((co.x + x, co.y + y, 0.0))),
               lambda c, n, kind: n.z > 0.9)
         out[name] = (part, Vector((x, y, z)))
@@ -216,7 +226,7 @@ def pad(m):
     for side in (-1, 1):                                    # L and R on the top edge
         shoulder = box("shoulder", side * 40.0 - 12.0, side * 40.0 + 12.0, 37.0, 44.0, h * 0.4, h - 3.0, m["case"])
         bevel(shoulder, 1.5, segments=2)
-        parts.append(colour(shoulder, m["case"], "button"))
+        parts.append(colour(shoulder, m["case"], L.TONES.get("shoulder", "button")))
     for (bx, by) in P["xyz"]:
         button = disc("xyz", bx, by, P["xyz_r"], h - 1.0, h + 2.4, m["case"], 20)
         colour(button, m["case"], "button")
@@ -233,19 +243,19 @@ def pad(m):
     (dx, dy), dr = P["dpad"]
     dpad = solid("dpad", [[(dx + r * math.cos(2 * math.pi * k / 32), dy + r * math.sin(2 * math.pi * k / 32), z)
                            for k in range(32)] for r, z in ((dr, -1.0), (dr, 1.6), (dr * 0.8, 3.4))], m["case"])
-    colour(dpad, m["case"], "button")
+    colour(dpad, m["case"], L.TONES.get("dpad", "button"))
     paint(dpad, m["case"], pad_uv, lambda c, n, kind: n.z > 0.5)
     dpad.data.transform(Matrix.Translation((-dx, -dy, 0.0)))
     moving["dpad"] = (dpad, place @ Vector((dx, dy, h)))
     for name, (bx, by) in zip(("a", "b", "c"), P["abc"]):
         button = disc(name, bx, by, P["abc_r"], -1.0, 3.2, m["case"], 24)
-        colour(button, m["case"], "button")
+        colour(button, m["case"], L.TONES.get(name, "button"))
         paint(button, m["case"], pad_uv, lambda c, n, kind: n.z > 0.9)
         button.data.transform(Matrix.Translation((-bx, -by, 0.0)))
         moving[name] = (button, place @ Vector((bx, by, h)))
     (sx, sy), (sw, sh) = P["start"]
     start = disc("start", sx, sy, sw / 2, -1.0, 1.6, m["case"], 20, squash=sh / sw)
-    colour(start, m["case"], "button")
+    colour(start, m["case"], L.TONES.get("start", "button"))
     start.data.transform(Matrix.Translation((-sx, -sy, 0.0)))
     moving["start"] = (start, place @ Vector((sx, sy, h)))
     for part, _ in moving.values():
@@ -301,13 +311,17 @@ def timeline(f):
         cd = Pose(z=above * (1 - ease_in(phase(f, 29, 40))), spin=-360.0 * max(0.0, phase(f, 62, 172)) * 8.0)
     else:
         cd = Pose(z=above * ease_out(phase(f, 186, 196)), scale=max(HIDDEN, 1 - ease_in(phase(f, 194, 200))))
-    reading = 62 <= f < 100 and (f // 3) % 3 != 2 or 104 <= f < 168 and (f // 9) % 4 == 0
+    if L.KIND == "saturnjp":      # no ACCESS light: POWER's is lit from POWER until POWER again, once the lid has shut
+        lit, power = 60 <= f < 224, max(tap(f, 58), tap(f, 220))
+    else:                         # ACCESS flickers while the CD is read
+        lit = 62 <= f < 100 and (f // 3) % 3 != 2 or 104 <= f < 168 and (f // 9) % 4 == 0
+        power = tap(f, 58)
     t = phase(f, 106, 168)
     k = math.sin(math.pi * t)
     return {"lid": Pose(pitch=L.LID["open"] * opening(f)), "cd": cd,
-            "open": Pose(z=-1.6 * max(tap(f, 7), tap(f, 173))), "power": Pose(z=-1.8 * tap(f, 58)),
-            "reset": Pose(), "access": Pose() if reading else Pose(z=-SINK),
-            "access_off": Pose(z=-SINK) if reading else Pose(),
+            "open": Pose(z=-1.6 * max(tap(f, 7), tap(f, 173))), "power": Pose(z=-1.8 * power),
+            "reset": Pose(), "access": Pose() if lit else Pose(z=-SINK),
+            "access_off": Pose(z=-SINK) if lit else Pose(),
             "start": Pose(z=-1.2 * tap(f, 102)),
             "dpad": Pose(pitch=8.0 * k * math.sin(2 * math.pi * 3.0 * t),
                          roll=8.0 * k * math.cos(2 * math.pi * 2.0 * t)),
@@ -321,16 +335,19 @@ def timeline(f):
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
+    kind = args[2] if len(args) > 2 else "saturn"
+    L.use(kind)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.fps = L.FPS
-    atlas = bpy.data.images.load(os.path.join(images, "saturn_print.png"))
+    atlas = bpy.data.images.load(os.path.join(images, f"{kind}_print.png"))
     m = {name: material(name, L.COLOURS["print"], r, atlas) for name, r in ROUGHNESS.items()}
 
     body, moving, sleeve = pad(m)
     black = (lambda o: colour(o, m["case"], "cable"))
+    shell = (lambda o: colour(o, m["case"], L.TONES.get("plug", "cable")))
     port = Vector((L.PORTS["x"][0], L.BAND["y"][1], L.PORTS["z"]))
-    plug, end, back = plugs.place(*plugs.saturn(black, black), m["case"], port, (0.0, -1.0, 0.0))
+    plug, end, back = plugs.place(*plugs.saturn(shell, black), m["case"], port, (0.0, -1.0, 0.0))
     lead = cable(m, [sleeve, sleeve + Vector((0.0, 40.0, -6.0)), end + back * 45.0, end])
     whole = join([console(m), body, lead] + plug, "saturn")
     for p in whole.data.polygons:
@@ -363,7 +380,7 @@ def main():
 
     key("focused", nodes, timeline, L.LENGTH)
     meshes = [whole] + list(nodes.values())
-    print(f"Saturn: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
+    print(f"{kind}: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
           f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
           f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
     export([root] + meshes, out, animations=True)

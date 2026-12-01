@@ -7,6 +7,13 @@ with) in front of it at its left, a CD with a made-up game, Odyssey, going under
 (left to right), y back from its front, z up from the table. Measured from Evan-Amos's photographs on Wikimedia Commons
 (from the front left, with each pad, from the back right) and others.
 
+use("saturnjp") switches these to Saturn (JP)'s card (MK2): the white Saturn of Japan (HST-3220, 1996), the second
+model's case in Japan's very light grey. Its POWER and RESET are round and grey, its OPEN a magenta bar, and its one
+light POWER's, green (it has no ACCESS light); its lid is narrower and further forward, and the cartridge slot's grey
+flap behind it, where a photograph from straight above (ExcultureJapan's listing) puts them; its right side has no
+vents, and SEGA is on its front. Its pad is the same Mk II pad, white, with a dark grey D-pad, A B C green, yellow and
+blue, X Y Z grey, and START, L and R magenta (Evan-Amos's photographs of the console set and the pad).
+
 The console: its side outline (PROFILE: the lower front, the brow leaning over it, the top, the back) cut round its
 plan's corners (CORNER); the ports' band recessed under the brow (BAND), the two ports in it (PORTS); the top's front
 band with POWER (an oval), OPEN (a bar), the ACCESS light and RESET (round: BUTTONS); the CD lid, a dome over the CD's
@@ -58,13 +65,50 @@ COLOURS = dict(case="#18181A", print="#FFFFFF")
 REGIONS = dict(top=(0, 0, 640, 566), front=(0, 576, 640, 160), pad=(648, 0, 376, 236), disc=(648, 244, 300, 300))
 SWATCHES = dict(case=(680, 600), dark=(712, 600), button=(744, 600), lit=(776, 600), off=(808, 600), disc=(840, 600),
                 pad=(680, 632), cable=(712, 632))
+TONES = {}                   # a part's swatch where it isn't its default ("button", the plug's "cable"): MK2's
 
 FPS = 30
 LENGTH = 240                 # 8 s
 
+KIND = "saturn"
+# Saturn (JP)'s white HST-3220: what differs from the Model 1 above. Its profile's top runs flat to 6 mm from the front,
+# where its buttons sit; its lid's front is half an ellipse (out to its straight sides at LID's "sides", its back
+# corners rounded by "corner"); the slot's flap sits 1.5 mm down, so the top's printing reaches it.
+MK2 = dict(
+    PROFILE=[(10.0, FEET), (DEPTH - 4.0, FEET), (DEPTH, FEET + 4.0), (DEPTH, HEIGHT - 6.0), (DEPTH - 6.0, HEIGHT),
+             (6.0, HEIGHT), (1.0, HEIGHT - 4.0), (0.0, 50.0), (0.0, 34.0), (6.0, 30.0), (8.0, FEET + 2.0)],
+    BUTTONS=dict(power=(-70.5, 15.0, 17.0, 17.0), open=(0.0, 11.5, 30.0, 11.0), reset=(70.5, 15.0, 8.5),
+                 access=(-43.0, 8.0)),
+    LID=dict(front=23.0, back=171.0, x=(77.0, 77.0), height=8.0, inset=10.0, open=-72.0, sides=80.0, corner=15.0),
+    WELL=dict(at=(0.0, 100.0), r=64.0, depth=26.0),
+    SLOT=dict(x=(-59.0, 59.0), y=(197.0, 214.0), depth=1.5),
+    VENTS=dict(y=(40.0, 150.0), z=(30.0, 54.0), count=0),
+    COLOURS=dict(case="#DEDFDB", print="#FFFFFF"),
+    SWATCHES=dict(SWATCHES, accent=(744, 632), a=(776, 632), b=(808, 632), c=(840, 632), dpad=(872, 632),
+                  plug=(872, 600)),
+    TONES=dict(open="accent", start="accent", shoulder="accent", a="a", b="b", c="c", dpad="dpad", plug="plug"),
+)
+
+
+def use(kind):
+    """Sets this module's measurements to the kind's: saturn (the black Model 1, as above) or saturnjp (MK2's)."""
+    global KIND
+    KIND = kind
+    if kind == "saturnjp":
+        globals().update(MK2)
+
 
 def lid_outline(segments=10):
-    """The lid's plan (x, y), anticlockwise: its front an arc bulging forward, its sides narrowing to its back."""
+    """The lid's plan (x, y), anticlockwise. The Model 1's: its front an arc bulging forward, its sides narrowing to
+    its back. With LID's "sides" (the HST-3220's): its front half an ellipse, its sides straight, its back corners
+    rounded."""
+    if "sides" in LID:
+        hw, front, back, sides, r = LID["x"][0], LID["front"], LID["back"], LID["sides"], LID["corner"]
+        arc = [(-hw * math.cos(math.pi * k / segments), sides - (sides - front) * math.sin(math.pi * k / segments))
+               for k in range(segments + 1)]
+        corners = [(side * (hw - r) + r * math.cos(a), back - r + r * math.sin(a))
+                   for side, a0 in ((1, 0.0), (-1, 90.0)) for a in [math.radians(a0 + 22.5 * j) for j in range(5)]]
+        return arc + corners
     (fx, bx), front, back = LID["x"], LID["front"], LID["back"]
     side = front + 16.0                                  # where the front's arc meets the sides
     arc = [(-fx + 2 * fx * k / segments, side - 16.0 * math.cos(math.pi * (k / segments - 0.5)))

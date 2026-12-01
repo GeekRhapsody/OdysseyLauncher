@@ -46,7 +46,8 @@
 # Japanese art (the CD jewel case), dreamcast's template being the PAL case; segacd (Sega CD, the North American long
 # box) and megacdjp (Mega-CD (JP), the CD jewel case) vary megacd (Mega-CD, the PAL case: 2026-11-03), so ES-DE's
 # megacd, segacd and megacdjp folders are each their own; sfc (Super Famicom, the tall box) varies snes (the landscape
-# box of Europe and North America: 2026-11-03). Which region's art a scrape picks is still [scraping]
+# box of Europe and North America: 2026-11-03); saturnjp (Saturn (JP), the CD jewel case) varies saturn (the tall case
+# of Europe and North America: 2026-12-01). Which region's art a scrape picks is still [scraping]
 # regions' (settings.toml), so put a variant's games in its folder when that's the art your scraping prefers.
 
 format = 1
@@ -1450,7 +1451,19 @@ name = "Saturn"
 manufacturer = "Sega"
 year = 1994
 description = "The Sega Saturn is a home video game console developed by Sega and released on 22 November 1994 in Japan, 11 May 1995 in North America, and 8 July 1995 in Europe. Part of the fifth generation of video game consoles, it was the successor to the successful Sega Genesis. The Saturn has a dual-CPU architecture and eight processors. Its games are in CD-ROM format, and its game library contains several ports of arcade games as well as original games. Development of the Saturn began in 1992, the same year Sega's groundbreaking 3D Model 1 arcade hardware debuted. The Saturn was designed around a new CPU from Japanese electronics company Hitachi. Sega added another video display processor in early 1994 to better compete with Sony's forthcoming PlayStation."
-aliases = ["saturnjp"]
+extensions = [".cue", ".chd", ".ccd", ".m3u"]
+emulator = "retroarch-beetle-saturn"
+alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "yabasanshiro-2", "retroarch-yabause", "ymir", "mednafen-saturn", "ssf"]
+screenscraper_id = 22
+igdb_platforms = [32]
+launchbox_platforms = ["Sega Saturn"]
+
+[systems.saturnjp]
+name = "Saturn (JP)"
+group = "saturn"
+manufacturer = "Sega"
+year = 1994
+description = "The Sega Saturn is a home video game console developed by Sega and released on 22 November 1994 in Japan, 11 May 1995 in North America, and 8 July 1995 in Europe. Part of the fifth generation of video game consoles, it was the successor to the successful Sega Genesis. The Saturn has a dual-CPU architecture and eight processors. Its games are in CD-ROM format, and its game library contains several ports of arcade games as well as original games. Development of the Saturn began in 1992, the same year Sega's groundbreaking 3D Model 1 arcade hardware debuted. The Saturn was designed around a new CPU from Japanese electronics company Hitachi. Sega added another video display processor in early 1994 to better compete with Sony's forthcoming PlayStation."
 extensions = [".cue", ".chd", ".ccd", ".m3u"]
 emulator = "retroarch-beetle-saturn"
 alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "yabasanshiro-2", "retroarch-yabause", "ymir", "mednafen-saturn", "ssf"]

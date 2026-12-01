@@ -14,6 +14,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - Clamshell cases for games without spine art are thinner, the depth of a PS2 case.
 - The Switch 2 is a built-in system: put its games in a `switch2` folder. It starts them with Lichii, or Eglantine or Anka, and its games come in a red clamshell case.
+- **Saturn (JP)**, a system of its own for Japanese Saturn games, shown in the CD jewel case they came in, where Saturn games keep the tall European and North American case. Put them in a `saturnjp` folder in your ROMs folder, as in ES-DE: they appear in the Saturn's card. Every theme has a card for it: in Console, the white Saturn of Japan with its white pad. Games already in a `saturnjp` folder were Saturn games until now: their art, favourites and play history stay with Saturn. To bring the art back, move its files from `media/saturn` to `media/saturnjp`.
 - The clamshell cases for DS, 3DS, Wii, Wii U, Xbox, Xbox 360, 32X, SG-1000 and SuperGrafx games have the finger groove in their opening side and the seam where their halves meet, like the PS2 and PSP cases.
 - The button hints along the bottom of the screen are easier to read: they're the colour of the game or system name, with a dark border, so they stand out over bright covers and backgrounds. The settings, details, manual and picture screens show them the same way.
 - The mouse pointer is hidden. It shows when you move the mouse or click, and hides again after 3 seconds, or as soon as you press a button on your controller or keyboard.

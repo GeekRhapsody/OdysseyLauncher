@@ -165,6 +165,28 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void The_Japanese_Saturn_launches_and_scrapes_as_the_Saturn_from_its_own_folder()
+    {
+        // saturnjp is the Saturn for Japanese art (the CD jewel case); saturn keeps the European and North American
+        // games, whose tall cases its template takes the shape of (systems.toml). ES-DE's saturnjp folder was saturn's
+        // alias until 2026-12-01.
+        var systems = Load().Config.Systems.ToDictionary(s => s.Id);
+        var (saturn, saturnjp) = (systems["saturn"], systems["saturnjp"]);
+
+        Assert.Equal(saturn.Extensions, saturnjp.Extensions);
+        Assert.Equal(saturn.Emulator, saturnjp.Emulator);
+        Assert.Equal(saturn.AltEmulators, saturnjp.AltEmulators);
+        Assert.Equal(saturn.ScreenScraperId, saturnjp.ScreenScraperId);
+        Assert.Equal(saturn.IgdbPlatforms, saturnjp.IgdbPlatforms);
+        Assert.Equal(saturn.LaunchBoxPlatforms, saturnjp.LaunchBoxPlatforms);
+        Assert.Equal((saturn.Manufacturer, saturn.Year), (saturnjp.Manufacturer, saturnjp.Year));
+        Assert.Equal(("Saturn (JP)", Path.GetFullPath(Path.Combine(Home, "ROMs", "saturnjp"))), (saturnjp.Name, saturnjp.RomDirs[0]));
+        Assert.Equal(("saturn", "saturn"), (saturnjp.Group, saturnjp.DefaultGroup));
+        Assert.Empty(saturnjp.Aliases);
+        Assert.Empty(saturn.Aliases);
+    }
+
+    [Fact]
     public void Only_regional_variants_are_grouped_by_default_each_under_the_system_it_varies()
     {
         // A5 Grouped systems: the built-in groups are the regional variants' alone, so the console theme's cards for
@@ -189,6 +211,7 @@ public class ConfigLoaderTests
         Assert.Equal(["dreamcast", "dreamcastnajp"], config.GroupMembers("dreamcast"));
         Assert.Equal(["megacd", "segacd", "megacdjp"], config.GroupMembers("megacd"));
         Assert.Equal(["snes", "sfc"], config.GroupMembers("snes"));
+        Assert.Equal(["saturn", "saturnjp"], config.GroupMembers("saturn"));
         Assert.Equal(["megadrive"], config.GroupMembers("megadrive"));
     }
 
@@ -1638,12 +1661,12 @@ public class ConfigLoaderTests
             """).Config;
 
         // genesis, megadrivejp, snesna, famicom and so on aren't systems of their own.
-        foreach (var twin in (string[])["genesis", "megadrivejp", "snesna", "famicom", "saturnjp", "sega32xjp", "tg16", "tg-cd", "videopac", "fba"])
+        foreach (var twin in (string[])["genesis", "megadrivejp", "snesna", "famicom", "sega32xjp", "tg16", "tg-cd", "videopac", "fba"])
         {
             Assert.Null(config.FindSystem(twin));
         }
 
-        Assert.Contains(Path.GetFullPath($"{roms}/saturnjp"), config.FindSystem("saturn")!.RomDirs);
+        Assert.Contains(Path.GetFullPath($"{roms}/sega32xjp"), config.FindSystem("sega32x")!.RomDirs);
         Assert.Contains(Path.GetFullPath($"{roms}/tg16"), config.FindSystem("pcengine")!.RomDirs);
         Assert.Contains(Path.GetFullPath($"{roms}/snesna"), config.FindSystem("snes")!.RomDirs);
 

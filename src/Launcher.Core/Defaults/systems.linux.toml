@@ -221,6 +221,9 @@ alt_emulators = ["retroarch-snes9x2010", "retroarch-snes9x2005-plus", "snes9x", 
 [systems.saturn]
 alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "retroarch-yabause", "ymir", "mednafen-saturn"]
 
+[systems.saturnjp]
+alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "retroarch-yabause", "ymir", "mednafen-saturn"]
+
 [systems.sega32x]
 alt_emulators = ["ares-sega32x"]
 

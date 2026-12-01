@@ -237,6 +237,18 @@ public sealed class BuiltInModelTests
     }
 
     [Fact]
+    public void The_Saturns_games_are_in_the_box_shaped_by_their_art_and_the_Japanese_Saturns_in_the_CD_jewel_case()
+    {
+        // European and North American Saturn games came in tall cases, whose scans the default box takes the shape of;
+        // Japanese ones came in a CD jewel case.
+        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
+
+        Assert.Null(theme.Systems["saturn"].GameTemplate);
+        Assert.Equal("generic_box_spine", theme.Defaults.GameTemplate);
+        Assert.Equal("jewel_case", theme.Systems["saturnjp"].GameTemplate);
+    }
+
+    [Fact]
     public void The_PSPs_games_are_in_its_clamshell()
     {
         Assert.Equal("psp_clamshell", ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems["psp"].GameTemplate);
