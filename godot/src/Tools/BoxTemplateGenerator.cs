@@ -119,11 +119,12 @@ public partial class BoxTemplateGenerator : Node
             PrintedBevels: true),
 
         // 32X, SG-1000 and SuperGrafx: the clamshell in black. Nintendo DS, 3DS and Wii: in white. Wii U: in teal. Xbox and
-        // Xbox 360: in Xbox green.
+        // Xbox 360: in Xbox green. Switch 2 (a user's own switch2 system): in Nintendo red.
         Clamshell,
         Clamshell with { Id = "clamshell_white", CaseColour = new Color("#E4E5E7"), CaseRoughness = 0.35f },
         Clamshell with { Id = "clamshell_teal", CaseColour = new Color("#1A9AAE"), CaseRoughness = 0.35f },
         Clamshell with { Id = "clamshell_green", CaseColour = new Color("#107C10"), CaseRoughness = 0.35f },
+        Clamshell with { Id = "clamshell_red", CaseColour = new Color("#E60012"), CaseRoughness = 0.35f },
 
         // PSP: a UMD case, 104 x 180 x 14, with large rounded corners on the opening side.
         new("umd_case", 104, 180, 14, SpineRadius: 4, OpeningRadius: 14, Bevel: 1.4f,

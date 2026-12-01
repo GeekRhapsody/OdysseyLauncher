@@ -2637,6 +2637,27 @@ name = "Ryujinx"
 executable = "{emulators}/ryujinx/Ryujinx.exe"
 args = ["{rom}"]
 
+# Nintendo Switch 2 emulator Lichii
+[emulators.lichii]
+name = "Lichii"
+executable = "{emulators}/lichii/lichii.exe"
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+
+# Nintendo Switch 2 emulator Eglantine
+[emulators.eglantine]
+name = "Eglantine"
+executable = "{emulators}/eglantine/eglantine.exe"
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+
+# Nintendo Switch 2 emulator Anka
+[emulators.anka]
+name = "Anka"
+executable = "{emulators}/anka/anka.exe"
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+
 # TIC-80 Fantasy Computer (game engine)
 [emulators.tic-80]
 name = "TIC-80"

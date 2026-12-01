@@ -2561,6 +2561,27 @@ name = "Ryujinx"
 executable = ["Ryujinx", "Ryujinx.Ava", "ryujinx", "io.github.ryubing.Ryujinx", "org.ryujinx.Ryujinx", "{emulators}/*yujinx*.AppImage", "{flatpak}/io.github.ryubing.Ryujinx", "{flatpak}/org.ryujinx.Ryujinx", "{emulators}/publish/Ryujinx", "{emulators}/publish/Ryujinx.Ava"]
 args = ["{rom}"]
 
+# Nintendo Switch 2 emulator Lichii
+[emulators.lichii]
+name = "Lichii"
+executable = ["lichii", "{emulators}/Lichii*.AppImage", "{emulators}/lichii*.AppImage"]
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"
+
+# Nintendo Switch 2 emulator Eglantine
+[emulators.eglantine]
+name = "Eglantine"
+executable = ["eglantine", "{emulators}/Eglantine*.AppImage", "{emulators}/eglantine*.AppImage"]
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"
+
+# Nintendo Switch 2 emulator Anka
+[emulators.anka]
+name = "Anka"
+executable = ["anka", "{emulators}/Anka*.AppImage", "{emulators}/anka*.AppImage"]
+args = ["-f", "-g", "{rom}"]
+controllers = "eden"
+
 # TIC-80 Fantasy Computer (game engine)
 [emulators.tic-80]
 name = "TIC-80"

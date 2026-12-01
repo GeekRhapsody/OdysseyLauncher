@@ -111,6 +111,10 @@ shape = "media"
 model = "models/templates/clamshell_green.glb"
 shape = "media"
 
+[templates.clamshell_red]          # Switch 2: the same clamshell in Nintendo red
+model = "models/templates/clamshell_red.glb"
+shape = "media"
+
 [templates.megadrive_clamshell]    # Mega Drive: Sega's clamshell with its hanger tab, its insert sized by the scraped art: 134 x 190 (205.4 with the tab) x 26 mm
 model = "models/templates/megadrive_clamshell.glb"  # built by tools/console-models/mega_drive_clamshell.py
 
@@ -990,6 +994,10 @@ colour = "#875C9E"
 [systems.switch]                       # Switch
 colour = "#9E605C"
 game_template = "switch_case"
+
+[systems.switch2]                      # Switch 2
+colour = "#9E5C60"
+game_template = "clamshell_red"
 
 [systems.symbian]                       # Symbian
 colour = "#5C629E"

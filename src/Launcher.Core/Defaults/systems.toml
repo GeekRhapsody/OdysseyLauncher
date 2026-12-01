@@ -1643,6 +1643,19 @@ screenscraper_id = 225
 igdb_platforms = [130]
 launchbox_platforms = ["Nintendo Switch"]
 
+[systems.switch2]
+name = "Switch 2"
+manufacturer = "Nintendo"
+year = 2025
+description = "The Nintendo Switch 2 is a hybrid video game console developed by Nintendo and released worldwide on 5 June 2025, the successor to the Nintendo Switch. Like the Switch, it can be played on a television from its dock or as a handheld, with detachable controllers, the Joy-Con 2, which attach magnetically and can also be used as a mouse. It plays most Nintendo Switch games, some of them in Nintendo Switch 2 Editions with improved graphics or new content. Its games come on Game Cards or on Game-Key Cards, which hold only a key for downloading the game."
+extensions = [".lnk", ".nca", ".nro", ".nso", ".nsp", ".xci", ".nup"]
+emulator = "lichii"
+alt_emulators = ["eglantine", "anka", "run-file"]
+auto_configure_controllers = true
+screenscraper_id = 296
+igdb_platforms = [130]
+launchbox_platforms = ["Nintendo Switch 2"]
+
 [systems.symbian]
 name = "Symbian"
 year = 1997

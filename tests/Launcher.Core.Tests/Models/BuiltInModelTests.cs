@@ -124,6 +124,7 @@ public sealed class BuiltInModelTests
     [InlineData("clamshell_white")]
     [InlineData("clamshell_teal")]
     [InlineData("clamshell_green")]
+    [InlineData("clamshell_red")]
     public void The_generic_clamshells_are_shaped_by_the_art_and_their_inserts_fold_round_a_sharp_spine(string id)
     {
         // Clamshells come in many sizes, so each game's case takes its cover's and spine's proportions. Its insert runs
@@ -154,6 +155,7 @@ public sealed class BuiltInModelTests
     [InlineData("wiiu", "clamshell_teal")]
     [InlineData("xbox", "clamshell_green")]
     [InlineData("xbox360", "clamshell_green")]
+    [InlineData("switch2", "clamshell_red")]
     public void Nintendo_and_Xbox_games_are_in_the_clamshell_in_their_cases_colour(string system, string template)
     {
         Assert.Equal(template, ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems[system].GameTemplate);

@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Switch 2 is a built-in system: put its games in a `switch2` folder. It starts them with Lichii, or Eglantine or Anka, and its games come in a red clamshell case.
 - The clamshell cases for DS, 3DS, Wii, Wii U, Xbox, Xbox 360, 32X, SG-1000 and SuperGrafx games have the finger groove in their opening side and the seam where their halves meet, like the PS2 and PSP cases.
 - The button hints along the bottom of the screen are easier to read: they're the colour of the game or system name, with a dark border, so they stand out over bright covers and backgrounds. The settings, details, manual and picture screens show them the same way.
 - The mouse pointer is hidden. It shows when you move the mouse or click, and hides again after 3 seconds, or as soon as you press a button on your controller or keyboard.

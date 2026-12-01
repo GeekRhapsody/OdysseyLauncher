@@ -246,6 +246,10 @@ alt_emulators = ["retroarch-beetle-pce", "retroarch-geargrafx", "mednafen-pcengi
 alt_emulators = ["ryujinx"]
 extensions = [".nca", ".nro", ".nso", ".nsp", ".xci", ".nsz", ".xcz" ]
 
+[systems.switch2]
+alt_emulators = ["eglantine", "anka"]
+extensions = [".nca", ".nro", ".nso", ".nsp", ".xci", ".nup"]
+
 [systems.triforce]
 emulator = "triforce"
 alt_emulators = []
