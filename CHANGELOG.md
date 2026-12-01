@@ -10,25 +10,24 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
-### Added
+### New
 
-- Clean up unused media: covers, screenshots, videos, manuals and models of games that are no longer in your ROM folders. Find it in Settings > Library > Media folder for every system, or on a system's own page (Settings > Systems, or X on its card) for that system. Choose to move the files into an Archived media folder inside your media folder, in a folder named after the date and time, or to delete them. Systems whose ROM folders can't be reached (an unplugged drive, a share that's offline) are left alone, and other programs' folders, such as ES-DE's fanart and miximages, are never touched.
+- Clean up unused media: move or delete the covers, screenshots, videos, manuals and models of games that are no longer in your ROM folders. Run it for every system from Settings > Library > Media folder, or for one system from its page (Settings > Systems, or X on its card). Moved files go to an Archived media folder inside your media folder, in a subfolder named by the date and time. Systems whose ROM folders can't be reached, such as an unplugged drive or an offline share, are skipped, and other programs' folders are never touched.
+- Switch 2 is a built-in system. Put its games in a `switch2` folder: they start with Lichii, or with Eglantine or Anka, and come in a red clamshell case.
+- Saturn (JP) is a built-in system for Japanese Saturn games, which come in a CD jewel case instead of the tall European and North American one. Put them in a `saturnjp` folder, and they show in the Saturn's card. Every theme has a card for it; Console's is the white Japanese Saturn with its white pad.
 
 ### Changed
 
-- Clamshell cases for games without spine art are thinner, the depth of a PS2 case.
-- The Switch 2 is a built-in system: put its games in a `switch2` folder. It starts them with Lichii, or Eglantine or Anka, and its games come in a red clamshell case.
-- **Saturn (JP)**, a system of its own for Japanese Saturn games, shown in the CD jewel case they came in, where Saturn games keep the tall European and North American case. Put them in a `saturnjp` folder in your ROMs folder, as in ES-DE: they appear in the Saturn's card. Every theme has a card for it: in Console, the white Saturn of Japan with its white pad. Games already in a `saturnjp` folder were Saturn games until now: their art, favourites and play history stay with Saturn. To bring the art back, move its files from `media/saturn` to `media/saturnjp`.
-- The clamshell cases for DS, 3DS, Wii, Wii U, Xbox, Xbox 360, 32X, SG-1000 and SuperGrafx games have the finger groove in their opening side and the seam where their halves meet, like the PS2 and PSP cases.
-- The button hints along the bottom of the screen are easier to read: they're the colour of the game or system name, with a dark border, so they stand out over bright covers and backgrounds. The settings, details, manual and picture screens show them the same way.
-- The mouse pointer is hidden. It shows when you move the mouse or click, and hides again after 3 seconds, or as soon as you press a button on your controller or keyboard.
-- When you search for a game to scrape, results whose names are far from what you searched for are hidden: only those at least 75% alike show. Change it in Settings > Scraping > Minimum match. A game found by its file always shows.
+- Improved the readability of the button hints along the bottom of the screen.
+- The mouse pointer hides itself. Moving the mouse or clicking shows it, and it hides again after 3 seconds or as soon as you press a controller or keyboard button.
+- When you search for a game to scrape, results that don't closely match your search are hidden: only those at least 75% alike show. Change this in Settings > Scraping > Minimum match. A game found by its file always shows.
+- Improved the Clamshell cases.
 
 ### Fixed
 
-- In the grid with labels, the selected game now covers the title above it as it grows, instead of the title showing over its box.
-- Stopping a scrape just as it moved on to its next game no longer stops the other scrapes waiting with an error.
-- The main Settings page is a little taller, so all its pages show without a scroll bar.
+- In the grid with labels, the title above the selected game no longer shows over its box as the box grows.
+- Stopping a scrape just as it moved on to its next game no longer stops the other waiting scrapes with an error.
+- The main Settings page is a little taller, so every page in it shows without a scroll bar.
 
 ## 1.2.1 (2026-11-11)
 
