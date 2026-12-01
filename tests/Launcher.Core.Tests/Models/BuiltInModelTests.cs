@@ -237,7 +237,7 @@ public sealed class BuiltInModelTests
     }
 
     [Fact]
-    public void The_Saturns_games_are_in_the_box_shaped_by_their_art_and_the_Japanese_Saturns_in_the_CD_jewel_case()
+    public void The_Saturns_games_are_in_the_box_shaped_by_their_art_and_the_Japanese_Saturns_in_their_jewel_case()
     {
         // European and North American Saturn games came in tall cases, whose scans the default box takes the shape of;
         // Japanese ones came in a CD jewel case.
@@ -245,7 +245,22 @@ public sealed class BuiltInModelTests
 
         Assert.Null(theme.Systems["saturn"].GameTemplate);
         Assert.Equal("generic_box_spine", theme.Defaults.GameTemplate);
-        Assert.Equal("jewel_case", theme.Systems["saturnjp"].GameTemplate);
+        Assert.Equal("saturn_jewel_case", theme.Systems["saturnjp"].GameTemplate);
+    }
+
+    [Fact]
+    public void The_Saturn_jewel_cases_faces_have_the_Japanese_scans_proportions()
+    {
+        // Sized by ScreenScraper's Japanese scans (a 680 x 680 front, a 792 x 680 back, a 37 x 680 spine), each face's
+        // art spanning it whole, so none of it is cropped or hidden under the chamfers.
+        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["saturn_jewel_case"].Model);
+
+        Assert.Equivalent((string[])["case", "cover", "back", "spine"], model.Materials, strict: true);
+        Assert.Equal(1f, model.Aspects["cover"], 0.001f);
+        Assert.Equal(792 / 680f, model.Aspects["back"], 0.001f);
+        Assert.Equal(37 / 680f, model.Aspects["spine"], 0.001f);
+        Assert.All(["cover", "back", "spine"], slot => Assert.Equal((0f, 1f), model.SlotUvRanges[slot]));
     }
 
     [Fact]

@@ -45,11 +45,14 @@ game_template = "generic_box_spine"                    # for systems this theme 
 [templates.dvd_case]               # GameCube and other DVD systems: 135 x 190 x 14 mm
 model = "models/templates/dvd_case.glb"
 
-[templates.jewel_case]             # Saturn (JP), Dreamcast (NA/JP), Mega-CD (JP) and the other CD systems: 142 x 125 x 10.4 mm
+[templates.jewel_case]             # Dreamcast (NA/JP), Mega-CD (JP) and the other CD systems: 142 x 125 x 10.4 mm
 model = "models/templates/jewel_case.glb"
 
 [templates.psx_jewel_case]         # PlayStation: the jewel case sized by ScreenScraper's PAL art (1:1 front, 765 x 680 back, 65 x 680 spine): 140.43 x 125 x 13.4 mm
 model = "models/templates/psx_jewel_case.glb"
+
+[templates.saturn_jewel_case]      # Saturn (JP): the jewel case sized by ScreenScraper's Japanese art (1:1 front, 792 x 680 back, 37 x 680 spine): 145.32 x 125 x 8.31 mm
+model = "models/templates/saturn_jewel_case.glb"
 
 [templates.dreamcast_jewel_case]   # Dreamcast: the PAL case, its blue tray's band down the front, its art sized by ScreenScraper's PAL scans (1:1 front, 784 x 680 back, 87 x 680 spine): 142 x 125 x 19 mm
 model = "models/templates/dreamcast_jewel_case.glb"  # built by tools/console-models/dreamcast_jewel_case.py
@@ -424,9 +427,9 @@ direction = [0.0, 0.9, -0.4]
 colour = "#FF9060"
 energy = 0.25
 
-[systems.saturnjp]                 # Saturn (JP): the Saturn's colour and look, in the CD jewel case
+[systems.saturnjp]                 # Saturn (JP): the Saturn's colour and look, in the jewel case sized by its art
 colour = "#4A4F5C"
-game_template = "jewel_case"
+game_template = "saturn_jewel_case"
 
 [systems.saturnjp.look.background]
 top_left     = "#40434C"

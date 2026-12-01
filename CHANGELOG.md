@@ -14,7 +14,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - Clean up unused media: move or delete the covers, screenshots, videos, manuals and models of games that are no longer in your ROM folders. Run it for every system from Settings > Library > Media folder, or for one system from its page (Settings > Systems, or X on its card). Moved files go to an Archived media folder inside your media folder, in a subfolder named by the date and time. Systems whose ROM folders can't be reached, such as an unplugged drive or an offline share, are skipped, and other programs' folders are never touched.
 - Switch 2 is a built-in system. Put its games in a `switch2` folder: they start with Lichii, or with Eglantine or Anka, and come in a red clamshell case.
-- Saturn (JP) is a built-in system for Japanese Saturn games, which come in a CD jewel case instead of the tall European and North American one. Put them in a `saturnjp` folder, and they show in the Saturn's card. Every theme has a card for it; Console's is the white Japanese Saturn with its white pad.
+- Saturn (JP) is a built-in system for Japanese Saturn games, which come in a CD jewel case shaped to fit their Japanese covers, back and spine, instead of the tall European and North American case. Put them in a `saturnjp` folder, and they show in the Saturn's card. Every theme has a card for it; Console's is the white Japanese Saturn with its white pad.
 
 ### Changed
 

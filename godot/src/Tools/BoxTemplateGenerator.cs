@@ -77,6 +77,16 @@ public partial class BoxTemplateGenerator : Node
             CaseColour: new Color("#2A2D35"), CaseRoughness: 0.2f, ArtRoughness: 0.22f,
             Split: FrontSplit.SpineStrip, SplitAt: 16.23f, ArtInsideBevels: true),
 
+        // Saturn (JP): the jewel case sized by ScreenScraper's Japanese art, as the PlayStation's: a 680 x 680 front
+        // (1:1, the Sega Saturn strip down its left printed on the booklet), a 792 x 680 back (1.1647) and a 37 x 680
+        // spine (0.0544), a real tray card's proportions (138 x 118 between two 6.5 mm spines). The cover is
+        // 123.4 x 123.4 beside a 21.12 mm hinge strip, the back 143.72 x 123.4, and the spine wall 6.71 x 123.4, so the
+        // case is shallower than a real one's 10.4, which would crop a quarter off the spine's ends. The theme's
+        // saturn_jewel_case.
+        new("saturn_jewel_case", 145.32f, 125, 8.31f, SpineRadius: 0.8f, OpeningRadius: 0.8f, Bevel: 0.8f,
+            CaseColour: new Color("#2A2D35"), CaseRoughness: 0.2f, ArtRoughness: 0.22f,
+            Split: FrontSplit.SpineStrip, SplitAt: 21.12f, ArtInsideBevels: true),
+
         // NES, N64 and Game Boy Advance: a cardboard box, 135 x 185 x 32, printed on both sides.
         new("cartridge_box", 135, 185, 32, SpineRadius: 0.6f, OpeningRadius: 0.6f, Bevel: 0.5f,
             CaseColour: new Color("#D9D3C3"), CaseRoughness: 0.9f, ArtRoughness: 0.75f, PrintedOpeningSide: true),
