@@ -28,6 +28,10 @@ const int SLOT_SPINE = 2;
 const int SLOT_LABEL = 4;
 const int SHAPE_COLUMN = 8;
 
+// A reshaped box's vertices this close to the middle of its depth stay there: a seam where its halves meet keeps its
+// width (A7). In model units, the largest side being 1: the clamshells' seam is 0.0013 either side.
+const float SHAPE_MIDDLE = 0.002;
+
 // Media, one layer per pool cell and slot channel, BC7 with mips. The whole image is squeezed into the square and
 // cropped here to the face. The cover's layers are 512²; every other slot's are 256² (Grid/SlotLayout.cs).
 uniform sampler2DArray slots_large : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -145,7 +149,7 @@ void vertex() {
 	vec4 shape = texelFetch(slot_state, ivec2(SHAPE_COLUMN, cell), 0);
 	if (shape.w > 0.0) {
 		VERTEX.x += sign(VERTEX.x) * shape.x;
-		VERTEX.z += sign(VERTEX.z) * shape.z;
+		VERTEX.z += step(SHAPE_MIDDLE, abs(VERTEX.z)) * sign(VERTEX.z) * shape.z;
 		VERTEX.y += step(shape.w, VERTEX.y) * shape.y;
 		vec3 faces = texelFetch(slot_state, ivec2(SHAPE_COLUMN + 1, cell), 0).xyz;
 		if (v_slot == int(faces.z + 0.5) || v_slot == SLOT_BACK) {

@@ -46,12 +46,13 @@ public partial class BoxTemplateGenerator : Node
     /// big box; 136 x 190 x 24 mm (the European Mega Drive case) is only the shape of one with no art. Its insert wraps
     /// the front, the spine and the back: the spine's edges are sharp, with no chamfer, so its art meets the cover's and
     /// the back's at a fold; theirs spans the caps, inside the rim at the top, the bottom and the opening side, so none
-    /// of it is hidden. The spine's corners' radius is the bevel's, as sharp edges need.
+    /// of it is hidden. The spine's corners' radius is the bevel's, as sharp edges need. It has the PlayStation 2
+    /// clamshell's finger recess in its opening side, at the same height up a case as tall, and its seam.
     /// </summary>
     private static readonly BoxSpec Clamshell =
         new("clamshell", 136, 190, 24, SpineRadius: 2.5f, OpeningRadius: 6, Bevel: 2.5f,
             CaseColour: new Color("#0E0E10"), CaseRoughness: 0.45f, ArtRoughness: 0.3f, ArtInsideBevels: true,
-            SharpSpineEdges: true);
+            SharpSpineEdges: true, FingerRecess: (50, 140), Seam: true);
 
     // Sizes are in millimetres, from real cases (width x height x depth).
     public static readonly BoxSpec[] Templates =

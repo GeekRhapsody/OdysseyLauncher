@@ -57,6 +57,15 @@ public enum FrontSplit
 /// The slot materials' base colour, which is what <c>authored</c> shows; null for white (art multiplies it). Art drawn
 /// whole (a logo) sits over it unmultiplied, so a dark slot shows a logo on the case's own colour.
 /// </param>
+/// <param name="FingerRecess">
+/// A finger recess in the opening side, from <c>Bottom</c> to <c>Top</c> up the case, as on the PlayStation 2
+/// clamshell; null for none. Plain case.
+/// </param>
+/// <param name="Seam">
+/// A seam where the case's halves meet, in the middle of the depth, round the opening side and along the top and
+/// bottom, stopping where the spine's corners start, and along the finger recess's floor and up its ends, as on the
+/// PlayStation 2 clamshell. Only with <see cref="SharpSpineEdges"/>.
+/// </param>
 public sealed record BoxSpec(
     string Id,
     float Width,
@@ -80,7 +89,9 @@ public sealed record BoxSpec(
     bool SharpSpineEdges = false,
     string? LowerSlot = null,
     bool TestCardOnLowerSlot = false,
-    Color? SlotColour = null);
+    Color? SlotColour = null,
+    (float Bottom, float Top)? FingerRecess = null,
+    bool Seam = false);
 
 /// <summary>
 /// Builds a <see cref="BoxSpec"/> as an <see cref="ArrayMesh"/> with one surface per material, to the model spec (A7):
@@ -90,6 +101,18 @@ public sealed record BoxSpec(
 public sealed class BoxBuilder
 {
     private const int CornerSegments = 6;
+
+    // The finger recess's measurements, in millimetres: the PlayStation 2 clamshell's (playstation_clamshell.py), cut
+    // straight in, with a flat rim between it and each chamfer and rounded ends seen from the side.
+    private const float RecessDepth = 3;
+    private const float RecessRim = 1;
+    private const float RecessRadius = 2;
+    private const int RecessCornerSegments = 3;
+
+    // The seam's width and depth, in millimetres: the PlayStation 2 clamshell's. The item shader keeps a reshaped box's
+    // vertices this near the middle of its depth where they are, so the seam keeps its width (A7).
+    private const float SeamWidth = 0.5f;
+    private const float SeamDepth = 0.4f;
 
     private readonly BoxSpec _spec;
     private readonly float _scale;
@@ -438,6 +461,12 @@ public sealed class BoxBuilder
             var side = EdgeSide(outline, i);
             var a = outline[i];
             var b = outline[j];
+            if (side == Side.Opening && s.FingerRecess is { } recess)
+            {
+                RecessedOpeningSide(a.Position.X, a.Position.Y, b.Position.Y, s.Depth / 2 - a.Bevel, recess);
+                continue;
+            }
+
             string material;
             Vector2 uvA0, uvB0, uvA1, uvB1; // (point, front), (point, back)
             if (s.SpineOnTop && s.HasSpineSlot && side is Side.Top or Side.Bottom)
@@ -479,6 +508,12 @@ public sealed class BoxBuilder
                 (uvA0, uvA1, uvB0, uvB1) = (new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 0), new Vector2(1, 1));
             }
 
+            if (material == "case" && SeamRuns(i, side))
+            {
+                SeamedWall(a, b, side);
+                continue;
+            }
+
             var surface = SurfaceFor(material);
             var v = surface.Vertices.Count;
             var na = new Vector3(a.Normal.X, a.Normal.Y, 0);
@@ -494,9 +529,189 @@ public sealed class BoxBuilder
         }
     }
 
+    /// <summary>
+    /// Whether the seam (<see cref="BoxSpec.Seam"/>) runs along the wall from outline point i: round the opening side's
+    /// corners, up it and along the top (the edges before the top spine corner's), and along the bottom.
+    /// </summary>
+    private bool SeamRuns(int i, Side side) =>
+        _spec.Seam && (i < 2 * (CornerSegments + 1) || side == Side.Bottom);
+
+    /// <summary>
+    /// A wall with the seam cut along its middle (<see cref="BoxSpec.Seam"/>): each half from its chamfer in to the
+    /// seam, the seam's walls and its floor, and where the seam stops short of the spine's corners (the top's end and
+    /// the bottom's start), its end.
+    /// </summary>
+    private void SeamedWall(OutlinePoint a, OutlinePoint b, Side side)
+    {
+        var halfSeam = SeamWidth / 2;
+        var surface = SurfaceFor("case");
+        var na = new Vector3(a.Normal.X, a.Normal.Y, 0);
+        var nb = new Vector3(b.Normal.X, b.Normal.Y, 0);
+        var aIn = a.Position - a.Normal * SeamDepth;
+        var bIn = b.Position - b.Normal * SeamDepth;
+        for (var half = -1; half <= 1; half += 2)
+        {
+            var frontA = half * (_spec.Depth / 2 - a.Bevel);
+            var frontB = half * (_spec.Depth / 2 - b.Bevel);
+            var seam = half * halfSeam;
+            var inward = new Vector3(0, 0, -half);
+            surface.Quad(Metres(a.Position, seam), Metres(a.Position, frontA), Metres(b.Position, frontB), Metres(b.Position, seam), na, na, nb, nb);
+            surface.Quad(Metres(a.Position, seam), Metres(aIn, seam), Metres(bIn, seam), Metres(b.Position, seam), inward, inward, inward, inward);
+        }
+
+        surface.Quad(Metres(aIn, -halfSeam), Metres(aIn, halfSeam), Metres(bIn, halfSeam), Metres(bIn, -halfSeam), na, na, nb, nb);
+        if (side is not (Side.Top or Side.Bottom))
+        {
+            return;
+        }
+
+        var (end, endIn, along) = side == Side.Top
+            ? (b.Position, bIn, a.Position - b.Position)
+            : (a.Position, aIn, b.Position - a.Position);
+        var facing = new Vector3(along.X, along.Y, 0).Normalized();
+        surface.Quad(Metres(end, -halfSeam), Metres(end, halfSeam), Metres(endIn, halfSeam), Metres(endIn, -halfSeam), facing, facing, facing, facing);
+    }
+
+    /// <summary>
+    /// The opening side, from <paramref name="bottom"/> to <paramref name="top"/> and <paramref name="halfDepth"/> either
+    /// side of the middle, with the finger recess cut into it (<see cref="BoxSpec.FingerRecess"/>), all plain case: its
+    /// front and back halves (<see cref="RecessHalf"/>), and between them the seam (<see cref="BoxSpec.Seam"/>), up the
+    /// side, into the recess's ends and along its floor. A reshaped box (A6 shape = "media") moves the case's halves
+    /// apart, so the recess keeps its depth and rims, its length follows the case's height, and the seam keeps its width.
+    /// </summary>
+    private void RecessedOpeningSide(float x, float bottom, float top, float halfDepth, (float Bottom, float Top) recess)
+    {
+        var halfSeam = _spec.Seam ? SeamWidth / 2 : 0;
+        RecessHalf(x, bottom, top, halfDepth, halfSeam, recess, 1);
+        RecessHalf(x, bottom, top, halfDepth, halfSeam, recess, -1);
+        if (!_spec.Seam)
+        {
+            return;
+        }
+
+        // The seam's profile as (x, y), seen from the front: the side's and the recess's, and that profile the seam's
+        // depth further in, which is the seam's floor; the seam's walls join them at either side of the middle.
+        var floorX = x - RecessDepth;
+        Vector2[] outer =
+        [
+            new(x, bottom), new(x, recess.Bottom), new(floorX, recess.Bottom), new(floorX, recess.Top), new(x, recess.Top),
+            new(x, top),
+        ];
+        Vector2[] inner =
+        [
+            new(x - SeamDepth, bottom), new(x - SeamDepth, recess.Bottom - SeamDepth),
+            new(floorX - SeamDepth, recess.Bottom - SeamDepth), new(floorX - SeamDepth, recess.Top + SeamDepth),
+            new(x - SeamDepth, recess.Top + SeamDepth), new(x - SeamDepth, top),
+        ];
+        Vector3[] facings = [Vector3.Right, Vector3.Up, Vector3.Right, Vector3.Down, Vector3.Right];
+        var surface = SurfaceFor("case");
+        for (var k = 0; k < facings.Length; k++)
+        {
+            var n = facings[k];
+            surface.Quad(Metres(inner[k], -halfSeam), Metres(inner[k], halfSeam), Metres(inner[k + 1], halfSeam), Metres(inner[k + 1], -halfSeam), n, n, n, n);
+            for (var half = -1; half <= 1; half += 2)
+            {
+                var z = half * halfSeam;
+                var inward = new Vector3(0, 0, -half);
+                surface.Quad(Metres(outer[k], z), Metres(outer[k + 1], z), Metres(inner[k + 1], z), Metres(inner[k], z), inward, inward, inward, inward);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The front (<paramref name="half"/> 1) or back (-1) half of <see cref="RecessedOpeningSide"/>, from the seam out:
+    /// the side round the recess's mouth, and the recess's floor and walls. Seen from the side, the side's outer corners
+    /// each fan to the nearer of the mouth's rounded corners, and each straight edge of the mouth pairs with the side's
+    /// edge beyond it.
+    /// </summary>
+    private void RecessHalf(float x, float bottom, float top, float halfDepth, float halfSeam, (float Bottom, float Top) recess, int half)
+    {
+        // The mouth as (z, y), from the seam at its bottom end round its two rounded corners to the seam at its top end,
+        // with its outward normals.
+        var reach = halfDepth - RecessRim - RecessRadius;
+        var mouth = new List<Vector2> { new(halfSeam, recess.Bottom) };
+        var normals = new List<Vector2> { new(0, -1) };
+        Vector2[] centres = [new(reach, recess.Bottom + RecessRadius), new(reach, recess.Top - RecessRadius)];
+        for (var corner = 0; corner < 2; corner++)
+        {
+            for (var k = 0; k <= RecessCornerSegments; k++)
+            {
+                var angle = MathF.PI / 2 * (3 + corner + (float)k / RecessCornerSegments);
+                var normal = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+                mouth.Add(centres[corner] + normal * RecessRadius);
+                normals.Add(normal);
+            }
+        }
+
+        mouth.Add(new Vector2(halfSeam, recess.Top));
+        normals.Add(new Vector2(0, 1));
+
+        var surface = SurfaceFor("case");
+        var outward = Vector3.Right;
+        var floorX = x - RecessDepth;
+
+        // The side round the mouth: its four corners (top outer, top by the seam, bottom by the seam, bottom outer), then
+        // the mouth.
+        var side = surface.Vertices.Count;
+        Vector2[] sideCorners = [new(halfDepth, top), new(halfSeam, top), new(halfSeam, bottom), new(halfDepth, bottom)];
+        foreach (var p in sideCorners)
+        {
+            surface.Add(Metres(x, p.Y, half * p.X), outward, Vector2.Zero);
+        }
+
+        foreach (var p in mouth)
+        {
+            surface.Add(Metres(x, p.Y, half * p.X), outward, Vector2.Zero);
+        }
+
+        var (topOuter, topSeam, bottomSeam, bottomOuter, m) = (side, side + 1, side + 2, side + 3, side + 4);
+        var corners = RecessCornerSegments + 1;
+        var last = mouth.Count - 1;
+        surface.Triangle(bottomSeam, m, m + 1, outward);
+        surface.Triangle(bottomSeam, m + 1, bottomOuter, outward);
+        for (var k = 1; k < corners; k++)
+        {
+            surface.Triangle(bottomOuter, m + k, m + k + 1, outward);
+        }
+
+        surface.Triangle(bottomOuter, m + corners, m + corners + 1, outward);
+        surface.Triangle(bottomOuter, m + corners + 1, topOuter, outward);
+        for (var k = corners + 1; k < last - 1; k++)
+        {
+            surface.Triangle(topOuter, m + k, m + k + 1, outward);
+        }
+
+        surface.Triangle(topOuter, m + last - 1, m + last, outward);
+        surface.Triangle(topOuter, m + last, topSeam, outward);
+
+        // The floor, a convex fan.
+        var floor = surface.Vertices.Count;
+        foreach (var p in mouth)
+        {
+            surface.Add(Metres(floorX, p.Y, half * p.X), outward, Vector2.Zero);
+        }
+
+        for (var k = 1; k < last; k++)
+        {
+            surface.Triangle(floor, floor + k, floor + k + 1, outward);
+        }
+
+        // The walls, facing into the recess, smooth round its corners.
+        for (var k = 0; k < last; k++)
+        {
+            var (p, q) = (mouth[k], mouth[k + 1]);
+            var np = new Vector3(0, -normals[k].Y, -half * normals[k].X);
+            var nq = new Vector3(0, -normals[k + 1].Y, -half * normals[k + 1].X);
+            surface.Quad(Metres(x, p.Y, half * p.X), Metres(x, q.Y, half * q.X), Metres(floorX, q.Y, half * q.X), Metres(floorX, p.Y, half * p.X), np, nq, nq, np);
+        }
+    }
+
     // ---- Output ------------------------------------------------------------------------------------------
 
     private Vector3 Metres(float x, float y, float z) => new(x * _scale, y * _scale, z * _scale);
+
+    /// <summary>A point seen from the front, <paramref name="z"/> from the middle of the depth.</summary>
+    private Vector3 Metres(Vector2 p, float z) => Metres(p.X, p.Y, z);
 
     private Surface SurfaceFor(string material)
     {
@@ -625,6 +840,36 @@ public sealed class BoxBuilder
             Indices.Add(a);
             Indices.Add(c);
             Indices.Add(b);
+        }
+
+        /// <summary>A triangle wound to face <paramref name="facing"/>, whichever way its corners are listed.</summary>
+        public void Triangle(int a, int b, int c, Vector3 facing)
+        {
+            var normal = (Vertices[b] - Vertices[a]).Cross(Vertices[c] - Vertices[a]);
+            if (normal.Dot(facing) >= 0)
+            {
+                Triangle(a, b, c);
+            }
+            else
+            {
+                Triangle(a, c, b);
+            }
+        }
+
+        /// <summary>
+        /// A quad of plain case (no UVs) from its corners in order round it, with their normals, wound to face their
+        /// sum: two triangles, a to c the diagonal.
+        /// </summary>
+        public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd)
+        {
+            var v = Vertices.Count;
+            Add(a, na, Vector2.Zero);
+            Add(b, nb, Vector2.Zero);
+            Add(c, nc, Vector2.Zero);
+            Add(d, nd, Vector2.Zero);
+            var facing = na + nb + nc + nd;
+            Triangle(v, v + 1, v + 2, facing);
+            Triangle(v, v + 2, v + 3, facing);
         }
     }
 }

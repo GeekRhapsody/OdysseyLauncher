@@ -276,7 +276,7 @@ Memory Card's `generic_box_spine` (DOS), `generic_box_logo` (Windows and Steam),
 
 - **It must have a `cover` material**, or else a `screenshot` one. Otherwise the key is ignored, with a warning.
 - **The spine can be on the sides, or on the top and bottom.** If the `spine` face is wider than it is high, it's a top and bottom: map a top's UVs left to right with the front at the image's bottom edge, and a bottom's with the front at its top edge, so both read from the front. On such a face, the generated title and logos read left to right.
-- **The launcher moves each half of the model** (left and right, top and bottom split at half the height, front and back) instead of stretching it, so corners and bevels keep their size. Keep vertices off the centre planes (x = 0, z = 0 and half the height), keep corner and bevel detail near the edges, and make `cover`, `back` and `spine` whole faces of the box.
+- **The launcher moves each half of the model** (left and right, top and bottom split at half the height, front and back) instead of stretching it, so corners and bevels keep their size. Keep vertices off the centre planes (x = 0, z = 0 and half the height), keep corner and bevel detail near the edges (a seam round the middle of the depth can stay: vertices within 0.002 of z = 0 keep their depth, as the clamshells' seam does), and make `cover`, `back` and `spine` whole faces of the box.
 - **A model with animation clips keeps its own shape**, with a warning.
 
 ## 5. Which model is used (precedence)
