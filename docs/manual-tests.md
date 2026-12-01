@@ -342,6 +342,19 @@ This checks what captures can't: whether each size reads well from where you sit
 - Which size you'd keep on each screen, and whether Large should be larger or Small smaller.
 - Any screen that ran off the screen, cut something short or looked wrong: which screen, which size, and a photo or screenshot if you can.
 
+## Mouse pointer
+
+This checks what a capture can't show: the Windows pointer. Use the export: `& .\artifacts\export\windows\OdysseyLauncher.exe ++ --user-dir=C:\OdysseyTest`, once windowed and once full screen, with a mouse and a pad to hand.
+
+1. **At start-up.** Put the pointer over the window before it opens: once the systems show, the pointer is hidden.
+2. **The mouse.** Move the mouse: the pointer shows. Open the settings (Menu) and click a row: it opens. Leave the mouse still: after about 3 s the pointer hides. Scroll a list with the wheel while it's hidden: the list scrolls.
+3. **The pad and keyboard.** Move the mouse to show the pointer, then press the D-pad: it hides at once. The same with an arrow key.
+4. **A game.** Launch a game with a real emulator, move the mouse over the emulator's window (its own pointer is the emulator's business), then quit the game: back in the launcher, the pointer is hidden until you move the mouse.
+
+### Send back
+
+- Anything that differed: which step, windowed or full screen, and whether the launcher had the focus (its title bar active) when the pointer showed.
+
 ## The ES-DE catalogue and launching shortcuts
 
 This checks what the scripts can't: the grid and settings with the whole catalogue, and a real shortcut or script as a game. It uses the M3 set-up (`C:\OdysseyTest`) and the export.

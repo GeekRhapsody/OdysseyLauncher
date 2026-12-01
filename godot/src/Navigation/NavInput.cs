@@ -235,6 +235,7 @@ public sealed class NavInput
             {
                 _held = NavCommand.None;
                 ButtonPrompts.Saw(fromPad);
+                MousePointer.Hide();
                 return binding.Command;
             }
         }
@@ -263,6 +264,7 @@ public sealed class NavInput
             _heldFor = 0;
             _nextRepeat = RepeatDelay;
             ButtonPrompts.Saw(currentFromPad);
+            MousePointer.Hide();
             return current;
         }
 

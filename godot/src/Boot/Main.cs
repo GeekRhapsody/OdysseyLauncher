@@ -152,6 +152,7 @@ public partial class Main : Node3D
         }
 
         NavInput.RegisterActions();
+        MousePointer.Start();
         StartButtonPrompts();
         _camera = new Camera3D { Fov = FieldOfView, Position = new Vector3(0, 0, CameraDistance), Current = true };
         AddChild(_camera);
@@ -250,6 +251,7 @@ public partial class Main : Node3D
 
         _scrollBench?.Update(delta);
         StepNavScript();
+        MousePointer.Tick(delta, _launch?.IsInputBlocked ?? false);
         _ui!.Update(delta);
         _jobs?.Jobs.Tick(delta);
         _statusBar?.Tick(delta);
