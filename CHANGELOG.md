@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.3.0 (2026-12-01)
+
 ### New
 
 - Clean up unused media: move or delete the covers, screenshots, videos, manuals and models of games that are no longer in your ROM folders. Run it for every system from Settings > Library > Media folder, or for one system from its page (Settings > Systems, or X on its card). Moved files go to an Archived media folder inside your media folder, in a subfolder named by the date and time. Systems whose ROM folders can't be reached, such as an unplugged drive or an offline share, are skipped, and other programs' folders are never touched.
