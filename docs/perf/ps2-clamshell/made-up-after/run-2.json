@@ -1,0 +1,212 @@
+{
+  "format": 2,
+  "created_utc": "2026-12-01T23:25:37.0785685+00:00",
+  "app_version": "1.3.0\u002Be89b3e7c5c155e1d49ad63314f1a022a162154f1",
+  "godot_version": "4.7.2-stable (official)",
+  "dotnet_version": ".NET 10.0.15",
+  "machine": {
+    "os": "Windows 10.0.26300",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400F @ 2.60GHz",
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "rendering_method": "mobile",
+    "rendering_driver": "d3d12"
+  },
+  "display": {
+    "refresh_hz": 60,
+    "refresh_assumed": false,
+    "window_width": 1280,
+    "window_height": 800,
+    "vsync": "Enabled",
+    "headless": false,
+    "window_mode": "Windowed",
+    "scene_render_width": 1280,
+    "scene_render_height": 800,
+    "screen_width": 1920,
+    "screen_height": 1080
+  },
+  "scenario": "scroll",
+  "options": {
+    "render_scale": 1,
+    "upscaler": "bilinear",
+    "upload_cap": 4,
+    "no_textures": false,
+    "theme": "slab",
+    "media_slots": "cover (512\u00B2), back (256\u00B2), spine (256\u00B2), label (256\u00B2), screenshot (256\u00B2)",
+    "layout": "grid/grid"
+  },
+  "library": {
+    "systems": 178,
+    "games": 2000,
+    "system": "ps2",
+    "system_games": 2000
+  },
+  "app_startup_ms": 340.93410000000006,
+  "startup_ms": {
+    "engine_start": 17.95990000000006,
+    "autoload_enter_tree": 753.5429,
+    "main_ready": 783.3113000000001,
+    "config_loaded": 892.4802000000001,
+    "theme_resolved": 932.6416,
+    "first_frame_drawn": 955.7755000000001,
+    "library_opened": 978.8228,
+    "systems_loaded": 1001.1743,
+    "models_loaded": 1020.7281,
+    "scene_built": 1048.89,
+    "systems_grid_bound": 1071.4281,
+    "interactive": 1094.477,
+    "warm_up_done": 1262.4619
+  },
+  "frames": {
+    "count": 3467,
+    "mean_ms": 17.665997692529597,
+    "min_ms": 3.338,
+    "max_ms": 22.091,
+    "p50_ms": 17.678,
+    "p95_ms": 17.938,
+    "p99_ms": 18.079,
+    "std_dev_ms": 0.41166346752373884,
+    "hitch_threshold_ms": 25,
+    "hitch_count": 0,
+    "over2x_count": 0,
+    "worst": [
+      {
+        "frame": 16,
+        "ms": 22.091
+      },
+      {
+        "frame": 251,
+        "ms": 18.742
+      },
+      {
+        "frame": 596,
+        "ms": 18.312
+      },
+      {
+        "frame": 161,
+        "ms": 18.264
+      },
+      {
+        "frame": 147,
+        "ms": 18.256
+      },
+      {
+        "frame": 331,
+        "ms": 18.226
+      },
+      {
+        "frame": 879,
+        "ms": 18.2
+      },
+      {
+        "frame": 178,
+        "ms": 18.178
+      },
+      {
+        "frame": 2437,
+        "ms": 18.163
+      },
+      {
+        "frame": 3200,
+        "ms": 18.156
+      }
+    ]
+  },
+  "render_ms": {
+    "cpu_mean_ms": 0.23802711273953728,
+    "gpu_mean_ms": 2.8234320726639983
+  },
+  "gc": {
+    "gen0": 2,
+    "gen1": 2,
+    "gen2": 1,
+    "pause_ms": 6.32,
+    "allocated_bytes": 23020472,
+    "main_thread_allocated_bytes": 621048
+  },
+  "scroll": {
+    "frames": {
+      "count": 3395,
+      "mean_ms": 17.67872106038291,
+      "min_ms": 16.691,
+      "max_ms": 18.743,
+      "p50_ms": 17.679,
+      "p95_ms": 17.941,
+      "p99_ms": 18.079,
+      "std_dev_ms": 0.1447316066073975,
+      "hitch_threshold_ms": 25,
+      "hitch_count": 0,
+      "over2x_count": 0,
+      "worst": [
+        {
+          "frame": 179,
+          "ms": 18.743
+        },
+        {
+          "frame": 524,
+          "ms": 18.323
+        },
+        {
+          "frame": 89,
+          "ms": 18.266
+        },
+        {
+          "frame": 75,
+          "ms": 18.257
+        },
+        {
+          "frame": 259,
+          "ms": 18.238
+        },
+        {
+          "frame": 807,
+          "ms": 18.198
+        },
+        {
+          "frame": 106,
+          "ms": 18.183
+        },
+        {
+          "frame": 2365,
+          "ms": 18.165
+        },
+        {
+          "frame": 3128,
+          "ms": 18.156
+        },
+        {
+          "frame": 1166,
+          "ms": 18.152
+        }
+      ]
+    },
+    "rows": 399,
+    "seconds": 60,
+    "textured_fraction_mean": 0.25398993938941844,
+    "textured_fraction_min": 0.10000000149011612,
+    "visible_textured_ms": 35.525,
+    "main_thread_allocated_bytes": 96,
+    "gen0": 1,
+    "gen1": 1,
+    "gen2": 1
+  },
+  "textures": {
+    "uploads": 5478,
+    "upload_mean_ms": 0.09533917266187061,
+    "upload_max_ms": 0.4403,
+    "decodes": 5563,
+    "decode_mean_ms": 32.890141064365295,
+    "decode_p95_ms": 45.2817,
+    "frames_at_byte_budget": 0,
+    "frames_at_count_cap": 0,
+    "missing_derivatives": 0,
+    "failures": 0,
+    "discarded": 0
+  },
+  "memory": {
+    "working_set_bytes": 412139520,
+    "peak_working_set_bytes": 462426112,
+    "managed_heap_bytes": 20101728,
+    "texture_mem_bytes": 300986368,
+    "video_mem_bytes": 355053568
+  }
+}

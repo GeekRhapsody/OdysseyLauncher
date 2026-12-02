@@ -360,7 +360,7 @@ A model can have up to three clips. Clip names are matched like slot names (case
 
 - Clips can move, rotate and scale nodes, so split the model into objects to animate its parts (like the sample's aerials). Armatures and shape keys work too, but haven't been tested on a real model yet: if you try one, check it in the launcher. Other clips are logged as ignored.
 - The grid always lifts the focused item towards the viewer and grows it a little. For any state without a clip, it also adds its own motion: a gentle bob while idle, a sway while focused, and a spin on launch. So a `focused` clip replaces the sway, and a `launch` clip replaces the spin. Your theme's `[motion]` (section 3) sets how far the sway and bob go.
-- While a clip plays, the focused item is drawn on its own copy of the model, and then blended back to its rest pose. A `focused` clip should start and end near the rest pose. A `launch` clip can end anywhere: the screen goes dark when it ends, and the item closes back up as you return from the game (Memory Card's jewel cases end open, their discs out).
+- While a clip plays, the focused item is drawn on its own copy of the model, and then blended back to its rest pose. A `focused` clip should start and end near the rest pose. A `launch` clip can end anywhere: the screen goes dark when it ends, and the item closes back up as you return from the game (Memory Card's jewel cases and PlayStation 2 cases end open, their discs out).
 - When the user inspects a game (R3, or Z on a keyboard), it fills about 75% of the window's height, plays its `focused` clip and can be turned with the right stick (or W, A, S and D). Make sure your templates' textures hold up at that size.
 
 ## 9. Making models in Blender

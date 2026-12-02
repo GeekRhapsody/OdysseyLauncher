@@ -162,19 +162,51 @@ public sealed class BuiltInModelTests
     }
 
     [Theory]
-    [InlineData("ps2_clamshell", 486, 55)]
-    [InlineData("ps2_clamshell_blue", 486, 55)]
-    [InlineData("psp_clamshell", 398, 59)]
-    public void The_PlayStation_clamshells_faces_have_the_scraped_arts_proportions(string template, int front, int spine)
+    [InlineData("ps2_clamshell", 486, 55, true)]
+    [InlineData("ps2_clamshell_blue", 486, 55, true)]
+    [InlineData("psp_clamshell", 398, 59, false)]
+    public void The_PlayStation_clamshells_faces_have_the_scraped_arts_proportions(string template, int front, int spine, bool disc)
     {
-        // Sized by ScreenScraper's scans (a front and back, and a spine, each 680 high), so none of the art is cropped.
+        // Sized by ScreenScraper's scans (a front and back, and a spine, each 680 high), so none of the art is cropped. The
+        // PS2's cases open at launch, so they have a disc too, the label.
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
         var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
 
-        Assert.Equal(["case", "cover", "back", "spine"], model.Materials);
+        Assert.Equivalent(disc ? (string[])["case", "cover", "back", "spine", "label"] : ["case", "cover", "back", "spine"], model.Materials, strict: true);
         Assert.Equal(front / 680f, model.Aspects["cover"], 0.001f);
         Assert.Equal(front / 680f, model.Aspects["back"], 0.001f);
         Assert.Equal(spine / 680f, model.Aspects["spine"], 0.001f);
+    }
+
+    [Theory]
+    [InlineData("ps2_clamshell")]
+    [InlineData("ps2_clamshell_blue")]
+    public void The_PS2_cases_open_when_their_game_launches_with_the_disc_hidden_inside_until_then(string template)
+    {
+        // Only a launch clip, under A7's 2 s, so the grid batches every case but the one launching. At rest the disc is
+        // behind the closed lid, which is the whole front, and wholly behind the seam where the lid meets the base, in
+        // front of the back: it never shows while browsing. The disc shows its scan, else the model's own blank disc.
+        // The manual inside the lid shows the cover's art, its face inside the case, the cover's proportions. The lid is
+        // the first part, so the grid draws it first and the depth test spares the inside it hides (perf/ps2-clamshell.md).
+        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
+        var (disc, lid, cover, back) = (model.Parts["disc"], model.Parts["lid"], model.Bounds["cover"], model.Bounds["back"]);
+
+        Assert.Equal("lid", model.PartOrder[0]);
+        Assert.Equal(["launch"], model.Clips.Keys);
+        Assert.InRange(model.Clips["launch"], 0.5f, 2f);
+        Assert.Equal([SlotSource.Media(MediaSlots.Label), SlotSource.Authored], theme.Templates[template].ChainFor(MediaSlots.Label).Sources);
+        Assert.Equal(1f, model.Aspects["label"], 0.001f);
+        for (var axis = 0; axis < 2; axis++)
+        {
+            Assert.Equal((model.Min[axis], model.Max[axis]), (lid.Min[axis], lid.Max[axis]));
+            Assert.InRange(disc.Min[axis], lid.Min[axis], lid.Max[axis]);
+            Assert.InRange(disc.Max[axis], lid.Min[axis], lid.Max[axis]);
+        }
+
+        Assert.InRange(disc.Min[2], back.Max[2], lid.Min[2]);
+        Assert.InRange(disc.Max[2], back.Max[2], lid.Min[2]);
+        Assert.InRange(cover.Min[2], lid.Min[2], model.Max[2]);
     }
 
     [Theory]
@@ -334,6 +366,7 @@ public sealed class BuiltInModelTests
 
     /// <param name="Bounds">Each material's positions' bounds, over all its primitives.</param>
     /// <param name="Parts">Each named node's mesh's positions' bounds, as its mesh has them (a part of a model with clips).</param>
+    /// <param name="PartOrder">The named nodes with meshes, in the file's node order: the order the grid draws them in.</param>
     /// <param name="Clips">Each animation's length in seconds: its samplers' last key.</param>
     private sealed record Model(
         List<string> Materials,
@@ -345,6 +378,7 @@ public sealed class BuiltInModelTests
         Dictionary<string, float> Aspects,
         Dictionary<string, (float[] Min, float[] Max)> Bounds,
         Dictionary<string, (float[] Min, float[] Max)> Parts,
+        List<string> PartOrder,
         Dictionary<string, float> Clips);
 
     /// <param name="whiteSlots">Slot materials are white, as art multiplies them (every model but one made to show logos only).</param>
@@ -432,11 +466,13 @@ public sealed class BuiltInModelTests
         }
 
         var parts = new Dictionary<string, (float[] Min, float[] Max)>(StringComparer.Ordinal);
+        var partOrder = new List<string>();
         foreach (var node in root.GetProperty("nodes").EnumerateArray())
         {
             if (node.TryGetProperty("mesh", out var mesh) && node.TryGetProperty("name", out var name))
             {
                 parts[name.GetString()!] = meshBounds[mesh.GetInt32()];
+                partOrder.Add(name.GetString()!);
             }
         }
 
@@ -451,6 +487,6 @@ public sealed class BuiltInModelTests
             }
         }
 
-        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, parts, clips);
+        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, parts, partOrder, clips);
     }
 }
