@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.3.1 (2026-12-02)
+
 ### New
 
 - Games in a CD jewel case open it when you start them: PlayStation, Dreamcast, Mega-CD, Saturn (JP) and the other CD systems. The lid swings open and the game's disc comes out of its tray, showing your scraped disc art (or a plain silver disc without it).
