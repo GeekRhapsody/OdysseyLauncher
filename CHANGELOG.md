@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Fixed
+
+- In a grid with titles, a game's case opening when you start it now draws over the titles around it, where they showed on top of its lid and disc.
+
 ## 1.3.1 (2026-12-02)
 
 ### New

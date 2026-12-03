@@ -204,6 +204,7 @@ public sealed partial class ItemGrid
         }
 
         _focusTime += dt;
+        _launchSettle = Math.Max(0, _launchSettle - dt);
         if (!_turned)
         {
             _swayTime += dt;

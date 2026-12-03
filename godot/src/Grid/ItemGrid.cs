@@ -265,6 +265,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private float _previousBlend;
     private float _focusTime;
     private float _launchTime = -1;
+    private float _launchSettle;
 
     // The player's turn of the focused item (the right stick) and of the one it left, which eases back as it blends
     // out; and the focused item's sway clock, which stops once the player has turned it, so it holds still.
@@ -1200,6 +1201,9 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     /// </summary>
     public bool InspectShown => _inspecting || _inspectBlend > 0 || _previousInspect > 0;
 
+    /// <summary>Whether the focused item is launching, or its launch clip is still blending back after it.</summary>
+    public bool LaunchShown => _launchTime >= 0 || _launchSettle > 0;
+
     /// <summary>
     /// Main thread: inspects the focused item (R3), or ends it. Inspected, it moves to the middle of the view and grows
     /// until it's nearly as tall as the view (<see cref="InspectHeight"/>), in front of the other items, facing the
@@ -1261,8 +1265,15 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
 
         OnFocusEnter(_focusCell);
 
-        // With no focused clip to take over, a model would stay as its launch clip left it (a case open, its disc out).
-        if (_cellModel[_focusCell] is { } model && model.HasClip(ModelClip.Launch) && !model.HasClip(ModelClip.Focused))
+        if (_cellModel[_focusCell] is not { } model || !model.HasClip(ModelClip.Launch))
+        {
+            return;
+        }
+
+        // The labels stay behind the 3D while the clip blends back (LaunchShown). With no focused clip to take over, a
+        // model would stay as its launch clip left it (a case open, its disc out).
+        _launchSettle = ClipBlendSeconds;
+        if (!model.HasClip(ModelClip.Focused))
         {
             PlayClip(_focusCell, RestClip, ClipBlendSeconds);
         }

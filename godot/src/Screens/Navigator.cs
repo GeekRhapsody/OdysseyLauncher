@@ -321,8 +321,10 @@ public sealed partial class Navigator : Node
             _overlay.List.Update(_gamesGrid.ScrollPosition, _gamesGrid.FocusIndex);
         }
 
-        // An inspected game stands in front of the titles (and their highlight) and the labels, not behind them.
-        _overlay.TitlesBehind = (_overlay.List.Visible || _overlay.GameLabels.Visible || _overlay.Showcase.Visible) && _gamesGrid.InspectShown;
+        // An inspected or launching game stands in front of the titles (and their highlight) and the labels, not behind
+        // them: a launch clip's parts leave the item's box, which the labels' own hiding goes by.
+        _overlay.TitlesBehind = (_overlay.List.Visible || _overlay.GameLabels.Visible || _overlay.Showcase.Visible)
+            && (_gamesGrid.InspectShown || _gamesGrid.LaunchShown);
 
         if (_titlesDue >= 0 && _clock >= _titlesDue)
         {

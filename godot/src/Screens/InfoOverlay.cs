@@ -56,8 +56,8 @@ public sealed partial class InfoOverlay : CanvasLayer
 
     /// <summary>
     /// Main thread: whether the games' titles (the list of titles, the labels under the games, the showcase's text) are drawn behind
-    /// the 3D, on a background canvas layer (<see cref="LookStage.BackgroundLayer"/>), so an inspected game stands in
-    /// front of them; otherwise they're with the rest of the overlay's text, in front. Behind, they're drawn through the
+    /// the 3D, on a background canvas layer (<see cref="LookStage.BackgroundLayer"/>), so an inspected or launching game
+    /// stands in front of them; otherwise they're with the rest of the overlay's text, in front. Behind, they're drawn through the
     /// 3D's buffer, so they're a little softer when the 3D is rendered below the window's resolution. Moves them only
     /// when the value changes.
     /// </summary>
