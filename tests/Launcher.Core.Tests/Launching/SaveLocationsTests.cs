@@ -36,6 +36,12 @@ public sealed class SaveLocationsTests : IAsyncLifetime
                     <base>/Saves:
                       tags:
                         - save
+                    <winLocalAppData>/Packages/Lighthouse_8wekyb3d8bbwe/SystemAppData/wgs:
+                      tags:
+                        - save
+                      when:
+                        - os: windows
+                          store: microsoft
                   installDir:
                     Lighthouse: {}
                 """, System.Net.HttpStatusCode.OK));
@@ -151,7 +157,9 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.Equal(new SaveLocation("home", _roots.Home, ".config/Hades/claudio"),
             SavePaths.Resolve("<home>/.config/<game>/<osUserName>", _roots, folders));
         Assert.Null(SavePaths.Resolve("<home>/<somethingNew>/x", _roots, folders));
-        Assert.Null(SavePaths.Resolve("C:/Fixed/Path", _roots, folders));
+        Assert.Equal(new SaveLocation("drive-C", "C:" + Path.DirectorySeparatorChar, "Users/claudio/Documents/My Games/Hades"),
+            SavePaths.Resolve("C:/Users/<osUserName>/Documents/My Games/<game>", _roots, folders));
+        Assert.Null(SavePaths.Resolve("Windows", _roots, folders));
         Assert.Null(SavePaths.Resolve("<base>/Saves", _roots, folders with { Base = null }));
     }
 

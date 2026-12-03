@@ -75,8 +75,10 @@ public static class SavePaths
 
     /// <summary>
     /// A manifest path for this computer: its first placeholder is where it starts (the <see cref="SaveLocation.Key"/>),
-    /// the others are replaced (<c>&lt;storeUserId&gt;</c> by <c>*</c>: every Steam user). Null when it starts with no
-    /// placeholder or uses one that isn't known here (<c>&lt;base&gt;</c> of a game whose folder wasn't found).
+    /// the others are replaced (<c>&lt;storeUserId&gt;</c> by <c>*</c>: every Steam user). A path from a drive
+    /// (<c>C:/Users/&lt;osUserName&gt;/...</c>, a few of the manifest's) starts from the drive, <c>drive-C</c>. Null when
+    /// it starts with neither, or uses a placeholder that isn't known here (<c>&lt;base&gt;</c> of a game whose folder
+    /// wasn't found).
     /// </summary>
     public static SaveLocation? Resolve(string path, SaveRoots roots, GameFolders game)
     {
@@ -84,13 +86,14 @@ public static class SavePaths
         ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(game);
         var first = Placeholder.Match(path);
-        if (!first.Success || first.Index != 0)
+        var drive = path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '/';
+        if (!drive && (!first.Success || first.Index != 0))
         {
             return null;
         }
 
-        var key = first.Groups[1].Value;
-        var root = key switch
+        var key = drive ? $"drive-{char.ToUpperInvariant(path[0])}" : first.Groups[1].Value;
+        var root = drive ? path[..2] + Path.DirectorySeparatorChar : key switch
         {
             "base" => game.Base,
             "root" => game.Base is null ? null : Path.GetDirectoryName(game.Base),
@@ -102,7 +105,7 @@ public static class SavePaths
         }
 
         var unknown = false;
-        var rest = Placeholder.Replace(path[first.Length..], m => m.Groups[1].Value switch
+        var rest = Placeholder.Replace(path[(drive ? 3 : first.Length)..], m => m.Groups[1].Value switch
         {
             "game" => game.Game,
             "storeUserId" => "*",

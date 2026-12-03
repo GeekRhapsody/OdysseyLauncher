@@ -112,8 +112,9 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         var locations = new List<SaveLocation>();
         foreach (var path in entry.Paths)
         {
-            // A store's path is for a game of that store: Steam's for a Steam game, the others' for any other.
-            var store = path.Store is null || (path.Store == "steam") == (appId is not null);
+            // A store's path is for a game of that store: Steam's for a Steam game. A shortcut's store isn't known, so
+            // another store's paths are left out (the Microsoft Store's are its Xbox app's, which its cloud syncs).
+            var store = path.Store is null || (path.Store == "steam" && appId is not null);
             if ((path.Os is not null && path.Os != os) || !store)
             {
                 continue;
