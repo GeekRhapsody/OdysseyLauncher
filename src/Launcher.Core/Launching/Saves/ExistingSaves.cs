@@ -140,7 +140,7 @@ public static class ExistingSaves
             ("savestate_directory", "savestates_in_content_dir", RetroArchStates, Path.Combine(context.Folder, ProfileSaves.StatesFolder))])
         {
             var folder = config.GetValueOrDefault(key) is { Length: > 0 } value && value != "default" && config.GetValueOrDefault(inContent) != "true"
-                ? Resolve(value.StartsWith(':') ? home + value[1..] : value, home)
+                ? Resolve(value.StartsWith(':') ? Path.Combine(home, value[1..].TrimStart('/', '\\').Replace('\\', Path.DirectorySeparatorChar)) : value, home)
                 : null;
             foreach (var rom in romPaths)
             {
