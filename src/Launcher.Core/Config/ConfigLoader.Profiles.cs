@@ -1,0 +1,88 @@
+namespace Launcher.Core.Config;
+
+public sealed partial class ConfigLoader
+{
+    private sealed partial class Run
+    {
+        // ---- settings.toml [profiles] (2026-12-03, A5 Profiles) ----------------------------------------
+
+        /// <summary>
+        /// <c>[profiles]</c>: <c>save_root</c> and <c>current</c>, and a table for each profile. A bad profile is an error
+        /// and left out; a <c>current</c> naming none is a warning, and the first profile is used.
+        /// </summary>
+        private ProfileSettings ReadProfiles(TomlTableNode tree)
+        {
+            if (SubTable(tree, "profiles", "profiles") is not { } table)
+            {
+                return ProfileSettings.None;
+            }
+
+            string? saveRoot = null;
+            TomlNode? currentNode = null;
+            string? currentId = null;
+            var list = new List<Profile>();
+            foreach (var key in table.Keys)
+            {
+                table.TryGet(key, out var node);
+                switch (key)
+                {
+                    case "save_root":
+                        saveRoot = ProfileString(node, "profiles.save_root") is { } raw
+                            ? ExpandPath(raw, node, "profiles.save_root", allowRomRoot: false)
+                            : null;
+                        break;
+                    case "current":
+                        currentNode = node;
+                        currentId = ProfileString(node, "profiles.current");
+                        break;
+                    default:
+                        if (ReadProfile(key, node) is { } profile)
+                        {
+                            list.Add(profile);
+                        }
+
+                        break;
+                }
+            }
+
+            var current = list.Find(p => p.Id == currentId);
+            if (current is null && currentId is not null && currentNode is not null)
+            {
+                Warning(currentNode, "profiles.current", $"there's no profile '{currentId}'{Suggest(currentId, list.ConvertAll(p => p.Id))}. Using the first");
+            }
+
+            return new ProfileSettings(list, current ?? (list.Count > 0 ? list[0] : null), saveRoot);
+        }
+
+        private Profile? ReadProfile(string id, TomlNode node)
+        {
+            var prefix = $"profiles.{id}";
+            if (node is not TomlTableNode entry)
+            {
+                Error(node, prefix, $"expected a profile's table (or save_root or current), found {TomlNode.KindName(node.Kind)}");
+                return null;
+            }
+
+            if (!IsValidId(id))
+            {
+                Error(entry, prefix, "ids can only use lower-case letters, digits, '_' and '-'");
+                return null;
+            }
+
+            WarnUnknownKeys(entry, prefix, ProfileKeys);
+            var name = entry.TryGet("name", out var nameNode) ? ProfileString(nameNode, prefix + ".name") : null;
+            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim());
+        }
+
+        private string? ProfileString(TomlNode node, string key)
+        {
+            if (node is TomlScalar { Kind: TomlKind.String, Value: string value })
+            {
+                return value;
+            }
+
+            Error(node, key, $"expected a string, found {TomlNode.KindName(node.Kind)}");
+            return null;
+        }
+    }
+}

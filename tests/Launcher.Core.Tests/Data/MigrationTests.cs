@@ -145,7 +145,7 @@ public sealed class MigrationTests : IDisposable
         UserDatabase.Prepare(path, _clock);
         using (var connection = Sqlite.Open(path))
         {
-            MigrationRunner.Execute(connection, "INSERT INTO favourites VALUES ('snes', 'a.sfc', 1); PRAGMA user_version = 99");
+            MigrationRunner.Execute(connection, "INSERT INTO favourites (system_id, path_key, added_at) VALUES ('snes', 'a.sfc', 1); PRAGMA user_version = 99");
         }
 
         var error = Assert.Throws<DatabaseTooNewException>(() => UserDatabase.Prepare(path, _clock));
@@ -218,7 +218,7 @@ public sealed class MigrationTests : IDisposable
         UserDatabase.Prepare(path, _clock);
         using (var connection = Sqlite.Open(path))
         {
-            MigrationRunner.Execute(connection, "INSERT INTO favourites VALUES ('snes', 'a.sfc', 1)");
+            MigrationRunner.Execute(connection, "INSERT INTO favourites (system_id, path_key, added_at) VALUES ('snes', 'a.sfc', 1)");
         }
 
         var migrations = MigrationRunner.User.ToList();

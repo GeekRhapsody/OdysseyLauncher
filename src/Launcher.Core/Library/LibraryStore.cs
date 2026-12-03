@@ -143,13 +143,13 @@ internal static class LibraryStore
     private const string GamesFrom = """
         FROM games g
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
-        LEFT JOIN user.favourites f ON f.system_id = g.system_id AND f.path_key = g.path_key
+        LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
         """;
 
     private const string Visible = "COALESCE(o.hidden, 0) = 0";
     private const string TitleKey = "COALESCE(o.sort_title, g.sort_title)";
-    private const string PlayStatsJoin = "LEFT JOIN user.play_stats p ON p.system_id = g.system_id AND p.path_key = g.path_key";
+    private const string PlayStatsJoin = "LEFT JOIN user.play_stats p ON p.profile = $profile AND p.system_id = g.system_id AND p.path_key = g.path_key";
     private const string ReleaseDate = "NULLIF(COALESCE(o.release_date, mt.release_date), '')";
 
     /// <summary>
@@ -214,18 +214,19 @@ internal static class LibraryStore
         FROM user.play_stats p
         JOIN games g ON g.system_id = p.system_id AND g.path_key = p.path_key
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
-        LEFT JOIN user.favourites f ON f.system_id = g.system_id AND f.path_key = g.path_key
+        LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
-        WHERE p.last_played_at IS NOT NULL AND COALESCE(o.hidden, 0) = 0
+        WHERE p.profile = $profile AND p.last_played_at IS NOT NULL AND COALESCE(o.hidden, 0) = 0
         ORDER BY p.last_played_at DESC
         LIMIT $limit
         """;
 
-    public static List<GameRow> GetGames(SqliteConnection connection, string systemId, GamesOrdering ordering, int capacityHint)
+    public static List<GameRow> GetGames(SqliteConnection connection, string systemId, GamesOrdering ordering, string profile, int capacityHint)
     {
         using var command = connection.CreateCommand();
         command.CommandText = GamesSql(ordering);
         command.Parameters.AddWithValue("$system", systemId);
+        command.Parameters.AddWithValue("$profile", profile);
         using var reader = command.ExecuteReader();
         var games = new List<GameRow>(capacityHint);
         while (reader.Read())
@@ -427,6 +428,7 @@ internal static class LibraryStore
     {
         using var command = connection.CreateCommand();
         command.CommandText = sql;
+        command.Parameters.AddWithValue("$profile", ProfileOf(config));
         if (limit is not null)
         {
             command.Parameters.AddWithValue("$limit", limit.Value);
@@ -488,24 +490,26 @@ internal static class LibraryStore
         FROM games g
         JOIN rom_dirs d ON d.dir_id = g.dir_id
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
-        LEFT JOIN user.favourites f ON f.system_id = g.system_id AND f.path_key = g.path_key
+        LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN metadata mt ON mt.game_id = g.game_id
         LEFT JOIN scrape_state ss ON ss.game_id = g.game_id
         """;
 
-    public static GameDetails? GetGame(SqliteConnection connection, long gameId)
+    public static GameDetails? GetGame(SqliteConnection connection, long gameId, string profile)
     {
         using var command = connection.CreateCommand();
         command.CommandText = GameDetailsSql + " WHERE g.game_id = $id";
         command.Parameters.AddWithValue("$id", gameId);
+        command.Parameters.AddWithValue("$profile", profile);
         return ReadGame(command);
     }
 
     /// <summary>Uses the <c>UNIQUE (system_id, path_key)</c> index.</summary>
-    public static GameDetails? GetGame(SqliteConnection connection, GameKey key)
+    public static GameDetails? GetGame(SqliteConnection connection, GameKey key, string profile)
     {
         using var command = connection.CreateCommand();
         command.CommandText = GameDetailsSql + " WHERE g.system_id = $system AND g.path_key = $key";
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$system", key.SystemId);
         command.Parameters.AddWithValue("$key", key.PathKey);
         return ReadGame(command);
@@ -554,13 +558,14 @@ internal static class LibraryStore
             NullableString(reader, 27));
     }
 
-    public static PlayStats? GetPlayStats(SqliteConnection connection, GameKey game)
+    public static PlayStats? GetPlayStats(SqliteConnection connection, GameKey game, string profile)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT play_count, total_seconds, last_played_at FROM user.play_stats
-            WHERE system_id = $system AND path_key = $key
+            WHERE profile = $profile AND system_id = $system AND path_key = $key
             """;
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$system", game.SystemId);
         command.Parameters.AddWithValue("$key", game.PathKey);
         using var reader = command.ExecuteReader();
@@ -577,12 +582,13 @@ internal static class LibraryStore
 
     // ---- User data writes --------------------------------------------------------------------------
 
-    public static void SetFavourite(SqliteConnection connection, GameKey game, bool favourite, long now)
+    public static void SetFavourite(SqliteConnection connection, GameKey game, bool favourite, string profile, long now)
     {
         using var command = connection.CreateCommand();
         command.CommandText = favourite
-            ? "INSERT INTO user.favourites (system_id, path_key, added_at) VALUES ($system, $key, $now) ON CONFLICT DO NOTHING"
-            : "DELETE FROM user.favourites WHERE system_id = $system AND path_key = $key";
+            ? "INSERT INTO user.favourites (system_id, path_key, added_at, profile) VALUES ($system, $key, $now, $profile) ON CONFLICT DO NOTHING"
+            : "DELETE FROM user.favourites WHERE profile = $profile AND system_id = $system AND path_key = $key";
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$system", game.SystemId);
         command.Parameters.AddWithValue("$key", game.PathKey);
         command.Parameters.AddWithValue("$now", now);
@@ -731,13 +737,14 @@ internal static class LibraryStore
 
     // ---- Play history ----------------------------------------------------------------------------
 
-    public static long BeginSession(SqliteConnection connection, GameKey game, string emulator, long startedAtMs)
+    public static long BeginSession(SqliteConnection connection, GameKey game, string emulator, string profile, long startedAtMs)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO user.play_sessions (system_id, path_key, emulator, started_at) VALUES ($system, $key, $emulator, $started)
+            INSERT INTO user.play_sessions (system_id, path_key, emulator, started_at, profile) VALUES ($system, $key, $emulator, $started, $profile)
             RETURNING session_id
             """;
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$system", game.SystemId);
         command.Parameters.AddWithValue("$key", game.PathKey);
         command.Parameters.AddWithValue("$emulator", emulator);
@@ -749,19 +756,21 @@ internal static class LibraryStore
     {
         var endedAt = end.StartedAt.ToUnixTimeMilliseconds() + (long)end.Duration.TotalMilliseconds;
         using var transaction = connection.BeginTransaction();
+        string? profile;
         using (var close = connection.CreateCommand())
         {
             close.Transaction = transaction;
-            close.CommandText = "UPDATE user.play_sessions SET ended_at = $ended, exit_code = $code WHERE session_id = $id";
+            close.CommandText = "UPDATE user.play_sessions SET ended_at = $ended, exit_code = $code WHERE session_id = $id RETURNING profile";
             close.Parameters.AddWithValue("$id", end.SessionId);
             close.Parameters.AddWithValue("$ended", endedAt);
             close.Parameters.AddWithValue("$code", (object?)end.ExitCode ?? DBNull.Value);
-            close.ExecuteNonQuery();
+            profile = close.ExecuteScalar() as string;
         }
 
-        if (end.CountAsPlay)
+        // The session's profile, which a switch during the game doesn't change.
+        if (end.CountAsPlay && profile is not null)
         {
-            AddPlay(connection, transaction, end.Game, (long)Math.Round(end.Duration.TotalSeconds, MidpointRounding.AwayFromZero), endedAt);
+            AddPlay(connection, transaction, end.Game, profile, (long)Math.Round(end.Duration.TotalSeconds, MidpointRounding.AwayFromZero), endedAt);
         }
 
         transaction.Commit();
@@ -774,40 +783,40 @@ internal static class LibraryStore
     public static int CloseOrphanedSessions(SqliteConnection connection)
     {
         using var transaction = connection.BeginTransaction();
-        var open = new List<(long Id, GameKey Game, long StartedAt)>();
+        var open = new List<(long Id, GameKey Game, long StartedAt, string Profile)>();
         using (var select = connection.CreateCommand())
         {
             select.Transaction = transaction;
-            select.CommandText = "SELECT session_id, system_id, path_key, started_at FROM user.play_sessions WHERE ended_at IS NULL";
+            select.CommandText = "SELECT session_id, system_id, path_key, started_at, profile FROM user.play_sessions WHERE ended_at IS NULL";
             using var reader = select.ExecuteReader();
             while (reader.Read())
             {
-                open.Add((reader.GetInt64(0), new GameKey(reader.GetString(1), reader.GetString(2)), reader.GetInt64(3)));
+                open.Add((reader.GetInt64(0), new GameKey(reader.GetString(1), reader.GetString(2)), reader.GetInt64(3), reader.GetString(4)));
             }
         }
 
-        foreach (var (id, game, startedAt) in open)
+        foreach (var (id, game, startedAt, profile) in open)
         {
             using var close = connection.CreateCommand();
             close.Transaction = transaction;
             close.CommandText = "UPDATE user.play_sessions SET ended_at = started_at WHERE session_id = $id";
             close.Parameters.AddWithValue("$id", id);
             close.ExecuteNonQuery();
-            AddPlay(connection, transaction, game, 0, startedAt);
+            AddPlay(connection, transaction, game, profile, 0, startedAt);
         }
 
         transaction.Commit();
         return open.Count;
     }
 
-    private static void AddPlay(SqliteConnection connection, SqliteTransaction transaction, GameKey game, long seconds, long playedAtMs)
+    private static void AddPlay(SqliteConnection connection, SqliteTransaction transaction, GameKey game, string profile, long seconds, long playedAtMs)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            INSERT INTO user.play_stats (system_id, path_key, play_count, total_seconds, last_played_at)
-            VALUES ($system, $key, 1, $seconds, $played)
-            ON CONFLICT (system_id, path_key) DO UPDATE SET
+            INSERT INTO user.play_stats (system_id, path_key, play_count, total_seconds, last_played_at, profile)
+            VALUES ($system, $key, 1, $seconds, $played, $profile)
+            ON CONFLICT (profile, system_id, path_key) DO UPDATE SET
                 play_count = play_count + 1,
                 total_seconds = total_seconds + excluded.total_seconds,
                 last_played_at = MAX(COALESCE(last_played_at, 0), excluded.last_played_at)
@@ -816,8 +825,35 @@ internal static class LibraryStore
         command.Parameters.AddWithValue("$key", game.PathKey);
         command.Parameters.AddWithValue("$seconds", seconds);
         command.Parameters.AddWithValue("$played", playedAtMs);
+        command.Parameters.AddWithValue("$profile", profile);
         command.ExecuteNonQuery();
     }
+
+    /// <summary>
+    /// Gives one profile's favourites and play history to another (A5 Profiles): those from before profiles ('') to the
+    /// first profile when it's made, and back when the last is removed. A row the other already has stays where it is.
+    /// </summary>
+    public static void MoveUserData(SqliteConnection connection, string from, string to)
+    {
+        using var transaction = connection.BeginTransaction();
+        foreach (var sql in (ReadOnlySpan<string>)[
+            "UPDATE OR IGNORE user.favourites SET profile = $to WHERE profile = $from",
+            "UPDATE OR IGNORE user.play_stats SET profile = $to WHERE profile = $from",
+            "UPDATE user.play_sessions SET profile = $to WHERE profile = $from"])
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = sql;
+            command.Parameters.AddWithValue("$from", from);
+            command.Parameters.AddWithValue("$to", to);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>The current profile's id, or '' with no profiles: what the user data's <c>profile</c> columns hold (A5 Profiles).</summary>
+    internal static string ProfileOf(AppConfig config) => config.Settings.Profiles.Current?.Id ?? string.Empty;
 
     /// <summary>User data stored under an alias (e.g. imported as 'genesis') moves to the canonical id (A4).</summary>
     public static void RekeyAliases(SqliteConnection connection, AppConfig config)

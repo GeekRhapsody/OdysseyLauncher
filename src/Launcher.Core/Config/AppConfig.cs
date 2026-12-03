@@ -70,6 +70,30 @@ public sealed record Settings(
     /// which the loader doesn't know (<see cref="Media.MediaFolder.Of"/>).
     /// </summary>
     public string? MediaDir { get; init; }
+
+    /// <summary><c>[profiles]</c> (2026-12-03, A5 Profiles): the players and the current one. None by default.</summary>
+    public ProfileSettings Profiles { get; init; } = ProfileSettings.None;
+}
+
+/// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>
+public sealed record Profile(string Id, string Name);
+
+/// <summary>
+/// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). With none, nothing changes: saves stay in each emulator's
+/// own folders, and favourites and play history are the ones there were before profiles.
+/// </summary>
+/// <param name="List">In the file's order.</param>
+/// <param name="Current"><c>current</c>, else the first; null only when there are none.</param>
+/// <param name="SaveRoot">Absolute, expanded <c>save_root</c>. Null: the default, <c>DataDir/saves</c>, which the loader doesn't know.</param>
+public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Current, string? SaveRoot)
+{
+    public static readonly ProfileSettings None = new([], null, null);
+
+    /// <summary>The folder a profile's saves go in when <c>save_root</c> isn't set.</summary>
+    public const string DefaultFolderName = "saves";
+
+    /// <summary>The save root: <see cref="SaveRoot"/>, else <c>DataDir/saves</c>.</summary>
+    public string SaveRootOf(string dataDir) => SaveRoot ?? Path.Combine(dataDir, DefaultFolderName);
 }
 
 /// <param name="Exclude">Glob patterns applied to every system; already folded into each <see cref="SystemConfig.Exclude"/>.</param>
@@ -364,9 +388,10 @@ public static class Layouts
 /// <param name="NavigationSounds">A tock when the focus moves to another system or game, and a whoosh when a system is entered (2026-10-10); on by default.</param>
 /// <param name="ButtonIcons">Which buttons the controls' hints show (2026-11-05): the last device used's, or one kind always.</param>
 /// <param name="Size">The size of the whole 2D UI (2026-11-05): menus, text and the controls' hints.</param>
+/// <param name="ShowProfile"><c>show_profile</c> (2026-12-03): the current profile's name with the status indicators, when there are profiles.</param>
 public sealed record UiSettings(
     bool ShowClock = true, bool ShowBattery = true, bool ShowNetwork = true, bool NavigationSounds = true,
-    ButtonIcons ButtonIcons = ButtonIcons.Automatic, UiSize Size = UiSize.Medium);
+    ButtonIcons ButtonIcons = ButtonIcons.Automatic, UiSize Size = UiSize.Medium, bool ShowProfile = true);
 
 /// <summary>
 /// The size of the whole 2D UI (<c>[ui] size</c>, docs/ARCHITECTURE.md A1 "UI size"): smaller for a desk's monitor at arm's

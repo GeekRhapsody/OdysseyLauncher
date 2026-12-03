@@ -630,7 +630,7 @@ public sealed class LibraryServiceTests : IAsyncLifetime
         _library.Dispose();
         using (var connection = Sqlite.Open(Path.Combine(DataDir, LibraryService.UserDataFileName)))
         {
-            MigrationRunner.Execute(connection, "INSERT INTO favourites VALUES ('genesis', 'sonic.md', 1)");
+            MigrationRunner.Execute(connection, "INSERT INTO favourites (system_id, path_key, added_at) VALUES ('genesis', 'sonic.md', 1)");
         }
 
         _library = await Open(LoadConfig());

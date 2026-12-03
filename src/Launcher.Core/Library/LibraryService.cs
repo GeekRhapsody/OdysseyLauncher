@@ -162,7 +162,8 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     public Task<GameList> GetGamesAsync(string systemId, GamesOrdering ordering, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(systemId);
-        return _readers.RunAsync(c => new GameList(systemId, LibraryStore.GetGames(c, systemId, ordering, 256)), cancellationToken);
+        var profile = Profile;
+        return _readers.RunAsync(c => new GameList(systemId, LibraryStore.GetGames(c, systemId, ordering, profile, 256)), cancellationToken);
     }
 
     public Task<IReadOnlyList<GameMediaRow>> GetGameMediaAsync(string systemId, IReadOnlyList<string> kinds, CancellationToken cancellationToken)
@@ -228,11 +229,17 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetAllGames(c, ordering, config), cancellationToken);
     }
 
-    public Task<GameDetails?> GetGameAsync(long gameId, CancellationToken cancellationToken) =>
-        _readers.RunAsync(c => LibraryStore.GetGame(c, gameId), cancellationToken);
+    public Task<GameDetails?> GetGameAsync(long gameId, CancellationToken cancellationToken)
+    {
+        var profile = Profile;
+        return _readers.RunAsync(c => LibraryStore.GetGame(c, gameId, profile), cancellationToken);
+    }
 
-    public Task<GameDetails?> GetGameAsync(GameKey game, CancellationToken cancellationToken) =>
-        _readers.RunAsync(c => LibraryStore.GetGame(c, game), cancellationToken);
+    public Task<GameDetails?> GetGameAsync(GameKey game, CancellationToken cancellationToken)
+    {
+        var profile = Profile;
+        return _readers.RunAsync(c => LibraryStore.GetGame(c, game, profile), cancellationToken);
+    }
 
     /// <summary>Every media row of a game (M7).</summary>
     public Task<IReadOnlyList<GameMediaInfo>> GetGameMediaInfoAsync(long gameId, CancellationToken cancellationToken) =>
@@ -269,7 +276,8 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     {
         ArgumentNullException.ThrowIfNull(emulatorId);
         var started = startedAt.ToUnixTimeMilliseconds();
-        return _writer.RunAsync(c => LibraryStore.BeginSession(c, game, emulatorId, started), cancellationToken);
+        var profile = Profile;
+        return _writer.RunAsync(c => LibraryStore.BeginSession(c, game, emulatorId, profile, started), cancellationToken);
     }
 
     public Task EndSessionAsync(PlaySessionEnd end, CancellationToken cancellationToken)
@@ -282,18 +290,40 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         }, cancellationToken);
     }
 
-    public Task<PlayStats?> GetPlayStatsAsync(GameKey game, CancellationToken cancellationToken) =>
-        _readers.RunAsync(c => LibraryStore.GetPlayStats(c, game), cancellationToken);
+    public Task<PlayStats?> GetPlayStatsAsync(GameKey game, CancellationToken cancellationToken)
+    {
+        var profile = Profile;
+        return _readers.RunAsync(c => LibraryStore.GetPlayStats(c, game, profile), cancellationToken);
+    }
 
     public Task SetFavouriteAsync(GameKey game, bool favourite, CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var profile = Profile;
         return _writer.RunAsync(c =>
         {
-            LibraryStore.SetFavourite(c, game, favourite, now);
+            LibraryStore.SetFavourite(c, game, favourite, profile, now);
             return true;
         }, cancellationToken);
     }
+
+    /// <summary>
+    /// Gives the favourites and play history of profile <paramref name="from"/> to <paramref name="to"/>; '' is what
+    /// there is with no profiles (A5 Profiles). The settings call it when the first profile is made and the last removed.
+    /// </summary>
+    public Task MoveUserDataAsync(string from, string to, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        ArgumentNullException.ThrowIfNull(to);
+        return _writer.RunAsync(c =>
+        {
+            LibraryStore.MoveUserData(c, from, to);
+            return true;
+        }, cancellationToken);
+    }
+
+    /// <summary>The current profile's id in the user data, '' with no profiles (A5 Profiles): <see cref="Config"/>'s.</summary>
+    private string Profile => LibraryStore.ProfileOf(Config);
 
     public Task SetTitleOverrideAsync(GameKey game, string? title, CancellationToken cancellationToken)
     {
@@ -350,8 +380,9 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     /// </summary>
     public async Task<GameDeletePlan?> PlanDeleteAsync(GameKey game, CancellationToken cancellationToken)
     {
+        var profile = Profile;
         var (details, playlists) = await _readers.RunAsync(
-            c => (LibraryStore.GetGame(c, game), LibraryStore.LoadPlaylists(c, game.SystemId)), cancellationToken).ConfigureAwait(false);
+            c => (LibraryStore.GetGame(c, game, profile), LibraryStore.LoadPlaylists(c, game.SystemId)), cancellationToken).ConfigureAwait(false);
         return details is null
             ? null
             : await Task.Run(() => GameDeleter.Plan(details, playlists), cancellationToken).ConfigureAwait(false);

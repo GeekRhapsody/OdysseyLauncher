@@ -166,8 +166,9 @@ public sealed class GamelistImportService(LibraryService library, IPlatformPaths
             return new GamelistPlan(systemId, file, 0, 0, 0, [], 0, read.Error);
         }
 
+        var profile = LibraryStore.ProfileOf(_library.Config);
         var (romDirs, games) = await _library.ReadAsync(
-            c => (GamelistStore.RomDirs(c, systemId), GamelistStore.Games(c, systemId)), cancellationToken).ConfigureAwait(false);
+            c => (GamelistStore.RomDirs(c, systemId), GamelistStore.Games(c, systemId, profile)), cancellationToken).ConfigureAwait(false);
         return Plan(systemId, file, read.Games, romDirs, games, _paths.HomeDir);
     }
 
@@ -306,6 +307,7 @@ public sealed class GamelistImportService(LibraryService library, IPlatformPaths
         }
 
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var profile = LibraryStore.ProfileOf(_library.Config);
         int metadataGames = 0, favourites = 0, matches = 0;
         var userData = plan.Games.Where(g => g.HasMetadata || g.Favourite || g.ScreenScraperId is not null).ToList();
         for (var start = 0; start < userData.Count; start += WriteBatch)
@@ -325,7 +327,7 @@ public sealed class GamelistImportService(LibraryService library, IPlatformPaths
 
                     if (game.Favourite)
                     {
-                        GamelistStore.AddFavourite(c, transaction, game.Key, now);
+                        GamelistStore.AddFavourite(c, transaction, game.Key, profile, now);
                         favourite++;
                     }
 

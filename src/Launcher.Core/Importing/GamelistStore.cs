@@ -42,8 +42,11 @@ internal static class GamelistStore
         return dirs;
     }
 
-    /// <summary>Every game of the system, by <c>path_key</c>. Needs <c>userdata.db</c> attached as <c>user</c>.</summary>
-    public static Dictionary<string, GamelistLibraryGame> Games(SqliteConnection connection, string systemId)
+    /// <summary>
+    /// Every game of the system, by <c>path_key</c>, each a favourite if it's <paramref name="profile"/>'s. Needs
+    /// <c>userdata.db</c> attached as <c>user</c>.
+    /// </summary>
+    public static Dictionary<string, GamelistLibraryGame> Games(SqliteConnection connection, string systemId, string profile)
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
@@ -60,10 +63,11 @@ internal static class GamelistStore
             JOIN rom_dirs d ON d.dir_id = g.dir_id
             LEFT JOIN metadata mt ON mt.game_id = g.game_id
             LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
-            LEFT JOIN user.favourites f ON f.system_id = g.system_id AND f.path_key = g.path_key
+            LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
             WHERE g.system_id = $system
             """;
         command.Parameters.AddWithValue("$system", systemId);
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$ss", ScraperIds.ScreenScraper);
         using var reader = command.ExecuteReader();
         var games = new Dictionary<string, GamelistLibraryGame>(StringComparer.Ordinal);
@@ -133,11 +137,12 @@ internal static class GamelistStore
         command.ExecuteNonQuery();
     }
 
-    public static void AddFavourite(SqliteConnection connection, SqliteTransaction transaction, GameKey game, long now)
+    public static void AddFavourite(SqliteConnection connection, SqliteTransaction transaction, GameKey game, string profile, long now)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "INSERT INTO user.favourites (system_id, path_key, added_at) VALUES ($system, $key, $now) ON CONFLICT DO NOTHING";
+        command.CommandText = "INSERT INTO user.favourites (system_id, path_key, added_at, profile) VALUES ($system, $key, $now, $profile) ON CONFLICT DO NOTHING";
+        command.Parameters.AddWithValue("$profile", profile);
         command.Parameters.AddWithValue("$system", game.SystemId);
         command.Parameters.AddWithValue("$key", game.PathKey);
         command.Parameters.AddWithValue("$now", now);
