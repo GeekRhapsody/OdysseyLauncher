@@ -901,3 +901,19 @@ This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, 
 - For each emulator: whether step 4 kept the two players' saves apart, and whether it was itself again outside the launcher. If not, its config file (the one named in the log, or beside the emulator).
 - How long step 5's first launches took, and anything missing in them (firmware, an update, a setting).
 - Anything that differed, with the log's `Launch` and `Profiles` lines.
+
+## Profiles: PC games
+
+This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games") with your own games, with two profiles (Player 1, then Player 2). Back up each game's save folder first (PCGamingWiki's page for the game names it).
+
+1. **The list.** Settings > Library > Profiles: "PC games' save locations" says it isn't downloaded. Press A: a job card downloads it (more than 10 MB) and indexes it; the row then counts its games.
+2. **A Steam game without Steam Cloud, a GOG or other `.lnk` game saving in Documents or AppData, and one saving in its own folder** (about 5 minutes each). X on the game, Saves: it names Ludusavi's entry and the folders. As Player 1, play and save; switch to Player 2: the game starts fresh (no save); save; switch back: Player 1's save is there, and the log's `Launch saves:` names the profile's copy.
+3. **A Steam game with Steam Cloud.** Its Saves page says it's shared because of Steam Cloud. Turn Steam Cloud off for it in Steam (Properties, General), say so on its Saves page, and repeat step 2.
+4. **A game Ludusavi doesn't have** (a small indie game, or rename a shortcut to nonsense): its Saves page says it's shared. Add its save folder, and repeat step 2.
+5. **Outside the launcher.** As Player 1, start a swapped game from Steam or its shortcut directly and save. Then launch it from the launcher as Player 2: Player 1's new save is in `saves\player-1\...`, and Player 2's game is their own.
+6. **Closing the launcher during a game** (Task Manager, End task on the launcher while the game runs): start the launcher again and launch the game as the other player; both players' saves are where they should be.
+
+### Send back
+
+- For each game: whether the players' saves were kept apart, its Saves page's text, and the `Launch` lines of the log.
+- A game Ludusavi matched wrongly (its title and the entry it chose), or one whose save folder it didn't find.

@@ -11,7 +11,10 @@ public sealed class PcSavesTests : IAsyncLifetime
 {
     private readonly TempDir _dir = new();
     private readonly ManualClock _clock = new(new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero));
-    private readonly GameKey _key = new("windows", "lighthouse.bat");
+    /// <summary>A game file the Windows system takes on this OS (Linux's has no .bat).</summary>
+    private static readonly string GameFile = OperatingSystem.IsWindows() ? "Lighthouse.bat" : "Lighthouse.sh";
+
+    private readonly GameKey _key = new("windows", GameFile.ToLowerInvariant());
     private LibraryService _library = null!;
     private PcSaves _saves = null!;
     private SaveRoots _roots = null!;
@@ -27,7 +30,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         var home = _dir.Combine("home");
         _roots = new SaveRoots(home, Path.Combine(home, "AppData", "Roaming"), Path.Combine(home, "AppData", "Local"), Path.Combine(home, "Documents"),
             string.Empty, string.Empty, string.Empty, Path.Combine(home, ".local", "share"), Path.Combine(home, ".config"), "claudio");
-        _dir.File("ROMs/windows/Lighthouse.bat", "@echo off");
+        _dir.File($"ROMs/windows/{GameFile}", "echo");
         _library = await LibraryService.OpenAsync(Config(), _dir.Combine("data"), _clock, Ct);
         await _library.RescanAsync("windows", null, Ct);
         _saves = new PcSaves(_library, new SaveLocations(null, null, _roots));
