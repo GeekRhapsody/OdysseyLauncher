@@ -24,7 +24,7 @@ public enum LaunchFailure
     /// <summary>No usable emulator profile: unknown system or emulator, or a template problem.</summary>
     Config,
 
-    /// <summary>The ROM, executable, core, working folder or the profile's save folder doesn't exist.</summary>
+    /// <summary>The ROM, executable, core, working folder or the profile's save root doesn't exist.</summary>
     MissingFile,
 
     /// <summary>The OS refused to start the executable.</summary>
@@ -35,6 +35,9 @@ public enum LaunchFailure
 
     /// <summary>The program that runs it (Steam) never started it.</summary>
     NotStarted,
+
+    /// <summary>A PC game's saves couldn't be put in place for the profile (A5 Profiles); nothing was lost.</summary>
+    Saves,
 }
 
 /// <summary>The result of one <see cref="LaunchService.LaunchAsync"/>.</summary>
@@ -61,6 +64,9 @@ public sealed class LaunchStartingEventArgs(
     : EventArgs
 {
     public string? SaveFolder { get; } = saveFolder;
+
+    /// <summary>Why a PC game's saves are shared between profiles this launch, for the log; null when they aren't, or there are no profiles.</summary>
+    public string? SavesShared { get; init; }
 
     public GameDetails Game { get; } = game;
 
@@ -175,6 +181,9 @@ public sealed class LaunchService
 
     /// <summary>The user's roaming application data, where an emulator keeps its config (Eden's, for its controllers).</summary>
     public string ApplicationData { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    /// <summary>PC games' saves for profiles (A5 Profiles, "PC games"); null: a PC game's saves are always shared.</summary>
+    public PcSaves? PcSaves { get; set; }
 
     /// <summary>The user's home folder, where some emulators keep their config on Linux.</summary>
     public string HomeDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -330,8 +339,27 @@ public sealed class LaunchService
             plan = plan with { Arguments = [.. saves.Arguments, .. plan.Arguments] };
         }
 
+        PcSwap? swap = null;
+        string? shared = null;
+        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && Config.Settings.Profiles is { Current: not null } profiles)
+        {
+            if (MissingSaveRoot(profiles, dataDir) is { } noRoot)
+            {
+                return Fail(game, plan, LaunchFailure.Saves, noRoot);
+            }
+
+            try
+            {
+                (swap, shared) = await pcSaves.BeginAsync(game, profiles, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+            }
+            catch (PcSaveException e)
+            {
+                return Fail(game, plan, LaunchFailure.Saves, e.Message);
+            }
+        }
+
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
-        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder));
+        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = shared });
         LaunchOutcome outcome;
         string? savesProblem = null;
         try
@@ -340,8 +368,9 @@ public sealed class LaunchService
         }
         finally
         {
-            // Whatever happened, the emulator's own config is put back, so it's started on its own as before.
-            savesProblem = saves?.Restore();
+            // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
+            // game's saves go into the profile's copy.
+            savesProblem = saves?.Restore() ?? (swap is null ? null : PcSaves.End(swap));
         }
 
         return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };
@@ -444,12 +473,12 @@ public sealed class LaunchService
             return (null, null);
         }
 
-        var root = profiles.SaveRootOf(dataDir);
-        if (profiles.SaveRoot is not null && !Directory.Exists(root))
+        if (MissingSaveRoot(profiles, dataDir) is { } missing)
         {
-            return (null, $"The save folder {root} isn't there (is its drive connected?), so {profile.Name}'s saves can't be used. " +
-                "Connect it, or choose another in Settings > Library > Profiles.");
+            return (null, missing);
         }
+
+        var root = profiles.SaveRootOf(dataDir);
 
         try
         {
@@ -464,6 +493,15 @@ public sealed class LaunchService
         {
             return (null, $"{profile.Name}'s save folder for this system couldn't be made: {e.Message}");
         }
+    }
+
+    /// <summary>A save root that isn't there (a drive not connected), for the user; null when it is, or it's the default (made).</summary>
+    private static string? MissingSaveRoot(ProfileSettings profiles, string dataDir)
+    {
+        var root = profiles.SaveRootOf(dataDir);
+        return profiles.SaveRoot is not null && !Directory.Exists(root) && profiles.Current is { } profile
+            ? $"The save folder {root} isn't there (is its drive connected?), so {profile.Name}'s saves can't be used. Connect it, or choose another in Settings > Library > Profiles."
+            : null;
     }
 
     /// <summary>

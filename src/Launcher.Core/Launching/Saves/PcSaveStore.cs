@@ -1,0 +1,80 @@
+using Launcher.Core.Library;
+using Microsoft.Data.Sqlite;
+
+namespace Launcher.Core.Launching.Saves;
+
+/// <summary>The SQL behind <see cref="PcSaves"/>: a PC game's save settings and whose saves are in its folders (userdata.db, A4).</summary>
+internal static class PcSaveStore
+{
+    public static GameSaveSettings Settings(SqliteConnection connection, GameKey game)
+    {
+        var paths = new List<string>();
+        using (var command = Command(connection, null, "SELECT path FROM user.pc_save_paths WHERE system_id = $system AND path_key = $key ORDER BY seq", game))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                paths.Add(reader.GetString(0));
+            }
+        }
+
+        using var overrides = Command(connection, null, "SELECT save_entry, steam_cloud_off FROM user.game_overrides WHERE system_id = $system AND path_key = $key", game);
+        using var row = overrides.ExecuteReader();
+        return row.Read()
+            ? new GameSaveSettings(paths, row.IsDBNull(0) ? null : row.GetString(0), row.GetInt64(1) != 0)
+            : new GameSaveSettings(paths, null, false);
+    }
+
+    public static void SetSettings(SqliteConnection connection, GameKey game, GameSaveSettings settings)
+    {
+        using var transaction = connection.BeginTransaction();
+        using (var delete = Command(connection, transaction, "DELETE FROM user.pc_save_paths WHERE system_id = $system AND path_key = $key", game))
+        {
+            delete.ExecuteNonQuery();
+        }
+
+        for (var i = 0; i < settings.OwnPaths.Count; i++)
+        {
+            using var insert = Command(connection, transaction, "INSERT INTO user.pc_save_paths VALUES ($system, $key, $seq, $path)", game);
+            insert.Parameters.AddWithValue("$seq", i);
+            insert.Parameters.AddWithValue("$path", settings.OwnPaths[i]);
+            insert.ExecuteNonQuery();
+        }
+
+        using var upsert = Command(connection, transaction, """
+            INSERT INTO user.game_overrides (system_id, path_key, save_entry, steam_cloud_off) VALUES ($system, $key, $entry, $off)
+            ON CONFLICT (system_id, path_key) DO UPDATE SET save_entry = excluded.save_entry, steam_cloud_off = excluded.steam_cloud_off
+            """, game);
+        upsert.Parameters.AddWithValue("$entry", (object?)settings.ChosenEntry ?? DBNull.Value);
+        upsert.Parameters.AddWithValue("$off", settings.SteamCloudOff ? 1 : 0);
+        upsert.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    /// <summary>Whose saves are in the game's own folders, or null when that was never recorded.</summary>
+    public static string? Owner(SqliteConnection connection, GameKey game)
+    {
+        using var command = Command(connection, null, "SELECT profile FROM user.pc_save_owner WHERE system_id = $system AND path_key = $key", game);
+        return command.ExecuteScalar() as string;
+    }
+
+    public static void SetOwner(SqliteConnection connection, GameKey game, string profile)
+    {
+        using var command = Command(connection, null, """
+            INSERT INTO user.pc_save_owner VALUES ($system, $key, $profile)
+            ON CONFLICT (system_id, path_key) DO UPDATE SET profile = excluded.profile
+            """, game);
+        command.Parameters.AddWithValue("$profile", profile);
+        command.ExecuteNonQuery();
+    }
+
+    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql, GameKey game)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        return command;
+    }
+}
