@@ -1,8 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Compression;
-using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 using System.Xml;
 using Launcher.Core.Diagnostics;
@@ -72,9 +70,9 @@ public sealed class LaunchBoxDatabase : IDisposable
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(7);
 
     /// <summary>How long the download may go without a byte before the attempt is abandoned.</summary>
-    public static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan StallTimeout = DumpDownload.StallTimeout;
 
-    private const int Attempts = 3;
+    private static readonly DumpSource Source = new(ScraperIds.LaunchBox, "LaunchBox's database", "LaunchBox's server", DumpUrl);
     private const long Megabyte = 1024 * 1024;
 
     private static readonly XmlReaderSettings XmlSettings = new()
@@ -416,23 +414,9 @@ public sealed class LaunchBoxDatabase : IDisposable
     {
         Directory.CreateDirectory(_folder);
         var current = Info;
-        Download download;
-        for (var attempt = 1; ; attempt++)
-        {
-            try
-            {
-                download = await DownloadAsync(current, zip, token).ConfigureAwait(false);
-                break;
-            }
-            catch (Exception e) when (attempt < Attempts && !token.IsCancellationRequested
-                && e is HttpRequestException or IOException or TimeoutException or ProviderException { Failure: ProviderFailure.Transient })
-            {
-                var wait = TimeSpan.FromSeconds(10 * attempt);
-                _log.Write(LogLevel.Warning, string.Create(CultureInfo.InvariantCulture,
-                    $"{ScraperIds.LaunchBox}: database download: {e.Message}; retrying in {wait.TotalSeconds:0} s (attempt {attempt + 1} of {Attempts})"));
-                await _delay(wait, token).ConfigureAwait(false);
-            }
-        }
+        var download = await DumpDownload.RunAsync(
+            _client, Source, zip, current is null ? null : ReadMeta("etag"), current?.Published, _delay, _log,
+            (done, total) => Report("Downloading", done, total), token).ConfigureAwait(false);
 
         if (download.NotModified)
         {
@@ -464,77 +448,8 @@ public sealed class LaunchBoxDatabase : IDisposable
         return LaunchBoxUpdateOutcome.Updated;
     }
 
-    private sealed record Download(bool NotModified, string? ETag, DateTimeOffset? LastModified);
-
-    /// <summary>Streams the dump to <paramref name="zip"/>, or finds it unchanged since <paramref name="current"/>.</summary>
-    private async Task<Download> DownloadAsync(LaunchBoxInfo? current, string zip, CancellationToken token)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, DumpUrl);
-        if (current is not null)
-        {
-            if (ReadMeta("etag") is { } etag && EntityTagHeaderValue.TryParse(etag, out var tag))
-            {
-                request.Headers.IfNoneMatch.Add(tag);
-            }
-
-            if (current.Published is { } published)
-            {
-                request.Headers.IfModifiedSince = published;
-            }
-        }
-
-        using var stall = CancellationTokenSource.CreateLinkedTokenSource(token);
-        stall.CancelAfter(StallTimeout);
-        try
-        {
-            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, stall.Token).ConfigureAwait(false);
-            if (response.StatusCode == HttpStatusCode.NotModified)
-            {
-                return new Download(true, null, null);
-            }
-
-            var status = (int)response.StatusCode;
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new ProviderException(ScraperIds.LaunchBox, status is 408 or 429 or >= 500 ? ProviderFailure.Transient : ProviderFailure.Rejected,
-                    $"LaunchBox's database download was refused (HTTP {status})");
-            }
-
-            var total = response.Content.Headers.ContentLength ?? 0;
-            var stream = await response.Content.ReadAsStreamAsync(stall.Token).ConfigureAwait(false);
-            await using (stream.ConfigureAwait(false))
-            {
-                var file = new FileStream(zip, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
-                await using (file.ConfigureAwait(false))
-                {
-                    var buffer = new byte[1 << 16];
-                    long done = 0;
-                    var reported = -1L;
-                    int read;
-                    while ((read = await stream.ReadAsync(buffer, stall.Token).ConfigureAwait(false)) > 0)
-                    {
-                        stall.CancelAfter(StallTimeout);
-                        await file.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
-                        done += read;
-                        if (done / Megabyte != reported)
-                        {
-                            reported = done / Megabyte;
-                            Report("Downloading", done, total);
-                        }
-                    }
-                }
-            }
-
-            return new Download(false, response.Headers.ETag?.ToString(), response.Content.Headers.LastModified);
-        }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested)
-        {
-            throw new TimeoutException($"LaunchBox's server sent nothing for {StallTimeout.TotalSeconds:0} seconds");
-        }
-    }
-
     /// <summary>Builds the index from the dump into <paramref name="temp"/>; returns the games indexed.</summary>
-    private int BuildIndex(string zip, string temp, Download download, CancellationToken token)
+    private int BuildIndex(string zip, string temp, DumpDownloadResult download, CancellationToken token)
     {
         TryDeleteDatabase(temp);
         using var archive = ZipFile.OpenRead(zip);
