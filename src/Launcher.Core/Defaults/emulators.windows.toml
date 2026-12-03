@@ -2486,6 +2486,7 @@ args = ["--fullscreen", "--gameBoy.useSgb2=true", "{rom}"]
 name = "RPCS3 ISO"
 executable = "{emulators}/RPCS3/rpcs3.exe"
 args = ["--no-gui", "{rom}"]
+saves = "rpcs3"
 
 # Triforce, fork of Nintendo GameCube and Wii emulator Dolphin
 [emulators.triforce]
@@ -2498,6 +2499,7 @@ args = ["-b", "-e", "{rom}"]
 name = "xemu"
 executable = "{emulators}/xemu/xemu.exe"
 args = ["-dvd_path", "{rom}"]
+saves = "xemu"
 
 # Microsoft Xbox emulator Cxbx-Reloaded
 [emulators.cxbx-reloaded]
@@ -2686,6 +2688,7 @@ args = ["{rom_stem}"]
 name = "Azahar"
 executable = "{emulators}/azahar/azahar.exe"
 args = ["{rom}"]
+saves = "azahar"
 
 # Nintendo 3DS emulator AzaharPlus
 [emulators.azaharplus]
@@ -2855,12 +2858,14 @@ executable = "{emulators}/Vita3K/Vita3K.exe"
 args = ["--frontend=sdl", "-F", "-r", "{title_id}"]
 install_args = ["--frontend=sdl", "-F", "{rom}"]
 installs = "vita3k"
+saves = "vita3k"
 
 # Sony PlayStation 1 emulator DuckStation
 [emulators.duckstation]
 name = "DuckStation"
 executable = "{emulators}/duckstation/duckstation-qt-x64-ReleaseLTCG.exe"
 args = ["-batch", "{rom}"]
+saves = "duckstation"
 
 # SAM Coupé emulator SimCoupé
 [emulators.simcoupe]
@@ -3012,6 +3017,7 @@ args = ["{rom}"]
 name = "Cemu"
 executable = "{emulators}/cemu/Cemu.exe"
 args = ["-f", "-g", "{rom}"]
+saves = "cemu"
 
 # Sharp X68000 emulator XM6 Pro-68k
 [emulators.xm6pro68k]
@@ -3030,12 +3036,14 @@ args = ["{rom}"]
 name = "xenia"
 executable = "{emulators}/xenia/xenia.exe"
 args = ["{rom}"]
+saves = "xenia"
 
 # Microsoft Xbox 360 emulator Xenia Edge
 [emulators.xenia-edge]
 name = "Xenia Edge"
 executable = "{emulators}/xenia_edge/xenia_edge.exe"
 args = ["{rom}"]
+saves = "xenia"
 
 # Interactive fiction player Gargoyle
 [emulators.gargoyle]

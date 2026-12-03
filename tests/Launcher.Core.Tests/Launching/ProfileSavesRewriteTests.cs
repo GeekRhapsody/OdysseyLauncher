@@ -107,6 +107,124 @@ public sealed class ProfileSavesRewriteTests : IDisposable
     }
 
     [Fact]
+    public void Azahar_s_NAND_and_SD_card_move_with_all_but_the_games_saves()
+    {
+        var ini = _dir.File("azahar/user/config/qt-config.ini", "[Data%20Storage]\nuse_custom_storage\\default=true\nuse_custom_storage=false\n\n[UI]\nx=1\n");
+        var original = File.ReadAllText(ini);
+        _dir.File("azahar/user/nand/data/0/sysdata/config", "system settings");
+        _dir.File("azahar/user/sdmc/Nintendo 3DS/a/b/title/00040000/00055d00/content/game.app", "installed game");
+        _dir.File("azahar/user/sdmc/Nintendo 3DS/a/b/title/00040000/00055d00/data/00000001/save.bin", "save");
+        _dir.File("azahar/user/sdmc/Nintendo 3DS/a/b/extdata/00000000/0000055d/data", "extdata");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Azahar, Context("azahar/azahar.exe"));
+
+        var text = File.ReadAllText(ini);
+        Assert.Contains("use_custom_storage=true", text, StringComparison.Ordinal);
+        Assert.Contains($"sdmc_directory={Path.Combine(Folder, "sdmc").Replace('\\', '/')}/", text, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(Folder, "nand", "data", "0", "sysdata", "config")));
+        Assert.True(File.Exists(Path.Combine(Folder, "sdmc", "Nintendo 3DS", "a", "b", "title", "00040000", "00055d00", "content", "game.app")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "sdmc", "Nintendo 3DS", "a", "b", "title", "00040000", "00055d00", "data")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "sdmc", "Nintendo 3DS", "a", "b", "extdata")));
+        setup.Restore();
+        Assert.Equal(original, File.ReadAllText(ini));
+    }
+
+    [Fact]
+    public void DuckStation_s_memory_cards_and_savestates_move_in_their_own_sections()
+    {
+        _dir.File("duckstation/portable.txt");
+        var ini = _dir.File("duckstation/settings.ini", "[MemoryCards]\nCard1Type = PerGameTitle\n\n[Folders]\nCheats = cheats\n");
+        var original = File.ReadAllText(ini);
+        var context = Context("duckstation/duckstation-qt-x64-ReleaseLTCG.exe");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.DuckStation, context);
+
+        Assert.Equal((Folder, Path.Combine(Folder, "states")), ProfileSaves.DuckStationFolders(context));
+        var text = File.ReadAllText(ini);
+        Assert.True(text.IndexOf("Directory=", StringComparison.Ordinal) < text.IndexOf("[Folders]", StringComparison.Ordinal));
+        setup.Restore();
+        Assert.Equal(original, File.ReadAllText(ini));
+    }
+
+    [Fact]
+    public void RPCS3_s_hard_disk_moves_with_its_games_and_without_its_saves()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "RPCS3's config is beside it on Windows only.");
+        var vfs = _dir.File("rpcs3/config/vfs.yml", "$(EmulatorDir): \"\"\n/dev_hdd0/: $(EmulatorDir)dev_hdd0/\n/dev_hdd1/: $(EmulatorDir)dev_hdd1/\n");
+        var original = File.ReadAllText(vfs);
+        _dir.File("rpcs3/dev_hdd0/game/BLES00001/USRDIR/EBOOT.BIN", "game");
+        _dir.File("rpcs3/dev_hdd0/home/00000001/savedata/BLES00001-SAVE/SYS-DATA", "save");
+        _dir.File("rpcs3/dev_hdd0/home/00000001/localusername", "Claudio");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Rpcs3, Context("rpcs3/rpcs3.exe"));
+
+        Assert.Contains($"/dev_hdd0/: {Path.Combine(Folder, "dev_hdd0").Replace('\\', '/')}/", File.ReadAllText(vfs), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(Folder, "dev_hdd0", "game", "BLES00001", "USRDIR", "EBOOT.BIN")));
+        Assert.True(File.Exists(Path.Combine(Folder, "dev_hdd0", "home", "00000001", "localusername")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "dev_hdd0", "home", "00000001", "savedata")));
+        setup.Restore();
+        Assert.Equal(original.Replace("\r\n", "\n", StringComparison.Ordinal), File.ReadAllText(vfs).Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Vita3K_s_memory_card_is_the_profile_s_unless_it_s_portable()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Vita3K's config is beside it on Windows only.");
+        var config = _dir.File("vita3k/config.yml", "---\nlog-level: 2\n...\n");
+        _dir.File("roaming/Vita3K/Vita3K/ux0/app/PCSF00024/eboot.bin", "installed game");
+        _dir.File("roaming/Vita3K/Vita3K/ux0/user/00/savedata/PCSF00024/sce_sys/param.sfo", "save");
+        var context = Context("vita3k/Vita3K.exe");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Vita3K, context);
+
+        Assert.Contains($"pref-path: {Folder}{Path.DirectorySeparatorChar}", File.ReadAllText(config), StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(Folder, "ux0", "app", "PCSF00024", "eboot.bin")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "ux0", "user")));
+        setup.Restore();
+        Assert.DoesNotContain("pref-path", File.ReadAllText(config), StringComparison.Ordinal);
+
+        Directory.CreateDirectory(_dir.Combine("vita3k", "portable"));
+        Assert.Empty(ProfileSaves.Prepare(ProfileSaves.Vita3K, context).Guards);
+    }
+
+    [Fact]
+    public void Cemu_and_Xenia_take_their_storage_for_this_run_only()
+    {
+        _dir.File("cemu/portable/mlc01/sys/title/0005001b/10056000/content/firmware", "system");
+        _dir.File("cemu/portable/mlc01/usr/save/00050000/101c9500/user/80000001/game.sav", "save");
+        _dir.File("xenia/portable.txt");
+        _dir.File("xenia/content/0000000000000000/4D5307E6/00000002/dlc", "dlc");
+        _dir.File("xenia/content/E030000012345678/4D5307E6/00000001/save", "save");
+
+        var cemu = ProfileSaves.Prepare(ProfileSaves.Cemu, Context("cemu/Cemu.exe"));
+        var xbox360 = _dir.Combine("saves", "claudio", "xbox360");
+        var xenia = ProfileSaves.Prepare(ProfileSaves.Xenia, Context("xenia/xenia_canary.exe") with { Folder = xbox360 });
+
+        Assert.Equal(["--mlc", Path.Combine(Folder, "mlc01")], cemu.Arguments);
+        Assert.Equal([$"--content_root={Path.Combine(xbox360, "content")}"], xenia.Arguments);
+        Assert.Empty(cemu.Guards);
+        Assert.True(File.Exists(Path.Combine(Folder, "mlc01", "sys", "title", "0005001b", "10056000", "content", "firmware")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "mlc01", "usr")));
+        Assert.True(File.Exists(Path.Combine(xbox360, "content", "0000000000000000", "4D5307E6", "00000002", "dlc")));
+        Assert.False(Directory.Exists(Path.Combine(xbox360, "content", "E030000012345678")));
+    }
+
+    [Fact]
+    public void Xemu_s_profile_gets_a_copy_of_the_hard_disk_image()
+    {
+        var image = _dir.File("xemu/xbox_hdd.qcow2", "disk");
+        var toml = _dir.File("xemu/xemu.toml", $"[sys.files]\nbootrom_path = 'mcpx.bin'\nhdd_path = '{image}'\n");
+        var original = File.ReadAllText(toml);
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Xemu, Context("xemu/xemu.exe"));
+
+        Assert.Equal("disk", File.ReadAllText(Path.Combine(Folder, ProfileSaves.XemuImage)));
+        Assert.Contains($"hdd_path='{Path.Combine(Folder, ProfileSaves.XemuImage)}'", File.ReadAllText(toml), StringComparison.Ordinal);
+        setup.Restore();
+        Assert.Equal(original, File.ReadAllText(toml));
+    }
+
+    [Fact]
     public void The_first_profile_gets_a_copy_of_each_kind_s_saves()
     {
         _dir.File("eden/user/config/qt-config.ini", string.Empty);

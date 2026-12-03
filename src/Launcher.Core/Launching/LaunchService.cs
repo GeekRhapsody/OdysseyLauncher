@@ -284,7 +284,7 @@ public sealed class LaunchService
 
             titleId = TitleId.Read(target);
             if (emulator.Installs == Vita3KGames.Kind
-                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(emulator.Executable), titleId)))
+                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(game, emulator), titleId)))
             {
                 if (NotInstallable(emulator, target, titleId) is { } notInstalled)
                 {
@@ -491,11 +491,26 @@ public sealed class LaunchService
         }
     }
 
-    /// <summary>Where Vita3K keeps its games, by its rules for this OS (A5 Vita3K's games).</summary>
-    private string Vita3KStorage(string executable) =>
-        OperatingSystem.IsWindows()
-            ? Vita3KGames.StorageFolder(executable, ApplicationData)
-            : Vita3KGames.LinuxStorageFolder(executable, ApplicationData, LocalApplicationData);
+    /// <summary>
+    /// Where Vita3K keeps its games, by its rules for this OS (A5 Vita3K's games), or the current profile's memory card
+    /// once it has its own (A5 Profiles: a profile's first launch copies the games into it).
+    /// </summary>
+    private string Vita3KStorage(GameDetails game, EmulatorConfig emulator)
+    {
+        var profiles = Config.Settings.Profiles;
+        if (emulator.Saves == ProfileSaves.Vita3K && profiles.Current is { } profile && DataDir is { } dataDir)
+        {
+            var folder = ProfileSaves.Folder(profiles.SaveRootOf(dataDir), profile.Id, game.Key.SystemId);
+            if (File.Exists(Path.Combine(folder, ProfileSaves.SeededMarker)))
+            {
+                return folder;
+            }
+        }
+
+        return OperatingSystem.IsWindows()
+            ? Vita3KGames.StorageFolder(emulator.Executable, ApplicationData)
+            : Vita3KGames.LinuxStorageFolder(emulator.Executable, ApplicationData, LocalApplicationData);
+    }
 
     /// <summary>
     /// Why a game that isn't installed in its emulator (<c>installs</c>) can't be installed by this launch, for the user;

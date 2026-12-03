@@ -2,181 +2,148 @@ using Launcher.Core.Launching.Controllers;
 
 namespace Launcher.Core.Launching.Saves;
 
+/// <summary>
+/// The kinds that write the emulator's own config before a launch (put back after it by the guards they return), and
+/// the two that take their storage folder as an option (Cemu, Xenia). Where an emulator keeps its saves with other
+/// things (firmware, installed games), its storage is the profile's, and a profile's first is a copy of all but the
+/// saves (ProfileSaves.Storage.cs).
+/// </summary>
 public static partial class ProfileSaves
 {
-    /// <summary>
-    /// Eden and its forks (Lichii, Eglantine, Anka): the NAND folder in <c>qt-config.ini</c>'s <c>[Data Storage]</c>.
-    /// The Switch keeps its saves there with its firmware, installed updates and DLC, so a profile's first NAND gets a
-    /// copy of all but the saves. It has no savestates.
-    /// </summary>
+    /// <summary>Eden and its forks (Lichii, Eglantine, Anka): the NAND folder in <c>qt-config.ini</c>'s <c>[Data Storage]</c>. No savestates.</summary>
     public const string Eden = "eden";
 
     /// <summary>PCSX2: its memory card and savestate folders in <c>PCSX2.ini</c>'s <c>[Folders]</c>.</summary>
     public const string Pcsx2 = "pcsx2";
 
-    /// <summary>
-    /// PPSSPP (Windows): its memory stick, named by <c>installed.txt</c> beside the program. The memory stick holds its
-    /// settings and controls too, so a profile's first gets a copy of all but the saves and savestates.
-    /// </summary>
+    /// <summary>PPSSPP (Windows): its memory stick, named by <c>installed.txt</c> beside the program; its settings are in it too.</summary>
     public const string Ppsspp = "ppsspp";
 
-    /// <summary>In a profile's system folder once the emulator's non-save files have been copied into it.</summary>
-    public const string SeededMarker = ".odyssey-seeded";
+    /// <summary>DuckStation: its memory card and savestate folders in <c>settings.ini</c>.</summary>
+    public const string DuckStation = "duckstation";
 
-    private const string EdenSection = "Data%20Storage";
+    /// <summary>Vita3K: <c>pref-path</c> in <c>config.yml</c>, its emulated memory card (games installed in it too). Not in portable mode.</summary>
+    public const string Vita3K = "vita3k";
 
-    private static readonly string[] EdenKeys = [@"nand_directory\default", "nand_directory"];
+    /// <summary>Azahar (and Citra): its NAND and SD card folders in <c>qt-config.ini</c>'s <c>[Data Storage]</c>.</summary>
+    public const string Azahar = "azahar";
 
-    private static readonly string[] Pcsx2Keys = ["MemoryCards", "Savestates"];
+    /// <summary>RPCS3: <c>/dev_hdd0/</c> in <c>vfs.yml</c>, the PS3's hard disk (games, updates and licences installed on it too).</summary>
+    public const string Rpcs3 = "rpcs3";
 
-    /// <summary>The memory stick's saves and savestates, which a profile's copy of it leaves out.</summary>
-    private static readonly string[] PpssppSaves = [Path.Combine("PSP", "SAVEDATA"), Path.Combine("PSP", "PPSSPP_STATE")];
+    /// <summary>Cemu: <c>--mlc</c>, the Wii U's storage (games, updates and DLC installed in it too), for this run only.</summary>
+    public const string Cemu = "cemu";
 
-    /// <summary>The Switch's user saves, which a profile's copy of the NAND leaves out.</summary>
-    private static readonly string[] EdenSaves = [Path.Combine("user", "save")];
+    /// <summary>xemu: <c>hdd_path</c> in <c>xemu.toml</c>, the Xbox's hard-disk image, which holds its saves.</summary>
+    public const string Xemu = "xemu";
 
-    private static ConfigGuard Rewrite(string kind, SaveContext context) => kind switch
+    /// <summary>Xenia: <c>--content_root</c>, its content folder (title updates and DLC in it too), for this run only.</summary>
+    public const string Xenia = "xenia";
+
+    private const string DataStorage = "Data%20Storage";
+
+    private static IReadOnlyList<ConfigGuard> Rewrite(string kind, SaveContext context)
     {
-        Eden => RewriteEden(context),
-        Pcsx2 => RewritePcsx2(context),
-        Ppsspp => RewritePpsspp(context),
-        _ => throw new ArgumentException($"'{kind}' isn't a saves kind.", nameof(kind)),
+        var root = SaveRootOf(context);
+        switch (kind)
+        {
+            case Eden:
+                return [SetIni(EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData), DataStorage, root,
+                    (@"nand_directory\default", "false"), ("nand_directory", Slashes(Path.Combine(context.Folder, "nand"))))];
+            case Azahar:
+                return [SetIni(AzaharConfig(context), DataStorage, root,
+                    (@"use_custom_storage\default", "false"), ("use_custom_storage", "true"),
+                    (@"nand_directory\default", "false"), ("nand_directory", Slashes(Path.Combine(context.Folder, "nand")) + "/"),
+                    (@"sdmc_directory\default", "false"), ("sdmc_directory", Slashes(Path.Combine(context.Folder, "sdmc")) + "/"))];
+            case Pcsx2:
+                return [SetIni(Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini"), "Folders", root,
+                    ("MemoryCards", context.Folder), ("Savestates", Path.Combine(context.Folder, StatesFolder)))];
+            case DuckStation:
+                var settings = Path.Combine(DuckStationRoot(context), "settings.ini");
+                return [SetIni(settings, "MemoryCards", root, ("Directory", context.Folder)),
+                    SetIni(settings, "Folders", root, ("SaveStates", Path.Combine(context.Folder, StatesFolder)))];
+            case Ppsspp:
+                return [SetWhole(PpssppInstalledFile(context), root, context.Folder)];
+            case Vita3K:
+                return Vita3KPortable(context) ? [] : [SetLine(Vita3KConfig(context), root, "pref-path", $"pref-path: {context.Folder}{Path.DirectorySeparatorChar}")];
+            case Rpcs3:
+                return [SetLine(Rpcs3Vfs(context), root, "/dev_hdd0/", $"/dev_hdd0/: {Slashes(Path.Combine(context.Folder, "dev_hdd0"))}/")];
+            case Xemu:
+                return [SetIni(XemuConfig(context), "sys.files", root, ("hdd_path", $"'{Path.Combine(context.Folder, XemuImage)}'"))];
+            default:
+                return [];
+        }
+    }
+
+    /// <summary>The options of the kinds that take their storage on the command line.</summary>
+    private static IReadOnlyList<string> StorageArguments(string kind, SaveContext context) => kind switch
+    {
+        Cemu => ["--mlc", Path.Combine(context.Folder, "mlc01")],
+        Xenia => [$"--content_root={Path.Combine(context.Folder, "content")}"],
+        _ => [],
     };
 
-    private static ConfigGuard RewriteEden(SaveContext context)
+    /// <summary>Sets keys of an INI-style file's <paramref name="section"/>, guarding them first.</summary>
+    private static ConfigGuard SetIni(string file, string section, string saveRoot, params (string Key, string Value)[] values)
     {
-        var file = EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData);
-        var nand = Path.Combine(context.Folder, "nand");
-        var guard = ConfigGuard.Record(file, EdenKeys, SaveRootOf(context));
-        Seed(EdenNand(context), nand, context, EdenSaves);
+        var guard = ConfigGuard.Record(file, [.. values.Select(v => v.Key)], saveRoot, section);
         var ini = IniText.Load(file);
-        ini.Set(EdenSection, @"nand_directory\default", "false");
-        ini.Set(EdenSection, "nand_directory", nand.Replace('\\', '/'));
+        foreach (var (key, value) in values)
+        {
+            ini.Set(section, key, value);
+        }
+
         ini.Save(file);
         return guard;
     }
 
-    private static ConfigGuard RewritePcsx2(SaveContext context)
+    /// <summary>
+    /// Sets a line of a file outside any section (a YAML file's top-level key), guarding it first: the line that starts
+    /// with <paramref name="key"/> is replaced, or added at the end.
+    /// </summary>
+    private static ConfigGuard SetLine(string file, string saveRoot, string key, string line)
     {
-        var file = Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini");
-        var guard = ConfigGuard.Record(file, Pcsx2Keys, SaveRootOf(context));
-        var ini = IniText.Load(file);
-        ini.Set("Folders", "MemoryCards", context.Folder);
-        ini.Set("Folders", "Savestates", Path.Combine(context.Folder, StatesFolder));
-        ini.Save(file);
+        var guard = ConfigGuard.Record(file, [key], saveRoot);
+        var lines = File.Exists(file) ? new List<string>(File.ReadAllLines(file)) : [];
+        var index = lines.FindIndex(l => l.TrimStart().StartsWith(key + ":", StringComparison.Ordinal));
+        if (index < 0)
+        {
+            lines.Add(line);
+        }
+        else
+        {
+            lines[index] = line;
+        }
+
+        WriteKeepingBackup(file, string.Join('\n', lines) + "\n");
         return guard;
     }
 
-    private static ConfigGuard RewritePpsspp(SaveContext context)
+    /// <summary>Replaces a whole file (PPSSPP's <c>installed.txt</c>), guarding it first.</summary>
+    private static ConfigGuard SetWhole(string file, string saveRoot, string text)
     {
-        var file = PpssppInstalledFile(context);
-        var guard = ConfigGuard.RecordFile(file, SaveRootOf(context));
-        Seed(PpssppMemstick(context), context.Folder, context, PpssppSaves);
+        var guard = ConfigGuard.RecordFile(file, saveRoot);
+        WriteKeepingBackup(file, text);
+        return guard;
+    }
+
+    /// <summary>Writes a file, keeping a copy of it beside it the first time (as <see cref="IniText.Save"/> does).</summary>
+    private static void WriteKeepingBackup(string file, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var backup = file + IniText.BackupSuffix;
         if (File.Exists(file) && !File.Exists(backup))
         {
             File.Copy(file, backup);
         }
 
-        File.WriteAllText(file, context.Folder);
-        return guard;
+        var temporary = file + ".odyssey-tmp";
+        File.WriteAllText(temporary, text);
+        File.Move(temporary, file, overwrite: true);
     }
 
-    /// <summary>
-    /// The NAND Eden uses now: <c>nand_directory</c> when it isn't the default, else its default, beside the program
-    /// when it's portable (a <c>user</c> folder), else the roaming folder (Windows) or <c>$XDG_DATA_HOME</c> (Linux).
-    /// </summary>
-    internal static string EdenNand(SaveContext context)
-    {
-        var file = EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData);
-        var ini = IniText.Load(file);
-        if (ini.Get(EdenSection, @"nand_directory\default") == "false" && ini.Get(EdenSection, "nand_directory") is { Length: > 0 } set)
-        {
-            return Path.GetFullPath(set);
-        }
-
-        var portable = Path.GetDirectoryName(Path.GetDirectoryName(file)!)!;
-        return Path.GetFileName(portable) == "user" ? Path.Combine(portable, "nand")
-            : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "eden", "nand")
-            : Path.Combine(context.LocalApplicationData, "eden", "nand");
-    }
-
-    /// <summary>
-    /// PCSX2's data folder: beside the program when it's portable (<c>portable.ini</c> or <c>portable.txt</c> there),
-    /// else Documents' PCSX2 (Windows), Flathub's sandbox, or <c>$XDG_CONFIG_HOME/PCSX2</c> (Linux).
-    /// </summary>
-    internal static string Pcsx2Root(SaveContext context)
-    {
-        var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
-        return File.Exists(Path.Combine(program, "portable.ini")) || File.Exists(Path.Combine(program, "portable.txt")) ? program
-            : OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PCSX2")
-            : Path.GetFileName(context.Executable) == "net.pcsx2.PCSX2" ? Path.Combine(context.HomeDir, ".var", "app", "net.pcsx2.PCSX2", "config", "PCSX2")
-            : Path.Combine(context.ApplicationData, "PCSX2");
-    }
-
-    /// <summary>PCSX2's memory card and savestate folders now: <c>[Folders]</c>'s, relative to its data folder, by default <c>memcards</c> and <c>sstates</c>.</summary>
-    internal static (string MemoryCards, string Savestates) Pcsx2Folders(SaveContext context)
-    {
-        var root = Pcsx2Root(context);
-        var ini = IniText.Load(Path.Combine(root, "inis", "PCSX2.ini"));
-        return (Path.GetFullPath(Path.Combine(root, ini.Get("Folders", "MemoryCards") ?? "memcards")),
-            Path.GetFullPath(Path.Combine(root, ini.Get("Folders", "Savestates") ?? "sstates")));
-    }
-
-    private static string PpssppInstalledFile(SaveContext context) => Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "installed.txt");
-
-    /// <summary>
-    /// PPSSPP's memory stick now, by its Windows rules: the path in <c>installed.txt</c>, Documents' PPSSPP when the file
-    /// is empty, or <c>memstick</c> beside the program when there's no file.
-    /// </summary>
-    internal static string PpssppMemstick(SaveContext context)
-    {
-        var file = PpssppInstalledFile(context);
-        if (!File.Exists(file))
-        {
-            return Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "memstick");
-        }
-
-        var path = File.ReadAllText(file).Trim();
-        return path.Length > 0 ? path : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PPSSPP");
-    }
+    private static string Slashes(string path) => path.Replace('\\', '/');
 
     /// <summary>The save root, two folders above a profile's system folder: what a key left pointing into it is a sign of.</summary>
     private static string SaveRootOf(SaveContext context) => Path.GetDirectoryName(Path.GetDirectoryName(context.Folder)!)!;
-
-    /// <summary>
-    /// The first time a profile uses this system, copies the emulator's folder <paramref name="from"/> into
-    /// <paramref name="to"/> but for <paramref name="leaveOut"/> (its saves), never replacing a file: the firmware, the
-    /// installed updates or the settings the emulator needs. Never from inside the save root (another profile's).
-    /// </summary>
-    private static void Seed(string from, string to, SaveContext context, IReadOnlyList<string> leaveOut)
-    {
-        var marker = Path.Combine(context.Folder, SeededMarker);
-        if (File.Exists(marker))
-        {
-            return;
-        }
-
-        var root = Path.GetFullPath(SaveRootOf(context)) + Path.DirectorySeparatorChar;
-        if (Directory.Exists(from) && !Path.GetFullPath(from).StartsWith(root, StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(from, file);
-                if (leaveOut.Any(l => relative.StartsWith(l + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
-                {
-                    continue;
-                }
-
-                var target = Path.Combine(to, relative);
-                if (!File.Exists(target))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(file, target);
-                }
-            }
-        }
-
-        File.WriteAllText(marker, "Odyssey Launcher copied the emulator's files that aren't saves into this folder.\n");
-    }
 }

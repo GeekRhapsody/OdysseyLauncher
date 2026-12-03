@@ -6,21 +6,23 @@ namespace Launcher.Core.Launching.Saves;
 /// Some keys of another program's config, as they were before a launch (A5 Profiles): an emulator that saves its
 /// settings on exit can write a profile's save folder into its own config, and <see cref="Restore"/> puts back what was
 /// there, so the emulator started on its own uses its own folders again. A key is a line that starts with its name and
-/// then '=' or a space (<c>savefile_directory = "saves"</c>, Mednafen's <c>filesys.path_sav sav</c>); only the first
-/// line of each is looked at, so the keys must be ones the file has once. A guard of a whole file
+/// then '=', ':' or a space (<c>savefile_directory = "saves"</c>, Mednafen's <c>filesys.path_sav sav</c>, YAML's
+/// <c>pref-path: ...</c>), in the whole file or in one INI section; only the first line of each is looked at. A guard of a whole file
 /// (<see cref="RecordFile"/>) puts back all of it, or deletes it if it wasn't there.
 /// </summary>
 public sealed class ConfigGuard
 {
     private readonly string _file;
     private readonly Dictionary<string, string?> _original;
+    private readonly string? _section;
     private readonly bool _whole;
     private readonly byte[]? _contents;
 
-    private ConfigGuard(string file, Dictionary<string, string?> original, bool whole = false, byte[]? contents = null)
+    private ConfigGuard(string file, Dictionary<string, string?> original, string? section = null, bool whole = false, byte[]? contents = null)
     {
         _file = file;
         _original = original;
+        _section = section;
         _whole = whole;
         _contents = contents;
     }
@@ -35,7 +37,8 @@ public sealed class ConfigGuard
     /// A line naming a folder in it was left by a launch that never put it back (the launcher closed during the game):
     /// the line kept the first time the launcher changed the file (its backup) is taken instead, else none.
     /// </param>
-    public static ConfigGuard Record(string file, IReadOnlyList<string> keys, string? saveRoot = null)
+    /// <param name="section">The INI section the keys are in (as written in its header); null: anywhere in the file.</param>
+    public static ConfigGuard Record(string file, IReadOnlyList<string> keys, string? saveRoot = null, string? section = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(keys);
@@ -44,19 +47,19 @@ public sealed class ConfigGuard
         var original = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var key in keys)
         {
-            var index = IndexOf(lines, key);
+            var index = IndexOf(lines, key, section);
             var line = index < 0 ? null : lines[index];
             if (line is not null && saveRoot is not null && Names(line, saveRoot))
             {
                 backup ??= System.IO.File.Exists(file + BackupSuffix) ? ReadLines(file + BackupSuffix) : [];
-                var before = IndexOf(backup, key);
+                var before = IndexOf(backup, key, section);
                 line = before < 0 || Names(backup[before], saveRoot) ? null : backup[before];
             }
 
             original[key] = line;
         }
 
-        return new ConfigGuard(file, original);
+        return new ConfigGuard(file, original, section);
     }
 
     /// <summary>
@@ -72,7 +75,7 @@ public sealed class ConfigGuard
             contents = System.IO.File.Exists(file + BackupSuffix) ? System.IO.File.ReadAllBytes(file + BackupSuffix) : null;
         }
 
-        return new ConfigGuard(file, [], whole: true, contents);
+        return new ConfigGuard(file, [], whole: true, contents: contents);
     }
 
     /// <summary>
@@ -100,7 +103,7 @@ public sealed class ConfigGuard
         var changed = false;
         foreach (var (key, original) in _original)
         {
-            var index = IndexOf(lines, key);
+            var index = IndexOf(lines, key, _section);
             var current = index < 0 ? null : lines[index];
             if (current == original)
             {
@@ -114,7 +117,7 @@ public sealed class ConfigGuard
             }
             else if (index < 0)
             {
-                lines.Add(original);
+                Insert(lines, original);
             }
             else
             {
@@ -178,12 +181,62 @@ public sealed class ConfigGuard
         return lines;
     }
 
-    private static int IndexOf(List<string> lines, string key)
+    /// <summary>A line put back where none is now: at the end of its section (made again if it's gone), else of the file.</summary>
+    private void Insert(List<string> lines, string line)
     {
-        for (var i = 0; i < lines.Count; i++)
+        if (_section is null)
+        {
+            lines.Add(line);
+            return;
+        }
+
+        var (start, end) = Range(lines, _section);
+        if (start < 0)
+        {
+            lines.Add("[" + _section + "]");
+            lines.Add(line);
+            return;
+        }
+
+        while (end > start && lines[end - 1].Trim().Length == 0)
+        {
+            end--;
+        }
+
+        lines.Insert(end, line);
+    }
+
+    /// <summary>The lines of <paramref name="section"/> after its header; the whole file when it's null; (-1, -1) when it's not there.</summary>
+    private static (int Start, int End) Range(List<string> lines, string? section)
+    {
+        if (section is null)
+        {
+            return (0, lines.Count);
+        }
+
+        var header = "[" + section + "]";
+        var start = lines.FindIndex(l => l.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
+        if (start < 0)
+        {
+            return (-1, -1);
+        }
+
+        var end = start + 1;
+        while (end < lines.Count && !lines[end].TrimStart().StartsWith('['))
+        {
+            end++;
+        }
+
+        return (start + 1, end);
+    }
+
+    private static int IndexOf(List<string> lines, string key, string? section)
+    {
+        var (start, end) = Range(lines, section);
+        for (var i = Math.Max(start, 0); i < end; i++)
         {
             var line = lines[i].TrimStart();
-            if (line.StartsWith(key, StringComparison.Ordinal) && line.Length > key.Length && line[key.Length] is '=' or ' ' or '\t')
+            if (line.StartsWith(key, StringComparison.Ordinal) && line.Length > key.Length && line[key.Length] is '=' or ':' or ' ' or '\t')
             {
                 return i;
             }

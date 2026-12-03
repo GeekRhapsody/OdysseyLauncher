@@ -73,7 +73,8 @@ public static partial class ProfileSaves
     private static readonly string[] MednafenKeys = ["filesys.path_sav", "filesys.path_state"];
 
     /// <summary>Every kind the launcher knows, for checking a profile's <c>saves</c>.</summary>
-    public static IReadOnlyList<string> Kinds { get; } = [RetroArch, Dolphin, Mame, Mednafen, Eden, Pcsx2, Ppsspp];
+    public static IReadOnlyList<string> Kinds { get; } =
+        [RetroArch, Dolphin, Mame, Mednafen, Eden, Pcsx2, Ppsspp, DuckStation, Vita3K, Azahar, Rpcs3, Cemu, Xemu, Xenia];
 
     /// <summary>A profile's folder for a system's saves: <c>&lt;save root&gt;/&lt;profile&gt;/&lt;system&gt;</c>.</summary>
     public static string Folder(string saveRoot, string profileId, string systemId) => Path.Combine(saveRoot, profileId, systemId);
@@ -111,7 +112,13 @@ public static partial class ProfileSaves
                 return new SaveSetup(folder, ["-filesys.path_sav", folder, "-filesys.path_state", states],
                     [ConfigGuard.Record(MednafenConfig(context), MednafenKeys, SaveRootOf(context))]);
             default:
-                return new SaveSetup(folder, [], [Rewrite(kind, context)]);
+                if (!Kinds.Contains(kind))
+                {
+                    throw new ArgumentException($"'{kind}' isn't a saves kind.", nameof(kind));
+                }
+
+                Seed(kind, context);
+                return new SaveSetup(folder, StorageArguments(kind, context), Rewrite(kind, context));
         }
     }
 

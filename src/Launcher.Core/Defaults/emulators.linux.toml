@@ -2448,6 +2448,7 @@ args = ["--fullscreen", "--gameBoy.useSgb2=true", "{rom}"]
 name = "RPCS3 ISO"
 executable = ["rpcs3", "rpcs3-emu.rpcs3", "net.rpcs3.RPCS3", "{emulators}/rpcs3*.AppImage", "{flatpak}/net.rpcs3.RPCS3"]
 args = ["--no-gui", "{rom}"]
+saves = "rpcs3"
 
 # Triforce, fork of Nintendo GameCube and Wii emulator Dolphin
 [emulators.triforce]
@@ -2460,6 +2461,7 @@ args = ["-b", "-e", "{rom}"]
 name = "xemu"
 executable = ["xemu", "app.xemu.xemu", "{emulators}/xemu*.AppImage", "{flatpak}/app.xemu.xemu"]
 args = ["-dvd_path", "{rom}"]
+saves = "xemu"
 
 # Hypseus Singe, fork of arcade LaserDisc emulator Daphne
 [emulators.hypseus-singe-daphne]
@@ -2616,6 +2618,7 @@ working_dir = "{home}/.advance"
 name = "Azahar"
 executable = ["azahar", "{emulators}/azahar*.AppImage", "{emulators}/Azahar-Enhanced*.AppImage", "{flatpak}/org.azahar_emu.Azahar"]
 args = ["{rom}"]
+saves = "azahar"
 
 # Nintendo 3DS emulator AzaharPlus
 [emulators.azaharplus]
@@ -2774,12 +2777,14 @@ executable = ["vita3k", "Vita3K", "{emulators}/Vita3K*.AppImage", "{emulators}/V
 args = ["--frontend=sdl", "-F", "-r", "{title_id}"]
 installs = "vita3k"
 install_args = ["--frontend=sdl", "-F", "{rom}"]
+saves = "vita3k"
 
 # Sony PlayStation 1 emulator DuckStation
 [emulators.duckstation]
 name = "DuckStation"
 executable = ["duckstation-nogui", "duckstation-qt", "duckstation", "org.duckstation.DuckStation", "{emulators}/DuckStation*.AppImage", "{emulators}/duckstation-nogui*.AppImage", "{emulators}/duckstation-qt*.AppImage", "{flatpak}/org.duckstation.DuckStation"]
 args = ["-batch", "{rom}"]
+saves = "duckstation"
 
 # SAM Coupé emulator SimCoupé
 [emulators.simcoupe]
@@ -2912,18 +2917,21 @@ args = ["-play", "{rom}"]
 name = "Cemu"
 executable = ["cemu", "Cemu", "{emulators}/Cemu*.AppImage", "{emulators}/Cemu/Cemu", "{flatpak}/info.cemu.Cemu"]
 args = ["-g", "{rom}"]
+saves = "cemu"
 
 # Microsoft Xbox 360 emulator xenia
 [emulators.xenia]
 name = "xenia"
 executable = ["{emulators}/xenia/xenia", "{emulators}/xenia/xenia_canary", "{emulators}/xenia-canary*.AppImage"]
 args = ["{rom}"]
+saves = "xenia"
 
 # Microsoft Xbox 360 emulator Xenia Edge
 [emulators.xenia-edge]
 name = "Xenia Edge"
 executable = ["xenia_edge", "{emulators}/xenia_edge*.AppImage"]
 args = ["{rom}"]
+saves = "xenia"
 
 # Interactive fiction player Gargoyle
 [emulators.gargoyle]
