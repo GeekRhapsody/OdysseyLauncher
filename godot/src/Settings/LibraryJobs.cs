@@ -8,7 +8,9 @@ using Godot;
 using Launcher.App.Boot;
 using Launcher.App.Ui;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Config;
 using Launcher.Core.Importing;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Scraping;
 
@@ -35,6 +37,9 @@ public sealed class LibraryJobs : IDisposable
 
     /// <summary>LaunchBox's database being downloaded and indexed (2026-11-01).</summary>
     public const string LaunchBoxKind = "launchbox";
+
+    /// <summary>The emulators' own saves being copied into the first profile (2026-12-03, A5 Profiles).</summary>
+    public const string SavesKind = "saves";
 
     private readonly AppServices _services;
     private readonly MainThreadQueue _queue;
@@ -224,6 +229,48 @@ public sealed class LibraryJobs : IDisposable
             }
         }, cancel.Token);
         return true;
+    }
+
+    /// <summary>
+    /// Copies each system's saves from its emulator's own folders into <paramref name="profile"/>'s (the first profile,
+    /// which nothing else would give them to), in the background, cancellable. Main thread.
+    /// </summary>
+    public void CopySavesInto(Profile profile)
+    {
+        var library = _services.Library;
+        var paths = (_services.Paths.DataDir, System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile));
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        var job = Jobs.Start(SavesKind, $"Copying saves into {profile.Name}'s profile", "systems", cancel.Cancel);
+        var progress = new JobProgressSink(job);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await ExistingSaves.CopyIntoAsync(library, profile, paths, progress, cancel.Token).ConfigureAwait(false);
+                foreach (var problem in result.Problems)
+                {
+                    GD.PushWarning($"Profiles: a system's saves couldn't be copied. {problem}");
+                }
+
+                var outcome = string.Create(CultureInfo.InvariantCulture, $"Done: {result.Copied:N0} save file{(result.Copied == 1 ? string.Empty : "s")} copied");
+                _queue.Post(() => Jobs.End(job, result.Problems.Count == 0 ? JobState.Finished : JobState.Failed,
+                    result.Problems.Count == 0 ? outcome + "." : $"{outcome}; {result.Problems.Count} system(s) couldn't be: {string.Join("; ", result.Problems)}"));
+            }
+            catch (OperationCanceledException)
+            {
+                _queue.Post(() => Jobs.End(job, JobState.Cancelled, "Stopped. What was copied stays, and the originals are where they were."));
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"Profiles: copying the saves failed: {e}");
+                _queue.Post(() => Jobs.End(job, JobState.Failed, $"Copying the saves failed: {e.Message}. The originals are where they were."));
+            }
+            finally
+            {
+                cancel.Dispose();
+            }
+        }, cancel.Token);
     }
 
     private static string ImportOutcome(GamelistImportResult result)

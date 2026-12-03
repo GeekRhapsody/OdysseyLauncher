@@ -105,7 +105,8 @@ public sealed partial class ProfilesPage : ListPanel
         // The first profile is given what there was before profiles, so nobody's favourites go missing.
         if (first)
         {
-            SaveMoving(edits, $"{name} added.", string.Empty, id);
+            SaveMoving(edits, $"{name} added. Copying the saves there are into their profile…", string.Empty, id,
+                () => _settings.Jobs.CopySavesInto(new Profile(id, name)));
         }
         else
         {
@@ -148,9 +149,9 @@ public sealed partial class ProfilesPage : ListPanel
     /// <summary>
     /// Saves <paramref name="edits"/>, which turn profiles on or off, giving the favourites and play history of
     /// <paramref name="from"/> to <paramref name="to"/> first, so the lists read once the config applies find them.
-    /// They're given back if the save fails.
+    /// They're given back if the save fails; <paramref name="then"/> runs once it's saved and applied.
     /// </summary>
-    private void SaveMoving(List<ConfigEdit> edits, string saved, string from, string to)
+    private void SaveMoving(List<ConfigEdit> edits, string saved, string from, string to, Action? then = null)
     {
         ShowStatus("Saving…", UiStyle.Dim);
         var writer = _settings.Writer();
@@ -173,7 +174,7 @@ public sealed partial class ProfilesPage : ListPanel
                 result = new ConfigSaveResult($"The favourites and play history couldn't be moved: {e.Message}", [], null, null);
             }
 
-            _settings.Ui.Queue.Post(() => _settings.Apply(this, edits, result, saved));
+            _settings.Ui.Queue.Post(() => _settings.Apply(this, edits, result, saved, then is null ? null : _ => then()));
         });
     }
 

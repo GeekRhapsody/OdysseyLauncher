@@ -1,6 +1,7 @@
 using System.Globalization;
 using Launcher.Core.Config;
 using Launcher.Core.Launching.Controllers;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Platform;
 using Launcher.Core.Scanning;
@@ -23,7 +24,7 @@ public enum LaunchFailure
     /// <summary>No usable emulator profile: unknown system or emulator, or a template problem.</summary>
     Config,
 
-    /// <summary>The ROM, executable, core or working folder doesn't exist.</summary>
+    /// <summary>The ROM, executable, core, working folder or the profile's save folder doesn't exist.</summary>
     MissingFile,
 
     /// <summary>The OS refused to start the executable.</summary>
@@ -48,11 +49,19 @@ public sealed record LaunchOutcome(
     int? ExitCode,
     TimeSpan Duration,
     bool Terminated,
-    string? HistoryError);
+    string? HistoryError)
+{
+    /// <summary>Set if the emulator's own config couldn't be put back after the game (A5 Profiles). The game still ran.</summary>
+    public string? SavesProblem { get; init; }
+}
 
-public sealed class LaunchStartingEventArgs(GameDetails game, LaunchPlan plan, ControllerSetup? controllers = null, string? controllerError = null)
+/// <param name="saveFolder">The current profile's folder the game's saves go in (A5 Profiles); null when they're the emulator's own.</param>
+public sealed class LaunchStartingEventArgs(
+    GameDetails game, LaunchPlan plan, ControllerSetup? controllers = null, string? controllerError = null, string? saveFolder = null)
     : EventArgs
 {
+    public string? SaveFolder { get; } = saveFolder;
+
     public GameDetails Game { get; } = game;
 
     public LaunchPlan Plan { get; } = plan;
@@ -166,6 +175,15 @@ public sealed class LaunchService
 
     /// <summary>The user's roaming application data, where an emulator keeps its config (Eden's, for its controllers).</summary>
     public string ApplicationData { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    /// <summary>The user's home folder, where some emulators keep their config on Linux.</summary>
+    public string HomeDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    /// <summary>
+    /// The launcher's data folder: the default save root (<c>DataDir/saves</c>) and files written for emulators. Null:
+    /// profiles' saves aren't moved, and every launch uses the emulator's own folders.
+    /// </summary>
+    public string? DataDir { get; set; }
 
     /// <summary>The user's local application data; on Linux <c>$XDG_DATA_HOME</c>, where Vita3K keeps its games.</summary>
     public string LocalApplicationData { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -301,8 +319,37 @@ public sealed class LaunchService
             plan = plan with { EmulatorName = "Steam", Detached = true };
         }
 
+        var (saves, savesError) = RedirectSaves(game, plan);
+        if (savesError is not null)
+        {
+            return Fail(game, plan, LaunchFailure.MissingFile, savesError);
+        }
+
+        if (saves is not null)
+        {
+            plan = plan with { Arguments = [.. saves.Arguments, .. plan.Arguments] };
+        }
+
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
-        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError));
+        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder));
+        LaunchOutcome outcome;
+        string? savesProblem = null;
+        try
+        {
+            outcome = await StartAsync(game, plan, steamApp, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Whatever happened, the emulator's own config is put back, so it's started on its own as before.
+            savesProblem = saves?.Restore();
+        }
+
+        return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };
+    }
+
+    /// <summary>Starts the planned process and follows it until the game has ended, recording the play session.</summary>
+    private async Task<LaunchOutcome> StartAsync(GameDetails game, LaunchPlan plan, uint? steamApp, CancellationToken cancellationToken)
+    {
         var startedAt = _clock.GetUtcNow();
         var startTimestamp = _clock.GetTimestamp();
         IRunningProcess process;
@@ -379,6 +426,39 @@ public sealed class LaunchService
 
             return new LaunchOutcome(
                 game.Key, LaunchStatus.Exited, LaunchFailure.None, null, plan, result.ExitCode, result.Elapsed, result.Terminated, historyError);
+        }
+    }
+
+    /// <summary>
+    /// With a current profile (A5 Profiles), points the emulator's saves at its folder for the game's system, when the
+    /// emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops the
+    /// launch, so a game never saves where the player wouldn't find it; the default root is made.
+    /// </summary>
+    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan)
+    {
+        var config = Config;
+        var profiles = config.Settings.Profiles;
+        if (profiles.Current is not { } profile || plan.RunFile || DataDir is not { } dataDir
+            || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves is not { } kind)
+        {
+            return (null, null);
+        }
+
+        var root = profiles.SaveRootOf(dataDir);
+        if (profiles.SaveRoot is not null && !Directory.Exists(root))
+        {
+            return (null, $"The save folder {root} isn't there (is its drive connected?), so {profile.Name}'s saves can't be used. " +
+                "Connect it, or choose another in Settings > Library > Profiles.");
+        }
+
+        try
+        {
+            var context = new SaveContext(ProfileSaves.Folder(root, profile.Id, game.Key.SystemId), plan.Executable, dataDir, ApplicationData, HomeDir);
+            return (ProfileSaves.Prepare(kind, context), null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, $"{profile.Name}'s save folder for this system couldn't be made: {e.Message}");
         }
     }
 

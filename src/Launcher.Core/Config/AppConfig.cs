@@ -791,6 +791,13 @@ public sealed record EmulatorConfig(
     /// </summary>
     public IReadOnlyList<string> ProgramPlaces => Programs ?? [Executable];
 
+    /// <summary>
+    /// <c>saves</c> (2026-12-03, A5 Profiles): how the launcher points this emulator's saves and savestates at the
+    /// current profile's folder (<see cref="Launching.Saves.ProfileSaves"/>); null when it can't, and every profile
+    /// shares the emulator's own.
+    /// </summary>
+    public string? Saves { get; init; }
+
     /// <summary>Where the core is looked for, as <see cref="ProgramPlaces"/>; null without a core.</summary>
     public IReadOnlyList<string>? CorePlaces => Cores ?? (Core is null ? null : [Core]);
 

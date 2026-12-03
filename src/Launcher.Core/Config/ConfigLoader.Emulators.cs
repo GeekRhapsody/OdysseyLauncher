@@ -157,6 +157,24 @@ public sealed partial class ConfigLoader
                     installArgs = null;
                 }
 
+                // How the launcher points the emulator's saves at the current profile's folder (A5 Profiles). An
+                // unknown kind is only a warning: the emulator still launches, with its own save folders.
+                var saves = String(entry, prefix, "saves");
+                if (saves is not null && entry.TryGet("saves", out var savesNode))
+                {
+                    if (runFile)
+                    {
+                        Warning(savesNode, prefix + ".saves", "a run_file profile has no emulator whose saves could be moved, so it's ignored");
+                        saves = null;
+                    }
+                    else if (!Launching.Saves.ProfileSaves.Kinds.Contains(saves))
+                    {
+                        Warning(savesNode, prefix + ".saves",
+                            $"'{saves}' isn't an emulator whose saves the launcher can move (only {string.Join(", ", Launching.Saves.ProfileSaves.Kinds.Select(k => $"\"{k}\""))}), so it's ignored");
+                        saves = null;
+                    }
+                }
+
                 if (ErrorCount > errorsBefore || (executable is null && !runFile))
                 {
                     Info(entry, prefix, "this emulator is disabled until its errors are fixed");
@@ -165,7 +183,10 @@ public sealed partial class ConfigLoader
 
                 result[id] = new EmulatorConfig(
                     id, name, executable ?? string.Empty, args ?? [], workingDir, core, runFile, controllers, installs, installArgs,
-                    programs is { Count: > 1 } ? programs : null, cores is { Count: > 1 } ? cores : null, programVariable);
+                    programs is { Count: > 1 } ? programs : null, cores is { Count: > 1 } ? cores : null, programVariable)
+                {
+                    Saves = saves,
+                };
             }
 
             return result;

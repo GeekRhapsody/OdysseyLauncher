@@ -64,7 +64,7 @@ public sealed partial class ConfigLoader : IConfigLoader
 
     private static readonly string[] SystemRequiredKeys = ["name", "extensions", "emulator"];
     private static readonly string[] EmulatorKeys =
-        ["enabled", "name", "executable", "core", "args", "working_dir", "run_file", "controllers", "installs", "install_args"];
+        ["enabled", "name", "executable", "core", "args", "working_dir", "run_file", "controllers", "installs", "install_args", "saves"];
 
     private static readonly string[] ControllerKinds = [Launching.Controllers.EdenControllers.Kind];
     private static readonly string[] InstallKinds = [Launching.Vita3KGames.Kind];

@@ -322,6 +322,10 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         }, cancellationToken);
     }
 
+    /// <summary>The full path of each of the system's games' files (A5 Profiles: finding their saves).</summary>
+    public Task<IReadOnlyList<string>> GetRomPathsAsync(string systemId, CancellationToken cancellationToken) =>
+        _readers.RunAsync<IReadOnlyList<string>>(c => LibraryStore.LoadRomPaths(c, systemId), cancellationToken);
+
     /// <summary>The current profile's id in the user data, '' with no profiles (A5 Profiles): <see cref="Config"/>'s.</summary>
     private string Profile => LibraryStore.ProfileOf(Config);
 

@@ -19,84 +19,98 @@ name = "RetroArch: Gambatte"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gambatte_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mgba]
 name = "RetroArch: mGBA"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mgba_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mesen]
 name = "RetroArch: Mesen"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mesen_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fceumm]
 name = "RetroArch: FCEUmm"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fceumm_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-snes9x]
 name = "RetroArch: Snes9x"
 executable = "{retroarch}"
 core = "{retroarch_cores}/snes9x_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mupen64plus-next]
 name = "RetroArch: Mupen64Plus-Next"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mupen64plus_next_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-dolphin]
 name = "RetroArch: Dolphin"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dolphin_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-genesis-plus-gx]
 name = "RetroArch: Genesis Plus GX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/genesis_plus_gx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-saturn]
 name = "RetroArch: Beetle Saturn"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_saturn_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-flycast]
 name = "RetroArch: Flycast"
 executable = "{retroarch}"
 core = "{retroarch_cores}/flycast_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-psx-hw]
 name = "RetroArch: Beetle PSX HW"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_psx_hw_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-swanstation]
 name = "RetroArch: SwanStation"
 executable = "{retroarch}"
 core = "{retroarch_cores}/swanstation_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-ppsspp]
 name = "RetroArch: PPSSPP"
 executable = "{retroarch}"
 core = "{retroarch_cores}/ppsspp_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 # Nintendo GameCube and Wii emulator Dolphin
 [emulators.dolphin]
 name = "Dolphin"
 executable = ["dolphin-emu", "dolphin-emulator.dolphin-emu", "org.DolphinEmu.dolphin-emu", "{emulators}/Dolphin_Emulator*.AppImage", "{flatpak}/org.DolphinEmu.dolphin-emu"]
 args = ["-b", "-e", "{rom}"]
+saves = "dolphin"
 
 # Sony PlayStation 2 emulator PCSX2
 [emulators.pcsx2]
@@ -115,660 +129,770 @@ name = "RetroArch: Opera"
 executable = "{retroarch}"
 core = "{retroarch_cores}/opera_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-puae]
 name = "RetroArch: PUAE"
 executable = "{retroarch}"
 core = "{retroarch_cores}/puae_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-puae2021]
 name = "RetroArch: PUAE 2021"
 executable = "{retroarch}"
 core = "{retroarch_cores}/puae2021_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-cap32]
 name = "RetroArch: Caprice32"
 executable = "{retroarch}"
 core = "{retroarch_cores}/cap32_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-crocods]
 name = "RetroArch: CrocoDS"
 executable = "{retroarch}"
 core = "{retroarch_cores}/crocods_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-apple2]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "apple2e -rompath \"{rom_dir};{rom_root}/apple2\" -gameio joy -flop1 \"{rom_dir}/{rom_file}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mame-apple2gs]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "apple2gs -rompath \"{rom_dir};{rom_root}/apple2gs\" -gameio joy -flop3 \"{rom_dir}/{rom_file}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mame-apple2gs-2]
 name = "RetroArch: MAME - Current [Software list]"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "apple2gs -rompath \"{rom_dir};{rom_root}/apple2gs\" -gameio joy {rom_stem}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame2010]
 name = "RetroArch: MAME 2010"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame2010_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame2003-plus]
 name = "RetroArch: MAME 2003-Plus"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame2003_plus_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame2003]
 name = "RetroArch: MAME 2003"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame2003_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame2000]
 name = "RetroArch: MAME 2000"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame2000_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbneo]
 name = "RetroArch: FinalBurn Neo"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbneo_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbalpha2012]
 name = "RetroArch: FB Alpha 2012"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbalpha2012_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-geolith]
 name = "RetroArch: Geolith"
 executable = "{retroarch}"
 core = "{retroarch_cores}/geolith_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-kronos]
 name = "RetroArch: Kronos"
 executable = "{retroarch}"
 core = "{retroarch_cores}/kronos_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-dice]
 name = "RetroArch: DICE"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dice_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-arcadia]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "arcadia -rompath \"{rom_dir};{rom_root}/arcadia\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-arduous]
 name = "RetroArch: Arduous"
 executable = "{retroarch}"
 core = "{retroarch_cores}/arduous_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-ardens]
 name = "RetroArch: Ardens"
 executable = "{retroarch}"
 core = "{retroarch_cores}/ardens_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-astrocade]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "astrocde -rompath \"{rom_dir};{rom_root}/astrocade\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-stella]
 name = "RetroArch: Stella"
 executable = "{retroarch}"
 core = "{retroarch_cores}/stella_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-stella2014]
 name = "RetroArch: Stella 2014"
 executable = "{retroarch}"
 core = "{retroarch_cores}/stella2014_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-stella2023]
 name = "RetroArch: Stella 2023"
 executable = "{retroarch}"
 core = "{retroarch_cores}/stella2023_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-a5200]
 name = "RetroArch: a5200"
 executable = "{retroarch}"
 core = "{retroarch_cores}/a5200_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-atari800]
 name = "RetroArch: Atari800"
 executable = "{retroarch}"
 core = "{retroarch_cores}/atari800_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-prosystem]
 name = "RetroArch: ProSystem"
 executable = "{retroarch}"
 core = "{retroarch_cores}/prosystem_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-atari7800]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "a7800 -rompath \"{rom_dir};{rom_root}/atari7800\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-virtualjaguar]
 name = "RetroArch: Virtual Jaguar"
 executable = "{retroarch}"
 core = "{retroarch_cores}/virtualjaguar_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-handy]
 name = "RetroArch: Handy"
 executable = "{retroarch}"
 core = "{retroarch_cores}/handy_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-lynx]
 name = "RetroArch: Beetle Lynx"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_lynx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-holani]
 name = "RetroArch: Holani"
 executable = "{retroarch}"
 core = "{retroarch_cores}/holani_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-hatari]
 name = "RetroArch: Hatari"
 executable = "{retroarch}"
 core = "{retroarch_cores}/hatari_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-b2]
 name = "RetroArch: b2"
 executable = "{retroarch}"
 core = "{retroarch_cores}/b2_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vice-x64sc]
 name = "RetroArch: VICE x64sc Accurate"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_x64sc_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vice-x64]
 name = "RetroArch: VICE x64 Fast"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_x64_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vice-xscpu64]
 name = "RetroArch: VICE x64 SuperCPU"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_xscpu64_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vice-x128]
 name = "RetroArch: VICE x128"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_x128_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-frodo]
 name = "RetroArch: Frodo"
 executable = "{retroarch}"
 core = "{retroarch_cores}/frodo_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-same-cdi]
 name = "RetroArch: SAME CDi"
 executable = "{retroarch}"
 core = "{retroarch_cores}/same_cdi_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-cdi2015]
 name = "RetroArch: CDi 2015"
 executable = "{retroarch}"
 core = "{retroarch_cores}/cdi2015_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-chailove]
 name = "RetroArch: ChaiLove"
 executable = "{retroarch}"
 core = "{retroarch_cores}/chailove_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-freechaf]
 name = "RetroArch: FreeChaF"
 executable = "{retroarch}"
 core = "{retroarch_cores}/freechaf_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-channelf]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "channelf -rompath \"{rom_dir};{rom_root}/channelf\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-bluemsx]
 name = "RetroArch: blueMSX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/bluemsx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-gearcoleco]
 name = "RetroArch: Gearcoleco"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gearcoleco_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-blastem]
 name = "RetroArch: BlastEm"
 executable = "{retroarch}"
 core = "{retroarch_cores}/blastem_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbalpha2012-cps1]
 name = "RetroArch: FB Alpha 2012 CPS-1"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbalpha2012_cps1_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbalpha2012-cps2]
 name = "RetroArch: FB Alpha 2012 CPS-2"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbalpha2012_cps2_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbalpha2012-cps3]
 name = "RetroArch: FB Alpha 2012 CPS-3"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbalpha2012_cps3_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-crvision]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "crvision -rompath \"{rom_dir};{rom_root}/crvision\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-dirksimple]
 name = "RetroArch: DirkSimple"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dirksimple_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-prboom]
 name = "RetroArch: PrBoom"
 executable = "{retroarch}"
 core = "{retroarch_cores}/prboom_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-boom3]
 name = "RetroArch: Boom 3"
 executable = "{retroarch}"
 core = "{retroarch_cores}/boom3_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-boom3-xp]
 name = "RetroArch: Boom 3 xp"
 executable = "{retroarch}"
 core = "{retroarch_cores}/boom3_xp_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-dosbox-pure]
 name = "RetroArch: DOSBox-Pure"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dosbox_pure_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-dosbox-core]
 name = "RetroArch: DOSBox-Core"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dosbox_core_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-dosbox-svn]
 name = "RetroArch: DOSBox-SVN"
 executable = "{retroarch}"
 core = "{retroarch_cores}/dosbox_svn_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-virtualxt]
 name = "RetroArch: VirtualXT"
 executable = "{retroarch}"
 core = "{retroarch_cores}/virtualxt_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-easyrpg]
 name = "RetroArch: EasyRPG"
 executable = "{retroarch}"
 core = "{retroarch_cores}/easyrpg_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbalpha2012-neogeo]
 name = "RetroArch: FB Alpha 2012 Neo Geo"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbalpha2012_neogeo_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-nestopia]
 name = "RetroArch: Nestopia UE"
 executable = "{retroarch}"
 core = "{retroarch_cores}/nestopia_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-fmtowns]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "fmtownshr -rompath \"{rom_dir};{rom_root}/fmtowns\" -cdrom \"{rom_dir}/{rom_file}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mame-gamate]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "gamate -rompath \"{rom_dir};{rom_root}/gamate\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-gw]
 name = "RetroArch: Handheld Electronic (GW)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gw_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-gamecom]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "gamecom -rompath \"{rom_dir};{rom_root}/gamecom\" -cartridge1 \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-genesis-plus-gx-wide]
 name = "RetroArch: Genesis Plus GX Wide"
 executable = "{retroarch}"
 core = "{retroarch_cores}/genesis_plus_gx_wide_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-gearsystem]
 name = "RetroArch: Gearsystem"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gearsystem_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-smsplus]
 name = "RetroArch: SMS Plus GX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/smsplus_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-picodrive]
 name = "RetroArch: PicoDrive"
 executable = "{retroarch}"
 core = "{retroarch_cores}/picodrive_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-sameboy]
 name = "RetroArch: SameBoy"
 executable = "{retroarch}"
 core = "{retroarch_cores}/sameboy_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-gearboy]
 name = "RetroArch: Gearboy"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gearboy_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-tgbdual]
 name = "RetroArch: TGB Dual"
 executable = "{retroarch}"
 core = "{retroarch_cores}/tgbdual_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-doublecherrygb]
 name = "RetroArch: DoubleCherryGB"
 executable = "{retroarch}"
 core = "{retroarch_cores}/DoubleCherryGB_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mesen-s]
 name = "RetroArch: Mesen-S"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mesen-s_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-bsnes]
 name = "RetroArch: bsnes"
 executable = "{retroarch}"
 core = "{retroarch_cores}/bsnes_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vbam]
 name = "RetroArch: VBA-M"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vbam_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vba-next]
 name = "RetroArch: VBA Next"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vba_next_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-gpsp]
 name = "RetroArch: gpSP"
 executable = "{retroarch}"
 core = "{retroarch_cores}/gpsp_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-noods]
 name = "RetroArch: NooDS"
 executable = "{retroarch}"
 core = "{retroarch_cores}/noods_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-gmaster]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "gmaster -rompath \"{rom_dir};{rom_root}/gmaster\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-freeintv]
 name = "RetroArch: FreeIntv"
 executable = "{retroarch}"
 core = "{retroarch_cores}/freeintv_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-intellivision]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "intv -rompath \"{rom_dir};{rom_root}/intellivision\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-squirreljme]
 name = "RetroArch: SquirrelJME"
 executable = "{retroarch}"
 core = "{retroarch_cores}/squirreljme_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-lowresnx]
 name = "RetroArch: LowRes NX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/lowresnx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-lutro]
 name = "RetroArch: Lutro"
 executable = "{retroarch}"
 core = "{retroarch_cores}/lutro_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-sameduck]
 name = "RetroArch: SameDuck"
 executable = "{retroarch}"
 core = "{retroarch_cores}/sameduck_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-megaduck]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "megaduck -rompath \"{rom_dir};{rom_root}/megaduck\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mess2015]
 name = "RetroArch: MESS 2015"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mess2015_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-theodore]
 name = "RetroArch: Theodore"
 executable = "{retroarch}"
 core = "{retroarch_cores}/theodore_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fmsx]
 name = "RetroArch: fMSX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fmsx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-citra]
 name = "RetroArch: Citra"
 executable = "{retroarch}"
 core = "{retroarch_cores}/citra_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-citra2018]
 name = "RetroArch: Citra 2018"
 executable = "{retroarch}"
 core = "{retroarch_cores}/citra2018_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-parallel-n64]
 name = "RetroArch: ParaLLEl N64"
 executable = "{retroarch}"
 core = "{retroarch_cores}/parallel_n64_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-melondsds]
 name = "RetroArch: melonDS DS"
 executable = "{retroarch}"
 core = "{retroarch_cores}/melondsds_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-melonds]
 name = "RetroArch: melonDS"
 executable = "{retroarch}"
 core = "{retroarch_cores}/melonds_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-desmume]
 name = "RetroArch: DeSmuME"
 executable = "{retroarch}"
 core = "{retroarch_cores}/desmume_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-desmume2015]
 name = "RetroArch: DeSmuME 2015"
 executable = "{retroarch}"
 core = "{retroarch_cores}/desmume2015_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-neocd]
 name = "RetroArch: NeoCD"
 executable = "{retroarch}"
 core = "{retroarch_cores}/neocd_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fbneo-neogeocd]
 name = "RetroArch: FinalBurn Neo"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fbneo_libretro.so"
 args = ["--subsystem", "neocd", "-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-quicknes]
 name = "RetroArch: QuickNES"
 executable = "{retroarch}"
 core = "{retroarch_cores}/quicknes_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-ngp]
 name = "RetroArch: Beetle NeoPop"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_ngp_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-race]
 name = "RetroArch: RACE"
 executable = "{retroarch}"
 core = "{retroarch_cores}/race_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-o2em]
 name = "RetroArch: O2EM"
 executable = "{retroarch}"
 core = "{retroarch_cores}/o2em_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-odyssey2]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "odyssey2 -rompath \"{rom_dir};{rom_root}/odyssey2\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mame-odyssey2-2]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "videopac -rompath \"{rom_dir};{rom_root}/videopac\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mu]
 name = "RetroArch: Mu"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mu_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-quasi88]
 name = "RetroArch: QUASI88"
 executable = "{retroarch}"
 core = "{retroarch_cores}/quasi88_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-np2kai]
 name = "RetroArch: Neko Project II Kai"
 executable = "{retroarch}"
 core = "{retroarch_cores}/np2kai_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-nekop2]
 name = "RetroArch: Neko Project II"
@@ -776,294 +900,343 @@ executable = "{retroarch}"
 core = "{retroarch_cores}/nekop2_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
 working_dir = "{rom_dir}"
+saves = "retroarch"
 
 [emulators.retroarch-beetle-pce]
 name = "RetroArch: Beetle PCE"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_pce_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-pce-fast]
 name = "RetroArch: Beetle PCE FAST"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_pce_fast_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-supergrafx]
 name = "RetroArch: Beetle SuperGrafx"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_supergrafx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-geargrafx]
 name = "RetroArch: Geargrafx"
 executable = "{retroarch}"
 core = "{retroarch_cores}/geargrafx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-pcfx]
 name = "RetroArch: Beetle PC-FX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_pcfx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-retro8]
 name = "RetroArch: Retro8"
 executable = "{retroarch}"
 core = "{retroarch_cores}/retro8_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vice-xplus4]
 name = "RetroArch: VICE xplus4"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_xplus4_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-pokemini]
 name = "RetroArch: PokeMini"
 executable = "{retroarch}"
 core = "{retroarch_cores}/pokemini_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-ecwolf]
 name = "RetroArch: ECWolf (Wolfenstein 3D)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/ecwolf_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-cannonball]
 name = "RetroArch: CannonBall (OutRun)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/cannonball_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mrboom]
 name = "RetroArch: Mr.Boom (Bomberman)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mrboom_libretro.so"
 args = ["-L", "{core}", "--fullscreen"]
+saves = "retroarch"
 
 [emulators.retroarch-nxengine]
 name = "RetroArch: NXEngine (Cave Story)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/nxengine_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-doukutsu-rs]
 name = "RetroArch: drs (Cave Story)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/doukutsu_rs_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-openlara]
 name = "RetroArch: OpenLara (Tomb Raider)"
 executable = "{retroarch}"
 core = "{retroarch_cores}/openlara_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-superbroswar]
 name = "RetroArch: Super Bros War"
 executable = "{retroarch}"
 core = "{retroarch_cores}/superbroswar_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-pcsx2]
 name = "RetroArch: LRPS2"
 executable = "{retroarch}"
 core = "{retroarch_cores}/pcsx2_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-psx]
 name = "RetroArch: Beetle PSX"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_psx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-pcsx-rearmed]
 name = "RetroArch: PCSX ReARMed"
 executable = "{retroarch}"
 core = "{retroarch_cores}/pcsx_rearmed_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-pv1000]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "pv1000 -rompath \"{rom_dir};{rom_root}/pv1000\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-tyrquake]
 name = "RetroArch: TyrQuake"
 executable = "{retroarch}"
 core = "{retroarch_cores}/tyrquake_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vitaquake2]
 name = "RetroArch: vitaQuake 2"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vitaquake2_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vitaquake2-rogue]
 name = "RetroArch: vitaQuake 2 [Rogue]"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vitaquake2-rogue_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vitaquake2-xatrix]
 name = "RetroArch: vitaQuake 2 [Xatrix]"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vitaquake2-xatrix_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vitaquake2-zaero]
 name = "RetroArch: vitaQuake 2 [Zaero]"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vitaquake2-zaero_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vitaquake3]
 name = "RetroArch: vitaQuake 3"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vitaquake3_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-snes9x2010]
 name = "RetroArch: Snes9x 2010"
 executable = "{retroarch}"
 core = "{retroarch_cores}/snes9x2010_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-snes9x2005-plus]
 name = "RetroArch: Snes9x 2005 Plus"
 executable = "{retroarch}"
 core = "{retroarch_cores}/snes9x2005_plus_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-bsnes-hd-beta]
 name = "RetroArch: bsnes-hd"
 executable = "{retroarch}"
 core = "{retroarch_cores}/bsnes_hd_beta_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-bsnes-jg]
 name = "RetroArch: bsnes-jg"
 executable = "{retroarch}"
 core = "{retroarch_cores}/bsnes-jg_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-bsnes-mercury-accuracy]
 name = "RetroArch: bsnes-mercury Accuracy"
 executable = "{retroarch}"
 core = "{retroarch_cores}/bsnes_mercury_accuracy_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-yabasanshiro]
 name = "RetroArch: YabaSanshiro"
 executable = "{retroarch}"
 core = "{retroarch_cores}/yabasanshiro_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-yabause]
 name = "RetroArch: Yabause"
 executable = "{retroarch}"
 core = "{retroarch_cores}/yabause_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-scummvm]
 name = "RetroArch: ScummVM"
 executable = "{retroarch}"
 core = "{retroarch_cores}/scummvm_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-scv]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "scv -rompath \"{rom_dir};{rom_root}/scv\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-supafaust]
 name = "RetroArch: Beetle Supafaust"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_supafaust_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-potator]
 name = "RetroArch: Potator"
 executable = "{retroarch}"
 core = "{retroarch_cores}/potator_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-supervision]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "svision -rompath \"{rom_dir};{rom_root}/supervision\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-mame-supracan]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "supracan -rompath \"{rom_dir};{rom_root}/supracan\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-tic80]
 name = "RetroArch: TIC-80"
 executable = "{retroarch}"
 core = "{retroarch_cores}/tic80_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-uzem]
 name = "RetroArch: Uzem"
 executable = "{retroarch}"
 core = "{retroarch_cores}/uzem_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vecx]
 name = "RetroArch: vecx"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vecx_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-vectrex]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "vectrex -rompath \"{rom_dir};{rom_root}/vectrex\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-vice-xvic]
 name = "RetroArch: VICE xvic"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vice_xvic_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-vircon32]
 name = "RetroArch: Vircon32"
 executable = "{retroarch}"
 core = "{retroarch_cores}/vircon32_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-vb]
 name = "RetroArch: Beetle VB"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_vb_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mame-vsmile]
 name = "RetroArch: MAME - Current"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mame_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "vsmile -rompath \"{rom_dir};{rom_root}/vsmile\" -cart \"{rom}\""]
+saves = "retroarch"
 
 [emulators.retroarch-wasm4]
 name = "RetroArch: WASM-4"
 executable = "{retroarch}"
 core = "{retroarch_cores}/wasm4_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-beetle-wswan]
 name = "RetroArch: Beetle Cygne"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mednafen_wswan_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-x1]
 name = "RetroArch: X Millennium"
@@ -1071,30 +1244,35 @@ executable = "{retroarch}"
 core = "{retroarch_cores}/x1_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
 working_dir = "{rom_dir}"
+saves = "retroarch"
 
 [emulators.retroarch-px68k]
 name = "RetroArch: PX68k"
 executable = "{retroarch}"
 core = "{retroarch_cores}/px68k_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-mojozork]
 name = "RetroArch: MojoZork"
 executable = "{retroarch}"
 core = "{retroarch_cores}/mojozork_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-81]
 name = "RetroArch: EightyOne"
 executable = "{retroarch}"
 core = "{retroarch_cores}/81_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 [emulators.retroarch-fuse]
 name = "RetroArch: Fuse"
 executable = "{retroarch}"
 core = "{retroarch_cores}/fuse_libretro.so"
 args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
 
 # Arcade emulator MAME
 [emulators.mame-adam]
@@ -1102,6 +1280,7 @@ name = "MAME [Diskette] · Adam"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/adam", "adam", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-adam-tape]
@@ -1109,6 +1288,7 @@ name = "MAME [Tape] · Adam"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/adam", "adam", "-cass1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-adam-cartridge]
@@ -1116,6 +1296,7 @@ name = "MAME [Cartridge] · Adam"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/adam", "adam", "-cart1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-adam-software-list]
@@ -1123,6 +1304,7 @@ name = "MAME [Software list] · Adam"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/adam", "adam", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-amstradcpc]
@@ -1130,6 +1312,7 @@ name = "MAME · Amstrad CPC"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/amstradcpc", "cpc6128", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-apple2]
@@ -1137,6 +1320,7 @@ name = "MAME · Apple II"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/apple2", "apple2e", "-gameio", "joy", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-apple2gs]
@@ -1144,6 +1328,7 @@ name = "MAME · Apple IIGS"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/apple2gs", "apple2gs", "-gameio", "joy", "-flop3", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-apple2gs-software-list]
@@ -1151,6 +1336,7 @@ name = "MAME [Software list] · Apple IIGS"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/apple2gs", "apple2gs", "-gameio", "joy", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-arcade]
@@ -1158,6 +1344,7 @@ name = "MAME · Arcade"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/arcade", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-arcadia]
@@ -1165,6 +1352,7 @@ name = "MAME · Emerson Arcadia 2001"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/arcadia", "arcadia", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-archimedes]
@@ -1172,6 +1360,7 @@ name = "MAME [Model A440/1] · Archimedes"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/archimedes", "aa4401", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-archimedes-model-a3000]
@@ -1179,6 +1368,7 @@ name = "MAME [Model A3000] · Archimedes"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/archimedes", "aa3000", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-archimedes-model-a310]
@@ -1186,6 +1376,7 @@ name = "MAME [Model A310] · Archimedes"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/archimedes", "aa310", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-archimedes-model-a540]
@@ -1193,6 +1384,7 @@ name = "MAME [Model A540] · Archimedes"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/archimedes", "aa540", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-astrocade]
@@ -1200,6 +1392,7 @@ name = "MAME · Bally Astrocade"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/astrocade", "astrocde", "-cart", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-atari7800]
@@ -1207,6 +1400,7 @@ name = "MAME · Atari 7800 ProSystem"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/atari7800", "a7800", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-atarijaguar]
@@ -1214,6 +1408,7 @@ name = "MAME · Atari Jaguar"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/atarijaguar", "jaguar", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-bbcmicro]
@@ -1221,6 +1416,7 @@ name = "MAME · Acorn Computers BBC Micro"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/bbcmicro", "bbcb", "-autoboot_delay", "2", "-autoboot_command", "*cat\\n\\n*exec !boot\\n", "-analogue", "acornjoy", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-cdimono1]
@@ -1228,6 +1424,7 @@ name = "MAME · CD-i"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/cdimono1", "cdimono1", "-cdrom", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-channelf]
@@ -1235,6 +1432,7 @@ name = "MAME · Channel F"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/channelf", "channelf", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-coco]
@@ -1242,6 +1440,7 @@ name = "MAME [Cartridge] · Tandy Color Computer"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/coco", "coco", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-coco-tape]
@@ -1249,6 +1448,7 @@ name = "MAME [Tape] · Tandy Color Computer"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/coco", "coco", "-autoboot_delay", "2", "-autoboot_command", "cloadm:exec\\n", "-cass", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-consolearcade]
@@ -1256,6 +1456,7 @@ name = "MAME · Console Arcade Systems"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/consolearcade", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-cps]
@@ -1263,6 +1464,7 @@ name = "MAME · Capcom Play System"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/cps", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-cps1]
@@ -1270,6 +1472,7 @@ name = "MAME · Capcom Play System I"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/cps1", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-cps2]
@@ -1277,6 +1480,7 @@ name = "MAME · Capcom Play System II"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/cps2", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-cps3]
@@ -1284,6 +1488,7 @@ name = "MAME · Capcom Play System III"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/cps3", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-crvision]
@@ -1291,6 +1496,7 @@ name = "MAME · CreatiVision"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/crvision", "crvision", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-daphne]
@@ -1298,6 +1504,7 @@ name = "MAME · Daphne / LaserDisc"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/daphne", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-daphne-2]
@@ -1305,6 +1512,7 @@ name = "MAME · Daphne / LaserDisc"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/laserdisc", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-dragon32]
@@ -1312,6 +1520,7 @@ name = "MAME Dragon 32 [Tape] · Dragon Data Dragon 32"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "dragon32", "-autoboot_delay", "4", "-autoboot_command", "cloadm\"\"\\n", "-cass", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-dragon32-dragon-32-cartridge]
@@ -1319,6 +1528,7 @@ name = "MAME Dragon 32 [Cartridge] · Dragon Data Dragon 32"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "dragon32", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-dragon32-dragon-64-tape]
@@ -1326,6 +1536,7 @@ name = "MAME Dragon 64 [Tape] · Dragon Data Dragon 32"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "dragon64", "-autoboot_delay", "4", "-autoboot_command", "cloadm\"\"\\n", "-cass", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-dragon32-dragon-64-cartridge]
@@ -1333,6 +1544,7 @@ name = "MAME Dragon 64 [Cartridge] · Dragon Data Dragon 32"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "dragon64", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-electron]
@@ -1340,6 +1552,7 @@ name = "MAME [Tape] · Electron"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/electron", "electron64", "-autoboot_delay", "2", "-autoboot_command", "*T.\\nCH.\"\"\\n", "-cass1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-electron-diskette-dfs]
@@ -1347,6 +1560,7 @@ name = "MAME [Diskette DFS] · Electron"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/electron", "electron64", "-exp", "plus1", "-cart1", "seds", "-autoboot_delay", "2", "-autoboot_command", "*CAT\\n\\n\\n\\n\\n\\n*EXEC !BOOT\\n", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-electron-diskette-adfs]
@@ -1354,6 +1568,7 @@ name = "MAME [Diskette ADFS] · Electron"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/electron", "electron64", "-exp", "plus3", "-exp:plus3:fdc:1", "35dd", "-autoboot_delay", "2", "-autoboot_command", "*CAT\\n\\n\\n\\n\\n\\n*RUN !BOOT\\n", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7]
@@ -1361,6 +1576,7 @@ name = "MAME [FM-7 Diskette] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm7", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7-fm-7-tape]
@@ -1368,6 +1584,7 @@ name = "MAME [FM-7 Tape] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm7", "-autoboot_delay", "5", "-autoboot_command", "load\\n\\n\\nrun\\n", "-cass1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7-fm-7-software-list]
@@ -1375,6 +1592,7 @@ name = "MAME [FM-7 Software list] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm7", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7-fm77av-diskette]
@@ -1382,6 +1600,7 @@ name = "MAME [FM77AV Diskette] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm77av", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7-fm77av-tape]
@@ -1389,6 +1608,7 @@ name = "MAME [FM77AV Tape] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm77av", "-autoboot_delay", "5", "-autoboot_command", "load\\n\\n\\nrun\\n", "-cass1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fm7-fm77av-software-list]
@@ -1396,6 +1616,7 @@ name = "MAME [FM77AV Software list] · Fujitsu FM-7"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fm7", "fm77av", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-fmtowns]
@@ -1403,6 +1624,7 @@ name = "MAME · Fujitsu FM Towns"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/fmtowns", "fmtownshr", "-cdrom", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gamate]
@@ -1410,6 +1632,7 @@ name = "MAME · Gamate"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/gamate", "gamate", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gameandwatch]
@@ -1417,6 +1640,7 @@ name = "MAME Local Artwork · Game and Watch"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-artpath", "{rom_root}/gameandwatch/artwork", "-rompath", "{rom_dir};{rom_root}/gameandwatch", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gameandwatch-2]
@@ -1424,6 +1648,7 @@ name = "MAME · Game and Watch"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/gameandwatch", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gamecom]
@@ -1431,6 +1656,7 @@ name = "MAME · Game.com"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/gamecom", "gamecom", "-cartridge1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gmaster]
@@ -1438,6 +1664,7 @@ name = "MAME · Hartung Game Master"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/gmaster", "gmaster", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-gx4000]
@@ -1445,6 +1672,7 @@ name = "MAME · Amstrad GX4000"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/gx4000", "gx4000", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-intellivision]
@@ -1452,6 +1680,7 @@ name = "MAME · Intellivision"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/intellivision", "intv", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-lcdgames]
@@ -1459,6 +1688,7 @@ name = "MAME Local Artwork · LCD Handheld Games"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-artpath", "{rom_root}/lcdgames/artwork", "-rompath", "{rom_dir};{rom_root}/lcdgames", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-lcdgames-2]
@@ -1466,6 +1696,7 @@ name = "MAME · LCD Handheld Games"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/lcdgames", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-macintosh]
@@ -1473,6 +1704,7 @@ name = "MAME Mac SE Bootable · Apple Macintosh"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/macintosh", "macse", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-macintosh-mac-se-boot-disk]
@@ -1480,6 +1712,7 @@ name = "MAME Mac SE Boot Disk · Apple Macintosh"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/macintosh", "macse", "-flop1", "{rom_dir}/boot.dsk", "-flop2", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-macintosh-mac-plus-bootable]
@@ -1487,6 +1720,7 @@ name = "MAME Mac Plus Bootable · Apple Macintosh"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/macintosh", "macplus", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-macintosh-mac-plus-boot-disk]
@@ -1494,6 +1728,7 @@ name = "MAME Mac Plus Boot Disk · Apple Macintosh"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/macintosh", "macplus", "-flop1", "{rom_dir}/boot.dsk", "-flop2", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-mame]
@@ -1501,6 +1736,7 @@ name = "MAME · MAME"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/mame", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-megaduck]
@@ -1508,6 +1744,7 @@ name = "MAME · Mega Duck"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/megaduck", "megaduck", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-model2]
@@ -1515,6 +1752,7 @@ name = "MAME · Model 2"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/model2", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-model3]
@@ -1522,6 +1760,7 @@ name = "MAME · Model 3"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/model3", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-neogeo]
@@ -1529,6 +1768,7 @@ name = "MAME · Neo Geo"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/neogeo", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-neogeocd]
@@ -1536,6 +1776,7 @@ name = "MAME · Neo Geo CD"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/neogeocd", "neocdz", "-cdrm", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-neogeocd-2]
@@ -1543,6 +1784,7 @@ name = "MAME · Neo Geo CD"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/neogeocdjp", "neocdz", "-cdrm", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-odyssey2]
@@ -1550,6 +1792,7 @@ name = "MAME · Odyssey 2 / Videopac"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/odyssey2", "odyssey2", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-odyssey2-2]
@@ -1557,6 +1800,7 @@ name = "MAME · Odyssey 2 / Videopac"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/videopac", "videopac", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-oric]
@@ -1564,6 +1808,7 @@ name = "MAME · Tangerine Computer Systems Oric"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/oric", "oric1", "-autoboot_delay", "4", "-autoboot_command", "cload\"\"\\n", "-cass", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-pv1000]
@@ -1571,6 +1816,7 @@ name = "MAME · PV-1000"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/pv1000", "pv1000", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-scv]
@@ -1578,6 +1824,7 @@ name = "MAME · Epoch Super Cassette Vision"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/scv", "scv", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-stv]
@@ -1585,6 +1832,7 @@ name = "MAME · Titan Video Game System"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/stv", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-supervision]
@@ -1592,6 +1840,7 @@ name = "MAME · Watara Supervision"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/supervision", "svision", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-supracan]
@@ -1599,6 +1848,7 @@ name = "MAME · Super A'Can"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/supracan", "supracan", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-tanodragon]
@@ -1606,6 +1856,7 @@ name = "MAME [Tape] · Tano Dragon"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "tanodr64", "-autoboot_delay", "4", "-autoboot_command", "cloadm\"\"\\n", "-cass", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-tanodragon-cartridge]
@@ -1613,6 +1864,7 @@ name = "MAME [Cartridge] · Tano Dragon"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/dragon32", "tanodr64", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-ti99]
@@ -1620,6 +1872,7 @@ name = "MAME · Texas Instruments TI-99"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/ti99", "ti99_4a", "-ioport", "peb", "-ioport:peb:slot3", "speechadapter", "-cart", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-ti99-legacy]
@@ -1627,6 +1880,7 @@ name = "MAME Legacy · Texas Instruments TI-99"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/ti99", "ti99_4a", "-ioport", "peb", "-ioport:peb:slot3", "speech", "-cart", "{rom_stem}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-vectrex]
@@ -1634,6 +1888,7 @@ name = "MAME · Vectrex"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/vectrex", "vectrex", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-vsmile]
@@ -1641,6 +1896,7 @@ name = "MAME · V.Smile"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/vsmile", "vsmile", "-cart", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-x1]
@@ -1648,6 +1904,7 @@ name = "MAME [Diskette] · Sharp X1"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/x1", "x1", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-x1-tape]
@@ -1655,6 +1912,7 @@ name = "MAME [Tape] · Sharp X1"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/x1", "x1", "-cass1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Arcade emulator MAME
 [emulators.mame-x68000]
@@ -1662,6 +1920,7 @@ name = "MAME · Sharp X68000"
 executable = ["mame", "org.mamedev.MAME", "{emulators}/MAME*.AppImage", "{flatpak}/org.mamedev.MAME"]
 args = ["-rompath", "{rom_dir};{rom_root}/x68000", "x68000", "-flop1", "{rom}"]
 working_dir = "{home}/.mame"
+saves = "mame"
 
 # Coleco ColecoVision and Adam emulator ColEm
 [emulators.colem-adam]
@@ -1733,96 +1992,112 @@ args = ["{rom}"]
 name = "Mednafen · Apple II"
 executable = ["mednafen"]
 args = ["-force_module", "apple2", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-atarilynx]
 name = "Mednafen · Atari Lynx"
 executable = ["mednafen"]
 args = ["-force_module", "lynx", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-saturn]
 name = "Mednafen · Console Arcade Systems"
 executable = ["mednafen"]
 args = ["-force_module", "ss", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-fds]
 name = "Mednafen · Famicom Disk System"
 executable = ["mednafen"]
 args = ["-force_module", "nes", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-gamegear]
 name = "Mednafen · Game Gear"
 executable = ["mednafen"]
 args = ["-force_module", "gg", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-gb]
 name = "Mednafen · Game Boy"
 executable = ["mednafen"]
 args = ["-force_module", "gb", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-gba]
 name = "Mednafen · Game Boy Advance"
 executable = ["mednafen"]
 args = ["-force_module", "gba", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-mastersystem]
 name = "Mednafen · Master System"
 executable = ["mednafen"]
 args = ["-force_module", "sms", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-megadrive]
 name = "Mednafen · Mega Drive"
 executable = ["mednafen"]
 args = ["-force_module", "md", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-ngp]
 name = "Mednafen · Neo Geo Pocket"
 executable = ["mednafen"]
 args = ["-force_module", "ngp", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-pcengine]
 name = "Mednafen · PC Engine / TurboGrafx-16"
 executable = ["mednafen"]
 args = ["-force_module", "pce", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-pcfx]
 name = "Mednafen · PC-FX"
 executable = ["mednafen"]
 args = ["-force_module", "pcfx", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-psx]
 name = "Mednafen · PlayStation"
 executable = ["mednafen"]
 args = ["-force_module", "psx", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-snes]
 name = "Mednafen · SNES (Super Nintendo)"
 executable = ["mednafen"]
 args = ["-force_module", "snes", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-virtualboy]
 name = "Mednafen · Virtual Boy"
 executable = ["mednafen"]
 args = ["-force_module", "vb", "{rom}"]
+saves = "mednafen"
 
 # Multi-system emulator Mednafen
 [emulators.mednafen-wonderswan]
 name = "Mednafen · WonderSwan"
 executable = ["mednafen"]
 args = ["-force_module", "wswan", "{rom}"]
+saves = "mednafen"
 
 # Apple II emulator izapple2
 [emulators.izapple2]

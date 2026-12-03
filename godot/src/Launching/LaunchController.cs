@@ -295,6 +295,11 @@ public partial class LaunchController : Node
             {
                 GD.PrintErr($"Launch: {historyError}");
             }
+
+            if (outcome.SavesProblem is { } savesProblem)
+            {
+                GD.PrintErr($"Launch: {savesProblem}");
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -317,9 +322,17 @@ public partial class LaunchController : Node
             }
 
             var service = new LaunchService(
-                _services.Config, PlatformServices.CreateProcessRunner(), _services.Library, steam: PlatformServices.CreateSteamClient());
+                _services.Config, PlatformServices.CreateProcessRunner(), _services.Library, steam: PlatformServices.CreateSteamClient())
+            {
+                DataDir = _services.Paths.DataDir,
+            };
             service.Starting += (_, e) =>
             {
+                if (e.SaveFolder is { } saveFolder)
+                {
+                    GD.Print($"Launch saves: {saveFolder}");
+                }
+
                 if (e.Controllers is { } controllers)
                 {
                     GD.Print($"Launch controllers for {e.Plan.EmulatorName}: {controllers.Describe()}");

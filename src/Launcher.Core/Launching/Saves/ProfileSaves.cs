@@ -1,0 +1,157 @@
+namespace Launcher.Core.Launching.Saves;
+
+/// <summary>Where a launch's saves go, and how the emulator was pointed there (A5 Profiles).</summary>
+/// <param name="Folder">The current profile's folder for the game's system, <c>&lt;save root&gt;/&lt;profile&gt;/&lt;system&gt;</c>.</param>
+/// <param name="Arguments">Put before the profile's own arguments, for this launch only.</param>
+/// <param name="Guards">The emulator's own config keys, put back as they were once the game has ended.</param>
+public sealed record SaveSetup(string Folder, IReadOnlyList<string> Arguments, IReadOnlyList<ConfigGuard> Guards)
+{
+    /// <summary>Puts every guarded key back. Returns what couldn't be, for the user, or null.</summary>
+    public string? Restore()
+    {
+        List<string>? problems = null;
+        foreach (var guard in Guards)
+        {
+            try
+            {
+                guard.Restore();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                (problems ??= []).Add($"{guard.File} couldn't be put back as it was ({e.Message}), so the emulator started on its own may still save in this profile's folder");
+            }
+        }
+
+        return problems is null ? null : string.Join(". ", problems);
+    }
+}
+
+/// <summary>What a kind needs to know about the launch and the machine.</summary>
+/// <param name="Folder">The profile's folder for the game's system.</param>
+/// <param name="Executable">The emulator's program, as found.</param>
+/// <param name="DataDir">The launcher's data folder, for files it writes for the emulator.</param>
+/// <param name="ApplicationData">Roaming application data (Windows) or <c>$XDG_CONFIG_HOME</c> (Linux).</param>
+/// <param name="HomeDir">The user's home folder.</param>
+public sealed record SaveContext(string Folder, string Executable, string DataDir, string ApplicationData, string HomeDir);
+
+/// <summary>
+/// Points an emulator's saves and savestates at the current profile's folder (A5 Profiles), by its profile's
+/// <c>saves</c> kind. These kinds use the emulator's own per-launch options, so nothing of the emulator's is changed;
+/// those that save their settings on exit get the keys they'd write guarded (<see cref="ConfigGuard"/>).
+/// </summary>
+public static class ProfileSaves
+{
+    /// <summary>RetroArch: <c>--appendconfig</c> with its save and savestate folders. Its main config is guarded.</summary>
+    public const string RetroArch = "retroarch";
+
+    /// <summary>Dolphin: <c>-C</c> for the GameCube's memory cards and the Wii's NAND, for this run only.</summary>
+    public const string Dolphin = "dolphin";
+
+    /// <summary>MAME: its NVRAM, savestate and hard-disk difference folders.</summary>
+    public const string Mame = "mame";
+
+    /// <summary>Mednafen: <c>filesys.path_sav</c> and <c>filesys.path_state</c>, which it saves in mednafen.cfg, so that's guarded.</summary>
+    public const string Mednafen = "mednafen";
+
+    /// <summary>A profile system folder's savestates, for the emulators that keep them apart.</summary>
+    public const string StatesFolder = "states";
+
+    /// <summary>The file the launcher writes for RetroArch's <c>--appendconfig</c>, in <c>DataDir/profiles/</c>.</summary>
+    public const string RetroArchAppendFile = "retroarch.cfg";
+
+    private static readonly string[] RetroArchKeys =
+        ["savefile_directory", "savestate_directory", "savefiles_in_content_dir", "savestates_in_content_dir"];
+
+    private static readonly string[] MednafenKeys = ["filesys.path_sav", "filesys.path_state"];
+
+    /// <summary>Every kind the launcher knows, for checking a profile's <c>saves</c>.</summary>
+    public static IReadOnlyList<string> Kinds { get; } = [RetroArch, Dolphin, Mame, Mednafen];
+
+    /// <summary>A profile's folder for a system's saves: <c>&lt;save root&gt;/&lt;profile&gt;/&lt;system&gt;</c>.</summary>
+    public static string Folder(string saveRoot, string profileId, string systemId) => Path.Combine(saveRoot, profileId, systemId);
+
+    /// <summary>Makes the profile's folders and says how the launch uses them.</summary>
+    /// <exception cref="ArgumentException"><paramref name="kind"/> isn't one of <see cref="Kinds"/>.</exception>
+    /// <exception cref="IOException">A folder or file couldn't be made.</exception>
+    public static SaveSetup Prepare(string kind, SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var folder = context.Folder;
+        var states = Path.Combine(folder, StatesFolder);
+        Directory.CreateDirectory(states);
+        switch (kind)
+        {
+            case RetroArch:
+                return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(context.DataDir, folder, states)}"],
+                    [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys)]);
+            case Dolphin:
+                return new SaveSetup(folder,
+                [
+                    "-C", $"Dolphin.Core.GCIFolderAPathOverride={Path.Combine(folder, "Card A")}",
+                    "-C", $"Dolphin.Core.GCIFolderBPathOverride={Path.Combine(folder, "Card B")}",
+                    "-C", $"Dolphin.Core.MemcardAPath={Path.Combine(folder, "MemoryCardA.raw")}",
+                    "-C", $"Dolphin.Core.MemcardBPath={Path.Combine(folder, "MemoryCardB.raw")}",
+                    "-C", $"Dolphin.General.NANDRootPath={Path.Combine(folder, "nand")}",
+                ], []);
+            case Mame:
+                var nvram = Path.Combine(folder, "nvram");
+                var diff = Path.Combine(folder, "diff");
+                Directory.CreateDirectory(nvram);
+                Directory.CreateDirectory(diff);
+                return new SaveSetup(folder, ["-nvram_directory", nvram, "-state_directory", states, "-diff_directory", diff], []);
+            case Mednafen:
+                return new SaveSetup(folder, ["-filesys.path_sav", folder, "-filesys.path_state", states],
+                    [ConfigGuard.Record(MednafenConfig(context), MednafenKeys)]);
+            default:
+                throw new ArgumentException($"'{kind}' isn't a saves kind.", nameof(kind));
+        }
+    }
+
+    /// <summary>
+    /// RetroArch's main config, which it may write on exit (<c>config_save_on_exit</c>): beside the program when it's
+    /// there (Windows builds keep it there), else Windows' roaming folder, Flathub's sandbox, or the XDG config folder.
+    /// </summary>
+    public static string RetroArchConfig(SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var beside = Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "retroarch.cfg");
+        if (File.Exists(beside))
+        {
+            return beside;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return Path.Combine(context.ApplicationData, "RetroArch", "retroarch.cfg");
+        }
+
+        return Path.GetFileName(context.Executable) == "org.libretro.RetroArch"
+            ? Path.Combine(context.HomeDir, ".var", "app", "org.libretro.RetroArch", "config", "retroarch", "retroarch.cfg")
+            : Path.Combine(context.ApplicationData, "retroarch", "retroarch.cfg");
+    }
+
+    /// <summary>Mednafen's config: in <c>MEDNAFEN_HOME</c> if set, else beside the program on Windows, else <c>~/.mednafen</c>.</summary>
+    public static string MednafenConfig(SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var home = Environment.GetEnvironmentVariable("MEDNAFEN_HOME");
+        var folder = !string.IsNullOrEmpty(home) ? home
+            : OperatingSystem.IsWindows() ? Path.GetDirectoryName(context.Executable) ?? string.Empty
+            : Path.Combine(context.HomeDir, ".mednafen");
+        return Path.Combine(folder, "mednafen.cfg");
+    }
+
+    /// <summary>
+    /// RetroArch's appended config for this launch: the profile's folders, and saves kept out of the game's folder (a
+    /// user's <c>savefiles_in_content_dir</c> would put them next to the ROM, shared by every profile).
+    /// </summary>
+    private static string WriteRetroArchAppend(string dataDir, string folder, string states)
+    {
+        var directory = Path.Combine(dataDir, "profiles");
+        Directory.CreateDirectory(directory);
+        var file = Path.Combine(directory, RetroArchAppendFile);
+        File.WriteAllText(file,
+            $"savefile_directory = \"{folder}\"\nsavestate_directory = \"{states}\"\nsavefiles_in_content_dir = \"false\"\nsavestates_in_content_dir = \"false\"\n");
+        return file;
+    }
+}

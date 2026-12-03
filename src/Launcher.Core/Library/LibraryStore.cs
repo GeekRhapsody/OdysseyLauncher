@@ -92,6 +92,22 @@ internal static class LibraryStore
         return games;
     }
 
+    /// <summary>The full path of each of the system's games' files, for finding their saves (A5 Profiles).</summary>
+    public static List<string> LoadRomPaths(SqliteConnection connection, string systemId)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT d.path, g.rel_path FROM games g JOIN rom_dirs d ON d.dir_id = g.dir_id WHERE g.system_id = $system";
+        command.Parameters.AddWithValue("$system", systemId);
+        using var reader = command.ExecuteReader();
+        var paths = new List<string>();
+        while (reader.Read())
+        {
+            paths.Add(Path.GetFullPath(Path.Combine(reader.GetString(0), reader.GetString(1).Replace('/', Path.DirectorySeparatorChar))));
+        }
+
+        return paths;
+    }
+
     /// <summary>The indexed images of <paramref name="kind"/> of these games, by stored path, for <see cref="MediaScanner.Probe"/>'s cache.</summary>
     public static Dictionary<string, MediaEntry> LoadMediaOf(SqliteConnection connection, IReadOnlyList<MediaGame> games, string kind)
     {
