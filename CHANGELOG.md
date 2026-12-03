@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- Profiles, for players who share the launcher: each player has their own saves, savestates, favourites and play history. Add them in Settings > Library > Profiles, and switch between them from the power menu (View); the player shows at the top right, and the last one is there when the launcher starts. Each profile's saves go in its own folder, a folder per system in it (by default in the launcher's data folder; you can choose another). It works with RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden (and Lichii, Eglantine and Anka), Cemu, RPCS3, Vita3K, Azahar, xemu and Xenia. A new profile's first game on the Switch, PS3, Wii U, 3DS, Vita or Xbox starts with a copy of the emulator's firmware and installed games and updates, but none of the saves. The first profile you make gets the saves, favourites and play history there are now. PC and DOS games, and other emulators, still share their saves. With no profiles, nothing changes.
+
 ### Changed
 
 - The Console theme's Super Nintendo, Super Famicom and Satellaview are remade in the real console's shape, measured from a 3D scan of one: its stepped sides, the rails either side of its deck, its top curving down to the front, the vents and connectors in its back and its controller ports' plate. Their corners no longer show gaps. The Super Game Boy and the SuFami Turbo, which stand in the same console, have it too.

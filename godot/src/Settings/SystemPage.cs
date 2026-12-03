@@ -122,6 +122,14 @@ public sealed partial class SystemPage : GamesViewPanel
 
         AddControllersRow(config, system);
 
+        // With profiles (A5 Profiles), an emulator the launcher can't point at a profile's folder shares its saves.
+        if (config.Settings.Profiles.Current is not null && profile is { Saves: null })
+        {
+            AddNote(profile.RunFile
+                ? "Saves are shared between profiles: these games keep their own, where the launcher can't give each profile theirs."
+                : $"Saves are shared between profiles: the launcher can't give each profile its own with {profile.Name}.", UiStyle.Warning);
+        }
+
         AddSection("Games view");
         AddGroupRows(config, system);
         AddGamesViewRows($"{system.Name}'s", system.View);

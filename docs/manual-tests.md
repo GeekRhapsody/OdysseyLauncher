@@ -883,3 +883,21 @@ This checks the media clean-up (ARCHITECTURE.md A4, "Cleaning up the media folde
 
 - Anything archived or deleted that was a game's you still have, with the file's name and the game's ROM name.
 - How long the look took on the NAS, and the counts it showed.
+
+## Profiles
+
+This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, on a copy of your user folder so your own settings and saves are only read: copy your settings, `library.db` and `userdata.db` to `artifacts\profiles-real`, and run `godot --path godot -- --user-dir=$PWD\artifacts\profiles-real`. The emulators are your own, so back up their save folders first (each emulator's config is backed up beside it, `.odyssey-backup`, the first time the launcher changes it).
+
+1. **No profiles.** Launch a RetroArch game: the log has no `Launch saves:` line, and it saves where it always has.
+2. **The first profile.** Settings > Library > Profiles > Add a profile, "Player 1". A "Copying saves into Player 1's profile" card runs; when it's done, `saves\player-1\<system>\` has a copy of each system's saves (`<system>\states\` the savestates), and your favourites and Recently played are as they were. The originals are still where they were.
+3. **A second profile.** Add "Player 2", and switch to it from the power menu (View): the top right says Player 2, and Favourites and Recently played are empty.
+4. **Each emulator, Windows then Linux** (RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden or a fork, Cemu, RPCS3, Vita3K, Azahar, xemu, Xenia: those you have). As Player 2: launch a game, make an in-game save and a savestate, quit. The log's `Launch saves:` names `saves\player-2\<system>`, and the files are there. Switch to Player 1: the same game has Player 1's saves, not Player 2's. Then start the emulator on its own, outside the launcher: it has its own saves and settings, as before profiles.
+5. **The Switch, PS3, Wii U, 3DS, Vita and Xbox.** Player 2's first game on each takes a while to start (the firmware and installed games are copied into its folder), then runs as it does for you, with your updates and DLC but none of your saves. A second launch starts at once.
+6. **A save folder that's gone.** Set the save folder to a USB stick (Settings > Library > Profiles > Save folder), unplug it, and launch a game: it doesn't start, and says the save folder isn't there.
+7. **Removing.** Remove Player 2, then Player 1: with no profiles, Favourites and Recently played are yours again, emulators use their own folders, and `saves\` is still there.
+
+### Send back
+
+- For each emulator: whether step 4 kept the two players' saves apart, and whether it was itself again outside the launcher. If not, its config file (the one named in the log, or beside the emulator).
+- How long step 5's first launches took, and anything missing in them (firmware, an update, a setting).
+- Anything that differed, with the log's `Launch` and `Profiles` lines.
