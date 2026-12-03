@@ -1,5 +1,7 @@
 # Odyssey Launcher
 
+[![Join the Discord server](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white)](https://discord.gg/f4EB825vV4)
+
 **A fully 3D game launcher for your emulators and PC games, inspired by the PlayStation 2's memory card browser.**
 
 Every system and every game is a 3D model: consoles, logo cards, and games in their real boxes, cases and cabinets, wrapped in their own art. Pick a system, pick a game, and it launches in your emulator. Quit the game and you're back where you left off.
@@ -129,6 +131,8 @@ The games in these screenshots are made up: their names, art and boxes were crea
 **Portable mode:** put an empty `portable.txt` beside the executable (or the AppImage) and everything is kept in a `userdata` folder next to it.
 
 **Updating:** **Settings > About > Check for updates** installs the newest release and restarts, keeping your settings, library and media.
+
+**Help and news:** join the [Odyssey Launcher Discord](https://discord.gg/f4EB825vV4) to ask questions, share themes and hear about new releases.
 
 ## Controls
 
