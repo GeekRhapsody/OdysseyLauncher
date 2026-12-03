@@ -84,6 +84,9 @@ public partial class Main : Node3D
     private SettingsController? _settings;
     private IPowerControl? _power;
     private StatusBar? _statusBar;
+
+    /// <summary>The current profile's id (A5 Profiles), to know when a saved config changes it.</summary>
+    private string? _profileId;
     private Launcher.Core.Media.IVideoDecoder? _videoDecoder;
     private DeviceStatusMonitor? _deviceStatus;
     private Stage _stage = Stage.Loading;
@@ -714,12 +717,20 @@ public partial class Main : Node3D
         var context = new UiContext(_ui!, _queue, PlatformServices.CreateFileLocations(services.Paths.HomeDir), services.Paths.HomeDir,
             services.Paths.DataDir, () => services.Config.Settings.RomRoot, AppServices.CreateImageDecoder(), _videoDecoder, PlatformServices.CreatePdfRenderer());
         _settings = new SettingsController(services, context, _jobs) { Rescan = navigator.Rescan, ThemesList = _options.ThemesList, UpdateFeed = _options.UpdateFeed };
+        _profileId = services.Config.Settings.Profiles.Current?.Id;
         _settings.ConfigApplied += config =>
         {
             _launch?.ApplyConfig(config);
             ApplyDisplaySettings(config.Settings.Display, boot: false);
             navigator.OnConfigChanged();
             _statusBar?.Apply(config.Settings.Ui);
+            _statusBar?.ShowProfile(config.Settings.Profiles.Current?.Name);
+            if (config.Settings.Profiles.Current?.Id != _profileId)
+            {
+                _profileId = config.Settings.Profiles.Current?.Id;
+                navigator.OnProfileChanged();
+            }
+
             ButtonPrompts.Choose(_options.ButtonIcons ?? config.Settings.Ui.ButtonIcons);
             ApplyUiSize(config.Settings.Ui.Size);
         };
@@ -913,6 +924,7 @@ public partial class Main : Node3D
                 var bar = new StatusBar(icons);
                 AddChild(bar);
                 bar.Apply(_services!.Config.Settings.Ui);
+                bar.ShowProfile(_services.Config.Settings.Profiles.Current?.Name);
                 _statusBar = bar;
                 ShowStatusBar();
                 monitor.Changed += status => _queue.Post(() => bar.Show(status));
@@ -954,7 +966,8 @@ public partial class Main : Node3D
             return;
         }
 
-        _ui!.Push(new PowerMenu(_power, _queue, () => GetTree().Quit()));
+        _ui!.Push(new PowerMenu(_power, _queue, () => GetTree().Quit(), _services!.Config.Settings.Profiles,
+            (menu, profile) => _settings!.SwitchProfile(menu, profile, menu.Close)));
     }
 
     /// <summary>

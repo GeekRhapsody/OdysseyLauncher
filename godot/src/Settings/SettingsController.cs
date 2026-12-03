@@ -68,6 +68,18 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
 
     private AppUpdater? _updater;
 
+    /// <summary>
+    /// Main thread: makes <paramref name="profile"/> the current one (A5 Profiles), saved as settings.toml's
+    /// <c>current</c> so it's the one at the next start; <paramref name="then"/> runs once it's applied.
+    /// </summary>
+    public void SwitchProfile(UiPanel from, Profile profile, Action? then = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        GD.Print($"Profiles: switching to '{profile.Id}'.");
+        Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], profile.Id)], $"Playing as {profile.Name}",
+            then is null ? null : _ => then());
+    }
+
     /// <summary>Main thread: raises <see cref="ThemeUpdated"/>.</summary>
     public void ThemeFilesChanged(string id) => ThemeUpdated?.Invoke(id);
 

@@ -7,8 +7,8 @@ using Launcher.Core.Library;
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// Settings, Library (2026-11-07): the ROM root and the media folder, the rescans, and whether the library is scanned at
-/// launch. Changing the root rescans every system that uses it. A running scan's row, to cancel it, is at the top of
+/// Settings, Library (2026-11-07): the ROM root and the media folder, the players' profiles (2026-12-03), the rescans,
+/// and whether the library is scanned at launch. Changing the root rescans every system that uses it. A running scan's row, to cancel it, is at the top of
 /// <see cref="SettingsHome"/>.
 /// </summary>
 public sealed partial class LibraryPage : ListPanel
@@ -16,6 +16,7 @@ public sealed partial class LibraryPage : ListPanel
     private readonly SettingsController _settings;
     private readonly SettingRow _root;
     private readonly SettingRow _media;
+    private readonly SettingRow _profiles;
     private readonly SettingRow _rescan;
     private readonly SettingRow _rescanMedia;
     private readonly SettingRow _scanAtLaunch;
@@ -30,6 +31,9 @@ public sealed partial class LibraryPage : ListPanel
         _root = AddRow("ROM root", value: "Change", activated: ChooseRoot);
         _media = AddRow("Media folder", activated: () => Layer.Push(new MediaFolderPage(_settings)));
         AddNote("Each system's games are in a folder named after it under the ROM root (megadrive, snes…). A system can have folders of its own: Settings > Systems, then the system.");
+
+        AddSection("Players");
+        _profiles = AddRow("Profiles", activated: () => Layer.Push(new ProfilesPage(_settings)));
 
         AddSection("Scanning");
         _rescan = AddRow("Rescan the library", "Look for new, moved and removed games in every ROM folder, and for media only where there are new games",
@@ -68,6 +72,10 @@ public sealed partial class LibraryPage : ListPanel
         _media.Detail = config.Settings.MediaDir is null
             ? $"{services.Library.MediaDir}, the default: covers, videos and models"
             : $"{services.Library.MediaDir}: covers, videos and models";
+        var profiles = config.Settings.Profiles;
+        _profiles.Detail = profiles.Current is { } current
+            ? $"Playing as {current.Name} · {profiles.List.Count} profile{(profiles.List.Count == 1 ? string.Empty : "s")}, each with their own saves"
+            : "None: everyone shares the saves, favourites and play history";
         var on = config.Settings.Scanning.ScanAtLaunch;
         _scanAtLaunch.Value = on ? "Yes" : "No";
         _scanAtLaunch.ValueColour = on ? UiStyle.Good : UiStyle.Faint;

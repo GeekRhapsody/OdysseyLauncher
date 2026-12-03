@@ -8,8 +8,9 @@ using Launcher.Core.Platform;
 namespace Launcher.App.Screens;
 
 /// <summary>
-/// The status indicators, top right: the network (Wi-Fi with its bars, a cable, or disconnected), the battery's charge
-/// (only on a device with one) and the time, each switched on or off by <c>[ui]</c> in settings.toml. They're on their
+/// The status indicators, top right: the current profile (only when there are profiles, A5 Profiles), the network
+/// (Wi-Fi with its bars, a cable, or disconnected), the battery's charge (only on a device with one) and the time, each
+/// switched on or off by <c>[ui]</c> in settings.toml. They're on their
 /// own layer above the settings screens, so a change made there shows at once. The row is an
 /// <see cref="HBoxContainer"/> growing leftwards from the right margin, which leaves hidden indicators out of its
 /// layout: whatever is shown sits together against the right edge. The device's state comes from a
@@ -33,18 +34,21 @@ public sealed partial class StatusBar : CanvasLayer
     /// <summary>The Wi-Fi arcs a weak signal doesn't reach, drawn faintly behind its bars (as phones do).</summary>
     private static readonly Color UnlitColour = new(TextColour, 0.3f);
 
-    /// <summary>Indexed by <see cref="BatteryLevel"/>, then the Wi-Fi bars 0–3, then off and the cable.</summary>
+    /// <summary>Indexed by <see cref="BatteryLevel"/>, then the Wi-Fi bars 0–3, then off and the cable, then the profile.</summary>
     private static readonly string[] IconFiles =
     [
         "battery-full", "battery-medium", "battery-low", "battery-warning", "battery-charging",
-        "wifi-zero", "wifi-low", "wifi-high", "wifi", "wifi-off", "ethernet-port",
+        "wifi-zero", "wifi-low", "wifi-high", "wifi", "wifi-off", "ethernet-port", "user",
     ];
 
     private const int WifiIcons = 5;
     private const int WifiFullIcon = 8;
     private const int WifiOffIcon = 9;
     private const int WiredIcon = 10;
+    private const int ProfileIcon = 11;
 
+    private readonly HBoxContainer _profile;
+    private readonly Label _profileName;
     private readonly TextureRect _networkIcon;
     private readonly TextureRect _networkBars;
     private readonly HBoxContainer _battery;
@@ -55,6 +59,7 @@ public sealed partial class StatusBar : CanvasLayer
     private readonly Texture2D?[] _icons;
     private UiSettings _settings = new();
     private DeviceStatus _status = DeviceStatus.Unknown;
+    private string? _profileShown;
     private double _sinceClockCheck;
     private int _shownMinute = -1;
 
@@ -79,6 +84,16 @@ public sealed partial class StatusBar : CanvasLayer
         root.AddChild(row);
 
         var text = new LabelSettings { FontSize = 18, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
+        _profile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
+        _profile.AddThemeConstantOverride("separation", 5);
+        var profileIcon = Icon();
+        profileIcon.Texture = icons[ProfileIcon];
+        profileIcon.Visible = profileIcon.Texture is not null;
+        _profile.AddChild(profileIcon);
+        _profileName = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _profile.AddChild(_profileName);
+        row.AddChild(_profile);
+
         _networkIcon = Icon();
         _networkIcon.Modulate = Colors.White;
         row.AddChild(_networkIcon);
@@ -118,6 +133,18 @@ public sealed partial class StatusBar : CanvasLayer
         Refresh();
     }
 
+    /// <summary>Main thread: the current profile's name, or null when there are no profiles.</summary>
+    public void ShowProfile(string? name)
+    {
+        _profileShown = name;
+        if (name is not null && _profileName.Text != name)
+        {
+            _profileName.Text = name;
+        }
+
+        Refresh();
+    }
+
     /// <summary>Main thread: the device's state changed.</summary>
     public void Show(DeviceStatus status)
     {
@@ -153,6 +180,7 @@ public sealed partial class StatusBar : CanvasLayer
 
     private void Refresh()
     {
+        _profile.Visible = _settings.ShowProfile && _profileShown is not null;
         var clock = _settings.ShowClock;
         if (clock && !_clock.Visible)
         {

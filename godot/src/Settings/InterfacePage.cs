@@ -36,6 +36,7 @@ public sealed partial class InterfacePage : ListPanel
     private readonly SettingRow _clock;
     private readonly SettingRow _battery;
     private readonly SettingRow _network;
+    private readonly SettingRow _profile;
     private readonly SettingRow _uiSize;
     private readonly SettingRow _buttonIcons;
     private readonly SettingRow _sounds;
@@ -50,6 +51,7 @@ public sealed partial class InterfacePage : ListPanel
         _clock = AddToggleRow("Clock", $"The time, top right, in your {(OperatingSystem.IsWindows() ? "Windows" : "system's")} time format", "show_clock", ui => ui.ShowClock);
         _battery = AddToggleRow("Battery", "Its charge, top right", "show_battery", ui => ui.ShowBattery);
         _network = AddToggleRow("Network", "Wi-Fi with its signal, a cable, or disconnected", "show_network", ui => ui.ShowNetwork);
+        _profile = AddToggleRow("Profile", "Who's playing, when there are profiles (Settings > Library > Profiles)", "show_profile", ui => ui.ShowProfile);
 
         AddSection("Menus");
         _uiSize = AddRow("UI size", "The menus, text and controls: the game and system cards keep their size", activated: ChooseUiSize);
@@ -84,6 +86,7 @@ public sealed partial class InterfacePage : ListPanel
         ShowToggle(_clock, ui.ShowClock);
         ShowToggle(_battery, ui.ShowBattery);
         ShowToggle(_network, ui.ShowNetwork);
+        ShowToggle(_profile, ui.ShowProfile);
         ShowToggle(_sounds, ui.NavigationSounds);
         _uiSize.Value = UiSizeChoices[(int)ui.Size].Title;
         _buttonIcons.Value = ButtonIconChoices[(int)ui.ButtonIcons].Title;

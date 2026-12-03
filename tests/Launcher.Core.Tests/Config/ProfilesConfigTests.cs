@@ -90,6 +90,20 @@ public sealed class ProfilesConfigTests : IDisposable
         Assert.Equal(["anna"], result.Config.Settings.Profiles.List.Select(p => p.Id));
     }
 
+    [Theory]
+    [InlineData("Claudio", "claudio")]
+    [InlineData("Ana María", "ana-maria")]
+    [InlineData("  P1 & P2!  ", "p1-p2")]
+    [InlineData("アキラ", "player")]
+    [InlineData("Anna", "anna-3")]
+    [InlineData("anna 2", "anna-2-2")]
+    public void A_new_profile_s_id_comes_from_its_name_and_is_unique(string name, string id)
+    {
+        var profiles = new ProfileSettings([new Profile("anna", "Anna"), new Profile("anna-2", "Anna")], null, null);
+
+        Assert.Equal(id, profiles.NewId(name));
+    }
+
     [Fact]
     public void The_settings_screen_adds_switches_and_removes_profiles()
     {

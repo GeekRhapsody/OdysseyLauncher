@@ -1361,4 +1361,20 @@ public sealed partial class Navigator : Node
             OnFocusChanged();
         }
     }
+
+    /// <summary>
+    /// Main thread, after <see cref="OnConfigChanged"/>: another profile is current (A5 Profiles). Favourites,
+    /// Recently played, the favourite marks and the plays are its own, so cached lists go and the shown one is read
+    /// again, keeping the focus on its game.
+    /// </summary>
+    public void OnProfileChanged()
+    {
+        _cache.Clear();
+        _detailsDue = _clock;
+        if (_screen == Screen.Games && _games is { } games && FindEntry(games.Id) is { } entry)
+        {
+            var focusIndex = Math.Max(0, _gamesGrid.FocusIndex);
+            LoadGames(entry, null, focusIndex < games.Count ? games.Row(focusIndex).GameId : 0);
+        }
+    }
 }

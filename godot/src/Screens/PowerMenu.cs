@@ -4,12 +4,14 @@ using Godot;
 using Launcher.App.Boot;
 using Launcher.App.Navigation;
 using Launcher.App.Ui;
+using Launcher.Core.Config;
 using Launcher.Core.Platform;
 
 namespace Launcher.App.Screens;
 
 /// <summary>
-/// View (Select) or P in the grids: restart, shut down or sleep the system, or quit the launcher. A row acts at once
+/// View (Select) or P in the grids: switch to another profile (when there are profiles, A5 Profiles), restart, shut
+/// down or sleep the system, or quit the launcher. A row acts at once
 /// (opening the menu is the confirmation); B, Escape or View again closes it. What the system can't do here is
 /// dimmed, saying why. The request runs on a worker, since sleep returns only once the computer wakes. A restart or
 /// shutdown the system accepted quits the launcher, so its databases are closed before Windows ends it.
@@ -22,12 +24,22 @@ public sealed partial class PowerMenu : ListPanel
     private readonly MainThreadQueue _queue;
     private readonly Action _quit;
 
-    public PowerMenu(IPowerControl power, MainThreadQueue queue, Action quit)
-        : base("Power", new Vector2(720, 0), dimBelow: true, scrolls: false)
+    /// <param name="switchProfile">Switches to a profile, then closes the menu it's given.</param>
+    public PowerMenu(IPowerControl power, MainThreadQueue queue, Action quit, ProfileSettings profiles, Action<PowerMenu, Profile> switchProfile)
+        : base("Power", new Vector2(720, 0), dimBelow: true, scrolls: profiles.List.Count > 3)
     {
+        ArgumentNullException.ThrowIfNull(profiles);
         _power = power;
         _queue = queue;
         _quit = quit;
+        foreach (var profile in profiles.List)
+        {
+            if (profile != profiles.Current)
+            {
+                AddRow($"Switch to {profile.Name}", $"Favourites, play history and saves become {profile.Name}'s", activated: () => switchProfile(this, profile));
+            }
+        }
+
         AddAction(PowerAction.Restart, "Restart", "Close every app and restart the computer");
         AddAction(PowerAction.ShutDown, "Shut down", "Close every app and turn the computer off");
         AddAction(PowerAction.Sleep, "Sleep", "The launcher is here as you left it when the computer wakes");

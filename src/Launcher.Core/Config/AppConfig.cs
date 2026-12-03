@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace Launcher.Core.Config;
 
@@ -94,6 +95,43 @@ public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Curre
 
     /// <summary>The save root: <see cref="SaveRoot"/>, else <c>DataDir/saves</c>.</summary>
     public string SaveRootOf(string dataDir) => SaveRoot ?? Path.Combine(dataDir, DefaultFolderName);
+
+    /// <summary>
+    /// An id for a new profile called <paramref name="name"/>: its letters and digits in lower case, accents dropped,
+    /// anything else a '-' ("Ana María" is <c>ana-maria</c>), and a number added if a profile has it already.
+    /// </summary>
+    public string NewId(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var id = new StringBuilder();
+        foreach (var c in name.Normalize(NormalizationForm.FormD))
+        {
+            if (char.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+
+            var lower = char.ToLowerInvariant(c);
+            if (lower is (>= 'a' and <= 'z') or (>= '0' and <= '9'))
+            {
+                id.Append(lower);
+            }
+            else if (id.Length > 0 && id[^1] != '-')
+            {
+                id.Append('-');
+            }
+        }
+
+        var stem = id.ToString().TrimEnd('-');
+        stem = stem.Length == 0 ? "player" : stem;
+        var unique = stem;
+        for (var n = 2; List.Any(p => p.Id == unique); n++)
+        {
+            unique = $"{stem}-{n.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        return unique;
+    }
 }
 
 /// <param name="Exclude">Glob patterns applied to every system; already folded into each <see cref="SystemConfig.Exclude"/>.</param>
