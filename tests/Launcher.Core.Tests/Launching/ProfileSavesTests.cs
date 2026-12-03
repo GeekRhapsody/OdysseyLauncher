@@ -137,6 +137,8 @@ public sealed class ProfileSavesTests : IAsyncLifetime
         Assert.Equal($"--appendconfig={append}", FakeEmulator.ReadLog(Log).Args[0]);
         Assert.Contains($"savefile_directory = \"{Folder}\"", File.ReadAllText(append), StringComparison.Ordinal);
         Assert.Contains("savefiles_in_content_dir = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
+        Assert.Contains("sort_savefiles_enable = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
+        Assert.Contains("sort_savestates_enable = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
         Assert.Equal("video_fullscreen = \"true\"\nsavefile_directory = \":\\saves\"\n", File.ReadAllText(main));
     }
 
@@ -208,37 +210,39 @@ public sealed class ProfileSavesTests : IAsyncLifetime
     }
 
     [Fact]
-    public void RetroArch_s_saves_are_found_in_its_folders_by_the_game_s_name_and_copied_without_replacing_any()
+    public void RetroArch_s_saves_are_found_by_the_game_s_name_and_copied_flat_without_replacing_any()
     {
-        var emulators = Path.GetDirectoryName(_exe)!;
         _dir.File("Emulators/Fake/retroarch.cfg", """
             savefile_directory = ":\saves"
             savestate_directory = ":\states"
 
             """);
-        var srm = _dir.File("Emulators/Fake/saves/Sonic.srm", "save");
-        var sorted = _dir.File("Emulators/Fake/saves/Genesis Plus GX/Sonic.srm", "sorted");
+        var old = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _dir.File("Emulators/Fake/saves/Sonic.srm", "older, from before sorting", old);
+        var sorted = _dir.File("Emulators/Fake/saves/Genesis Plus GX/Sonic.srm", "newer, sorted by core", old.AddDays(1));
+        var rtc = _dir.File("Emulators/Fake/saves/Genesis Plus GX/Sonic.rtc", "clock");
         _dir.File("Emulators/Fake/saves/Sonic 2.srm", "not this game's");
-        var state = _dir.File("Emulators/Fake/states/Sonic.state1", "state");
-        _dir.File("Emulators/Fake/states/Sonic.state1.png", "thumbnail");
+        var state = _dir.File("Emulators/Fake/states/Genesis Plus GX/Sonic.state1", "state");
+        var thumbnail = _dir.File("Emulators/Fake/states/Sonic.state1.png", "thumbnail");
         var rom = _dir.Combine("ROMs", "megadrive", "Sonic.md");
 
         var copies = ExistingSaves.Find(ProfileSaves.RetroArch, Context(), "megadrive", [rom]);
 
         SaveCopy[] expected =
         [
-            new(srm, Path.Combine(Folder, "Sonic.srm")),
-            new(sorted, Path.Combine(Folder, "Genesis Plus GX", "Sonic.srm")),
+            new(sorted, Path.Combine(Folder, "Sonic.srm")),
+            new(rtc, Path.Combine(Folder, "Sonic.rtc")),
             new(state, Path.Combine(Folder, "states", "Sonic.state1")),
-            new(Path.Combine(emulators, "states", "Sonic.state1.png"), Path.Combine(Folder, "states", "Sonic.state1.png")),
+            new(thumbnail, Path.Combine(Folder, "states", "Sonic.state1.png")),
         ];
         Assert.Equal(expected.OrderBy(c => c.To, StringComparer.Ordinal), copies.OrderBy(c => c.To, StringComparer.Ordinal));
 
-        _dir.File("data/saves/claudio/megadrive/Sonic.srm", "the profile's own");
+        _dir.File("data/saves/claudio/megadrive/Sonic.rtc", "the profile's own");
         Assert.Equal(3, ExistingSaves.Copy(copies, Ct));
-        Assert.Equal("the profile's own", File.ReadAllText(Path.Combine(Folder, "Sonic.srm")));
-        Assert.Equal("sorted", File.ReadAllText(Path.Combine(Folder, "Genesis Plus GX", "Sonic.srm")));
-        Assert.True(File.Exists(srm));
+        Assert.Equal("newer, sorted by core", File.ReadAllText(Path.Combine(Folder, "Sonic.srm")));
+        Assert.Equal("the profile's own", File.ReadAllText(Path.Combine(Folder, "Sonic.rtc")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "Genesis Plus GX")));
+        Assert.True(File.Exists(sorted));
     }
 
     [Fact]

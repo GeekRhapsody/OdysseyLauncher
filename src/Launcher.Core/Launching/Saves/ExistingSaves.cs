@@ -129,9 +129,20 @@ public static class ExistingSaves
 
     /// <summary>
     /// RetroArch's save and savestate folders from its config (<c>:</c> is its own folder), or the game's folder when it
-    /// saves there; a core's subfolder (<c>sort_savefiles_enable</c>) keeps its place in the profile's folder.
+    /// saves there. A core's subfolder (<c>sort_savefiles_enable</c>) goes straight into the profile's folder, where a
+    /// launch has RetroArch look for it (sorting is off there); of two files of the same name, the newest is copied.
     /// </summary>
     private static void FindRetroArch(SaveContext context, IReadOnlyList<string> romPaths, List<SaveCopy> copies)
+    {
+        var found = new List<SaveCopy>();
+        AddRetroArch(context, romPaths, found);
+        foreach (var same in found.GroupBy(c => c.To, StringComparer.OrdinalIgnoreCase))
+        {
+            copies.Add(same.MaxBy(c => File.GetLastWriteTimeUtc(c.From))!);
+        }
+    }
+
+    private static void AddRetroArch(SaveContext context, IReadOnlyList<string> romPaths, List<SaveCopy> copies)
     {
         var config = ReadKeys(ProfileSaves.RetroArchConfig(context), '=');
         var home = Path.GetDirectoryName(context.Executable) ?? string.Empty;
@@ -225,7 +236,8 @@ public static class ExistingSaves
 
     /// <summary>
     /// The files in <paramref name="folder"/> named <paramref name="stem"/> then '.' and one of <paramref name="suffixes"/>
-    /// ('' for any), and in its subfolders one level down when <paramref name="subfolders"/> (keeping the subfolder).
+    /// ('' for any), and in its subfolders one level down when <paramref name="subfolders"/>, each to
+    /// <paramref name="to"/> itself.
     /// </summary>
     private static void AddNamed(string folder, string stem, IReadOnlyList<string> suffixes, string to, bool subfolders, List<SaveCopy> copies)
     {
@@ -250,7 +262,7 @@ public static class ExistingSaves
 
         foreach (var sub in Directory.EnumerateDirectories(folder))
         {
-            AddNamed(sub, stem, suffixes, Path.Combine(to, Path.GetFileName(sub)), subfolders: false, copies);
+            AddNamed(sub, stem, suffixes, to, subfolders: false, copies);
         }
     }
 

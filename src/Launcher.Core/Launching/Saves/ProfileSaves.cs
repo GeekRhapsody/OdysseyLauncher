@@ -67,8 +67,14 @@ public static partial class ProfileSaves
     /// <summary>The file the launcher writes for RetroArch's <c>--appendconfig</c>, in <c>DataDir/profiles/</c>.</summary>
     public const string RetroArchAppendFile = "retroarch.cfg";
 
-    private static readonly string[] RetroArchKeys =
-        ["savefile_directory", "savestate_directory", "savefiles_in_content_dir", "savestates_in_content_dir"];
+    /// <summary>The settings a launch turns off: saves beside the ROM, and saves sorted into a folder per core or per game's folder.</summary>
+    private static readonly string[] RetroArchOffKeys =
+    [
+        "savefiles_in_content_dir", "savestates_in_content_dir", "sort_savefiles_enable", "sort_savestates_enable",
+        "sort_savefiles_by_content_enable", "sort_savestates_by_content_enable",
+    ];
+
+    private static readonly string[] RetroArchKeys = ["savefile_directory", "savestate_directory", .. RetroArchOffKeys];
 
     private static readonly string[] MednafenKeys = ["filesys.path_sav", "filesys.path_state"];
 
@@ -157,16 +163,23 @@ public static partial class ProfileSaves
     }
 
     /// <summary>
-    /// RetroArch's appended config for this launch: the profile's folders, and saves kept out of the game's folder (a
-    /// user's <c>savefiles_in_content_dir</c> would put them next to the ROM, shared by every profile).
+    /// RetroArch's appended config for this launch: the profile's folders, saves kept out of the game's folder (a
+    /// user's <c>savefiles_in_content_dir</c> would put them next to the ROM, shared by every profile), and no
+    /// subfolder per core or per game's folder (<c>sort_save*_enable</c>), so a system's saves sit in its folder, as
+    /// every other emulator's do (the owner's choice, 2026-12-03).
     /// </summary>
     private static string WriteRetroArchAppend(string dataDir, string folder, string states)
     {
         var directory = Path.Combine(dataDir, "profiles");
         Directory.CreateDirectory(directory);
         var file = Path.Combine(directory, RetroArchAppendFile);
-        File.WriteAllText(file,
-            $"savefile_directory = \"{folder}\"\nsavestate_directory = \"{states}\"\nsavefiles_in_content_dir = \"false\"\nsavestates_in_content_dir = \"false\"\n");
+        var lines = new List<string> { $"savefile_directory = \"{folder}\"", $"savestate_directory = \"{states}\"" };
+        foreach (var key in RetroArchOffKeys)
+        {
+            lines.Add($"{key} = \"false\"");
+        }
+
+        File.WriteAllText(file, string.Join('\n', lines) + "\n");
         return file;
     }
 }
