@@ -28,4 +28,7 @@ public interface ISteamClient
 
     /// <summary>What Steam says about <paramref name="appId"/> right now.</summary>
     SteamAppState GetAppState(uint appId);
+
+    /// <summary>Where Steam installed <paramref name="appId"/>, or null if it hasn't (A5 Profiles, "PC games").</summary>
+    string? InstallFolder(uint appId) => null;
 }

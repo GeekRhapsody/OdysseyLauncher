@@ -1,0 +1,187 @@
+using System.Buffers.Binary;
+using System.Text;
+using Launcher.Core.Launching;
+using Launcher.Core.Launching.Saves;
+using Launcher.Core.Platform;
+using Launcher.Core.Tests.TestSupport;
+using Microsoft.Data.Sqlite;
+
+namespace Launcher.Core.Tests.Launching;
+
+/// <summary>Finding a PC game's save locations (A5 Profiles, "PC games"): the rules, the paths, the globs and shortcuts.</summary>
+public sealed class SaveLocationsTests : IAsyncLifetime
+{
+    private readonly TempDir _dir = new();
+    private readonly FakeSteam _steam = new();
+    private SaveManifest _manifest = null!;
+    private SaveRoots _roots = null!;
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        var home = _dir.Combine("home");
+        _roots = new SaveRoots(home, Path.Combine(home, "AppData", "Roaming"), Path.Combine(home, "AppData", "Local"), Path.Combine(home, "Documents"),
+            _dir.Combine("public"), _dir.Combine("programdata"), _dir.Combine("windows"), Path.Combine(home, ".local", "share"), Path.Combine(home, ".config"), "claudio");
+        var http = new FakeHttpHandler().On("GET", u => u.AbsoluteUri == SaveManifest.ManifestUrl,
+            _ => FakeHttpHandler.Text(SaveManifestTests.Fixture + """
+
+                Celestial Drift:
+                  files:
+                    <winAppData>/Celestial Drift/save*.dat:
+                      tags:
+                        - save
+                Lighthouse Keeper:
+                  files:
+                    <base>/Saves:
+                      tags:
+                        - save
+                  installDir:
+                    Lighthouse: {}
+                """, System.Net.HttpStatusCode.OK));
+        _manifest = new SaveManifest(_dir.Combine("ludusavi"), http, TimeProvider.System, (_, _) => Task.CompletedTask, null);
+        await _manifest.UpdateAsync(force: true, null, Ct);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _manifest.Dispose();
+        SqliteConnection.ClearAllPools();
+        _dir.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private SaveLocations Locations() => new(_manifest, _steam, _roots);
+
+    private string SteamShortcut(uint appId) => _dir.File($"ROMs/steam/Game {appId}.url", $"[InternetShortcut]\nURL=steam://rungameid/{appId}\n");
+
+    [Fact]
+    public void A_Steam_game_is_found_by_its_app_id_and_its_base_is_Steam_s_install_folder()
+    {
+        _steam.Folders[504230] = _dir.Combine("steamapps", "common", "Celeste");
+
+        var rule = Locations().For("Something Else", SteamShortcut(504230), GameSaveSettings.None);
+
+        Assert.True(rule.Swaps, rule.Shared);
+        Assert.Equal("Celeste", rule.Entry);
+        Assert.Equal([new SaveLocation("base", _dir.Combine("steamapps", "common", "Celeste"), "Saves")], rule.Locations);
+    }
+
+    [Fact]
+    public void Steam_Cloud_keeps_a_Steam_game_shared_until_the_player_says_it_s_off()
+    {
+        var shortcut = SteamShortcut(1145360);
+
+        var shared = Locations().For("Hades", shortcut, GameSaveSettings.None);
+        var swapped = Locations().For("Hades", shortcut, GameSaveSettings.None with { SteamCloudOff = true });
+
+        Assert.False(shared.Swaps);
+        Assert.Contains("Steam Cloud", shared.Shared, StringComparison.Ordinal);
+        Assert.Equal("Hades", shared.Entry);
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Hades' save location is Windows'.");
+        Assert.Equal([new SaveLocation("winDocuments", Path.Combine(_dir.Combine("home"), "Documents"), "Saved Games/Hades")], swapped.Locations);
+    }
+
+    [Fact]
+    public void A_game_s_title_finds_its_entry_exactly_or_nearly_and_no_match_is_shared()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The fixture's locations are Windows'.");
+        var exe = _dir.File("Games/Celestial Drift/drift.exe");
+
+        Assert.Equal("Celestial Drift", Locations().For("Celestial Drift", exe, GameSaveSettings.None).Entry);
+        Assert.Equal("Celestial Drift", Locations().For("Celestial Drift!", exe, GameSaveSettings.None).Entry);
+
+        var none = Locations().For("Something Else Entirely", exe, GameSaveSettings.None);
+        Assert.False(none.Swaps);
+        Assert.Contains("doesn't have this game", none.Shared, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_player_s_own_folder_comes_first_and_their_choice_of_none_is_shared()
+    {
+        var own = Path.Combine(_roots.AppData, "Unlisted Game", "Saves");
+        var stored = SavePaths.Placeholderise(own, _roots);
+        Assert.Equal(OperatingSystem.IsWindows() ? "<winAppData>/Unlisted Game/Saves" : stored, stored);
+
+        var rule = Locations().For("Hades", _dir.File("Games/Hades.exe"), GameSaveSettings.None with { OwnPaths = [stored] });
+
+        Assert.True(rule.Own);
+        Assert.Single(rule.Locations);
+        Assert.False(Locations().For("Hades", _dir.File("Games/Hades.exe"), GameSaveSettings.None with { ChosenEntry = "" }).Swaps);
+    }
+
+    [Fact]
+    public void Base_comes_from_a_shortcut_s_target_folder_named_as_the_game_installs()
+    {
+        var target = _dir.File("Games/Lighthouse/bin/keeper.exe");
+        var link = _dir.File("ROMs/windows/Lighthouse Keeper.lnk");
+        File.WriteAllBytes(link, Shortcut(target));
+
+        Assert.Equal(target, ShellLink.TargetOf(link));
+        var rule = Locations().For("Lighthouse Keeper", link, GameSaveSettings.None);
+
+        Assert.Equal([new SaveLocation("base", _dir.Combine("Games", "Lighthouse"), "Saves")], rule.Locations);
+        Assert.False(Locations().For("Lighthouse Keeper", _dir.File("ROMs/windows/Keeper.bat"), GameSaveSettings.None).Swaps);
+    }
+
+    [Fact]
+    public void Globs_match_files_and_folders_and_a_folder_means_all_of_it()
+    {
+        var root = _dir.Combine("root");
+        _dir.File("root/Game/save1.dat", "1");
+        _dir.File("root/Game/save2.dat", "2");
+        _dir.File("root/Game/options.ini", "not a save");
+        _dir.File("root/Game/Slots/a/slot.bin", "a");
+        _dir.File("root/Game/Slots/b/slot.bin", "b");
+
+        Assert.Equal(["Game/save1.dat", "Game/save2.dat"], Relative(new SaveLocation("x", root, "Game/save?.dat")));
+        Assert.Equal(["Game/Slots/a/slot.bin", "Game/Slots/b/slot.bin"], Relative(new SaveLocation("x", root, "Game/Slots")));
+        Assert.Equal(["Game/Slots/a/slot.bin", "Game/Slots/b/slot.bin"], Relative(new SaveLocation("x", root, "Game/**/slot.bin")));
+        Assert.Equal(["Game/save1.dat"], Relative(new SaveLocation("x", root, "Game/save[1].dat")));
+        Assert.Empty(Relative(new SaveLocation("x", root, "Missing/*")));
+    }
+
+    [Fact]
+    public void Placeholders_in_the_middle_are_replaced_and_an_unknown_one_leaves_the_path_out()
+    {
+        var folders = new SavePaths.GameFolders(_dir.Combine("steam", "common", "Hades"), "Hades", "1145360");
+
+        Assert.Equal(new SaveLocation("root", _dir.Combine("steam", "common"), "../../userdata/*/1145360/remote"),
+            SavePaths.Resolve("<root>/../../userdata/<storeUserId>/<storeGameId>/remote", _roots, folders));
+        Assert.Equal(new SaveLocation("home", _roots.Home, ".config/Hades/claudio"),
+            SavePaths.Resolve("<home>/.config/<game>/<osUserName>", _roots, folders));
+        Assert.Null(SavePaths.Resolve("<home>/<somethingNew>/x", _roots, folders));
+        Assert.Null(SavePaths.Resolve("C:/Fixed/Path", _roots, folders));
+        Assert.Null(SavePaths.Resolve("<base>/Saves", _roots, folders with { Base = null }));
+    }
+
+    private static List<string> Relative(SaveLocation location) => [.. SavePaths.Files(location).Select(f => f.Relative).Order(StringComparer.Ordinal)];
+
+    /// <summary>A minimal shortcut: the header, then link info with an ANSI local base path (MS-SHLLINK).</summary>
+    private static byte[] Shortcut(string target)
+    {
+        var path = Encoding.Latin1.GetBytes(target + "\0");
+        var info = new byte[0x1C + path.Length + 1];
+        BinaryPrimitives.WriteUInt32LittleEndian(info, (uint)info.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(4), 0x1C);
+        BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(8), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(16), 0x1C);
+        BinaryPrimitives.WriteUInt32LittleEndian(info.AsSpan(24), (uint)(0x1C + path.Length));
+        path.CopyTo(info, 0x1C);
+        var header = new byte[0x4C];
+        BinaryPrimitives.WriteUInt32LittleEndian(header, 0x4C);
+        BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(20), 0x2);
+        return [.. header, .. info];
+    }
+
+    private sealed class FakeSteam : ISteamClient
+    {
+        public Dictionary<uint, string> Folders { get; } = [];
+
+        public string? ClientPath => null;
+
+        public SteamAppState GetAppState(uint appId) => default;
+
+        public string? InstallFolder(uint appId) => Folders.GetValueOrDefault(appId);
+    }
+}

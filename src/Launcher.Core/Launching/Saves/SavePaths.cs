@@ -1,0 +1,239 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Launcher.Core.Launching.Saves;
+
+/// <summary>
+/// A place a PC game keeps saves (A5 Profiles, "PC games"): a folder it starts from (<paramref name="Root"/>, what a
+/// placeholder of Ludusavi's manifest stands for), and a glob under it. A profile's copy of its files is in
+/// <paramref name="Key"/> (the placeholder's name, or <c>drive-C</c> for a path under none), so it survives another
+/// Windows user or drive.
+/// </summary>
+public sealed record SaveLocation(string Key, string Root, string Pattern);
+
+/// <summary>The folders the manifest's placeholders stand for on this computer, for this user.</summary>
+public sealed record SaveRoots(
+    string Home, string AppData, string LocalAppData, string Documents, string Public, string ProgramData, string WindowsDir,
+    string XdgData, string XdgConfig, string UserName)
+{
+    /// <summary>This computer's.</summary>
+    public static SaveRoots Current()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return new SaveRoots(
+            home,
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Environment.GetEnvironmentVariable("PUBLIC") ?? string.Empty,
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } data ? data : Path.Combine(home, ".local", "share"),
+            Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } config ? config : Path.Combine(home, ".config"),
+            Environment.UserName);
+    }
+
+    /// <summary>
+    /// The placeholders a folder can start with, the longest first, as a path of the player's own is stored. Windows'
+    /// on Windows, Linux's elsewhere; empty ones left out.
+    /// </summary>
+    public IReadOnlyList<(string Name, string Folder)> Named()
+    {
+        List<(string, string)> named = OperatingSystem.IsWindows()
+            ? [("winLocalAppDataLow", Path.Combine(Home, "AppData", "LocalLow")), ("winLocalAppData", LocalAppData), ("winAppData", AppData),
+               ("winDocuments", Documents), ("winPublic", Public), ("winProgramData", ProgramData), ("winDir", WindowsDir), ("home", Home)]
+            : [("xdgData", XdgData), ("xdgConfig", XdgConfig), ("home", Home)];
+        named.RemoveAll(n => n.Item2.Length == 0);
+        named.Sort((a, b) => b.Item2.Length.CompareTo(a.Item2.Length));
+        return named;
+    }
+
+    /// <summary>The folder a placeholder at the start of a path stands for, or null when it isn't one of these.</summary>
+    public string? Folder(string name) => name switch
+    {
+        "home" => Home,
+        "winAppData" => AppData,
+        "winLocalAppData" => LocalAppData,
+        "winLocalAppDataLow" => Path.Combine(Home, "AppData", "LocalLow"),
+        "winDocuments" => Documents,
+        "winPublic" => Public,
+        "winProgramData" => ProgramData,
+        "winDir" => WindowsDir,
+        "xdgData" => XdgData,
+        "xdgConfig" => XdgConfig,
+        _ => null,
+    } is { Length: > 0 } folder ? folder : null;
+}
+
+/// <summary>Turning the manifest's paths, and the player's own, into <see cref="SaveLocation"/>s, and finding their files.</summary>
+public static class SavePaths
+{
+    private static readonly Regex Placeholder = new("<([A-Za-z]+)>", RegexOptions.CultureInvariant);
+
+    /// <summary>A game's install folder and what it's known by, for <c>&lt;base&gt;</c>, <c>&lt;root&gt;</c> and <c>&lt;game&gt;</c>.</summary>
+    public sealed record GameFolders(string? Base, string Game, string? StoreGameId);
+
+    /// <summary>
+    /// A manifest path for this computer: its first placeholder is where it starts (the <see cref="SaveLocation.Key"/>),
+    /// the others are replaced (<c>&lt;storeUserId&gt;</c> by <c>*</c>: every Steam user). Null when it starts with no
+    /// placeholder or uses one that isn't known here (<c>&lt;base&gt;</c> of a game whose folder wasn't found).
+    /// </summary>
+    public static SaveLocation? Resolve(string path, SaveRoots roots, GameFolders game)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(roots);
+        ArgumentNullException.ThrowIfNull(game);
+        var first = Placeholder.Match(path);
+        if (!first.Success || first.Index != 0)
+        {
+            return null;
+        }
+
+        var key = first.Groups[1].Value;
+        var root = key switch
+        {
+            "base" => game.Base,
+            "root" => game.Base is null ? null : Path.GetDirectoryName(game.Base),
+            _ => roots.Folder(key),
+        };
+        if (root is null)
+        {
+            return null;
+        }
+
+        var unknown = false;
+        var rest = Placeholder.Replace(path[first.Length..], m => m.Groups[1].Value switch
+        {
+            "game" => game.Game,
+            "storeUserId" => "*",
+            "storeGameId" when game.StoreGameId is { } id => id,
+            "osUserName" => roots.UserName,
+            var other => Unknown(other, ref unknown),
+        });
+        return unknown ? null : new SaveLocation(key, root, rest.Trim('/'));
+    }
+
+    /// <summary>
+    /// A folder or file of the player's own, stored as the manifest would write it: under the longest placeholder folder
+    /// it's in (<c>&lt;winAppData&gt;/Game/Saves</c>), else as it is.
+    /// </summary>
+    public static string Placeholderise(string path, SaveRoots roots)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(roots);
+        var full = Path.GetFullPath(path);
+        foreach (var (name, folder) in roots.Named())
+        {
+            var prefix = Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar;
+            if (full.StartsWith(prefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                return $"<{name}>/{full[prefix.Length..].Replace('\\', '/')}";
+            }
+        }
+
+        return full.Replace('\\', '/');
+    }
+
+    /// <summary>A path of the player's own (<see cref="Placeholderise"/>'s): its placeholder's location, or one under its drive or <c>/</c>.</summary>
+    public static SaveLocation? Own(string stored, SaveRoots roots)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        if (stored.StartsWith('<'))
+        {
+            return Resolve(stored, roots, new GameFolders(null, string.Empty, null));
+        }
+
+        var root = Path.GetPathRoot(stored);
+        if (string.IsNullOrEmpty(root))
+        {
+            return null;
+        }
+
+        var key = root.Length >= 2 && root[1] == ':' ? $"drive-{char.ToUpperInvariant(root[0])}" : "drive-root";
+        return new SaveLocation(key, root, stored[root.Length..].Replace('\\', '/').Trim('/'));
+    }
+
+    /// <summary>
+    /// The files a location holds now: what its glob matches (<c>*</c>, <c>?</c>, <c>[...]</c>, <c>**</c>), a folder
+    /// meaning every file in it. Each with its path relative to the location's root, '/'-separated.
+    /// </summary>
+    public static IEnumerable<(string Path, string Relative)> Files(SaveLocation location)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var match in Match(location.Root, location.Pattern.Length == 0 ? [] : location.Pattern.Split('/')))
+        {
+            IEnumerable<string> files = Directory.Exists(match) ? Directory.EnumerateFiles(match, "*", SearchOption.AllDirectories) : [match];
+            foreach (var file in files)
+            {
+                if (seen.Add(file))
+                {
+                    yield return (file, Path.GetRelativePath(location.Root, file).Replace('\\', '/'));
+                }
+            }
+        }
+    }
+
+    /// <summary>The existing files and folders under <paramref name="folder"/> that <paramref name="segments"/> match.</summary>
+    private static IEnumerable<string> Match(string folder, string[] segments)
+    {
+        IEnumerable<string> current = Directory.Exists(folder) ? [folder] : [];
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var segment = segments[i];
+            var last = i == segments.Length - 1;
+            if (segment == "**")
+            {
+                current = current.SelectMany(d => Directory.EnumerateDirectories(d, "*", SearchOption.AllDirectories).Prepend(d)).ToList();
+                continue;
+            }
+
+            if (segment.IndexOfAny(['*', '?', '[']) < 0)
+            {
+                current = current.Select(d => Path.Combine(d, segment)).Where(p => last ? Path.Exists(p) : Directory.Exists(p)).ToList();
+                continue;
+            }
+
+            var pattern = Glob(segment);
+            current = current
+                .SelectMany(d => last ? Directory.EnumerateFileSystemEntries(d) : Directory.EnumerateDirectories(d))
+                .Where(p => pattern.IsMatch(Path.GetFileName(p)))
+                .ToList();
+        }
+
+        return current.Where(Path.Exists);
+    }
+
+    /// <summary>One path segment's glob as a regular expression (case ignored on Windows).</summary>
+    private static Regex Glob(string segment)
+    {
+        var pattern = new StringBuilder("^");
+        for (var i = 0; i < segment.Length; i++)
+        {
+            var c = segment[i];
+            var close = c == '[' ? segment.IndexOf(']', i + 1) : -1;
+            if (close > i + 1)
+            {
+                pattern.Append('[').Append(Regex.Escape(segment[(i + 1)..close]).Replace("\\-", "-", StringComparison.Ordinal)).Append(']');
+                i = close;
+                continue;
+            }
+
+            pattern.Append(c switch
+            {
+                '*' => ".*",
+                '?' => ".",
+                _ => Regex.Escape(c.ToString()),
+            });
+        }
+
+        return new Regex(pattern.Append('$').ToString(),
+            RegexOptions.CultureInvariant | (OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None));
+    }
+
+    private static string Unknown(string name, ref bool unknown)
+    {
+        unknown = true;
+        return name;
+    }
+}

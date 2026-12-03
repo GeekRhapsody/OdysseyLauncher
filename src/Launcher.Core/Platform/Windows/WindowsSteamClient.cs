@@ -55,6 +55,13 @@ public sealed class WindowsSteamClient : ISteamClient
             Updating: Dword(app, "Updating") == 1);
     }
 
+    /// <summary>The game's folder in one of Steam's libraries; Steam's own folder is <c>SteamPath</c>.</summary>
+    public string? InstallFolder(uint appId)
+    {
+        using var steam = Registry.CurrentUser.OpenSubKey(SteamKey);
+        return steam?.GetValue("SteamPath") is string root && root.Length > 0 ? SteamLibraries.InstallFolder(Path.GetFullPath(root), appId) : null;
+    }
+
     /// <summary>A DWORD value, or 0 if it's missing or of another type.</summary>
     private static uint Dword(RegistryKey? key, string name) =>
         key?.GetValue(name) is int value ? unchecked((uint)value) : 0;
