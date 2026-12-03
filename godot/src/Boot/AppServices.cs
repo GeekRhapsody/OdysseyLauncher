@@ -47,6 +47,13 @@ public sealed class AppServices : IDisposable
         Systems = systems;
         Theme = theme;
         BuiltInThemes = builtInThemes;
+        _saveManifest = new(() => new Launcher.Core.Launching.Saves.SaveManifest(
+            System.IO.Path.Combine(paths.CacheDir, "ludusavi"), null, TimeProvider.System, null, null), LazyThreadSafetyMode.ExecutionAndPublication);
+        _pcSaves = new(() => new Launcher.Core.Launching.Saves.PcSaves(library, new Launcher.Core.Launching.Saves.SaveLocations(
+            _saveManifest.Value, PlatformServices.CreateSteamClient(), Launcher.Core.Launching.Saves.SaveRoots.Current()))
+        {
+            Manifest = _saveManifest.Value,
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public PlatformPaths Paths { get; }
@@ -95,6 +102,18 @@ public sealed class AppServices : IDisposable
     };
 
     private DerivativeService? _derivatives;
+
+    /// <summary>
+    /// The local copy of Ludusavi's manifest (A5 Profiles, "PC games"), made on first use (not at boot: it makes an
+    /// HttpClient). Its members do file I/O: thread pool only.
+    /// </summary>
+    public Launcher.Core.Launching.Saves.SaveManifest SaveManifest => _saveManifest.Value;
+
+    /// <summary>PC games' saves for profiles, made on first use with the manifest and Steam's libraries.</summary>
+    public Launcher.Core.Launching.Saves.PcSaves PcSaves => _pcSaves.Value;
+
+    private readonly Lazy<Launcher.Core.Launching.Saves.SaveManifest> _saveManifest;
+    private readonly Lazy<Launcher.Core.Launching.Saves.PcSaves> _pcSaves;
 
     /// <summary>
     /// Main thread: config the settings screen saved (M7) takes effect without a restart. The library uses it for the
@@ -242,6 +261,11 @@ public sealed class AppServices : IDisposable
     public void Dispose()
     {
         _derivatives?.Dispose();
+        if (_saveManifest.IsValueCreated)
+        {
+            _saveManifest.Value.Dispose();
+        }
+
         Library.Dispose();
     }
 }

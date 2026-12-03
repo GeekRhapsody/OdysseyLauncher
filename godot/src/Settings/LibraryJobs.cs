@@ -41,6 +41,9 @@ public sealed class LibraryJobs : IDisposable
     /// <summary>The emulators' own saves being copied into the first profile (2026-12-03, A5 Profiles).</summary>
     public const string SavesKind = "saves";
 
+    /// <summary>Ludusavi's manifest of PC games' save locations being downloaded and indexed (A5 Profiles, "PC games").</summary>
+    public const string SaveManifestKind = "ludusavi";
+
     private readonly AppServices _services;
     private readonly MainThreadQueue _queue;
     private readonly CancellationTokenSource _shutdown = new();
@@ -271,6 +274,48 @@ public sealed class LibraryJobs : IDisposable
                 cancel.Dispose();
             }
         }, cancel.Token);
+    }
+
+    /// <summary>
+    /// Checks Ludusavi's manifest for a newer copy now, downloading and indexing it if there is one, on a job card.
+    /// Main thread; false if it's already being updated.
+    /// </summary>
+    public bool UpdateSaveManifest()
+    {
+        if (Jobs.Running(SaveManifestKind) is not null)
+        {
+            return false;
+        }
+
+        var manifest = _services.SaveManifest;
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        var job = Jobs.Start(SaveManifestKind, "Updating Ludusavi's list of save locations", "MB", cancel.Cancel);
+        var progress = new JobProgressSink(job);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var changed = await manifest.UpdateAsync(force: true, progress, cancel.Token).ConfigureAwait(false);
+                var games = changed ? manifest.Info?.Games ?? 0 : 0;
+                _queue.Post(() => Jobs.End(job, JobState.Finished, changed
+                    ? string.Create(CultureInfo.InvariantCulture, $"Done: {games:N0} PC games' save locations.")
+                    : "It's up to date."));
+            }
+            catch (OperationCanceledException)
+            {
+                _queue.Post(() => Jobs.End(job, JobState.Cancelled, "Stopped. The copy there was is kept."));
+            }
+            catch (ProviderException e)
+            {
+                GD.PushWarning($"Profiles: {e.Message}");
+                _queue.Post(() => Jobs.End(job, JobState.Failed, e.Message));
+            }
+            finally
+            {
+                cancel.Dispose();
+            }
+        }, cancel.Token);
+        return true;
     }
 
     private static string ImportOutcome(GamelistImportResult result)

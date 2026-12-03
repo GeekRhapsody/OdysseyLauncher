@@ -59,6 +59,8 @@ public sealed partial class ProfilesPage : ListPanel
 
         AddSection("Saves");
         AddRow("Save folder", profiles.SaveRoot is null ? $"{SaveRoot}, the default" : SaveRoot, "Change", ChooseSaveRoot);
+        var manifest = AddRow("PC games' save locations", "Reading…", "Check now", () => _settings.Jobs.UpdateSaveManifest());
+        ShowManifest(manifest);
         AddNote(profiles.List.Count == 0
             ? "With no profiles, each emulator keeps its saves where it always has."
             : $"Each profile's saves are in a folder of its own, a folder per system in it: {Path.Combine(SaveRoot, profiles.List[0].Id, "snes")}. " +
@@ -175,6 +177,27 @@ public sealed partial class ProfilesPage : ListPanel
             }
 
             _settings.Ui.Queue.Post(() => _settings.Apply(this, edits, result, saved, then is null ? null : _ => then()));
+        });
+    }
+
+    /// <summary>The local copy of Ludusavi's manifest, read on the thread pool: its games and when it was checked.</summary>
+    private void ShowManifest(SettingRow row)
+    {
+        var services = _settings.Services;
+        var queue = _settings.Ui.Queue;
+        _ = Task.Run(() =>
+        {
+            var info = services.SaveManifest.Info;
+            var text = info is null
+                ? "Ludusavi's list isn't downloaded yet: it is the first time a PC game is launched with profiles. From PCGamingWiki."
+                : $"{info.Games:N0} games in Ludusavi's list (from PCGamingWiki), checked {info.Checked.LocalDateTime:d}. A game it doesn't have shares its saves until you give its save folder (X on the game).";
+            queue.Post(() =>
+            {
+                if (IsInstanceValid(row))
+                {
+                    row.Detail = text;
+                }
+            });
         });
     }
 

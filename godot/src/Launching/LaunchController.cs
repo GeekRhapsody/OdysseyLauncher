@@ -325,12 +325,18 @@ public partial class LaunchController : Node
                 _services.Config, PlatformServices.CreateProcessRunner(), _services.Library, steam: PlatformServices.CreateSteamClient())
             {
                 DataDir = _services.Paths.DataDir,
+                PcSaves = _services.PcSaves,
             };
             service.Starting += (_, e) =>
             {
                 if (e.SaveFolder is { } saveFolder)
                 {
                     GD.Print($"Launch saves: {saveFolder}");
+                }
+
+                if (e.SavesShared is { } shared)
+                {
+                    GD.Print($"Launch saves: shared between profiles. {shared}");
                 }
 
                 if (e.Controllers is { } controllers)

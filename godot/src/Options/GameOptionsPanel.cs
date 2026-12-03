@@ -30,6 +30,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     private readonly ItemOptions _options;
     private readonly SettingRow _emulator;
+    private readonly SettingRow _saves;
     private readonly SettingRow _model;
     private readonly SettingRow _metadata;
     private readonly SettingRow _media;
@@ -52,6 +53,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
         AddSection("Launching");
         _emulator = AddRow("Emulator", activated: ChooseEmulator);
+        _saves = AddRow("Saves", "Where this game keeps its saves, so each profile has its own", "Open", () => Layer.Push(new GameSavesPanel(_options, _game)));
 
         AddSection("Look");
         _model = AddRow("Model", activated: ChooseModel);
@@ -168,6 +170,9 @@ public sealed partial class GameOptionsPanel : ListPanel
         var config = _options.Settings.Services.Config;
         var system = config.FindSystem(_game.Key.SystemId);
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var e) ? e.Name : id;
+
+        // A game that runs its own file (A5 Profiles, "PC games") saves in its own folders.
+        _saves.Visible = config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile;
         if (_game.EmulatorOverride is { } own)
         {
             _emulator.Detail = config.Emulators.ContainsKey(own) ? NameOf(own) : $"'{own}', which isn't configured any more: it can't launch until another is chosen";

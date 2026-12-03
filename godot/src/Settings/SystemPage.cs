@@ -126,8 +126,8 @@ public sealed partial class SystemPage : GamesViewPanel
         if (config.Settings.Profiles.Current is not null && profile is { Saves: null })
         {
             AddNote(profile.RunFile
-                ? "Saves are shared between profiles: these games keep their own, where the launcher can't give each profile theirs."
-                : $"Saves are shared between profiles: the launcher can't give each profile its own with {profile.Name}.", UiStyle.Warning);
+                ? "Each game's saves follow Ludusavi's list of save locations, or the folders you give it (X on the game, Saves). A game it doesn't have shares its saves between profiles."
+                : $"Saves are shared between profiles: the launcher can't give each profile its own with {profile.Name}.", profile.RunFile ? UiStyle.Dim : UiStyle.Warning);
         }
 
         AddSection("Games view");

@@ -18,6 +18,7 @@ public static class PickerUses
     public const string Gamelist = "gamelist";
     public const string MediaFolder = "media-folder";
     public const string SaveRoot = "save-root";
+    public const string SaveLocation = "save-location";
 }
 
 /// <summary>
