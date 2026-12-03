@@ -113,7 +113,7 @@ def timeline(f):
     else:
         cart = Pose(z=above, scale=max(HIDDEN, 1 - ease_in(phase(f, 200, 210))))
     on = smooth(phase(f, 54, 58)) * (1 - smooth(phase(f, 172, 176)))
-    return {"game_boy_cartridge": cart, "power": Pose(y=N.POWER["travel"] * on),
+    return {"game_boy_cartridge": cart, "power": snes.power_pose(on),
             "power_light": Pose() if 58 <= f < 174 else Pose(scale=HIDDEN)}
 
 
@@ -133,7 +133,7 @@ def main():
     m["sgb"] = material("sgb", "#FFFFFF", 0.5, sgb_print)
     m["gb"] = material("gb", "#FFFFFF", 0.45, sgb_print)
 
-    seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.TOP + N.PANEL["height"] - L.SGB["inserted"]))
+    seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.SLOT_TOP - L.SGB["inserted"]))
     unit = adapter(m)
     unit.data.transform(Matrix.Translation(seat))
     whole = join([snes.body(m), snes.eject(m), unit], "sgb")

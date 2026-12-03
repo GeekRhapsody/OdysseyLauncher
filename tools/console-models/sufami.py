@@ -120,7 +120,7 @@ def dropping(f, f0):
 
 def timeline(f):
     on = smooth(phase(f, 86, 90)) * (1 - smooth(phase(f, 172, 176)))
-    return {"mini_a": dropping(f, 6), "mini_b": dropping(f, 40), "power": Pose(y=N.POWER["travel"] * on),
+    return {"mini_a": dropping(f, 6), "mini_b": dropping(f, 40), "power": snes.power_pose(on),
             "power_light": Pose() if 90 <= f < 174 else Pose(scale=HIDDEN)}
 
 
@@ -139,7 +139,7 @@ def main():
     m["sufami"] = material("sufami", "#FFFFFF", 0.55, sufami_print)
     m["mini"] = material("mini", "#FFFFFF", 0.5, sufami_print)
 
-    seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.TOP + N.PANEL["height"] - L.PLUG["inserted"]))
+    seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.SLOT_TOP - L.PLUG["inserted"]))
     unit = adapter(m)
     unit.data.transform(Matrix.Translation(seat))
     whole = smoothed(join([snes.body(m), snes.eject(m), unit], "sufami"))

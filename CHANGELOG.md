@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Changed
+
+- The Console theme's Super Nintendo, Super Famicom and Satellaview are remade in the real console's shape, measured from a 3D scan of one: its stepped sides, the rails either side of its deck, its top curving down to the front, the vents and connectors in its back and its controller ports' plate. Their corners no longer show gaps. The Super Game Boy and the SuFami Turbo, which stand in the same console, have it too.
+
 ### Fixed
 
 - In a grid with titles, a game's case opening when you start it now draws over the titles around it, where they showed on top of its lid and disc.
