@@ -453,7 +453,11 @@ public sealed class LaunchService
 
         try
         {
-            var context = new SaveContext(ProfileSaves.Folder(root, profile.Id, game.Key.SystemId), plan.Executable, dataDir, ApplicationData, HomeDir);
+            var context = new SaveContext(ProfileSaves.Folder(root, profile.Id, game.Key.SystemId), plan.Executable, dataDir, ApplicationData, HomeDir)
+            {
+                WorkingDirectory = plan.WorkingDirectory,
+                LocalApplicationData = LocalApplicationData,
+            };
             return (ProfileSaves.Prepare(kind, context), null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -44,6 +44,30 @@ internal sealed class IniText
         return new IniText(lines, newline, bom, finalNewline);
     }
 
+    /// <summary>The suffix of the copy kept of a file the first time the launcher changes it.</summary>
+    public const string BackupSuffix = ".odyssey-backup";
+
+    /// <summary>The file at <paramref name="path"/>, or an empty one when there's none.</summary>
+    public static IniText Load(string path) => Parse(File.Exists(path) ? File.ReadAllBytes(path) : []);
+
+    /// <summary>
+    /// Writes the file to <paramref name="path"/>: beside it, then moved over it, so the program never reads half a
+    /// file. The first time an existing file is changed, a copy of it is kept beside it (<see cref="BackupSuffix"/>).
+    /// </summary>
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var backup = path + BackupSuffix;
+        if (File.Exists(path) && !File.Exists(backup))
+        {
+            File.Copy(path, backup);
+        }
+
+        var temporary = path + ".odyssey-tmp";
+        File.WriteAllBytes(temporary, ToBytes());
+        File.Move(temporary, path, overwrite: true);
+    }
+
     public byte[] ToBytes()
     {
         var text = string.Join(_newline, _lines) + (_finalNewline && _lines.Count > 0 ? _newline : string.Empty);

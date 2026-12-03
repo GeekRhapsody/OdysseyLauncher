@@ -117,6 +117,7 @@ saves = "dolphin"
 name = "PCSX2"
 executable = ["pcsx2-qt", "pcsx2", "net.pcsx2.PCSX2", "{emulators}/pcsx2*.AppImage", "{flatpak}/net.pcsx2.PCSX2"]
 args = ["-batch", "-fullscreen", "--", "{rom}"]
+saves = "pcsx2"
 
 # Sony PlayStation Portable emulator PPSSPP
 [emulators.ppsspp]
@@ -2829,6 +2830,7 @@ name = "Eden"
 executable = ["eden", "{emulators}/Eden*.AppImage", "{emulators}/eden*.AppImage"]
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"
+saves = "eden"
 
 # Nintendo Switch emulator Ryujinx
 [emulators.ryujinx]
@@ -2842,6 +2844,7 @@ name = "Lichii"
 executable = ["lichii", "{emulators}/Lichii*.AppImage", "{emulators}/lichii*.AppImage"]
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"
+saves = "eden"
 
 # Nintendo Switch 2 emulator Eglantine
 [emulators.eglantine]
@@ -2849,6 +2852,7 @@ name = "Eglantine"
 executable = ["eglantine", "{emulators}/Eglantine*.AppImage", "{emulators}/eglantine*.AppImage"]
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"
+saves = "eden"
 
 # Nintendo Switch 2 emulator Anka
 [emulators.anka]
@@ -2856,6 +2860,7 @@ name = "Anka"
 executable = ["anka", "{emulators}/Anka*.AppImage", "{emulators}/anka*.AppImage"]
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"
+saves = "eden"
 
 # TIC-80 Fantasy Computer (game engine)
 [emulators.tic-80]

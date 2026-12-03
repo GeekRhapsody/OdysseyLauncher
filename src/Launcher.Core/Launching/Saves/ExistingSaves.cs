@@ -41,6 +41,22 @@ public static class ExistingSaves
             case ProfileSaves.Dolphin:
                 FindDolphin(context, systemId, copies);
                 break;
+            case ProfileSaves.Eden:
+                AddTree(Path.Combine(ProfileSaves.EdenNand(context), "user", "save"), Path.Combine(context.Folder, "nand", "user", "save"), copies);
+                break;
+            case ProfileSaves.Pcsx2:
+                var (cards, states) = ProfileSaves.Pcsx2Folders(context);
+                AddTree(cards, context.Folder, copies);
+                AddTree(states, Path.Combine(context.Folder, ProfileSaves.StatesFolder), copies);
+                break;
+            case ProfileSaves.Ppsspp:
+                var memstick = ProfileSaves.PpssppMemstick(context);
+                foreach (var part in (ReadOnlySpan<string>)["SAVEDATA", "PPSSPP_STATE"])
+                {
+                    AddTree(Path.Combine(memstick, "PSP", part), Path.Combine(context.Folder, "PSP", part), copies);
+                }
+
+                break;
         }
 
         return copies;

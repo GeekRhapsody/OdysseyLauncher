@@ -130,11 +130,13 @@ saves = "dolphin"
 name = "PCSX2"
 executable = "{emulators}/PCSX2/pcsx2-qt.exe"
 args = ["-batch", "-fullscreen", "--", "{rom}"]
+saves = "pcsx2"
 
 [emulators.ppsspp]
 name = "PPSSPP"
 executable = "{emulators}/PPSSPP/PPSSPPWindows64.exe"
 args = ["--fullscreen", "{rom}"]
+saves = "ppsspp"
 
 # ---------------------------------------------------------------------------------------------
 # Every ES-DE system
@@ -2143,6 +2145,7 @@ args = ["{rom}"]
 name = "PCSX2x6"
 executable = "{emulators}/PCSX2x6/pcsx2-qt.exe"
 args = ["-batch", "{rom}"]
+saves = "pcsx2"
 
 # Sony PlayStation 2 emulator Play!
 [emulators.play-arcade]
@@ -2926,6 +2929,7 @@ name = "Eden"
 executable = "{emulators}/eden/eden.exe"
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"   # for auto_configure_controllers: the pads are set up in Eden's qt-config.ini before a launch
+saves = "eden"
 
 # Nintendo Switch emulator Ryujinx
 [emulators.ryujinx]
@@ -2939,6 +2943,7 @@ name = "Lichii"
 executable = "{emulators}/lichii/lichii.exe"
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+saves = "eden"
 
 # Nintendo Switch 2 emulator Eglantine
 [emulators.eglantine]
@@ -2946,6 +2951,7 @@ name = "Eglantine"
 executable = "{emulators}/eglantine/eglantine.exe"
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+saves = "eden"
 
 # Nintendo Switch 2 emulator Anka
 [emulators.anka]
@@ -2953,6 +2959,7 @@ name = "Anka"
 executable = "{emulators}/anka/anka.exe"
 args = ["-f", "-g", "{rom}"]
 controllers = "eden"   # for auto_configure_controllers: the pads are set up as for Eden
+saves = "eden"
 
 # TIC-80 Fantasy Computer (game engine)
 [emulators.tic-80]

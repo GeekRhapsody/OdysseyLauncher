@@ -34,7 +34,7 @@ public static class EdenControllers
     public const int MaxPlayers = 8;
 
     /// <summary>Beside the config file: the file as it was before the launcher first changed it.</summary>
-    public const string BackupSuffix = ".odyssey-backup";
+    public const string BackupSuffix = IniText.BackupSuffix;
 
     private const string Controls = "Controls";
 
@@ -209,8 +209,7 @@ public static class EdenControllers
     {
         ArgumentNullException.ThrowIfNull(configFile);
         ArgumentNullException.ThrowIfNull(pads);
-        var exists = File.Exists(configFile);
-        var ini = IniText.Parse(exists ? File.ReadAllBytes(configFile) : []);
+        var ini = IniText.Load(configFile);
         var assignment = Assign(pads, IsOn(ini, "enable_procon_driver", false), swapFaceButtons);
         if (assignment.Players.Count == 0)
         {
@@ -218,17 +217,7 @@ public static class EdenControllers
         }
 
         Apply(ini, assignment.Players);
-        Directory.CreateDirectory(Path.GetDirectoryName(configFile)!);
-        var backup = configFile + BackupSuffix;
-        if (exists && !File.Exists(backup))
-        {
-            File.Copy(configFile, backup);
-        }
-
-        // Written beside it and moved over it, so Eden never reads half a file.
-        var temporary = configFile + ".odyssey-tmp";
-        File.WriteAllBytes(temporary, ini.ToBytes());
-        File.Move(temporary, configFile, overwrite: true);
+        ini.Save(configFile);
         return new ControllerSetup(configFile, assignment, Written: true);
     }
 

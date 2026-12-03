@@ -32,14 +32,22 @@ public sealed record SaveSetup(string Folder, IReadOnlyList<string> Arguments, I
 /// <param name="DataDir">The launcher's data folder, for files it writes for the emulator.</param>
 /// <param name="ApplicationData">Roaming application data (Windows) or <c>$XDG_CONFIG_HOME</c> (Linux).</param>
 /// <param name="HomeDir">The user's home folder.</param>
-public sealed record SaveContext(string Folder, string Executable, string DataDir, string ApplicationData, string HomeDir);
+public sealed record SaveContext(string Folder, string Executable, string DataDir, string ApplicationData, string HomeDir)
+{
+    /// <summary>The emulator's working folder (Eden's portable <c>user</c> folder is there on Linux); its program's by default.</summary>
+    public string WorkingDirectory { get; init; } = Path.GetDirectoryName(Executable) ?? string.Empty;
+
+    /// <summary>Local application data (Windows) or <c>$XDG_DATA_HOME</c> (Linux).</summary>
+    public string LocalApplicationData { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+}
 
 /// <summary>
 /// Points an emulator's saves and savestates at the current profile's folder (A5 Profiles), by its profile's
-/// <c>saves</c> kind. These kinds use the emulator's own per-launch options, so nothing of the emulator's is changed;
-/// those that save their settings on exit get the keys they'd write guarded (<see cref="ConfigGuard"/>).
+/// <c>saves</c> kind. Some kinds use the emulator's own per-launch options, so nothing of the emulator's is changed;
+/// those that save their settings on exit get the keys they'd write guarded (<see cref="ConfigGuard"/>). The others
+/// (ProfileSaves.Rewrites.cs) write the emulator's config before the launch and put it back after.
 /// </summary>
-public static class ProfileSaves
+public static partial class ProfileSaves
 {
     /// <summary>RetroArch: <c>--appendconfig</c> with its save and savestate folders. Its main config is guarded.</summary>
     public const string RetroArch = "retroarch";
@@ -65,7 +73,7 @@ public static class ProfileSaves
     private static readonly string[] MednafenKeys = ["filesys.path_sav", "filesys.path_state"];
 
     /// <summary>Every kind the launcher knows, for checking a profile's <c>saves</c>.</summary>
-    public static IReadOnlyList<string> Kinds { get; } = [RetroArch, Dolphin, Mame, Mednafen];
+    public static IReadOnlyList<string> Kinds { get; } = [RetroArch, Dolphin, Mame, Mednafen, Eden, Pcsx2, Ppsspp];
 
     /// <summary>A profile's folder for a system's saves: <c>&lt;save root&gt;/&lt;profile&gt;/&lt;system&gt;</c>.</summary>
     public static string Folder(string saveRoot, string profileId, string systemId) => Path.Combine(saveRoot, profileId, systemId);
@@ -83,7 +91,7 @@ public static class ProfileSaves
         {
             case RetroArch:
                 return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(context.DataDir, folder, states)}"],
-                    [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys)]);
+                    [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context))]);
             case Dolphin:
                 return new SaveSetup(folder,
                 [
@@ -101,9 +109,9 @@ public static class ProfileSaves
                 return new SaveSetup(folder, ["-nvram_directory", nvram, "-state_directory", states, "-diff_directory", diff], []);
             case Mednafen:
                 return new SaveSetup(folder, ["-filesys.path_sav", folder, "-filesys.path_state", states],
-                    [ConfigGuard.Record(MednafenConfig(context), MednafenKeys)]);
+                    [ConfigGuard.Record(MednafenConfig(context), MednafenKeys, SaveRootOf(context))]);
             default:
-                throw new ArgumentException($"'{kind}' isn't a saves kind.", nameof(kind));
+                return new SaveSetup(folder, [], [Rewrite(kind, context)]);
         }
     }
 

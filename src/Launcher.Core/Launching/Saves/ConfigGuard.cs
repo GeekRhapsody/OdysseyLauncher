@@ -7,35 +7,72 @@ namespace Launcher.Core.Launching.Saves;
 /// settings on exit can write a profile's save folder into its own config, and <see cref="Restore"/> puts back what was
 /// there, so the emulator started on its own uses its own folders again. A key is a line that starts with its name and
 /// then '=' or a space (<c>savefile_directory = "saves"</c>, Mednafen's <c>filesys.path_sav sav</c>); only the first
-/// line of each is looked at, so the keys must be ones the file has once, outside any section.
+/// line of each is looked at, so the keys must be ones the file has once. A guard of a whole file
+/// (<see cref="RecordFile"/>) puts back all of it, or deletes it if it wasn't there.
 /// </summary>
 public sealed class ConfigGuard
 {
     private readonly string _file;
     private readonly Dictionary<string, string?> _original;
+    private readonly bool _whole;
+    private readonly byte[]? _contents;
 
-    private ConfigGuard(string file, Dictionary<string, string?> original)
+    private ConfigGuard(string file, Dictionary<string, string?> original, bool whole = false, byte[]? contents = null)
     {
         _file = file;
         _original = original;
+        _whole = whole;
+        _contents = contents;
     }
 
     public string File => _file;
 
+    /// <summary>The copy of a file the launcher keeps the first time it changes it (<c>IniText.BackupSuffix</c>).</summary>
+    private const string BackupSuffix = ".odyssey-backup";
+
     /// <summary>Reads <paramref name="keys"/>' lines from <paramref name="file"/>; a missing file has none of them.</summary>
-    public static ConfigGuard Record(string file, IReadOnlyList<string> keys)
+    /// <param name="saveRoot">
+    /// A line naming a folder in it was left by a launch that never put it back (the launcher closed during the game):
+    /// the line kept the first time the launcher changed the file (its backup) is taken instead, else none.
+    /// </param>
+    public static ConfigGuard Record(string file, IReadOnlyList<string> keys, string? saveRoot = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(keys);
         var lines = System.IO.File.Exists(file) ? ReadLines(file) : [];
+        List<string>? backup = null;
         var original = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var key in keys)
         {
             var index = IndexOf(lines, key);
-            original[key] = index < 0 ? null : lines[index];
+            var line = index < 0 ? null : lines[index];
+            if (line is not null && saveRoot is not null && Names(line, saveRoot))
+            {
+                backup ??= System.IO.File.Exists(file + BackupSuffix) ? ReadLines(file + BackupSuffix) : [];
+                var before = IndexOf(backup, key);
+                line = before < 0 || Names(backup[before], saveRoot) ? null : backup[before];
+            }
+
+            original[key] = line;
         }
 
         return new ConfigGuard(file, original);
+    }
+
+    /// <summary>
+    /// All of <paramref name="file"/> as it is now; a missing file is deleted again by <see cref="Restore"/>. One that
+    /// names a folder in <paramref name="saveRoot"/> is taken from its backup, as <see cref="Record"/> does.
+    /// </summary>
+    public static ConfigGuard RecordFile(string file, string? saveRoot = null)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        var contents = System.IO.File.Exists(file) ? System.IO.File.ReadAllBytes(file) : null;
+        if (contents is not null && saveRoot is not null && Names(Encoding.UTF8.GetString(contents), saveRoot))
+        {
+            contents = System.IO.File.Exists(file + BackupSuffix) ? System.IO.File.ReadAllBytes(file + BackupSuffix) : null;
+        }
+
+        return new ConfigGuard(file, [], whole: true, contents);
     }
 
     /// <summary>
@@ -45,6 +82,11 @@ public sealed class ConfigGuard
     /// <exception cref="IOException">The file couldn't be read or written.</exception>
     public bool Restore()
     {
+        if (_whole)
+        {
+            return RestoreFile();
+        }
+
         if (!System.IO.File.Exists(_file))
         {
             return false;
@@ -91,6 +133,32 @@ public sealed class ConfigGuard
         System.IO.File.Move(temporary, _file, overwrite: true);
         return true;
     }
+
+    private bool RestoreFile()
+    {
+        var exists = System.IO.File.Exists(_file);
+        if (_contents is null)
+        {
+            if (exists)
+            {
+                System.IO.File.Delete(_file);
+            }
+
+            return exists;
+        }
+
+        if (exists && System.IO.File.ReadAllBytes(_file).AsSpan().SequenceEqual(_contents))
+        {
+            return false;
+        }
+
+        System.IO.File.WriteAllBytes(_file, _contents);
+        return true;
+    }
+
+    /// <summary>Whether <paramref name="text"/> names a folder in <paramref name="saveRoot"/>, with either kind of slash.</summary>
+    private static bool Names(string text, string saveRoot) =>
+        text.Replace('\\', '/').Contains(saveRoot.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     private static List<string> ReadLines(string file) => Split(System.IO.File.ReadAllText(file));
 
