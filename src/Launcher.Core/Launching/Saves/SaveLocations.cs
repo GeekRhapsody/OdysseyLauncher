@@ -41,7 +41,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.OwnPaths.Count > 0)
         {
-            var own = settings.OwnPaths.Select(p => SavePaths.Own(p, roots)).OfType<SaveLocation>().ToList();
+            var own = SavePaths.Own(settings.OwnPaths, roots);
             return own.Count > 0 ? new SaveRule(true, null, own, null) : SaveRule.SharedBecause("The save locations you gave can't be found on this computer.");
         }
 

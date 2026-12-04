@@ -61,7 +61,8 @@ public sealed record DirectoryListingResult(string Folder, IReadOnlyList<Directo
 /// <summary>
 /// Lists one folder for the pickers (M7). It never throws for a folder that can't be read: a missing folder, a
 /// refused one, a drive with no disc and a network share that's gone all come back as a <see cref="DirectoryListingResult.Problem"/>.
-/// Hidden and system entries are skipped, and so are entries that can't be read. Listing a folder on a slow share can
+/// Hidden and system entries are skipped (hidden ones are listed when asked: a game's save folder in AppData), and so
+/// are entries that can't be read. Listing a folder on a slow share can
 /// take many seconds and can't be interrupted inside one directory read, so the pickers call it on a dedicated
 /// thread and simply stop waiting when the user moves on.
 /// </summary>
@@ -82,14 +83,16 @@ public static class DirectoryListing
 
     /// <param name="filter">Which files to include; null lists folders only (the folder picker).</param>
     /// <param name="progress">Counts entries read so far, so a picker can say how far a slow listing has got.</param>
-    public static DirectoryListingResult List(string folder, FileFilter? filter, CancellationToken cancellationToken, ListingProgress? progress = null)
+    /// <param name="showHidden">Lists hidden entries too (Windows' AppData; a name starting with '.' elsewhere); system ones never.</param>
+    public static DirectoryListingResult List(
+        string folder, FileFilter? filter, CancellationToken cancellationToken, ListingProgress? progress = null, bool showHidden = false)
     {
         ArgumentNullException.ThrowIfNull(folder);
         var filteredOut = 0;
         var options = new EnumerationOptions
         {
             IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+            AttributesToSkip = showHidden ? FileAttributes.System : FileAttributes.Hidden | FileAttributes.System,
             RecurseSubdirectories = false,
             ReturnSpecialDirectories = false,
 

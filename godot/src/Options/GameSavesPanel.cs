@@ -136,8 +136,9 @@ public sealed partial class GameSavesPanel : ListPanel
             mode == PickerMode.Folder ? "Choose its save folder" : "Choose its save file",
             mode,
             PickerUses.SaveLocation,
-            path => Save(_settings with { OwnPaths = [.. _settings.OwnPaths, SavePaths.Placeholderise(path, SaveRoots.Current())] }, "Added."),
-            Subtitle: mode == PickerMode.Folder ? "Open the folder the game saves in, then press X or choose Use this folder" : null));
+            path => Save(_settings with { OwnPaths = [.. _settings.OwnPaths, SavePaths.Placeholderise(path, mode == PickerMode.Folder, SaveRoots.Current())] }, "Added."),
+            Subtitle: mode == PickerMode.Folder ? "Open the folder the game saves in, then press X or choose Use this folder" : null,
+            ShowHidden: true));
 
     /// <summary>Asks for a title, then offers Ludusavi's entries most like it, with none and matching again.</summary>
     private void ChooseEntry() =>

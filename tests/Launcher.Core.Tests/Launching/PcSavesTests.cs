@@ -34,7 +34,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         _library = await LibraryService.OpenAsync(Config(), _dir.Combine("data"), _clock, Ct);
         await _library.RescanAsync("windows", null, Ct);
         _saves = new PcSaves(_library, new SaveLocations(null, null, _roots));
-        await _saves.SetSettingsAsync(_key, new GameSaveSettings([SavePaths.Placeholderise(Live, _roots)], null, false), Ct);
+        await _saves.SetSettingsAsync(_key, new GameSaveSettings([SavePaths.Placeholderise(Live, folder: true, _roots)], null, false), Ct);
     }
 
     public ValueTask DisposeAsync()
@@ -73,11 +73,8 @@ public sealed class PcSavesTests : IAsyncLifetime
         : [];
 
     /// <summary>A file of the game's saves in a profile's copy: under its location's key, then its path from the location's root.</summary>
-    private string Copied(string profile, string file)
-    {
-        var location = SavePaths.Own(SavePaths.Placeholderise(Live, _roots), _roots)!;
-        return Path.Combine(SaveRoot, profile, "windows", "Lighthouse", location.Key, location.Pattern, file);
-    }
+    /// <summary>A file of the game's saves in a profile's copy: in the save folder's own name, wherever it is.</summary>
+    private string Copied(string profile, string file) => Path.Combine(SaveRoot, profile, "windows", "Lighthouse", "Saves", file);
 
     [Fact]
     public async Task Each_player_gets_their_own_saves_and_the_first_keeps_the_ones_there_were()
@@ -103,6 +100,23 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Equal(["slot2.sav"], LiveFiles());
         Assert.Equal("Claudio's, played on", File.ReadAllText(Copied("claudio", "slot1.sav")));
         Assert.True(Directory.Exists(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous")));
+    }
+
+    [Fact]
+    public async Task A_save_file_of_the_player_s_own_is_kept_straight_in_the_copy()
+    {
+        var save = _dir.File("home/AppData/Roaming/Lighthouse/keeper.sav", "Claudio's");
+        await _saves.SetSettingsAsync(_key, new GameSaveSettings([SavePaths.Placeholderise(save, folder: false, _roots)], null, false), Ct);
+
+        var anna = (await Begin("anna"))!;
+        Assert.False(File.Exists(save));
+        Assert.Equal("Claudio's", File.ReadAllText(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse", "keeper.sav")));
+        File.WriteAllText(save, "Anna's");
+        PcSaves.End(anna);
+
+        await Begin("claudio");
+        Assert.Equal("Claudio's", File.ReadAllText(save));
+        Assert.Equal("Anna's", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "keeper.sav")));
     }
 
     [Fact]

@@ -23,6 +23,7 @@ public enum PickerMode
 /// <param name="Filter">The files a file picker offers (null: every file). Ignored for folders.</param>
 /// <param name="Start">Where to start: the current value (a folder, or a file to select), else the use's last folder.</param>
 /// <param name="Thumbnails">Show a preview of the selected image.</param>
+/// <param name="ShowHidden">Hidden folders and files are listed too (a game's saves in AppData).</param>
 public sealed record PickerRequest(
     string Title,
     PickerMode Mode,
@@ -32,7 +33,8 @@ public sealed record PickerRequest(
     string? Start = null,
     string? Subtitle = null,
     bool Thumbnails = false,
-    Action? Cancelled = null);
+    Action? Cancelled = null,
+    bool ShowHidden = false);
 
 /// <summary>
 /// The folder and file picker (M7), used everywhere the app asks for a path instead of the OS dialog.
@@ -396,6 +398,7 @@ public sealed partial class FilePicker : UiPanel
         var progress = _progress = new ListingProgress();
         var filter = _request.Mode == PickerMode.Folder ? null : _request.Filter ?? AnyFile;
         var mode = _request.Mode;
+        var showHidden = _request.ShowHidden;
         var thread = new Thread(() =>
         {
             var target = folder;
@@ -408,7 +411,7 @@ public sealed partial class FilePicker : UiPanel
                 target = Path.GetDirectoryName(target) ?? target;
             }
 
-            var result = DirectoryListing.List(target, filter, CancellationToken.None, progress);
+            var result = DirectoryListing.List(target, filter, CancellationToken.None, progress, showHidden);
             var items = new List<ListItem>(result.Entries.Count);
             foreach (var entry in result.Entries)
             {

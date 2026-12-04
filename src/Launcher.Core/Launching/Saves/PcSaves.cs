@@ -175,7 +175,8 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
         }
 
         Directory.CreateDirectory(writing);
-        var keys = new HashSet<string>(locations.Select(l => l.Key), Paths);
+        // A file of the player's own sits straight in the copy (its key is ''): its name is its place.
+        var keys = new HashSet<string>(locations.Select(l => l.Key.Length > 0 ? l.Key : l.Pattern), Paths);
         if (Directory.Exists(copy))
         {
             foreach (var kept in Directory.EnumerateDirectories(copy).Where(d => !keys.Contains(Path.GetFileName(d))).ToList())
@@ -199,7 +200,19 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
     /// <summary>A profile's copy into the game's folders: each location's key's files under its root.</summary>
     private static void Restore(IReadOnlyList<SaveLocation> locations, string copy)
     {
-        foreach (var location in locations.DistinctBy(l => l.Key, Paths))
+        foreach (var location in locations.Where(l => l.Key.Length == 0))
+        {
+            var file = Path.Combine(copy, location.Pattern);
+            if (File.Exists(file))
+            {
+                var target = Path.Combine(location.Root, location.Pattern);
+                Directory.CreateDirectory(location.Root);
+                File.Copy(file, target, overwrite: true);
+                File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(file));
+            }
+        }
+
+        foreach (var location in locations.Where(l => l.Key.Length > 0).DistinctBy(l => l.Key, Paths))
         {
             var stored = Path.Combine(copy, location.Key);
             if (!Directory.Exists(stored))

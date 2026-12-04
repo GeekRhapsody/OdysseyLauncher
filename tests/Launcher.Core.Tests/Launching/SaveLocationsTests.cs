@@ -106,8 +106,8 @@ public sealed class SaveLocationsTests : IAsyncLifetime
     public void The_player_s_own_folder_comes_first_and_their_choice_of_none_is_shared()
     {
         var own = Path.Combine(_roots.AppData, "Unlisted Game", "Saves");
-        var stored = SavePaths.Placeholderise(own, _roots);
-        Assert.Equal(OperatingSystem.IsWindows() ? "<winAppData>/Unlisted Game/Saves" : stored, stored);
+        var stored = SavePaths.Placeholderise(own, folder: true, _roots);
+        Assert.Equal(OperatingSystem.IsWindows() ? "<winAppData>/Unlisted Game/Saves/" : stored, stored);
 
         var rule = Locations().For("Hades", _dir.File("Games/Hades.exe"), GameSaveSettings.None with { OwnPaths = [stored] });
 
@@ -128,6 +128,28 @@ public sealed class SaveLocationsTests : IAsyncLifetime
 
         Assert.Equal([new SaveLocation("base", _dir.Combine("Games", "Lighthouse"), "Saves")], rule.Locations);
         Assert.False(Locations().For("Lighthouse Keeper", _dir.File("ROMs/windows/Keeper.bat"), GameSaveSettings.None).Swaps);
+    }
+
+    [Fact]
+    public void The_player_s_own_folders_are_kept_by_their_name_and_files_straight_in_the_copy()
+    {
+        var profile = _dir.Combine("Recomps", "Donkey Kong Bananza", "profile");
+        Directory.CreateDirectory(profile);
+        var other = _dir.Combine("Elsewhere", "profile");
+        var file = _dir.File("Games/Lighthouse/keeper.sav");
+
+        var locations = SavePaths.Own(
+            [SavePaths.Placeholderise(profile, folder: true, _roots), SavePaths.Placeholderise(other, folder: true, _roots),
+             SavePaths.Placeholderise(file, folder: false, _roots), SavePaths.Placeholderise(Path.Combine(_roots.AppData, "Game", "slot.sav"), folder: false, _roots)],
+            _roots);
+
+        Assert.Equal(
+        [
+            new SaveLocation("profile", profile, string.Empty),
+            new SaveLocation("profile (2)", other, string.Empty),
+            new SaveLocation(string.Empty, _dir.Combine("Games", "Lighthouse"), "keeper.sav"),
+            new SaveLocation(string.Empty, Path.Combine(_roots.AppData, "Game"), "slot.sav"),
+        ], locations);
     }
 
     [Fact]

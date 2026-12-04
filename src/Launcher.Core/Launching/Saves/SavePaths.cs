@@ -6,8 +6,9 @@ namespace Launcher.Core.Launching.Saves;
 /// <summary>
 /// A place a PC game keeps saves (A5 Profiles, "PC games"): a folder it starts from (<paramref name="Root"/>, what a
 /// placeholder of Ludusavi's manifest stands for), and a glob under it. A profile's copy of its files is in
-/// <paramref name="Key"/> (the placeholder's name, or <c>drive-C</c> for a path under none), so it survives another
-/// Windows user or drive.
+/// <paramref name="Key"/> (the placeholder's name, <c>drive-C</c> for a manifest path from a drive; a folder of the
+/// player's own, its own name; '' for a file of the player's own, kept straight in the copy), so it survives another
+/// Windows user, drive or install folder.
 /// </summary>
 public sealed record SaveLocation(string Key, string Root, string Pattern);
 
@@ -118,9 +119,12 @@ public static class SavePaths
 
     /// <summary>
     /// A folder or file of the player's own, stored as the manifest would write it: under the longest placeholder folder
-    /// it's in (<c>&lt;winAppData&gt;/Game/Saves</c>), else as it is.
+    /// it's in (<c>&lt;winAppData&gt;/Game/Saves</c>), else as it is; a folder ends with '/'.
     /// </summary>
-    public static string Placeholderise(string path, SaveRoots roots)
+    public static string Placeholderise(string path, bool folder, SaveRoots roots) =>
+        Placeholderise(path, roots) + (folder ? "/" : string.Empty);
+
+    private static string Placeholderise(string path, SaveRoots roots)
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(roots);
@@ -137,23 +141,52 @@ public static class SavePaths
         return full.Replace('\\', '/');
     }
 
-    /// <summary>A path of the player's own (<see cref="Placeholderise"/>'s): its placeholder's location, or one under its drive or <c>/</c>.</summary>
-    public static SaveLocation? Own(string stored, SaveRoots roots)
+    /// <summary>
+    /// The player's own folders and files (<see cref="Placeholderise"/>'s) for this computer. A profile's copy keeps
+    /// each folder by its own name (<c>E:/Games/Bananza/profile/</c> is <c>profile</c>) and each file straight in it, so
+    /// the copy is the same wherever the game is installed (the save root can be shared between computers); a name two
+    /// of them share gets " (2)". A path ending with '/' is a folder; one without, a folder if there is one, else a file.
+    /// </summary>
+    public static List<SaveLocation> Own(IReadOnlyList<string> stored, SaveRoots roots)
     {
         ArgumentNullException.ThrowIfNull(stored);
-        if (stored.StartsWith('<'))
+        ArgumentNullException.ThrowIfNull(roots);
+        var names = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var locations = new List<SaveLocation>();
+        foreach (var entry in stored)
         {
-            return Resolve(stored, roots, new GameFolders(null, string.Empty, null));
+            if (Expand(entry, roots) is not { } path || Path.GetDirectoryName(path) is not { } parent)
+            {
+                continue;
+            }
+
+            var leaf = Path.GetFileName(path);
+            var name = leaf;
+            for (var n = 2; !names.Add(name); n++)
+            {
+                name = $"{leaf} ({n})";
+            }
+
+            var folder = entry.EndsWith('/') || Directory.Exists(path);
+            locations.Add(folder ? new SaveLocation(name, path, string.Empty) : new SaveLocation(name == leaf ? string.Empty : name, parent, leaf));
         }
 
-        var root = Path.GetPathRoot(stored);
-        if (string.IsNullOrEmpty(root))
+        return locations;
+    }
+
+    /// <summary>A stored path of the player's own as a full path here, or null when its placeholder isn't known.</summary>
+    private static string? Expand(string stored, SaveRoots roots)
+    {
+        var trimmed = stored.TrimEnd('/');
+        var first = Placeholder.Match(trimmed);
+        if (first.Success && first.Index == 0)
         {
-            return null;
+            return roots.Folder(first.Groups[1].Value) is { } folder
+                ? Path.GetFullPath(Path.Combine(folder, trimmed[first.Length..].TrimStart('/')))
+                : null;
         }
 
-        var key = root.Length >= 2 && root[1] == ':' ? $"drive-{char.ToUpperInvariant(root[0])}" : "drive-root";
-        return new SaveLocation(key, root, stored[root.Length..].Replace('\\', '/').Trim('/'));
+        return Path.IsPathRooted(trimmed) ? Path.GetFullPath(trimmed) : null;
     }
 
     /// <summary>
