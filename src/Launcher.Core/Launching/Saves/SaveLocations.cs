@@ -100,7 +100,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         return SaveRule.NotKnown(needBase
             ? "Its saves are in the game's own folder, which wasn't found from its file. Give its save folder on its Saves page, or choose another entry there."
-            : "Ludusavi's list has no save location for it on this computer (only for other systems or stores).", entry.Title);
+            : "Ludusavi's list has no save location for it on this computer (only for other systems, or other stores' folders that hold no saves here).", entry.Title);
     }
 
     /// <summary>
@@ -153,7 +153,8 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
 
     /// <summary>
-    /// The entry's paths for this OS and the game's store, resolved; those that can't be are left out. Also whether
+    /// The entry's paths for this OS and the game's store (another store's too when it holds saves here: see
+    /// <see cref="MaybeThisCopys"/>), resolved; those that can't be are left out. Also whether
     /// any was left out only because the game's install folder wasn't found.
     /// </summary>
     private (List<SaveLocation> Locations, bool NeedBase) Locations(SaveEntry entry, string? baseFolder, bool steamGame, uint? appId)
@@ -166,14 +167,15 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         var needBase = false;
         foreach (var path in entry.Paths)
         {
-            if ((path.Os is not null && path.Os != os) || !ForThisCopy(path, steamGame))
+            var forThisCopy = ForThisCopy(path, steamGame);
+            if ((path.Os is not null && path.Os != os) || !(forThisCopy || MaybeThisCopys(path, steamGame)))
             {
                 continue;
             }
 
             if (SavePaths.Resolve(path.Path, roots, folders) is { } location)
             {
-                if (!locations.Contains(location))
+                if (!locations.Contains(location) && (forThisCopy || SavePaths.Files(location).Any()))
                 {
                     locations.Add(location);
                 }
@@ -195,6 +197,14 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
     /// </summary>
     private static bool ForThisCopy(SavePath path, bool steamGame) =>
         path.Store is null || (path.Store == "steam" && (steamGame || path.Path.StartsWith("<base>/", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// Whether a store's path may be this copy's, which is so when the folder holds saves already: a copy whose store
+    /// isn't known (a shortcut, a program) can be any store's, or a stand-in for one (a Steam emulator writes Steam's
+    /// folders). Not the Microsoft Store's (its cloud syncs them) nor a store's <c>&lt;root&gt;</c> (its own folders).
+    /// </summary>
+    private static bool MaybeThisCopys(SavePath path, bool steamGame) =>
+        !steamGame && path.Store is not ("microsoft" or null) && !path.Path.StartsWith("<root>", StringComparison.Ordinal);
 
     /// <summary>
     /// The game's install folder: Steam's for a Steam game; else, from what the game's file is (a shortcut's target, or

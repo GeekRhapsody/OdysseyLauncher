@@ -82,6 +82,23 @@ public sealed class SaveLocationsTests : IAsyncLifetime
                     <winAppData>/HeroByChance:
                       tags:
                         - save
+                Dave the Diver:
+                  files:
+                    <home>/AppData/LocalLow/mintrocket/DAVE THE DIVER/<storeUserId>:
+                      tags:
+                        - save
+                      when:
+                        - store: epic
+                    <home>/AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/<storeUserId>:
+                      tags:
+                        - save
+                      when:
+                        - store: steam
+                    <home>/Packages/Dave_8wekyb3d8bbwe/SystemAppData/wgs:
+                      tags:
+                        - save
+                      when:
+                        - store: microsoft
                 Bloons TD 6:
                   files:
                     <root>/userdata/<storeUserId>/960090:
@@ -230,6 +247,22 @@ public sealed class SaveLocationsTests : IAsyncLifetime
             new SaveLocation("base", _dir.Combine("Steam", "steamapps", "common", "Valkyrie Drive"), "DeploymentRoot/savedata"),
             new SaveLocation("root", _dir.Combine("Steam"), "userdata/*/550080/remote"),
         ], optedIn.Locations);
+    }
+
+    [Fact]
+    public void A_copy_whose_store_isn_t_known_uses_another_store_s_folder_that_holds_its_saves()
+    {
+        var game = _dir.File("Games/Dave the Diver/Goldberg_Loader.exe");
+        var before = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None);
+        _dir.File("home/AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/22202/GameSave_00_GD.sav", "save");
+        _dir.File("home/Packages/Dave_8wekyb3d8bbwe/SystemAppData/wgs/container", "the Xbox app's");
+
+        var rule = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None);
+
+        Assert.False(before.Swaps);
+        Assert.True(before.Unknown);
+        Assert.True(rule.Swaps, rule.Shared);
+        Assert.Equal([new SaveLocation("home", _dir.Combine("home"), "AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/*")], rule.Locations);
     }
 
     [Theory]
