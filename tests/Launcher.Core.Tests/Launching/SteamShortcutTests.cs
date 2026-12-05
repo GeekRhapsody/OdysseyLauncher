@@ -28,6 +28,7 @@ public sealed class SteamShortcutTests : IDisposable
     [InlineData("steam://run/220//-novid", 220u)]
     [InlineData("steam://launch/220/dialog", 220u)]
     [InlineData("steam://rungameid/220?x=1", 220u)]
+    [InlineData("steam://rungameid/960090 -silent", 960090u)]
     public void Each_url_that_runs_a_game_names_its_app_id(string url, uint appId)
     {
         Assert.Equal(appId, SteamShortcut.AppIdOf(url));

@@ -89,9 +89,10 @@ public static class SteamShortcut
                 continue;
             }
 
-            // The id ends at the URL's end, or at the '/' or '?' before anything Steam passes to the game.
+            // The id ends at the URL's end, or at the '/' or '?' before anything Steam passes to the game, or at the space
+            // before Steam's own options (a shortcut Steam makes can end " -silent").
             var rest = url.AsSpan(prefix.Length);
-            var end = rest.IndexOfAny('/', '?');
+            var end = rest.IndexOfAny('/', '?', ' ');
             var digits = end < 0 ? rest : rest[..end];
             return uint.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var appId) && appId != 0
                 ? appId
