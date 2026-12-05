@@ -25,6 +25,7 @@ public sealed partial class GameSavesPanel : ListPanel
     private readonly ItemOptions _options;
     private readonly GameDetails _game;
     private GameSaveSettings _settings = GameSaveSettings.None;
+    private List<FoundFolder> _found = [];
     private int _generation;
 
     public GameSavesPanel(ItemOptions options, GameDetails game)
@@ -51,11 +52,12 @@ public sealed partial class GameSavesPanel : ListPanel
             {
                 var settings = await saves.SettingsAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
                 var rule = await saves.RuleAsync(game, CancellationToken.None).ConfigureAwait(false);
+                var found = await saves.FoundAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
                 queue.Post(() =>
                 {
                     if (generation == _generation && IsInstanceValid(this))
                     {
-                        _settings = settings;
+                        (_settings, _found) = (settings, found);
                         Build(rule);
                     }
                 });
@@ -78,6 +80,18 @@ public sealed partial class GameSavesPanel : ListPanel
         foreach (var location in rule.Locations)
         {
             AddNote($"{location.Root}{System.IO.Path.DirectorySeparatorChar}{location.Pattern.Replace('/', System.IO.Path.DirectorySeparatorChar)}");
+        }
+
+        if (_found.Count > 0 && !rule.Swaps)
+        {
+            AddSection("Found while you played");
+            var profiles = _options.Settings.Services.Config.Settings.Profiles.List;
+            foreach (var found in _found)
+            {
+                var player = profiles.FirstOrDefault(p => p.Id == found.Profile)?.Name ?? found.Profile;
+                AddRow(found.Folder, $"{found.Files} file{(found.Files == 1 ? string.Empty : "s")} written while {player} played: what's in it now is {player}'s",
+                    "Use it", () => UseFound(found));
+            }
         }
 
         AddSection("Yours");
@@ -129,6 +143,32 @@ public sealed partial class GameSavesPanel : ListPanel
             catch (Exception e)
             {
                 GD.PushError($"Saves: couldn't save {key.SystemId}/{key.PathKey}'s save locations: {e}");
+                queue.Post(() => ShowStatus($"Not saved: {e.Message}", UiStyle.Warning, 5));
+            }
+        });
+    }
+
+    private void UseFound(FoundFolder found)
+    {
+        ShowStatus("Saving…", UiStyle.Dim);
+        var (saves, key, queue) = (Saves, _game.Key, _options.Ui.Queue);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await saves.UseFoundAsync(key, found, CancellationToken.None).ConfigureAwait(false);
+                queue.Post(() =>
+                {
+                    if (IsInstanceValid(this))
+                    {
+                        ShowStatus("It's this game's save folder now.", UiStyle.Good, 3);
+                        Reload();
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"Saves: couldn't use {found.Folder} for {key.SystemId}/{key.PathKey}: {e}");
                 queue.Post(() => ShowStatus($"Not saved: {e.Message}", UiStyle.Warning, 5));
             }
         });

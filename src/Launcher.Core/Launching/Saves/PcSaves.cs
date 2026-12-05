@@ -8,6 +8,16 @@ namespace Launcher.Core.Launching.Saves;
 /// <param name="Copy">The profile's copy of the game's saves.</param>
 public sealed record PcSwap(GameKey Game, string Copy, IReadOnlyList<SaveLocation> Locations);
 
+/// <summary>What a look for a PC game's save folders after it ran found (<see cref="PcSaves.FindAfter"/>), or why it couldn't look.</summary>
+public sealed class PcSavesFoundEventArgs(GameKey game, IReadOnlyList<FoundSave> found, string? problem) : EventArgs
+{
+    public GameKey Game { get; } = game;
+
+    public IReadOnlyList<FoundSave> Found { get; } = found;
+
+    public string? Problem { get; } = problem;
+}
+
 /// <summary>Why a PC game's saves couldn't be put in place; the launch stops, and nothing was lost.</summary>
 public sealed class PcSaveException(string message, Exception? inner = null) : Exception(message, inner);
 
@@ -30,8 +40,95 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
 
     private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    /// <summary>How long a look for save folders after a game may take.</summary>
+    public static readonly TimeSpan FindTimeout = TimeSpan.FromMinutes(1);
+
     /// <summary>The manifest, brought up to date before a rule needs it; null without one.</summary>
     public SaveManifest? Manifest { get; init; }
+
+    /// <summary>A look after a game has ended (<see cref="FindAfter"/>), on a worker thread.</summary>
+    public event EventHandler<PcSavesFoundEventArgs>? Found;
+
+    /// <summary>The folders found for the game while it ran, offered on its Saves page.</summary>
+    public Task<List<FoundFolder>> FoundAsync(GameKey game, CancellationToken cancellationToken) =>
+        library.ReadAsync(c => PcSaveStore.Found(c, game), cancellationToken);
+
+    /// <summary>
+    /// Makes a found folder the game's save folder: one of the player's own, the profile that was playing when it was
+    /// found owning what's in it now (it was theirs); the others found are forgotten.
+    /// </summary>
+    public async Task UseFoundAsync(GameKey game, FoundFolder found, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        var settings = await SettingsAsync(game, cancellationToken).ConfigureAwait(false);
+        var stored = SavePaths.Placeholderise(found.Folder, folder: true, locations.Roots);
+        await library.WriteAsync(c =>
+        {
+            PcSaveStore.SetSettings(c, game, settings with { OwnPaths = [.. settings.OwnPaths.Where(p => p != stored), stored] });
+            PcSaveStore.SetOwner(c, game, found.Profile);
+            PcSaveStore.ClearFound(c, game);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// After a game whose save location isn't known (<see cref="SaveRule.Unknown"/>) has run: looks, in the background,
+    /// for the folders it wrote to since <paramref name="since"/> (<see cref="SaveFinder"/>), and keeps them for its Saves
+    /// page with <paramref name="profile"/>, who was playing. <see cref="Found"/> says what came of it.
+    /// </summary>
+    /// <param name="leaveOut">Folders whose writes aren't the game's (the launcher's own, the save root).</param>
+    public void FindAfter(GameDetails game, string profile, DateTimeOffset since, IReadOnlyList<string> leaveOut)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var (names, folder) = Names(game);
+        var roots = locations.Roots;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using var timeout = new CancellationTokenSource(FindTimeout);
+                var found = SaveFinder.Find(names, folder, since, roots, leaveOut, timeout.Token);
+                if (found.Count > 0)
+                {
+                    var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                    await library.WriteAsync(c =>
+                    {
+                        PcSaveStore.AddFound(c, game.Key, found, profile, now);
+                        return true;
+                    }, CancellationToken.None).ConfigureAwait(false);
+                }
+
+                Found?.Invoke(this, new PcSavesFoundEventArgs(game.Key, found, null));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
+            {
+                Found?.Invoke(this, new PcSavesFoundEventArgs(game.Key, [], e.Message));
+            }
+        });
+    }
+
+    /// <summary>
+    /// What the game is called, for the folders it writes to: its title, and for a shortcut or a program its program's
+    /// name and its folder's; and that folder, the game's own (none for a Steam shortcut or a script).
+    /// </summary>
+    private static (List<string> Names, string? Folder) Names(GameDetails game)
+    {
+        var target = Path.GetExtension(game.RomPath).ToUpperInvariant() switch
+        {
+            ".LNK" => ShellLink.TargetOf(game.RomPath),
+            ".EXE" => game.RomPath,
+            _ => null,
+        };
+        List<string> names = [game.Title];
+        if (target is null || Path.GetDirectoryName(target) is not { } folder)
+        {
+            return (names, null);
+        }
+
+        names.Add(Path.GetFileNameWithoutExtension(target));
+        names.Add(Path.GetFileName(folder));
+        return (names, folder);
+    }
 
     /// <summary>The game's save settings (its options page).</summary>
     public Task<GameSaveSettings> SettingsAsync(GameKey game, CancellationToken cancellationToken) =>
@@ -54,10 +151,10 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
 
     /// <summary>
     /// Before a launch: puts the current profile's saves in the game's folders. Returns the swap to finish after the
-    /// game, or the reason the saves are shared (or null and null without profiles).
+    /// game (null when the saves are shared), and the game's rule (null without profiles).
     /// </summary>
     /// <exception cref="PcSaveException">The saves couldn't be put in place; the launch should stop. Nothing was lost.</exception>
-    public async Task<(PcSwap? Swap, string? Shared)> BeginAsync(GameDetails game, ProfileSettings profiles, string saveRoot, CancellationToken cancellationToken)
+    public async Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, ProfileSettings profiles, string saveRoot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(profiles);
@@ -70,7 +167,7 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
         var rule = await RuleAsync(game, cancellationToken).ConfigureAwait(false);
         if (!rule.Swaps)
         {
-            return (null, rule.Shared);
+            return (null, rule);
         }
 
         var name = SafeName(rule.Entry ?? Path.GetFileNameWithoutExtension(game.RomPath));
@@ -86,7 +183,7 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
             }, CancellationToken.None).ConfigureAwait(false);
         }
 
-        return (new PcSwap(game.Key, CopyOf(current.Id), rule.Locations), null);
+        return (new PcSwap(game.Key, CopyOf(current.Id), rule.Locations), rule);
     }
 
     /// <summary>After the game: its folders' saves into the profile's copy. Returns what couldn't be done, or null.</summary>

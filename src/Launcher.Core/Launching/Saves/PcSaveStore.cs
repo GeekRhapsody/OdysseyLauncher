@@ -68,6 +68,47 @@ internal static class PcSaveStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>The folders found for the game, the most files first.</summary>
+    public static List<FoundFolder> Found(SqliteConnection connection, GameKey game)
+    {
+        using var command = Command(connection, null,
+            "SELECT folder, files, profile FROM user.pc_save_found WHERE system_id = $system AND path_key = $key ORDER BY files DESC, folder", game);
+        using var reader = command.ExecuteReader();
+        var found = new List<FoundFolder>();
+        while (reader.Read())
+        {
+            found.Add(new FoundFolder(reader.GetString(0), reader.GetInt32(1), reader.GetString(2)));
+        }
+
+        return found;
+    }
+
+    /// <summary>Keeps what a session found, replacing what an earlier one found in the same folder.</summary>
+    public static void AddFound(SqliteConnection connection, GameKey game, IReadOnlyList<FoundSave> found, string profile, long now)
+    {
+        using var transaction = connection.BeginTransaction();
+        foreach (var folder in found)
+        {
+            using var command = Command(connection, transaction, """
+                INSERT INTO user.pc_save_found VALUES ($system, $key, $folder, $files, $profile, $now)
+                ON CONFLICT (system_id, path_key, folder) DO UPDATE SET files = excluded.files, profile = excluded.profile, found_at = excluded.found_at
+                """, game);
+            command.Parameters.AddWithValue("$folder", folder.Folder);
+            command.Parameters.AddWithValue("$files", folder.Files);
+            command.Parameters.AddWithValue("$profile", profile);
+            command.Parameters.AddWithValue("$now", now);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public static void ClearFound(SqliteConnection connection, GameKey game)
+    {
+        using var command = Command(connection, null, "DELETE FROM user.pc_save_found WHERE system_id = $system AND path_key = $key", game);
+        command.ExecuteNonQuery();
+    }
+
     private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql, GameKey game)
     {
         var command = connection.CreateCommand();

@@ -63,8 +63,8 @@ public sealed class PcSavesTests : IAsyncLifetime
     private async Task<PcSwap?> Begin(string? profile)
     {
         var game = (await _library.GetGameAsync(_key, Ct))!;
-        var (swap, shared) = await _saves.BeginAsync(game, Profiles(profile), SaveRoot, Ct);
-        Assert.Null(shared);
+        var (swap, rule) = await _saves.BeginAsync(game, Profiles(profile), SaveRoot, Ct);
+        Assert.Null(rule?.Shared);
         return swap;
     }
 
@@ -120,6 +120,35 @@ public sealed class PcSavesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_folder_found_after_the_game_is_offered_and_once_used_holds_the_saves_of_who_was_playing()
+    {
+        await _saves.SetSettingsAsync(_key, GameSaveSettings.None, Ct);
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+        var folder = Path.Combine(OperatingSystem.IsWindows() ? _roots.LocalAppData : _roots.XdgConfig, "Lighthouse");
+        var since = DateTimeOffset.UtcNow.AddMinutes(-1);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(folder).FullName, "slot.sav"), "Anna's first save");
+        var done = new TaskCompletionSource<PcSavesFoundEventArgs>();
+        _saves.Found += (_, e) => done.TrySetResult(e);
+
+        _saves.FindAfter(game, "anna", since, []);
+        var result = await done.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+        Assert.Null(result.Problem);
+        var found = Assert.Single(await _saves.FoundAsync(_key, Ct));
+        Assert.Equal(new FoundFolder(folder, 1, "anna"), found);
+
+        await _saves.UseFoundAsync(_key, found, Ct);
+        Assert.Empty(await _saves.FoundAsync(_key, Ct));
+        Assert.Single((await _saves.SettingsAsync(_key, Ct)).OwnPaths);
+
+        // Claudio plays next: what's there is Anna's, so it goes into her copy and he starts fresh.
+        var (swap, _) = await _saves.BeginAsync(game, Profiles("claudio"), SaveRoot, Ct);
+        Assert.NotNull(swap);
+        Assert.False(File.Exists(Path.Combine(folder, "slot.sav")));
+        Assert.Equal("Anna's first save", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "Lighthouse", "slot.sav")));
+    }
+
+    [Fact]
     public async Task The_same_player_again_changes_nothing_before_the_game()
     {
         _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "mine");
@@ -165,10 +194,11 @@ public sealed class PcSavesTests : IAsyncLifetime
         await _saves.SetSettingsAsync(_key, GameSaveSettings.None, Ct);
         var game = (await _library.GetGameAsync(_key, Ct))!;
 
-        var (swap, shared) = await _saves.BeginAsync(game, Profiles("anna"), SaveRoot, Ct);
+        var (swap, rule) = await _saves.BeginAsync(game, Profiles("anna"), SaveRoot, Ct);
 
         Assert.Null(swap);
-        Assert.Contains("isn't downloaded", shared, StringComparison.Ordinal);
+        Assert.Contains("isn't downloaded", rule!.Shared, StringComparison.Ordinal);
+        Assert.True(rule.Unknown);
         Assert.Equal(GameSaveSettings.None.OwnPaths, (await _saves.SettingsAsync(_key, Ct)).OwnPaths);
     }
 }

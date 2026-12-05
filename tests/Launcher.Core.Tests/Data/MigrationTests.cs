@@ -71,7 +71,7 @@ public sealed class MigrationTests : IDisposable
         using var connection = Sqlite.Open(path);
         Assert.Equal(MigrationRunner.User[^1].Version, MigrationRunner.GetVersion(connection));
         Assert.Equal(
-            ["favourites", "game_overrides", "manual_matches", "pc_save_owner", "pc_save_paths", "play_sessions", "play_sessions_open", "play_stats", "play_stats_recent", "scrape_batches", "scrape_jobs"],
+            ["favourites", "game_overrides", "manual_matches", "pc_save_found", "pc_save_owner", "pc_save_paths", "play_sessions", "play_sessions_open", "play_stats", "play_stats_recent", "scrape_batches", "scrape_jobs"],
             Tables(connection));
         Assert.Empty(UserDatabase.ListBackups(path));
     }

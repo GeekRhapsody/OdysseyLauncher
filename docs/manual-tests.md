@@ -912,6 +912,7 @@ This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games
 4. **A game Ludusavi doesn't have** (a small indie game, or rename a shortcut to nonsense): its Saves page says it's shared. Add its save folder, and repeat step 2.
 5. **Outside the launcher.** As Player 1, start a swapped game from Steam or its shortcut directly and save. Then launch it from the launcher as Player 2: Player 1's new save is in `saves\player-1\...`, and Player 2's game is their own.
 6. **Closing the launcher during a game** (Task Manager, End task on the launcher while the game runs): start the launcher again and launch the game as the other player; both players' saves are where they should be.
+7. **Found while you played** (about 10 minutes). With two or three games Ludusavi's list doesn't have (GemCraft: Legacy Collection, say): as Player 2, play one and save, then quit. The log says `Launch saves: found for ..., offered on its Saves page` (or that nothing was found). Its Saves page lists the folder under "Found while you played", saying Player 2 played. Use it; switch to Player 1 and launch: they start fresh, and Player 2's save is in `saves\player-2\...`. Send back any folder offered that isn't the game's save folder, and any game whose folder wasn't found.
 
 ### Send back
 

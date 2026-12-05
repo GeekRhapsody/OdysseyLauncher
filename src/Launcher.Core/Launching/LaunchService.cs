@@ -340,7 +340,9 @@ public sealed class LaunchService
         }
 
         PcSwap? swap = null;
-        string? shared = null;
+        SaveRule? rule = null;
+        string? player = null;
+        IReadOnlyList<string> notTheGames = [];
         if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && Config.Settings.Profiles is { Current: not null } profiles)
         {
             if (MissingSaveRoot(profiles, dataDir) is { } noRoot)
@@ -350,7 +352,8 @@ public sealed class LaunchService
 
             try
             {
-                (swap, shared) = await pcSaves.BeginAsync(game, profiles, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                (swap, rule) = await pcSaves.BeginAsync(game, profiles, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                (player, notTheGames) = (profiles.Current!.Id, [dataDir, profiles.SaveRootOf(dataDir)]);
             }
             catch (PcSaveException e)
             {
@@ -359,7 +362,8 @@ public sealed class LaunchService
         }
 
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
-        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = shared });
+        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = rule?.Shared });
+        var startedAt = _clock.GetUtcNow();
         LaunchOutcome outcome;
         string? savesProblem = null;
         try
@@ -371,6 +375,12 @@ public sealed class LaunchService
             // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
             // game's saves go into the profile's copy.
             savesProblem = saves?.Restore() ?? (swap is null ? null : PcSaves.End(swap));
+        }
+
+        // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.
+        if (rule is { Unknown: true } && outcome.Status == LaunchStatus.Exited && PcSaves is { } finder && player is not null)
+        {
+            finder.FindAfter(game, player, startedAt, notTheGames);
         }
 
         return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };

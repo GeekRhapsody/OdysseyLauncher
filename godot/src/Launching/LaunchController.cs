@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -326,6 +327,19 @@ public partial class LaunchController : Node
             {
                 DataDir = _services.Paths.DataDir,
                 PcSaves = _services.PcSaves,
+            };
+            _services.PcSaves.Found += (_, e) =>
+            {
+                if (e.Problem is { } problem)
+                {
+                    GD.PushWarning($"Launch saves: couldn't look for {e.Game.PathKey}'s save folders: {problem}");
+                }
+                else
+                {
+                    GD.Print(e.Found.Count == 0
+                        ? $"Launch saves: no save folder found for {e.Game.PathKey}."
+                        : $"Launch saves: found for {e.Game.PathKey}, offered on its Saves page: {string.Join("; ", e.Found.Select(f => $"{f.Folder} ({f.Files} files)"))}");
+                }
             };
             service.Starting += (_, e) =>
             {

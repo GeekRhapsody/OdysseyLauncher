@@ -21,7 +21,13 @@ public sealed record SaveRule(bool Own, string? Entry, IReadOnlyList<SaveLocatio
 {
     public bool Swaps => Shared is null;
 
+    /// <summary>Shared because where the game saves isn't known (not because of Steam Cloud or the player's choice): worth looking after it has run.</summary>
+    public bool Unknown { get; init; }
+
     public static SaveRule SharedBecause(string why, string? entry = null) => new(false, entry, [], why);
+
+    /// <summary>Shared because where the game saves isn't known.</summary>
+    public static SaveRule NotKnown(string why, string? entry = null) => new(false, entry, [], why) { Unknown = true };
 }
 
 /// <summary>
@@ -33,6 +39,9 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 {
     /// <summary>How alike a title and an entry's must be for the entry to be the game's.</summary>
     public const double MinSimilarity = 0.85;
+
+    /// <summary>The folders the manifest's placeholders stand for here.</summary>
+    public SaveRoots Roots => roots;
 
     public SaveRule For(string title, string gamePath, GameSaveSettings settings)
     {
@@ -52,7 +61,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         if (manifest?.Info is null)
         {
-            return SaveRule.SharedBecause("Ludusavi's list of save locations isn't downloaded yet.");
+            return SaveRule.NotKnown("Ludusavi's list of save locations isn't downloaded yet.");
         }
 
         var appId = SteamShortcut.ReadAppId(gamePath);
@@ -61,7 +70,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             : ByTitle(title);
         if (entry is null)
         {
-            return SaveRule.SharedBecause("Ludusavi's list doesn't have this game. Give its save folder on its Saves page (X on the game).");
+            return SaveRule.NotKnown("Ludusavi's list doesn't have this game. Give its save folder on its Saves page (X on the game).");
         }
 
         var baseFolder = BaseFolder(entry, gamePath, appId);
@@ -84,9 +93,13 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             return new SaveRule(false, entry.Title, locations, null);
         }
 
-        return SaveRule.SharedBecause(
-            needBase ? "Its saves are in the game's own folder, which wasn't found from its file. Give its save folder on its Saves page, or choose another entry there."
-            : entry.Registry ? "It keeps its saves in the Windows registry, which isn't swapped yet."
+        if (entry.Registry && !needBase)
+        {
+            return SaveRule.SharedBecause("It keeps its saves in the Windows registry, which isn't swapped yet.", entry.Title);
+        }
+
+        return SaveRule.NotKnown(needBase
+            ? "Its saves are in the game's own folder, which wasn't found from its file. Give its save folder on its Saves page, or choose another entry there."
             : "Ludusavi's list has no save location for it on this computer (only for other systems or stores).", entry.Title);
     }
 
