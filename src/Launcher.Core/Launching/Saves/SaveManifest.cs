@@ -15,7 +15,14 @@ public sealed record SavePath(string Path, string? Os, string? Store);
 /// <param name="SteamCloud">The manifest says Steam Cloud keeps its saves (<c>cloud: steam</c>).</param>
 /// <param name="Registry">It also keeps saves in the Windows registry, which isn't swapped.</param>
 /// <param name="InstallDirs">The folder names it installs to (<c>installDir</c>), for <c>&lt;game&gt;</c> and <c>&lt;base&gt;</c>.</param>
-public sealed record SaveEntry(string Title, bool SteamCloud, bool Registry, IReadOnlyList<string> InstallDirs, IReadOnlyList<SavePath> Paths);
+public sealed record SaveEntry(string Title, bool SteamCloud, bool Registry, IReadOnlyList<string> InstallDirs, IReadOnlyList<SavePath> Paths)
+{
+    /// <summary>
+    /// Its programs in its install folder (<c>launch</c>'s <c>&lt;base&gt;/...</c> paths, '/'-separated, without
+    /// <c>&lt;base&gt;/</c>), for finding that folder from a shortcut's target whatever it's named.
+    /// </summary>
+    public IReadOnlyList<string> Launches { get; init; } = [];
+}
 
 /// <summary>A title in the manifest, for matching a game to its entry.</summary>
 public sealed record SaveTitle(string Title, string Norm);
@@ -39,7 +46,7 @@ public sealed class SaveManifest : IDisposable
     public const string ProviderId = "ludusavi";
 
     /// <summary>The index's tables' version: an index of another one counts as none.</summary>
-    public const int SchemaVersion = 1;
+    public const int SchemaVersion = 2;
 
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(7);
 
@@ -241,7 +248,19 @@ public sealed class SaveManifest : IDisposable
             }
         }
 
-        return new SaveEntry(title, cloud, registry, dirs, paths);
+        var launches = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT path FROM launches WHERE game_id = $id ORDER BY rowid";
+            command.Parameters.AddWithValue("$id", id);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                launches.Add(reader.GetString(0));
+            }
+        }
+
+        return new SaveEntry(title, cloud, registry, dirs, paths) { Launches = launches };
     }
 
     /// <summary>Reads the YAML into the index at <paramref name="temp"/>; returns the games indexed.</summary>
@@ -258,6 +277,7 @@ public sealed class SaveManifest : IDisposable
             CREATE TABLE steam_ids (steam_id INTEGER NOT NULL, game_id INTEGER NOT NULL);
             CREATE TABLE install_dirs (game_id INTEGER NOT NULL, dir TEXT NOT NULL);
             CREATE TABLE paths (game_id INTEGER NOT NULL, path TEXT NOT NULL, os TEXT, store TEXT);
+            CREATE TABLE launches (game_id INTEGER NOT NULL, path TEXT NOT NULL);
             """);
         var games = 0;
         using (var transaction = connection.BeginTransaction())
@@ -295,6 +315,7 @@ public sealed class SaveManifest : IDisposable
                 CREATE INDEX steam_ids_id ON steam_ids (steam_id);
                 CREATE INDEX install_dirs_game ON install_dirs (game_id);
                 CREATE INDEX paths_game ON paths (game_id);
+                CREATE INDEX launches_game ON launches (game_id);
                 """);
             transaction.Commit();
         }
@@ -359,6 +380,18 @@ public sealed class SaveManifest : IDisposable
                 foreach (var dir in dirs.Keys)
                 {
                     Execute(connection, transaction, "INSERT INTO install_dirs VALUES ($p0, $p1)", id, dir);
+                }
+            }
+
+            // A program in the install folder, named plainly (no other placeholder or glob), says where that folder is.
+            if (game.GetValueOrDefault("launch") is Dictionary<string, object?> launches)
+            {
+                foreach (var program in launches.Keys)
+                {
+                    if (program.StartsWith("<base>/", StringComparison.Ordinal) && program.IndexOfAny(['<', '*', '?', '['], 7) < 0)
+                    {
+                        Execute(connection, transaction, "INSERT INTO launches VALUES ($p0, $p1)", id, program[7..]);
+                    }
                 }
             }
 

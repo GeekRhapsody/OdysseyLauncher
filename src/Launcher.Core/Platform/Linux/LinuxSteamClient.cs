@@ -54,8 +54,10 @@ public sealed class LinuxSteamClient(string home, string proc) : ISteamClient
     }
 
     /// <summary>The game's folder in one of Steam's libraries; Steam's own folder is the <c>steam</c> link beside its registry.</summary>
-    public string? InstallFolder(uint appId) =>
-        Registry() is { } registry ? SteamLibraries.InstallFolder(Path.Combine(registry.DirectoryName!, "steam"), appId) : null;
+    public string? InstallFolder(uint appId) => SteamFolder is { } root ? SteamLibraries.InstallFolder(root, appId) : null;
+
+    /// <summary>Steam's own folder: the <c>steam</c> link beside its registry.</summary>
+    public string? SteamFolder => Registry() is { } registry ? Path.Combine(registry.DirectoryName!, "steam") : null;
 
     private FileInfo? Registry()
     {

@@ -23,6 +23,12 @@ public sealed class SaveManifestTests : IDisposable
                 - config
           installDir:
             Hades: {}
+          launch:
+            "<base>/Hades.exe":
+              - when:
+                  - os: windows
+            "<base>/<storeGameId>/x64/Hades.exe":
+              - {}
           steam:
             id: 1145360
           cloud:
@@ -101,6 +107,7 @@ public sealed class SaveManifestTests : IDisposable
         Assert.False(hades.Registry);
         Assert.Equal(["Hades"], hades.InstallDirs);
         Assert.Equal([new SavePath("<winDocuments>/Saved Games/Hades", "windows", null)], hades.Paths);
+        Assert.Equal(["Hades.exe"], hades.Launches);
 
         var celeste = manifest.FindBySteamId(504230)!;
         Assert.True(celeste.Registry);

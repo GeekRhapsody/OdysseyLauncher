@@ -31,4 +31,7 @@ public interface ISteamClient
 
     /// <summary>Where Steam installed <paramref name="appId"/>, or null if it hasn't (A5 Profiles, "PC games").</summary>
     string? InstallFolder(uint appId) => null;
+
+    /// <summary>Steam's own folder (its first library, and where its <c>userdata</c> is), or null without Steam.</summary>
+    string? SteamFolder => null;
 }

@@ -56,10 +56,16 @@ public sealed class WindowsSteamClient : ISteamClient
     }
 
     /// <summary>The game's folder in one of Steam's libraries; Steam's own folder is <c>SteamPath</c>.</summary>
-    public string? InstallFolder(uint appId)
+    public string? InstallFolder(uint appId) => SteamFolder is { } root ? SteamLibraries.InstallFolder(root, appId) : null;
+
+    /// <summary>Steam's own folder: <c>SteamPath</c>.</summary>
+    public string? SteamFolder
     {
-        using var steam = Registry.CurrentUser.OpenSubKey(SteamKey);
-        return steam?.GetValue("SteamPath") is string root && root.Length > 0 ? SteamLibraries.InstallFolder(Path.GetFullPath(root), appId) : null;
+        get
+        {
+            using var steam = Registry.CurrentUser.OpenSubKey(SteamKey);
+            return steam?.GetValue("SteamPath") is string root && root.Length > 0 ? Path.GetFullPath(root) : null;
+        }
     }
 
     /// <summary>A DWORD value, or 0 if it's missing or of another type.</summary>

@@ -44,6 +44,53 @@ public sealed class SaveLocationsTests : IAsyncLifetime
                           store: microsoft
                   installDir:
                     Lighthouse: {}
+                "Valkyrie Drive: Bhikkhuni":
+                  cloud:
+                    steam: true
+                  files:
+                    "<base>/DeploymentRoot/savedata":
+                      tags:
+                        - save
+                      when:
+                        - store: steam
+                    "<root>/userdata/<storeUserId>/550080/remote":
+                      tags:
+                        - save
+                      when:
+                        - store: steam
+                  installDir:
+                    Valkyrie Drive: {}
+                  launch:
+                    "<base>/DeploymentRoot/VD_BHIKKHUNI.exe":
+                      - when:
+                          - os: windows
+                            store: steam
+                  steam:
+                    id: 550080
+                "Draw a Stickman: EPIC 2":
+                  files:
+                    <winAppData>/Stickman2:
+                      tags:
+                        - save
+                Grapple:
+                  files:
+                    <winAppData>/Grapple:
+                      tags:
+                        - save
+                Hero by Chance:
+                  files:
+                    <winAppData>/HeroByChance:
+                      tags:
+                        - save
+                Bloons TD 6:
+                  files:
+                    <root>/userdata/<storeUserId>/960090:
+                      tags:
+                        - save
+                      when:
+                        - store: steam
+                  steam:
+                    id: 960090
                 """, System.Net.HttpStatusCode.OK));
         _manifest = new SaveManifest(_dir.Combine("ludusavi"), http, TimeProvider.System, (_, _) => Task.CompletedTask, null);
         await _manifest.UpdateAsync(force: true, null, Ct);
@@ -153,6 +200,75 @@ public sealed class SaveLocationsTests : IAsyncLifetime
     }
 
     [Fact]
+    public void A_renamed_install_folder_is_found_from_the_entry_s_program_and_Steam_s_own_folder_paths_serve_any_copy()
+    {
+        var target = _dir.File("Games/VALKYRIE DRIVE -BHIKKHUNI-/DeploymentRoot/VD_BHIKKHUNI.exe");
+        var link = _dir.File("ROMs/windows/Valkyrie Drive -Bhikkhuni-.lnk");
+        File.WriteAllBytes(link, Shortcut(target));
+
+        var rule = Locations().For("VALKYRIE DRIVE -BHIKKHUNI-", link, GameSaveSettings.None);
+
+        // Its Steam Cloud flag is Steam's: this copy isn't run through Steam. Steam's <root> path is Steam's alone.
+        Assert.True(rule.Swaps, rule.Shared);
+        Assert.Equal("Valkyrie Drive: Bhikkhuni", rule.Entry);
+        Assert.Equal([new SaveLocation("base", _dir.Combine("Games", "VALKYRIE DRIVE -BHIKKHUNI-"), "DeploymentRoot/savedata")], rule.Locations);
+    }
+
+    [Fact]
+    public void A_shortcut_to_a_Steam_library_s_copy_is_a_Steam_game()
+    {
+        var target = _dir.File("Steam/steamapps/common/Valkyrie Drive/DeploymentRoot/VD_BHIKKHUNI.exe");
+        var link = _dir.File("ROMs/windows/Valkyrie Drive.lnk");
+        File.WriteAllBytes(link, Shortcut(target));
+
+        var cloud = Locations().For("Valkyrie Drive: Bhikkhuni", link, GameSaveSettings.None);
+        var optedIn = Locations().For("Valkyrie Drive: Bhikkhuni", link, GameSaveSettings.None with { SteamCloudOff = true });
+
+        Assert.Contains("Steam Cloud", cloud.Shared, StringComparison.Ordinal);
+        Assert.Equal(
+        [
+            new SaveLocation("base", _dir.Combine("Steam", "steamapps", "common", "Valkyrie Drive"), "DeploymentRoot/savedata"),
+            new SaveLocation("root", _dir.Combine("Steam"), "userdata/*/550080/remote"),
+        ], optedIn.Locations);
+    }
+
+    [Theory]
+    [InlineData("Draw a Stickman: EPIC 3")]
+    [InlineData("Hero By Chance II")]
+    [InlineData("Grapple Dogs: Cosmic Canines")]
+    [InlineData("Grapples")]
+    public void A_sequel_or_a_longer_title_isn_t_matched_to_another_game(string title)
+    {
+        var rule = Locations().For(title, _dir.File("Games/game.exe"), GameSaveSettings.None);
+
+        Assert.Null(rule.Entry);
+        Assert.False(rule.Swaps);
+    }
+
+    [Fact]
+    public void Steam_s_userdata_is_in_Steam_s_own_folder_and_needs_Steam_Cloud_s_opt_in()
+    {
+        _steam.Folders[960090] = _dir.Combine("SteamLibrary", "steamapps", "common", "BloonsTD6");
+        _steam.Folder = _dir.Combine("Steam");
+
+        var cloud = Locations().For("Bloons TD 6", SteamShortcut(960090), GameSaveSettings.None);
+        var optedIn = Locations().For("Bloons TD 6", SteamShortcut(960090), GameSaveSettings.None with { SteamCloudOff = true });
+
+        Assert.Contains("Steam Cloud", cloud.Shared, StringComparison.Ordinal);
+        Assert.Equal([new SaveLocation("root", _dir.Combine("Steam"), "userdata/*/960090")], optedIn.Locations);
+    }
+
+    [Fact]
+    public void A_game_whose_folder_isn_t_found_says_so_and_names_its_entry()
+    {
+        var rule = Locations().For("Valkyrie Drive: Bhikkhuni", _dir.File("Elsewhere/vd.bat"), GameSaveSettings.None);
+
+        Assert.False(rule.Swaps);
+        Assert.Equal("Valkyrie Drive: Bhikkhuni", rule.Entry);
+        Assert.Contains("game's own folder", rule.Shared, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Globs_match_files_and_folders_and_a_folder_means_all_of_it()
     {
         var root = _dir.Combine("root");
@@ -207,6 +323,10 @@ public sealed class SaveLocationsTests : IAsyncLifetime
     private sealed class FakeSteam : ISteamClient
     {
         public Dictionary<uint, string> Folders { get; } = [];
+
+        public string? Folder { get; set; }
+
+        public string? SteamFolder => Folder;
 
         public string? ClientPath => null;
 

@@ -61,29 +61,46 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             : ByTitle(title);
         if (entry is null)
         {
-            return SaveRule.SharedBecause("Ludusavi's list doesn't have this game. Give its save folder in its options.");
+            return SaveRule.SharedBecause("Ludusavi's list doesn't have this game. Give its save folder on its Saves page (X on the game).");
         }
 
-        if (entry.SteamCloud && appId is not null && !settings.SteamCloudOff)
+        var baseFolder = BaseFolder(entry, gamePath, appId);
+        var steamGame = appId is not null || InSteamLibrary(baseFolder);
+        if (entry.SteamCloud && steamGame && !settings.SteamCloudOff)
         {
-            return SaveRule.SharedBecause("Steam Cloud keeps its saves. Turn Steam Cloud off for it in Steam, then say so in its options.", entry.Title);
+            return SaveRule.SharedBecause("Steam Cloud keeps its saves. Turn Steam Cloud off for it in Steam, then say so on its Saves page.", entry.Title);
         }
 
-        var locations = Locations(entry, gamePath, appId);
+        var (locations, needBase) = Locations(entry, baseFolder, steamGame, appId);
+
+        // Steam's userdata is Steam Cloud's own copy, whatever the entry says of Steam Cloud.
+        if (steamGame && !settings.SteamCloudOff && locations.Exists(l => l.Key == "root" && l.Pattern.StartsWith("userdata/", StringComparison.Ordinal)))
+        {
+            return SaveRule.SharedBecause("Steam Cloud keeps its saves. Turn Steam Cloud off for it in Steam, then say so on its Saves page.", entry.Title);
+        }
+
         if (locations.Count > 0)
         {
             return new SaveRule(false, entry.Title, locations, null);
         }
 
-        return SaveRule.SharedBecause(entry.Registry
-            ? "It keeps its saves in the Windows registry, which isn't swapped yet."
-            : "Ludusavi's list has no save location for it on this computer.", entry.Title);
+        return SaveRule.SharedBecause(
+            needBase ? "Its saves are in the game's own folder, which wasn't found from its file. Give its save folder on its Saves page, or choose another entry there."
+            : entry.Registry ? "It keeps its saves in the Windows registry, which isn't swapped yet."
+            : "Ludusavi's list has no save location for it on this computer (only for other systems or stores).", entry.Title);
     }
 
-    /// <summary>The entry whose title is the game's, normalised, else the most alike at least <see cref="MinSimilarity"/>.</summary>
+    /// <summary>
+    /// The entry whose title is the game's, normalised, else the most alike at least <see cref="MinSimilarity"/> with
+    /// the same numbers (a sequel's "3" or "II" isn't its first game's save), at least half the words of the longer
+    /// ("Grapple" isn't "Grapple Dogs: Cosmic Canines") and two words at least on both sides ("Overlord" isn't
+    /// "Overload"): a wrong entry would swap another game's saves.
+    /// </summary>
     private SaveEntry? ByTitle(string title)
     {
         var norm = TitleMatcher.Normalise(title);
+        var words = norm.Split(' ');
+        var numbers = Numbers(words);
         string? best = null;
         var bestScore = MinSimilarity;
         foreach (var candidate in manifest!.Titles())
@@ -94,6 +111,18 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             }
 
             var score = TitleMatcher.SimilarityOfNormalised(norm, candidate.Norm);
+            if (score < bestScore)
+            {
+                continue;
+            }
+
+            var theirs = candidate.Norm.Split(' ');
+            var fewer = Math.Min(words.Length, theirs.Length);
+            if (fewer < 2 || fewer * 2 < Math.Max(words.Length, theirs.Length) || Numbers(theirs) != numbers)
+            {
+                continue;
+            }
+
             if (score >= bestScore && (best is null || score > bestScore))
             {
                 (best, bestScore) = (candidate.Title, score);
@@ -103,35 +132,61 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         return best is null ? null : manifest.Find(best);
     }
 
-    /// <summary>The entry's paths for this OS and the game's store, resolved; those that can't be are left out.</summary>
-    private List<SaveLocation> Locations(SaveEntry entry, string gamePath, uint? appId)
+    /// <summary>A title's numbers, in order: its digits and its Roman numerals from II to XX.</summary>
+    private static string Numbers(string[] words) =>
+        string.Join(' ', words.Where(w => w.All(char.IsAsciiDigit) || RomanNumerals.Contains(w)));
+
+    private static readonly HashSet<string> RomanNumerals =
+        ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
+
+    /// <summary>
+    /// The entry's paths for this OS and the game's store, resolved; those that can't be are left out. Also whether
+    /// any was left out only because the game's install folder wasn't found.
+    /// </summary>
+    private (List<SaveLocation> Locations, bool NeedBase) Locations(SaveEntry entry, string? baseFolder, bool steamGame, uint? appId)
     {
         var os = OperatingSystem.IsWindows() ? "windows" : "linux";
         var folders = new SavePaths.GameFolders(
-            BaseFolder(entry, gamePath, appId), entry.InstallDirs.Count > 0 ? entry.InstallDirs[0] : entry.Title, appId?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            baseFolder, entry.InstallDirs.Count > 0 ? entry.InstallDirs[0] : entry.Title, appId?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            steamGame ? steam?.SteamFolder : null);
         var locations = new List<SaveLocation>();
+        var needBase = false;
         foreach (var path in entry.Paths)
         {
-            // A store's path is for a game of that store: Steam's for a Steam game. A shortcut's store isn't known, so
-            // another store's paths are left out (the Microsoft Store's are its Xbox app's, which its cloud syncs).
-            var store = path.Store is null || (path.Store == "steam" && appId is not null);
-            if ((path.Os is not null && path.Os != os) || !store)
+            if ((path.Os is not null && path.Os != os) || !ForThisCopy(path, steamGame))
             {
                 continue;
             }
 
-            if (SavePaths.Resolve(path.Path, roots, folders) is { } location && !locations.Contains(location))
+            if (SavePaths.Resolve(path.Path, roots, folders) is { } location)
             {
-                locations.Add(location);
+                if (!locations.Contains(location))
+                {
+                    locations.Add(location);
+                }
+            }
+            else if (baseFolder is null && (path.Path.StartsWith("<base>", StringComparison.Ordinal) || path.Path.StartsWith("<root>", StringComparison.Ordinal)))
+            {
+                needBase = true;
             }
         }
 
-        return locations;
+        return (locations, needBase);
     }
 
     /// <summary>
-    /// The game's install folder: Steam's for a Steam game; else the first folder named one of the entry's install
-    /// folders up from what the game's file is (a shortcut's target, or the file itself).
+    /// Whether a path is for this copy of the game: one for any store; Steam's for a Steam copy, and Steam's inside the
+    /// game's own folder (<c>&lt;base&gt;/...</c>) for any copy, as a game's folder is laid out the same whoever sold
+    /// it (PCGamingWiki lists most under Steam alone). The other stores' are left out: a shortcut's store isn't known,
+    /// and the Microsoft Store's are its Xbox app's, which its cloud syncs.
+    /// </summary>
+    private static bool ForThisCopy(SavePath path, bool steamGame) =>
+        path.Store is null || (path.Store == "steam" && (steamGame || path.Path.StartsWith("<base>/", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// The game's install folder: Steam's for a Steam game; else, from what the game's file is (a shortcut's target, or
+    /// the file itself), the folder one of the entry's programs is in (<c>launch</c>, whatever the folder is named),
+    /// else the first folder named one of its install folders up from it.
     /// </summary>
     private string? BaseFolder(SaveEntry entry, string gamePath, uint? appId)
     {
@@ -141,7 +196,22 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         }
 
         var target = Path.GetExtension(gamePath).Equals(".lnk", StringComparison.OrdinalIgnoreCase) ? ShellLink.TargetOf(gamePath) : gamePath;
-        for (var folder = target is null ? null : Path.GetDirectoryName(target); folder is not null; folder = Path.GetDirectoryName(folder))
+        if (target is null)
+        {
+            return null;
+        }
+
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var launch in entry.Launches)
+        {
+            var program = Path.DirectorySeparatorChar + launch.Replace('/', Path.DirectorySeparatorChar);
+            if (target.EndsWith(program, comparison) && target.Length > program.Length)
+            {
+                return target[..^program.Length];
+            }
+        }
+
+        for (var folder = Path.GetDirectoryName(target); folder is not null; folder = Path.GetDirectoryName(folder))
         {
             var name = Path.GetFileName(folder);
             if (entry.InstallDirs.Any(d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase)))
@@ -152,4 +222,10 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         return null;
     }
+
+    /// <summary>Whether an install folder is a Steam library's (<c>steamapps/common/&lt;folder&gt;</c>): a Steam copy, run through Steam even from its program.</summary>
+    private static bool InSteamLibrary(string? folder) =>
+        folder is not null && Path.GetDirectoryName(folder) is { } common
+        && string.Equals(Path.GetFileName(common), "common", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(Path.GetFileName(Path.GetDirectoryName(common)), "steamapps", StringComparison.OrdinalIgnoreCase);
 }

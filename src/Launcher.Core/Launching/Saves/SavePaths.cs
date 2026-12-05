@@ -72,7 +72,8 @@ public static class SavePaths
     private static readonly Regex Placeholder = new("<([A-Za-z]+)>", RegexOptions.CultureInvariant);
 
     /// <summary>A game's install folder and what it's known by, for <c>&lt;base&gt;</c>, <c>&lt;root&gt;</c> and <c>&lt;game&gt;</c>.</summary>
-    public sealed record GameFolders(string? Base, string Game, string? StoreGameId);
+    /// <param name="SteamFolder">Steam's own folder, for a Steam game: <c>&lt;root&gt;/userdata</c> is there, whichever library the game is in.</param>
+    public sealed record GameFolders(string? Base, string Game, string? StoreGameId, string? SteamFolder = null);
 
     /// <summary>
     /// A manifest path for this computer: its first placeholder is where it starts (the <see cref="SaveLocation.Key"/>),
@@ -97,7 +98,8 @@ public static class SavePaths
         var root = drive ? path[..2] + Path.DirectorySeparatorChar : key switch
         {
             "base" => game.Base,
-            "root" => game.Base is null ? null : Path.GetDirectoryName(game.Base),
+            "root" when game.SteamFolder is { } steam && path.AsSpan(first.Length).StartsWith("/userdata/", StringComparison.Ordinal) => steam,
+            "root" => game.Base is null ? null : Root(game.Base),
             _ => roots.Folder(key),
         };
         if (root is null)
@@ -115,6 +117,20 @@ public static class SavePaths
             var other => Unknown(other, ref unknown),
         });
         return unknown ? null : new SaveLocation(key, root, rest.Trim('/'));
+    }
+
+    /// <summary>
+    /// <c>&lt;root&gt;</c> of an install folder: a Steam library's own folder for a game in it
+    /// (<c>&lt;base&gt;</c> is <c>&lt;root&gt;/steamapps/common/&lt;game&gt;</c>), else the folder it's in.
+    /// </summary>
+    private static string? Root(string baseFolder)
+    {
+        var parent = Path.GetDirectoryName(baseFolder);
+        var steamapps = parent is null ? null : Path.GetDirectoryName(parent);
+        return string.Equals(Path.GetFileName(parent), "common", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(Path.GetFileName(steamapps), "steamapps", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetDirectoryName(steamapps)
+            : parent;
     }
 
     /// <summary>

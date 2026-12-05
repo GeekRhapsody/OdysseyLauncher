@@ -73,6 +73,7 @@ public sealed partial class GameSavesPanel : ListPanel
         AddSection("Now");
         AddNote(rule.Swaps
             ? (rule.Own ? "Your save locations below are swapped between profiles." : $"Ludusavi's list knows it as {rule.Entry}: its save locations below are swapped between profiles.")
+            : rule.Entry is { } entry ? $"Shared between profiles. Ludusavi's list knows it as {entry}, but: {rule.Shared}"
             : $"Shared between profiles. {rule.Shared}", rule.Swaps ? UiStyle.Good : UiStyle.Warning);
         foreach (var location in rule.Locations)
         {
@@ -91,7 +92,9 @@ public sealed partial class GameSavesPanel : ListPanel
         AddSection("Ludusavi's list");
         AddRow("Choose its entry", _settings.ChosenEntry switch
         {
-            null => "Matched by its Steam app id or its title",
+            _ when rule.Own => "Not used while you give save locations above",
+            null when rule.Entry is { } matched => $"Matched: {matched} (by its Steam app id or its title)",
+            null => "Not matched: Ludusavi's list doesn't seem to have it. Search it yourself here",
             "" => "None: its saves are shared unless you give them above",
             var chosen => $"You chose {chosen}",
         }, null, ChooseEntry);
