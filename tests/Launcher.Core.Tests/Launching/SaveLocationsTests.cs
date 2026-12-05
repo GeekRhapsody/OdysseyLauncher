@@ -265,6 +265,44 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("home", "AppData", "LocalLow", "nexon", "DAVE THE DIVER"), "SteamSData/*")], rule.Locations);
     }
 
+    [Fact]
+    public void A_copy_run_through_a_Steam_emulator_swaps_its_Steam_Cloud_folder_too()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Steam emulators' folders are Windows'.");
+        var game = _dir.File("Games/Dave the Diver/Goldberg_Loader.exe");
+        _dir.File("Games/Dave the Diver/steam_settings/steam_appid.txt", "1868140\n");
+        _dir.File("Games/Dave the Diver/steam_settings/configs.user.ini", "[user::saves]\nlocal_save_path=\nsaves_folder_name=\n");
+        _dir.File("home/AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/22202/GameSave_00_GD.sav", "save");
+        var cloud = new SaveLocation(string.Empty, Path.Combine(_roots.AppData, "GSE Saves", "1868140"), "remote");
+
+        var rule = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None);
+        var own = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None with { OwnPaths = ["<winAppData>/Dave/"] });
+
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("home", "AppData", "LocalLow", "nexon", "DAVE THE DIVER"), "SteamSData/*"), cloud], rule.Locations);
+        Assert.Equal(cloud, own.Locations[^1]);
+    }
+
+    [Fact]
+    public void A_Steam_emulator_s_cloud_folder_is_where_its_settings_say()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Steam emulators' folders are Windows'.");
+        _dir.File("Named/steam_settings/steam_appid.txt", "10");
+        _dir.File("Named/steam_settings/configs.user.ini", "[user::saves]\nsaves_folder_name=My Saves\n");
+        _dir.File("Local/bin/steam_settings/steam_appid.txt", "20");
+        _dir.File("Local/bin/steam_settings/configs.user.ini", "[user::saves]\nlocal_save_path=./saves\n");
+        _dir.File("Goldberg/Game_Data/Plugins/x86_64/steam_appid.txt", "30");
+        _dir.File("Goldberg/Game_Data/Plugins/x86_64/steam_settings/force_language.txt", "english");
+        _dir.File("NoAppId/steam_settings/configs.main.ini");
+
+        Assert.Equal(new SaveLocation(string.Empty, Path.Combine(_roots.AppData, "My Saves", "10"), "remote"), SteamEmulator.CloudFolder(_dir.Combine("Named"), _roots));
+        Assert.Equal(new SaveLocation(string.Empty, _dir.Combine("Local", "bin", "saves", "20"), "remote"), SteamEmulator.CloudFolder(_dir.Combine("Local"), _roots));
+        Assert.Equal(
+            new SaveLocation(string.Empty, Path.Combine(_roots.AppData, "Goldberg SteamEmu Saves", "30"), "remote"),
+            SteamEmulator.CloudFolder(_dir.Combine("Goldberg"), _roots));
+        Assert.Null(SteamEmulator.CloudFolder(_dir.Combine("NoAppId"), _roots));
+        Assert.Null(SteamEmulator.CloudFolder(_dir.Combine("Elsewhere"), _roots));
+    }
+
     [Theory]
     [InlineData("Draw a Stickman: EPIC 3")]
     [InlineData("Hero By Chance II")]

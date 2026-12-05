@@ -48,10 +48,15 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         ArgumentNullException.ThrowIfNull(title);
         ArgumentNullException.ThrowIfNull(gamePath);
         ArgumentNullException.ThrowIfNull(settings);
+        var appId = SteamShortcut.ReadAppId(gamePath);
+        var target = appId is not null ? null
+            : Path.GetExtension(gamePath).Equals(".lnk", StringComparison.OrdinalIgnoreCase) ? ShellLink.TargetOf(gamePath) : gamePath;
         if (settings.OwnPaths.Count > 0)
         {
             var own = SavePaths.Own(settings.OwnPaths, roots);
-            return own.Count > 0 ? new SaveRule(true, null, own, null) : SaveRule.SharedBecause("The save locations you gave can't be found on this computer.");
+            return own.Count > 0
+                ? new SaveRule(true, null, Emulated(own, Path.GetDirectoryName(target)), null)
+                : SaveRule.SharedBecause("The save locations you gave can't be found on this computer.");
         }
 
         if (settings.ChosenEntry is "")
@@ -64,7 +69,6 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             return SaveRule.NotKnown("Ludusavi's list of save locations isn't downloaded yet.");
         }
 
-        var appId = SteamShortcut.ReadAppId(gamePath);
         var entry = settings.ChosenEntry is { } chosen ? manifest.Find(chosen)
             : appId is { } id ? manifest.FindBySteamId(id) ?? ByTitle(title)
             : ByTitle(title);
@@ -73,7 +77,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
             return SaveRule.NotKnown("Ludusavi's list doesn't have this game. Give its save folder on its Saves page (X on the game).");
         }
 
-        var baseFolder = BaseFolder(entry, gamePath, appId);
+        var baseFolder = BaseFolder(entry, target, appId);
         var steamGame = appId is not null || InSteamLibrary(baseFolder);
         if (entry.SteamCloud && steamGame && !settings.SteamCloudOff)
         {
@@ -90,7 +94,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         if (locations.Count > 0)
         {
-            return new SaveRule(false, entry.Title, SavePaths.Named(locations), null);
+            return new SaveRule(false, entry.Title, SavePaths.Named(steamGame ? locations : Emulated(locations, baseFolder ?? Path.GetDirectoryName(target))), null);
         }
 
         if (entry.Registry && !needBase)
@@ -207,18 +211,25 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         !steamGame && path.Store is not ("microsoft" or null) && !path.Path.StartsWith("<root>", StringComparison.Ordinal);
 
     /// <summary>
-    /// The game's install folder: Steam's for a Steam game; else, from what the game's file is (a shortcut's target, or
-    /// the file itself), the folder one of the entry's programs is in (<c>launch</c>, whatever the folder is named),
-    /// else the first folder named one of its install folders up from it.
+    /// The locations and, for a copy run through a Steam emulator, the emulator's Steam Cloud folder: the game takes
+    /// its saves back from there when its folders are empty, so a profile's game would start with another's
+    /// (<see cref="SteamEmulator"/>). A Steam game's cloud is Steam's, kept shared unless the player turned it off.
     /// </summary>
-    private string? BaseFolder(SaveEntry entry, string gamePath, uint? appId)
+    private List<SaveLocation> Emulated(List<SaveLocation> locations, string? gameFolder) =>
+        SteamEmulator.CloudFolder(gameFolder, roots) is { } cloud && !locations.Contains(cloud) ? [.. locations, cloud] : locations;
+
+    /// <summary>
+    /// The game's install folder: Steam's for a Steam game; else, from what the game's file is (<paramref name="target"/>,
+    /// a shortcut's target or the file itself), the folder one of the entry's programs is in (<c>launch</c>, whatever
+    /// the folder is named), else the first folder named one of its install folders up from it.
+    /// </summary>
+    private string? BaseFolder(SaveEntry entry, string? target, uint? appId)
     {
         if (appId is { } id)
         {
             return steam?.InstallFolder(id);
         }
 
-        var target = Path.GetExtension(gamePath).Equals(".lnk", StringComparison.OrdinalIgnoreCase) ? ShellLink.TargetOf(gamePath) : gamePath;
         if (target is null)
         {
             return null;
