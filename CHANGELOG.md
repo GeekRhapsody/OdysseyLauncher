@@ -12,15 +12,15 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- Profiles, for players who share the launcher: each player has their own saves, savestates, favourites and play history. Add them in Settings > Library > Profiles, and switch between them from the power menu (View); the player shows at the top right, and the last one is there when the launcher starts. Each profile's saves go in its own folder, a folder per system in it (by default in the launcher's data folder; you can choose another). It works with RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden (and Lichii, Eglantine and Anka), Cemu, RPCS3, Vita3K, Azahar, xemu and Xenia. A new profile's first game on the Switch, PS3, Wii U, 3DS, Vita or Xbox starts with a copy of the emulator's firmware and installed games and updates, but none of the saves. The first profile you make gets the saves, favourites and play history there are now. PC games (Windows, Steam and desktop shortcuts) swap their saves too: the launcher finds where each keeps them in Ludusavi's list of save locations (downloaded from GitHub, compiled from PCGamingWiki), or you give the folder in the game's options (X, Saves, where you can browse hidden folders such as AppData), kept in each profile by its own name, so the saves folder can be shared between computers whatever the game's install folder; a Steam game with Steam Cloud stays shared until you turn Steam Cloud off for it and say so there; a game run through a Steam emulator (Goldberg) swaps the emulator's copy of its Steam Cloud saves too. For a game the list doesn't have, the launcher looks, after you've played it, for the folder it saved in, and offers it on its Saves page. DOS games, disk images and other emulators still share their saves. With no profiles, nothing changes.
+- Profiles, for players who share the launcher: each player has their own saves, savestates, favourites and play history. Add them in Settings > Library > Profiles and switch from the power menu (View). The first profile you make takes the saves, favourites and play history you have now, and with no profiles nothing changes. Profiles work with RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden, Lichii, Eglantine, Anka, Cemu, RPCS3, Vita3K, Azahar, xemu and Xenia. PC games swap their saves too: the launcher finds each game's save folder in Ludusavi's list, or after you've played it, or you set it in the game's options (X, Saves).
 
 ### Changed
 
-- The Console theme's Super Nintendo, Super Famicom and Satellaview are remade in the real console's shape, measured from a 3D scan of one: its stepped sides, the rails either side of its deck, its top curving down to the front, the vents and connectors in its back and its controller ports' plate. Their corners no longer show gaps. The Super Game Boy and the SuFami Turbo, which stand in the same console, have it too.
+- The Console theme's Super Nintendo is remade from a 3D scan of the real console, and its corners no longer show gaps. The Super Famicom, Satellaview, Super Game Boy and SuFami Turbo use it too.
 
 ### Fixed
 
-- In a grid with titles, a game's case opening when you start it now draws over the titles around it, where they showed on top of its lid and disc.
+- In a grid with titles, a case opening as you start its game now draws over the titles around it instead of under them.
 
 ## 1.3.1 (2026-12-02)
 
