@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.4.0 (2026-12-05)
+
 ### New
 
 - Profiles, for players who share the launcher: each player has their own saves, savestates, favourites and play history. Add them in Settings > Library > Profiles and switch from the power menu (View). The first profile you make takes the saves, favourites and play history you have now, and with no profiles nothing changes. Profiles work with RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden, Lichii, Eglantine, Anka, Cemu, RPCS3, Vita3K, Azahar, xemu and Xenia. PC games swap their saves too: the launcher finds each game's save folder in Ludusavi's list, or after you've played it, or you set it in the game's options (X, Saves).
