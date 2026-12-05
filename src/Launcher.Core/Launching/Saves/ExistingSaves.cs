@@ -129,8 +129,9 @@ public static class ExistingSaves
 
     /// <summary>
     /// RetroArch's save and savestate folders from its config (<c>:</c> is its own folder), or the game's folder when it
-    /// saves there. A core's subfolder (<c>sort_savefiles_enable</c>) goes straight into the profile's folder, where a
-    /// launch has RetroArch look for it (sorting is off there); of two files of the same name, the newest is copied.
+    /// saves there, both into the profile's folder, where a launch has RetroArch keep them. A core's subfolder
+    /// (<c>sort_savefiles_enable</c>) goes straight in too (sorting is off there); of two files of the same name, the
+    /// newest is copied.
     /// </summary>
     private static void FindRetroArch(SaveContext context, IReadOnlyList<string> romPaths, List<SaveCopy> copies)
     {
@@ -148,7 +149,7 @@ public static class ExistingSaves
         var home = Path.GetDirectoryName(context.Executable) ?? string.Empty;
         foreach (var (key, inContent, suffixes, to) in (ReadOnlySpan<(string, string, string[], string)>)[
             ("savefile_directory", "savefiles_in_content_dir", RetroArchSaves, context.Folder),
-            ("savestate_directory", "savestates_in_content_dir", RetroArchStates, Path.Combine(context.Folder, ProfileSaves.StatesFolder))])
+            ("savestate_directory", "savestates_in_content_dir", RetroArchStates, context.Folder)])
         {
             var folder = config.GetValueOrDefault(key) is { Length: > 0 } value && value != "default" && config.GetValueOrDefault(inContent) != "true"
                 ? Resolve(value.StartsWith(':') ? Path.Combine(home, value[1..].TrimStart('/', '\\').Replace('\\', Path.DirectorySeparatorChar)) : value, home)

@@ -49,7 +49,7 @@ public sealed record SaveContext(string Folder, string Executable, string DataDi
 /// </summary>
 public static partial class ProfileSaves
 {
-    /// <summary>RetroArch: <c>--appendconfig</c> with its save and savestate folders. Its main config is guarded.</summary>
+    /// <summary>RetroArch: <c>--appendconfig</c> with its save and savestate folders, both the system's. Its main config is guarded.</summary>
     public const string RetroArch = "retroarch";
 
     /// <summary>Dolphin: <c>-C</c> for the GameCube's memory cards and the Wii's NAND, for this run only.</summary>
@@ -61,7 +61,7 @@ public static partial class ProfileSaves
     /// <summary>Mednafen: <c>filesys.path_sav</c> and <c>filesys.path_state</c>, which it saves in mednafen.cfg, so that's guarded.</summary>
     public const string Mednafen = "mednafen";
 
-    /// <summary>A profile system folder's savestates, for the emulators that keep them apart.</summary>
+    /// <summary>A profile system folder's savestates, for the emulators that keep them apart (not RetroArch).</summary>
     public const string StatesFolder = "states";
 
     /// <summary>The file the launcher writes for RetroArch's <c>--appendconfig</c>, in <c>DataDir/profiles/</c>.</summary>
@@ -92,13 +92,17 @@ public static partial class ProfileSaves
     {
         ArgumentNullException.ThrowIfNull(context);
         var folder = context.Folder;
+        if (kind == RetroArch)
+        {
+            Directory.CreateDirectory(folder);
+            return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(context.DataDir, folder)}"],
+                [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context))]);
+        }
+
         var states = Path.Combine(folder, StatesFolder);
         Directory.CreateDirectory(states);
         switch (kind)
         {
-            case RetroArch:
-                return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(context.DataDir, folder, states)}"],
-                    [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context))]);
             case Dolphin:
                 return new SaveSetup(folder,
                 [
@@ -163,17 +167,18 @@ public static partial class ProfileSaves
     }
 
     /// <summary>
-    /// RetroArch's appended config for this launch: the profile's folders, saves kept out of the game's folder (a
-    /// user's <c>savefiles_in_content_dir</c> would put them next to the ROM, shared by every profile), and no
-    /// subfolder per core or per game's folder (<c>sort_save*_enable</c>), so a system's saves sit in its folder, as
-    /// every other emulator's do (the owner's choice, 2026-12-03).
+    /// RetroArch's appended config for this launch: the profile's folder for saves and savestates alike (the owner's
+    /// choice, 2026-12-05), saves kept out of the game's folder (a user's <c>savefiles_in_content_dir</c> would put
+    /// them next to the ROM, shared by every profile), and no subfolder per core or per game's folder
+    /// (<c>sort_save*_enable</c>), so a system's saves sit in its folder, as every other emulator's do (the owner's
+    /// choice, 2026-12-03).
     /// </summary>
-    private static string WriteRetroArchAppend(string dataDir, string folder, string states)
+    private static string WriteRetroArchAppend(string dataDir, string folder)
     {
         var directory = Path.Combine(dataDir, "profiles");
         Directory.CreateDirectory(directory);
         var file = Path.Combine(directory, RetroArchAppendFile);
-        var lines = new List<string> { $"savefile_directory = \"{folder}\"", $"savestate_directory = \"{states}\"" };
+        var lines = new List<string> { $"savefile_directory = \"{folder}\"", $"savestate_directory = \"{folder}\"" };
         foreach (var key in RetroArchOffKeys)
         {
             lines.Add($"{key} = \"false\"");

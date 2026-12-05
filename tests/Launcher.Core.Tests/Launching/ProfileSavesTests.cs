@@ -136,6 +136,8 @@ public sealed class ProfileSavesTests : IAsyncLifetime
         var append = Path.Combine(DataDir, "profiles", ProfileSaves.RetroArchAppendFile);
         Assert.Equal($"--appendconfig={append}", FakeEmulator.ReadLog(Log).Args[0]);
         Assert.Contains($"savefile_directory = \"{Folder}\"", File.ReadAllText(append), StringComparison.Ordinal);
+        Assert.Contains($"savestate_directory = \"{Folder}\"", File.ReadAllText(append), StringComparison.Ordinal);
+        Assert.False(Directory.Exists(Path.Combine(Folder, "states")));
         Assert.Contains("savefiles_in_content_dir = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
         Assert.Contains("sort_savefiles_enable = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
         Assert.Contains("sort_savestates_enable = \"false\"", File.ReadAllText(append), StringComparison.Ordinal);
@@ -232,8 +234,8 @@ public sealed class ProfileSavesTests : IAsyncLifetime
         [
             new(sorted, Path.Combine(Folder, "Sonic.srm")),
             new(rtc, Path.Combine(Folder, "Sonic.rtc")),
-            new(state, Path.Combine(Folder, "states", "Sonic.state1")),
-            new(thumbnail, Path.Combine(Folder, "states", "Sonic.state1.png")),
+            new(state, Path.Combine(Folder, "Sonic.state1")),
+            new(thumbnail, Path.Combine(Folder, "Sonic.state1.png")),
         ];
         Assert.Equal(expected.OrderBy(c => c.To, StringComparer.Ordinal), copies.OrderBy(c => c.To, StringComparer.Ordinal));
 
