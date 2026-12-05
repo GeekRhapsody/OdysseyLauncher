@@ -134,7 +134,7 @@ public sealed class SaveLocationsTests : IAsyncLifetime
 
         Assert.True(rule.Swaps, rule.Shared);
         Assert.Equal("Celeste", rule.Entry);
-        Assert.Equal([new SaveLocation("base", _dir.Combine("steamapps", "common", "Celeste"), "Saves")], rule.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("steamapps", "common", "Celeste"), "Saves")], rule.Locations);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.Contains("Steam Cloud", shared.Shared, StringComparison.Ordinal);
         Assert.Equal("Hades", shared.Entry);
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Hades' save location is Windows'.");
-        Assert.Equal([new SaveLocation("winDocuments", Path.Combine(_dir.Combine("home"), "Documents"), "Saved Games/Hades")], swapped.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, Path.Combine(_dir.Combine("home"), "Documents", "Saved Games"), "Hades")], swapped.Locations);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.Equal(target, ShellLink.TargetOf(link));
         var rule = Locations().For("Lighthouse Keeper", link, GameSaveSettings.None);
 
-        Assert.Equal([new SaveLocation("base", _dir.Combine("Games", "Lighthouse"), "Saves")], rule.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("Games", "Lighthouse"), "Saves")], rule.Locations);
         Assert.False(Locations().For("Lighthouse Keeper", _dir.File("ROMs/windows/Keeper.bat"), GameSaveSettings.None).Swaps);
     }
 
@@ -228,7 +228,7 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         // Its Steam Cloud flag is Steam's: this copy isn't run through Steam. Steam's <root> path is Steam's alone.
         Assert.True(rule.Swaps, rule.Shared);
         Assert.Equal("Valkyrie Drive: Bhikkhuni", rule.Entry);
-        Assert.Equal([new SaveLocation("base", _dir.Combine("Games", "VALKYRIE DRIVE -BHIKKHUNI-"), "DeploymentRoot/savedata")], rule.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("Games", "VALKYRIE DRIVE -BHIKKHUNI-", "DeploymentRoot"), "savedata")], rule.Locations);
     }
 
     [Fact]
@@ -244,8 +244,8 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.Contains("Steam Cloud", cloud.Shared, StringComparison.Ordinal);
         Assert.Equal(
         [
-            new SaveLocation("base", _dir.Combine("Steam", "steamapps", "common", "Valkyrie Drive"), "DeploymentRoot/savedata"),
-            new SaveLocation("root", _dir.Combine("Steam"), "userdata/*/550080/remote"),
+            new SaveLocation(string.Empty, _dir.Combine("Steam", "steamapps", "common", "Valkyrie Drive", "DeploymentRoot"), "savedata"),
+            new SaveLocation(string.Empty, _dir.Combine("Steam"), "userdata/*/550080/remote"),
         ], optedIn.Locations);
     }
 
@@ -262,7 +262,7 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         Assert.False(before.Swaps);
         Assert.True(before.Unknown);
         Assert.True(rule.Swaps, rule.Shared);
-        Assert.Equal([new SaveLocation("home", _dir.Combine("home"), "AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/*")], rule.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("home", "AppData", "LocalLow", "nexon", "DAVE THE DIVER"), "SteamSData/*")], rule.Locations);
     }
 
     [Theory]
@@ -288,7 +288,34 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         var optedIn = Locations().For("Bloons TD 6", SteamShortcut(960090), GameSaveSettings.None with { SteamCloudOff = true });
 
         Assert.Contains("Steam Cloud", cloud.Shared, StringComparison.Ordinal);
-        Assert.Equal([new SaveLocation("root", _dir.Combine("Steam"), "userdata/*/960090")], optedIn.Locations);
+        Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("Steam"), "userdata/*/960090")], optedIn.Locations);
+    }
+
+    [Fact]
+    public void A_location_is_kept_from_its_last_named_segment_and_two_that_would_mix_are_kept_apart()
+    {
+        var home = _dir.Combine("home");
+        SaveLocation At(string pattern) => new("home", home, pattern);
+
+        var named = SavePaths.Named(
+        [
+            At("AppData/Studio/Game/Saves/*"),
+            At("AppData/Studio/Game/Saves/*/slot_*.sav"),
+            At("Documents/Game/options.cfg"),
+            At("save*.dat"),
+            At("Documents/Other/Saves"),
+            At("AppData/../Steam/userdata/*/42"),
+        ]);
+
+        Assert.Equal(
+        [
+            new SaveLocation(string.Empty, Path.Combine(home, "AppData", "Studio", "Game"), "Saves/*"),
+            new SaveLocation(string.Empty, Path.Combine(home, "AppData", "Studio", "Game"), "Saves/*/slot_*.sav"),
+            new SaveLocation(string.Empty, Path.Combine(home, "Documents", "Game"), "options.cfg"),
+            new SaveLocation(string.Empty, home, "save*.dat"),
+            new SaveLocation("Saves (2)", Path.Combine(home, "Documents", "Other"), "Saves"),
+            new SaveLocation(string.Empty, Path.Combine(home, "Steam"), "userdata/*/42"),
+        ], named);
     }
 
     [Fact]

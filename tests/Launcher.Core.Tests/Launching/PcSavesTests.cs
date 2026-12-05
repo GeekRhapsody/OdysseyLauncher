@@ -72,7 +72,6 @@ public sealed class PcSavesTests : IAsyncLifetime
         ? [.. Directory.EnumerateFiles(Live, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Live, f).Replace('\\', '/')).Order(StringComparer.Ordinal)]
         : [];
 
-    /// <summary>A file of the game's saves in a profile's copy: under its location's key, then its path from the location's root.</summary>
     /// <summary>A file of the game's saves in a profile's copy: in the save folder's own name, wherever it is.</summary>
     private string Copied(string profile, string file) => Path.Combine(SaveRoot, profile, "windows", "Lighthouse", "Saves", file);
 
@@ -100,6 +99,49 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Equal(["slot2.sav"], LiveFiles());
         Assert.Equal("Claudio's, played on", File.ReadAllText(Copied("claudio", "slot1.sav")));
         Assert.True(Directory.Exists(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous")));
+    }
+
+    [Fact]
+    public async Task The_manifest_s_locations_are_kept_by_their_own_name_and_an_old_copy_s_folder_is_left_as_it_is()
+    {
+        using var http = new FakeHttpHandler().On("GET", u => u.AbsoluteUri == SaveManifest.ManifestUrl, _ => FakeHttpHandler.Text("""
+            Lighthouse:
+              files:
+                <home>/Studio/Lighthouse/Saves/*:
+                  tags:
+                    - save
+                <home>/slot*.sav:
+                  tags:
+                    - save
+                <home>/Other/Saves:
+                  tags:
+                    - save
+            """, System.Net.HttpStatusCode.OK));
+        using var manifest = new SaveManifest(_dir.Combine("ludusavi"), http, TimeProvider.System, (_, _) => Task.CompletedTask, null);
+        await manifest.UpdateAsync(force: true, null, Ct);
+        _saves = new PcSaves(_library, new SaveLocations(manifest, null, _roots));
+        await _saves.SetSettingsAsync(_key, GameSaveSettings.None, Ct);
+        _dir.File("home/Studio/Lighthouse/Saves/a/game.sav", "Claudio's");
+        _dir.File("home/slot1.sav", "Claudio's slot");
+        _dir.File("home/Other/Saves/x.sav", "Claudio's other");
+        var claudio = Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse");
+        _dir.File("saves/claudio/windows/Lighthouse/home/old.sav", "an older layout's");
+
+        var anna = (await Begin("anna"))!;
+        Assert.Equal("Claudio's", File.ReadAllText(Path.Combine(claudio, "Saves", "a", "game.sav")));
+        Assert.Equal("Claudio's slot", File.ReadAllText(Path.Combine(claudio, "slot1.sav")));
+        Assert.Equal("Claudio's other", File.ReadAllText(Path.Combine(claudio, "Saves (2)", "Saves", "x.sav")));
+        Assert.Equal("an older layout's", File.ReadAllText(Path.Combine(claudio, "home", "old.sav")));
+        Assert.False(File.Exists(_dir.Combine("home", "Studio", "Lighthouse", "Saves", "a", "game.sav")));
+        _dir.File("home/Studio/Lighthouse/Saves/b/game.sav", "Anna's");
+        PcSaves.End(anna);
+
+        await Begin("claudio");
+        Assert.Equal("Claudio's", File.ReadAllText(_dir.Combine("home", "Studio", "Lighthouse", "Saves", "a", "game.sav")));
+        Assert.Equal("Claudio's slot", File.ReadAllText(_dir.Combine("home", "slot1.sav")));
+        Assert.Equal("Claudio's other", File.ReadAllText(_dir.Combine("home", "Other", "Saves", "x.sav")));
+        Assert.False(File.Exists(_dir.Combine("home", "Studio", "Lighthouse", "Saves", "b", "game.sav")));
+        Assert.Equal("Anna's", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "Saves", "b", "game.sav")));
     }
 
     [Fact]

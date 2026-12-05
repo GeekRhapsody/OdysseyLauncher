@@ -272,11 +272,9 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
         }
 
         Directory.CreateDirectory(writing);
-        // A file of the player's own sits straight in the copy (its key is ''): its name is its place.
-        var keys = new HashSet<string>(locations.Select(l => l.Key.Length > 0 ? l.Key : l.Pattern), Paths);
         if (Directory.Exists(copy))
         {
-            foreach (var kept in Directory.EnumerateDirectories(copy).Where(d => !keys.Contains(Path.GetFileName(d))).ToList())
+            foreach (var kept in Directory.EnumerateDirectories(copy).Where(d => !locations.Any(l => SavePaths.Keeps(l, Path.GetFileName(d)))).ToList())
             {
                 Directory.Move(kept, Path.Combine(writing, Path.GetFileName(kept)));
             }
@@ -294,32 +292,14 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
         return live;
     }
 
-    /// <summary>A profile's copy into the game's folders: each location's key's files under its root.</summary>
+    /// <summary>A profile's copy into the game's folders: what each location keeps (under its key) back under its root.</summary>
     private static void Restore(IReadOnlyList<SaveLocation> locations, string copy)
     {
-        foreach (var location in locations.Where(l => l.Key.Length == 0))
+        foreach (var location in locations)
         {
-            var file = Path.Combine(copy, location.Pattern);
-            if (File.Exists(file))
+            foreach (var (file, relative) in SavePaths.Files(location with { Root = Path.Combine(copy, location.Key) }))
             {
-                var target = Path.Combine(location.Root, location.Pattern);
-                Directory.CreateDirectory(location.Root);
-                File.Copy(file, target, overwrite: true);
-                File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(file));
-            }
-        }
-
-        foreach (var location in locations.Where(l => l.Key.Length > 0).DistinctBy(l => l.Key, Paths))
-        {
-            var stored = Path.Combine(copy, location.Key);
-            if (!Directory.Exists(stored))
-            {
-                continue;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(stored, "*", SearchOption.AllDirectories))
-            {
-                var target = Path.GetFullPath(Path.Combine(location.Root, Path.GetRelativePath(stored, file)));
+                var target = Path.GetFullPath(Path.Combine(location.Root, relative));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(file, target, overwrite: true);
                 File.SetLastWriteTimeUtc(target, File.GetLastWriteTimeUtc(file));

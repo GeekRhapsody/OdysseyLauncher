@@ -90,7 +90,7 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         if (locations.Count > 0)
         {
-            return new SaveRule(false, entry.Title, locations, null);
+            return new SaveRule(false, entry.Title, SavePaths.Named(locations), null);
         }
 
         if (entry.Registry && !needBase)

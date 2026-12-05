@@ -5,10 +5,10 @@ namespace Launcher.Core.Launching.Saves;
 
 /// <summary>
 /// A place a PC game keeps saves (A5 Profiles, "PC games"): a folder it starts from (<paramref name="Root"/>, what a
-/// placeholder of Ludusavi's manifest stands for), and a glob under it. A profile's copy of its files is in
-/// <paramref name="Key"/> (the placeholder's name, <c>drive-C</c> for a manifest path from a drive; a folder of the
-/// player's own, its own name; '' for a file of the player's own, kept straight in the copy), so it survives another
-/// Windows user, drive or install folder.
+/// placeholder of Ludusavi's manifest stands for), and a glob under it. A profile's copy keeps its files' paths from
+/// the root under <paramref name="Key"/>: '' for most (the root is the folder above what's kept: see
+/// <see cref="SavePaths.Named"/>), a folder of the player's own's name, or a name of its own where two would mix
+/// (<c>Saves (2)</c>). So the copy survives another Windows user, drive or install folder.
 /// </summary>
 public sealed record SaveLocation(string Key, string Root, string Pattern);
 
@@ -70,6 +70,8 @@ public sealed record SaveRoots(
 public static class SavePaths
 {
     private static readonly Regex Placeholder = new("<([A-Za-z]+)>", RegexOptions.CultureInvariant);
+
+    private static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>A game's install folder and what it's known by, for <c>&lt;base&gt;</c>, <c>&lt;root&gt;</c> and <c>&lt;game&gt;</c>.</summary>
     /// <param name="SteamFolder">Steam's own folder, for a Steam game: <c>&lt;root&gt;/userdata</c> is there, whichever library the game is in.</param>
@@ -167,7 +169,7 @@ public static class SavePaths
     {
         ArgumentNullException.ThrowIfNull(stored);
         ArgumentNullException.ThrowIfNull(roots);
-        var names = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var names = new HashSet<string>(PathComparer);
         var locations = new List<SaveLocation>();
         foreach (var entry in stored)
         {
@@ -177,17 +179,64 @@ public static class SavePaths
             }
 
             var leaf = Path.GetFileName(path);
-            var name = leaf;
-            for (var n = 2; !names.Add(name); n++)
-            {
-                name = $"{leaf} ({n})";
-            }
+            var name = Unique(names, leaf);
 
             var folder = entry.EndsWith('/') || Directory.Exists(path);
             locations.Add(folder ? new SaveLocation(name, path, string.Empty) : new SaveLocation(name == leaf ? string.Empty : name, parent, leaf));
         }
 
         return locations;
+    }
+
+    /// <summary>
+    /// The manifest's locations as a profile's copy keeps them, by their own name as the player's own are: the path
+    /// from the last fixed segment before a glob (the last segment without one) is kept, and the folders above it
+    /// are the root, so Dave the Diver's <c>AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/*</c> is kept as
+    /// <c>SteamSData/...</c>. File or folder, it's the same, so nothing depends on the disk. Two from different
+    /// folders whose kept paths start with the same name would mix: the later is kept in a folder of its own,
+    /// <c>Saves (2)</c>.
+    /// </summary>
+    public static List<SaveLocation> Named(IReadOnlyList<SaveLocation> locations)
+    {
+        ArgumentNullException.ThrowIfNull(locations);
+        var firsts = new Dictionary<string, string>(PathComparer);
+        var names = new HashSet<string>(PathComparer);
+        var named = new List<SaveLocation>();
+        foreach (var location in locations)
+        {
+            var segments = location.Pattern.Length == 0 ? [] : location.Pattern.Split('/');
+            var glob = Array.FindIndex(segments, s => s.IndexOfAny(['*', '?', '[']) >= 0);
+            // A "." or ".." (a few of the manifest's paths climb out of their placeholder) is never the name kept.
+            var kept = Math.Max(glob < 0 ? segments.Length - 1 : glob - 1, Array.FindLastIndex(segments, s => s is "." or "..") + 1);
+            kept = Math.Max(kept, 0);
+            var root = Path.GetFullPath(Path.Combine([location.Root, .. segments[..kept]]));
+            var pattern = string.Join('/', segments[kept..]);
+            var first = segments.Length > kept ? segments[kept] : string.Empty;
+            names.Add(first);
+            var mixes = !firsts.TryAdd(first, root) && !PathComparer.Equals(firsts[first], root);
+            named.Add(new SaveLocation(mixes ? Unique(names, first) : string.Empty, root, pattern));
+        }
+
+        return named;
+    }
+
+    /// <summary>Whether a folder at the top of a profile's copy is the location's: its key, or the first segment it keeps.</summary>
+    public static bool Keeps(SaveLocation location, string name)
+    {
+        ArgumentNullException.ThrowIfNull(location);
+        return location.Key.Length > 0 ? PathComparer.Equals(location.Key, name) : Glob(location.Pattern.Split('/')[0]).IsMatch(name ?? string.Empty);
+    }
+
+    /// <summary><paramref name="name"/>, or with " (2)", " (3)"... when it's taken; then taken.</summary>
+    private static string Unique(HashSet<string> names, string name)
+    {
+        var unique = name;
+        for (var n = 2; !names.Add(unique); n++)
+        {
+            unique = $"{name} ({n})";
+        }
+
+        return unique;
     }
 
     /// <summary>A stored path of the player's own as a full path here, or null when its placeholder isn't known.</summary>
@@ -212,7 +261,7 @@ public static class SavePaths
     public static IEnumerable<(string Path, string Relative)> Files(SaveLocation location)
     {
         ArgumentNullException.ThrowIfNull(location);
-        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var seen = new HashSet<string>(PathComparer);
         foreach (var match in Match(location.Root, location.Pattern.Length == 0 ? [] : location.Pattern.Split('/')))
         {
             IEnumerable<string> files = Directory.Exists(match) ? Directory.EnumerateFiles(match, "*", SearchOption.AllDirectories) : [match];
