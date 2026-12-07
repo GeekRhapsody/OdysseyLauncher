@@ -10,7 +10,10 @@ namespace Launcher.Core.Launching.Saves;
 /// </summary>
 public static partial class ProfileSaves
 {
-    /// <summary>Eden and its forks (Lichii, Eglantine, Anka): the NAND folder in <c>qt-config.ini</c>'s <c>[Data Storage]</c>. No savestates.</summary>
+    /// <summary>
+    /// Eden and its forks (Lichii, Eglantine, Anka): the NAND, save data and SD card folders in <c>qt-config.ini</c>'s
+    /// <c>[Data Storage]</c>, the save data the NAND's (where it is by default) whatever the player set. No savestates.
+    /// </summary>
     public const string Eden = "eden";
 
     /// <summary>PCSX2: its memory card and savestate folders in <c>PCSX2.ini</c>'s <c>[Folders]</c>.</summary>
@@ -48,8 +51,11 @@ public static partial class ProfileSaves
         switch (kind)
         {
             case Eden:
+                var nand = Slashes(Path.Combine(context.Folder, "nand"));
                 return [SetIni(EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData), DataStorage, root,
-                    (@"nand_directory\default", "false"), ("nand_directory", Slashes(Path.Combine(context.Folder, "nand"))))];
+                    (@"nand_directory\default", "false"), ("nand_directory", nand),
+                    (@"save_directory\default", "false"), ("save_directory", nand),
+                    (@"sdmc_directory\default", "false"), ("sdmc_directory", Slashes(Path.Combine(context.Folder, "sdmc"))))];
             case Azahar:
                 return [SetIni(AzaharConfig(context), DataStorage, root,
                     (@"use_custom_storage\default", "false"), ("use_custom_storage", "true"),

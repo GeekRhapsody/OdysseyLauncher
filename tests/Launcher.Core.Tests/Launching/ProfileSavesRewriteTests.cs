@@ -19,24 +19,31 @@ public sealed class ProfileSavesRewriteTests : IDisposable
         new(Folder, _dir.Combine(program.Split('/')), _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
 
     [Fact]
-    public void Eden_s_NAND_moves_to_the_profile_with_a_copy_of_all_but_its_saves_and_comes_back_after()
+    public void Eden_s_NAND_save_data_and_SD_card_move_to_the_profile_with_a_copy_of_all_but_its_saves_and_come_back_after()
     {
-        var ini = _dir.File("eden/user/config/qt-config.ini", "[Data%20Storage]\r\nnand_directory\\default=true\r\nnand_directory=\r\n\r\n[UI]\r\ntheme=dark\r\n");
+        var ini = _dir.File("eden/user/config/qt-config.ini",
+            "[Data%20Storage]\r\nnand_directory\\default=true\r\nnand_directory=\r\nsave_directory\\default=false\r\nsave_directory=D:/Elsewhere/\r\n\r\n[UI]\r\ntheme=dark\r\n");
         var original = File.ReadAllText(ini);
         _dir.File("eden/user/nand/system/Contents/registered/firmware.nca", "firmware");
         _dir.File("eden/user/nand/user/Contents/registered/update.nca", "update");
         _dir.File("eden/user/nand/user/save/0000000000000000/0123/0100000000010000/save.bin", "player one's save");
+        _dir.File("eden/user/sdmc/atmosphere/contents/0100000000010000/romfs/mod.bin", "a mod");
 
         var setup = ProfileSaves.Prepare(ProfileSaves.Eden, Context("eden/eden.exe"));
 
-        var nand = Path.Combine(Folder, "nand");
+        var nand = Path.Combine(Folder, "nand").Replace('\\', '/');
         var text = File.ReadAllText(ini);
         Assert.Contains("nand_directory\\default=false", text, StringComparison.Ordinal);
-        Assert.Contains($"nand_directory={nand.Replace('\\', '/')}", text, StringComparison.Ordinal);
+        Assert.Contains($"nand_directory={nand}\r\n", text, StringComparison.Ordinal);
+        Assert.Contains("save_directory\\default=false", text, StringComparison.Ordinal);
+        Assert.Contains($"save_directory={nand}\r\n", text, StringComparison.Ordinal);
+        Assert.Contains("sdmc_directory\\default=false", text, StringComparison.Ordinal);
+        Assert.Contains($"sdmc_directory={Path.Combine(Folder, "sdmc").Replace('\\', '/')}\r\n", text, StringComparison.Ordinal);
         Assert.Contains("theme=dark", text, StringComparison.Ordinal);
         Assert.True(File.Exists(Path.Combine(nand, "system", "Contents", "registered", "firmware.nca")));
         Assert.True(File.Exists(Path.Combine(nand, "user", "Contents", "registered", "update.nca")));
         Assert.False(Directory.Exists(Path.Combine(nand, "user", "save")));
+        Assert.True(File.Exists(Path.Combine(Folder, "sdmc", "atmosphere", "contents", "0100000000010000", "romfs", "mod.bin")));
         Assert.Empty(setup.Arguments);
 
         Assert.Null(setup.Restore());

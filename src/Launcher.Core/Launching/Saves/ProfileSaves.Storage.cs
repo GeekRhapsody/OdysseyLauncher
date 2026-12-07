@@ -31,7 +31,11 @@ public static partial class ProfileSaves
         var folder = context.Folder;
         return kind switch
         {
-            Eden => [new(EdenNand(context), Path.Combine(folder, "nand"), p => p.StartsWith("user/save/", StringComparison.Ordinal))],
+            Eden =>
+            [
+                new(EdenFolder(context, "nand"), Path.Combine(folder, "nand"), p => p.StartsWith("user/save/", StringComparison.Ordinal)),
+                new(EdenFolder(context, "sdmc"), Path.Combine(folder, "sdmc"), _ => false),
+            ],
             Ppsspp => [new(PpssppMemstick(context), folder, p => p.StartsWith("PSP/SAVEDATA/", StringComparison.Ordinal) || p.StartsWith("PSP/PPSSPP_STATE/", StringComparison.Ordinal))],
             Azahar =>
             [
@@ -105,22 +109,23 @@ public static partial class ProfileSaves
     }
 
     /// <summary>
-    /// The NAND Eden uses now: <c>nand_directory</c> when it isn't the default, else its default, beside the program
-    /// when it's portable (a <c>user</c> folder), else the roaming folder (Windows) or <c>$XDG_DATA_HOME</c> (Linux).
+    /// The NAND or SD card (<paramref name="which"/>: <c>nand</c> or <c>sdmc</c>) Eden uses now: its
+    /// <c>_directory</c> when it isn't the default, else its default, beside the program when it's portable (a
+    /// <c>user</c> folder), else the roaming folder (Windows) or <c>$XDG_DATA_HOME</c> (Linux).
     /// </summary>
-    internal static string EdenNand(SaveContext context)
+    internal static string EdenFolder(SaveContext context, string which)
     {
         var file = EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData);
         var ini = IniText.Load(file);
-        if (ini.Get(DataStorage, @"nand_directory\default") == "false" && ini.Get(DataStorage, "nand_directory") is { Length: > 0 } set)
+        if (ini.Get(DataStorage, which + @"_directory\default") == "false" && ini.Get(DataStorage, which + "_directory") is { Length: > 0 } set)
         {
             return Path.GetFullPath(set);
         }
 
         var portable = Path.GetDirectoryName(Path.GetDirectoryName(file)!)!;
-        return Path.GetFileName(portable) == "user" ? Path.Combine(portable, "nand")
-            : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "eden", "nand")
-            : Path.Combine(context.LocalApplicationData, "eden", "nand");
+        return Path.GetFileName(portable) == "user" ? Path.Combine(portable, which)
+            : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "eden", which)
+            : Path.Combine(context.LocalApplicationData, "eden", which);
     }
 
     /// <summary>Azahar's <c>qt-config.ini</c>: in a <c>user</c> folder beside it when it's portable, else <c>Azahar/config</c> (Windows) or <c>azahar-emu</c> (Linux) in the config folder.</summary>
