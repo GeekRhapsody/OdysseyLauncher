@@ -274,12 +274,32 @@ public sealed class SaveLocationsTests : IAsyncLifetime
         _dir.File("Games/Dave the Diver/steam_settings/configs.user.ini", "[user::saves]\nlocal_save_path=\nsaves_folder_name=\n");
         _dir.File("home/AppData/LocalLow/nexon/DAVE THE DIVER/SteamSData/22202/GameSave_00_GD.sav", "save");
         var cloud = new SaveLocation(string.Empty, Path.Combine(_roots.AppData, "GSE Saves", "1868140"), "remote");
+        Directory.CreateDirectory(Path.Combine(cloud.Root, cloud.Pattern));
 
         var rule = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None);
         var own = Locations().For("DAVE THE DIVER", game, GameSaveSettings.None with { OwnPaths = ["<winAppData>/Dave/"] });
 
         Assert.Equal([new SaveLocation(string.Empty, _dir.Combine("home", "AppData", "LocalLow", "nexon", "DAVE THE DIVER"), "SteamSData/*"), cloud], rule.Locations);
+        Assert.Equal(cloud, rule.EmulatorCloud);
         Assert.Equal(cloud, own.Locations[^1]);
+        Assert.Equal(cloud, own.EmulatorCloud);
+    }
+
+    [Fact]
+    public void A_Steam_emulator_s_cloud_folder_the_game_never_made_isn_t_swapped()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Steam emulators' folders are Windows'.");
+        var game = _dir.File("Games/Dungeon Warfare 3/Dungeon Warfare 3.exe");
+        _dir.File("Games/Dungeon Warfare 3/Dungeon Warfare 3_Data/Plugins/x86_64/steam_settings/steam_appid.txt", "3419220");
+        _dir.File("Games/Dungeon Warfare 3/Dungeon Warfare 3_Data/Plugins/x86_64/steam_settings/configs.main.ini");
+        _dir.File("home/AppData/Roaming/GSE Saves/3419220/playtime.txt", "42");
+        var save = _dir.File("Games/Dungeon Warfare 3/SaveData_0.dat", "save");
+
+        var rule = Locations().For("Dungeon Warfare 3", game, GameSaveSettings.None with { OwnPaths = [SavePaths.Placeholderise(save, folder: false, _roots)] });
+
+        Assert.True(rule.Swaps, rule.Shared);
+        Assert.Null(rule.EmulatorCloud);
+        Assert.Single(rule.Locations);
     }
 
     [Fact]

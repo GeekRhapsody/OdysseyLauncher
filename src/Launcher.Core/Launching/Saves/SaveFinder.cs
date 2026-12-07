@@ -1,20 +1,25 @@
+using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Launching.Saves;
 
-/// <summary>A folder a PC game wrote to while it ran, offered as its save folder (A5 Profiles, "PC games").</summary>
+/// <summary>
+/// A folder a PC game wrote to while it ran, offered as its save folder, or a file it wrote straight into its own
+/// folder (<paramref name="IsFile"/>), offered as its save file (A5 Profiles, "PC games").
+/// </summary>
 /// <param name="Files">How many of its files were written.</param>
-public sealed record FoundSave(string Folder, int Files);
+public sealed record FoundSave(string Path, int Files, bool IsFile);
 
-/// <summary>A folder found and kept for a game (<c>pc_save_found</c>), with the profile that was playing: the files in it are theirs.</summary>
-public sealed record FoundFolder(string Folder, int Files, string Profile);
+/// <summary>A folder or file found and kept for a game (<c>pc_save_found</c>), with the profile that was playing: the files in it are theirs.</summary>
+public sealed record FoundFolder(string Path, int Files, bool IsFile, string Profile);
 
 /// <summary>
 /// Finds where a PC game Ludusavi's list doesn't place saved, after it has run (A5 Profiles, "PC games"): the files
 /// written since it started in the usual places (Documents, Saved Games, AppData's three folders; Linux's XDG data and
 /// config) and in the game's own folder, grouped into the deepest folder whose name is the game's (its title, its
-/// program's or its folder's, or their initials), and the noise left out (caches, logs, crash dumps, other programs').
+/// program's or its folder's, or their initials), or, written straight into the game's own folder, each on its own;
+/// and the noise left out (caches, logs, crash dumps, other programs').
 /// Only offered: the player confirms one on the game's Saves page. Reads the disk: not on the main thread.
 /// </summary>
 public static class SaveFinder
@@ -50,7 +55,9 @@ public static class SaveFinder
         ArgumentNullException.ThrowIfNull(leaveOut);
         var keys = Keys(names);
         var after = since.UtcDateTime - Slack;
-        var found = new Dictionary<string, int>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var found = new Dictionary<string, int>(comparer);
+        var loose = new HashSet<string>(comparer);
         foreach (var place in Places(roots))
         {
             foreach (var file in Written(place, after, leaveOut, cancellationToken))
@@ -63,20 +70,29 @@ public static class SaveFinder
         }
 
         // In the game's own folder every folder is the game's: the folder its written files share, below the game's.
+        // The game's folder itself is never offered whole (its program is in it), so a file written straight into it
+        // is offered on its own (Dungeon Warfare 3's SaveData_0.dat).
         if (gameFolder is not null && Directory.Exists(gameFolder))
         {
             var files = Written(gameFolder, after, leaveOut, cancellationToken).ToList();
-            if (Common(files.Select(Path.GetDirectoryName).OfType<string>().ToList()) is { } shared && Path.GetRelativePath(gameFolder, shared) != ".")
+            loose.UnionWith(files.Where(f => !Path.GetRelativePath(gameFolder, f).Contains(Path.DirectorySeparatorChar, StringComparison.Ordinal)));
+            var below = files.Where(f => !loose.Contains(f)).ToList();
+            if (Common(below.Select(Path.GetDirectoryName).OfType<string>().ToList()) is { } shared && Path.GetRelativePath(gameFolder, shared) != ".")
             {
-                found[shared] = files.Count;
+                found[shared] = below.Count;
+            }
+
+            foreach (var file in loose)
+            {
+                found[file] = 1;
             }
         }
 
-        // A folder found inside another found one is part of it.
+        // A folder or file found inside another found folder is part of it.
         return [.. found
             .Where(f => !found.Keys.Any(other => other != f.Key && f.Key.StartsWith(other + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(f => f.Value)
-            .Select(f => new FoundSave(f.Key, f.Value))];
+            .Select(f => new FoundSave(f.Key, f.Value, loose.Contains(f.Key)))];
     }
 
     /// <summary>The usual places a game saves in, for this OS.</summary>
@@ -89,6 +105,10 @@ public static class SaveFinder
     }
 
     /// <summary>The files under <paramref name="folder"/> written after <paramref name="after"/>, but for noise.</summary>
+    /// <remarks>
+    /// Each file's time comes with its folder's listing and noise folders aren't opened: asking for each file's time
+    /// took 42 s on the owner's AppData (2026-12-07), long enough for the launcher to be closed before it ended.
+    /// </remarks>
     private static IEnumerable<string> Written(string folder, DateTime after, IReadOnlyList<string> leaveOut, CancellationToken cancellationToken)
     {
         var options = new EnumerationOptions
@@ -98,36 +118,17 @@ public static class SaveFinder
             IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System,
         };
-        foreach (var file in Directory.EnumerateFiles(folder, "*", options))
+        var written = new FileSystemEnumerable<string>(folder, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (NoiseExtensions.Any(e => file.EndsWith(e, StringComparison.OrdinalIgnoreCase))
-                || leaveOut.Any(l => file.StartsWith(l + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory && entry.LastWriteTimeUtc.UtcDateTime >= after,
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
             {
-                continue;
-            }
-
-            var relative = Path.GetRelativePath(folder, file).Split(Path.DirectorySeparatorChar);
-            if (relative.SkipLast(1).Any(Noise.Contains))
-            {
-                continue;
-            }
-
-            DateTime written;
-            try
-            {
-                written = File.GetLastWriteTimeUtc(file);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
-
-            if (written >= after)
-            {
-                yield return file;
-            }
-        }
+                cancellationToken.ThrowIfCancellationRequested();
+                return !Noise.Contains(entry.FileName.ToString());
+            },
+        };
+        return written.Where(file => !NoiseExtensions.Any(e => file.EndsWith(e, StringComparison.OrdinalIgnoreCase))
+            && !leaveOut.Any(l => file.StartsWith(l + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>The deepest folder from the place down to the file's whose name is the game's, or null.</summary>

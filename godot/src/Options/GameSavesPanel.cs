@@ -79,7 +79,9 @@ public sealed partial class GameSavesPanel : ListPanel
             : $"Shared between profiles. {rule.Shared}", rule.Swaps ? UiStyle.Good : UiStyle.Warning);
         foreach (var location in rule.Locations)
         {
-            AddNote($"{location.Root}{System.IO.Path.DirectorySeparatorChar}{location.Pattern.Replace('/', System.IO.Path.DirectorySeparatorChar)}");
+            var path = $"{location.Root}{System.IO.Path.DirectorySeparatorChar}{location.Pattern.Replace('/', System.IO.Path.DirectorySeparatorChar)}";
+            var cloud = rule.EmulatorCloud is { } c && c.Root == location.Root && c.Pattern == location.Pattern;
+            AddNote(cloud ? $"{path} (its Steam emulator's cloud folder, added for you: the game takes saves back from it)" : path);
         }
 
         if (_found.Count > 0 && !rule.Swaps)
@@ -89,7 +91,9 @@ public sealed partial class GameSavesPanel : ListPanel
             foreach (var found in _found)
             {
                 var player = profiles.FirstOrDefault(p => p.Id == found.Profile)?.Name ?? found.Profile;
-                AddRow(found.Folder, $"{found.Files} file{(found.Files == 1 ? string.Empty : "s")} written while {player} played: what's in it now is {player}'s",
+                AddRow(found.Path, found.IsFile
+                        ? $"Written while {player} played: it's {player}'s"
+                        : $"{found.Files} file{(found.Files == 1 ? string.Empty : "s")} written while {player} played: what's in it now is {player}'s",
                     "Use it", () => UseFound(found));
             }
         }
@@ -161,14 +165,14 @@ public sealed partial class GameSavesPanel : ListPanel
                 {
                     if (IsInstanceValid(this))
                     {
-                        ShowStatus("It's this game's save folder now.", UiStyle.Good, 3);
+                        ShowStatus(found.IsFile ? "It's this game's save file now." : "It's this game's save folder now.", UiStyle.Good, 3);
                         Reload();
                     }
                 });
             }
             catch (Exception e)
             {
-                GD.PushError($"Saves: couldn't use {found.Folder} for {key.SystemId}/{key.PathKey}: {e}");
+                GD.PushError($"Saves: couldn't use {found.Path} for {key.SystemId}/{key.PathKey}: {e}");
                 queue.Post(() => ShowStatus($"Not saved: {e.Message}", UiStyle.Warning, 5));
             }
         });

@@ -24,6 +24,9 @@ public sealed record SaveRule(bool Own, string? Entry, IReadOnlyList<SaveLocatio
     /// <summary>Shared because where the game saves isn't known (not because of Steam Cloud or the player's choice): worth looking after it has run.</summary>
     public bool Unknown { get; init; }
 
+    /// <summary>The Steam emulator's cloud folder, when it's one of the locations: added for the player, not given (<see cref="SteamEmulator"/>).</summary>
+    public SaveLocation? EmulatorCloud { get; init; }
+
     public static SaveRule SharedBecause(string why, string? entry = null) => new(false, entry, [], why);
 
     /// <summary>Shared because where the game saves isn't known.</summary>
@@ -54,9 +57,13 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         if (settings.OwnPaths.Count > 0)
         {
             var own = SavePaths.Own(settings.OwnPaths, roots);
-            return own.Count > 0
-                ? new SaveRule(true, null, Emulated(own, Path.GetDirectoryName(target)), null)
-                : SaveRule.SharedBecause("The save locations you gave can't be found on this computer.");
+            if (own.Count == 0)
+            {
+                return SaveRule.SharedBecause("The save locations you gave can't be found on this computer.");
+            }
+
+            var (withCloud, ownCloud) = Emulated(own, Path.GetDirectoryName(target));
+            return new SaveRule(true, null, withCloud, null) { EmulatorCloud = ownCloud };
         }
 
         if (settings.ChosenEntry is "")
@@ -94,7 +101,8 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
 
         if (locations.Count > 0)
         {
-            return new SaveRule(false, entry.Title, SavePaths.Named(steamGame ? locations : Emulated(locations, baseFolder ?? Path.GetDirectoryName(target))), null);
+            var (swapped, cloud) = steamGame ? (locations, null) : Emulated(locations, baseFolder ?? Path.GetDirectoryName(target));
+            return new SaveRule(false, entry.Title, SavePaths.Named(swapped), null) { EmulatorCloud = cloud };
         }
 
         if (entry.Registry && !needBase)
@@ -211,12 +219,16 @@ public sealed class SaveLocations(SaveManifest? manifest, ISteamClient? steam, S
         !steamGame && path.Store is not ("microsoft" or null) && !path.Path.StartsWith("<root>", StringComparison.Ordinal);
 
     /// <summary>
-    /// The locations and, for a copy run through a Steam emulator, the emulator's Steam Cloud folder: the game takes
-    /// its saves back from there when its folders are empty, so a profile's game would start with another's
-    /// (<see cref="SteamEmulator"/>). A Steam game's cloud is Steam's, kept shared unless the player turned it off.
+    /// The locations and, for a copy run through a Steam emulator, the emulator's Steam Cloud folder (also returned on
+    /// its own): the game takes its saves back from there when its folders are empty, so a profile's game would start
+    /// with another's (<see cref="SteamEmulator"/>). Only once the folder is there: a game that doesn't use it (Dungeon
+    /// Warfare 3) would show a location that's never written; one that does is caught up at its next launch. A Steam
+    /// game's cloud is Steam's, kept shared unless the player turned it off.
     /// </summary>
-    private List<SaveLocation> Emulated(List<SaveLocation> locations, string? gameFolder) =>
-        SteamEmulator.CloudFolder(gameFolder, roots) is { } cloud && !locations.Contains(cloud) ? [.. locations, cloud] : locations;
+    private (List<SaveLocation> Locations, SaveLocation? Cloud) Emulated(List<SaveLocation> locations, string? gameFolder) =>
+        SteamEmulator.CloudFolder(gameFolder, roots) is { } cloud && !locations.Contains(cloud) && Directory.Exists(Path.Combine(cloud.Root, cloud.Pattern))
+            ? ([.. locations, cloud], cloud)
+            : (locations, null);
 
     /// <summary>
     /// The game's install folder: Steam's for a Steam game; else, from what the game's file is (<paramref name="target"/>,

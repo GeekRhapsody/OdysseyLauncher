@@ -10,6 +10,12 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Fixed
+
+- Profiles: a PC game that saves straight into its own folder (Dungeon Warfare 3, say) now has its save file offered on its Saves page after you've played it.
+- Profiles: looking for where a PC game saved, after you've played it, takes seconds instead of most of a minute, so closing the launcher soon after the game is much less likely to lose what it found.
+- Profiles: a PC game run through a Steam emulator no longer lists the emulator's cloud folder on its Saves page when the game never uses it, and where it's used, the page says it was added for you.
+
 ## 1.4.0 (2026-12-05)
 
 ### New

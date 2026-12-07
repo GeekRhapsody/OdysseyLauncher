@@ -338,7 +338,7 @@ public partial class LaunchController : Node
                 {
                     GD.Print(e.Found.Count == 0
                         ? $"Launch saves: no save folder found for {e.Game.PathKey}."
-                        : $"Launch saves: found for {e.Game.PathKey}, offered on its Saves page: {string.Join("; ", e.Found.Select(f => $"{f.Folder} ({f.Files} files)"))}");
+                        : $"Launch saves: found for {e.Game.PathKey}, offered on its Saves page: {string.Join("; ", e.Found.Select(f => $"{f.Path} ({f.Files} files)"))}");
                 }
             };
             service.Starting += (_, e) =>

@@ -49,19 +49,19 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
     /// <summary>A look after a game has ended (<see cref="FindAfter"/>), on a worker thread.</summary>
     public event EventHandler<PcSavesFoundEventArgs>? Found;
 
-    /// <summary>The folders found for the game while it ran, offered on its Saves page.</summary>
+    /// <summary>The folders and files found for the game while it ran, offered on its Saves page.</summary>
     public Task<List<FoundFolder>> FoundAsync(GameKey game, CancellationToken cancellationToken) =>
         library.ReadAsync(c => PcSaveStore.Found(c, game), cancellationToken);
 
     /// <summary>
-    /// Makes a found folder the game's save folder: one of the player's own, the profile that was playing when it was
-    /// found owning what's in it now (it was theirs); the others found are forgotten.
+    /// Makes a found folder or file the game's save folder or file: one of the player's own, the profile that was
+    /// playing when it was found owning what's in it now (it was theirs); the others found are forgotten.
     /// </summary>
     public async Task UseFoundAsync(GameKey game, FoundFolder found, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(found);
         var settings = await SettingsAsync(game, cancellationToken).ConfigureAwait(false);
-        var stored = SavePaths.Placeholderise(found.Folder, folder: true, locations.Roots);
+        var stored = SavePaths.Placeholderise(found.Path, folder: !found.IsFile, locations.Roots);
         await library.WriteAsync(c =>
         {
             PcSaveStore.SetSettings(c, game, settings with { OwnPaths = [.. settings.OwnPaths.Where(p => p != stored), stored] });

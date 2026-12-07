@@ -177,7 +177,7 @@ public sealed class PcSavesTests : IAsyncLifetime
 
         Assert.Null(result.Problem);
         var found = Assert.Single(await _saves.FoundAsync(_key, Ct));
-        Assert.Equal(new FoundFolder(folder, 1, "anna"), found);
+        Assert.Equal(new FoundFolder(folder, 1, false, "anna"), found);
 
         await _saves.UseFoundAsync(_key, found, Ct);
         Assert.Empty(await _saves.FoundAsync(_key, Ct));
@@ -188,6 +188,30 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.NotNull(swap);
         Assert.False(File.Exists(Path.Combine(folder, "slot.sav")));
         Assert.Equal("Anna's first save", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "Lighthouse", "slot.sav")));
+    }
+
+    [Fact]
+    public async Task A_file_found_after_the_game_once_used_is_a_save_file_holding_the_saves_of_who_was_playing()
+    {
+        await _saves.SetSettingsAsync(_key, GameSaveSettings.None, Ct);
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+        var save = _dir.File("Games/Lighthouse/SaveData_0.dat", "Anna's first save");
+        await _library.WriteAsync(c =>
+        {
+            PcSaveStore.AddFound(c, _key, [new FoundSave(save, 1, true)], "anna", 1);
+            return true;
+        }, Ct);
+
+        var found = Assert.Single(await _saves.FoundAsync(_key, Ct));
+        Assert.Equal(new FoundFolder(save, 1, true, "anna"), found);
+        await _saves.UseFoundAsync(_key, found, Ct);
+        Assert.Equal([SavePaths.Placeholderise(save, folder: false, _roots)], (await _saves.SettingsAsync(_key, Ct)).OwnPaths);
+
+        // Claudio plays next: the file is Anna's, so it goes into her copy and he starts fresh.
+        var (swap, _) = await _saves.BeginAsync(game, Profiles("claudio"), SaveRoot, Ct);
+        Assert.NotNull(swap);
+        Assert.False(File.Exists(save));
+        Assert.Equal("Anna's first save", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "SaveData_0.dat")));
     }
 
     [Fact]

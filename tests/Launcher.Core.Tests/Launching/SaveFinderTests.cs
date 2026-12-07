@@ -40,7 +40,7 @@ public sealed class SaveFinderTests : IDisposable
         _dir.File($"{Place}/mintrocket/DAVE THE DIVER/76561198/GameSave_01.sav", "save", During);
         _dir.File($"{Place}/mintrocket/DAVE THE DIVER/Player.log", "log", During);
 
-        Assert.Equal([new FoundSave(Folder($"{Place}/mintrocket/DAVE THE DIVER"), 2)], Find("DAVE THE DIVER"));
+        Assert.Equal([new FoundSave(Folder($"{Place}/mintrocket/DAVE THE DIVER"), 2, false)], Find("DAVE THE DIVER"));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class SaveFinderTests : IDisposable
     {
         _dir.File($"{Other}/GCCS/Local Store/gcsave.dat", "save", During);
 
-        Assert.Equal([new FoundSave(Folder($"{Other}/GCCS"), 1)], Find("GemCraft: Chasing Shadows"));
+        Assert.Equal([new FoundSave(Folder($"{Other}/GCCS"), 1, false)], Find("GemCraft: Chasing Shadows"));
     }
 
     [Fact]
@@ -71,15 +71,31 @@ public sealed class SaveFinderTests : IDisposable
         _dir.File("Games/VALKYRIE DRIVE -BHIKKHUNI-/DeploymentRoot/savedata/system.bin", "save", During);
         _dir.File("Games/VALKYRIE DRIVE -BHIKKHUNI-/DeploymentRoot/output.log", "a log", During);
 
-        Assert.Equal([new FoundSave(Path.Combine(game, "DeploymentRoot", "savedata"), 2)], Find("Valkyrie Drive", game));
+        Assert.Equal([new FoundSave(Path.Combine(game, "DeploymentRoot", "savedata"), 2, false)], Find("Valkyrie Drive", game));
     }
 
     [Fact]
-    public void Writes_to_the_game_s_folder_itself_aren_t_offered()
+    public void A_file_written_straight_into_the_game_s_folder_is_offered_on_its_own_never_the_folder()
+    {
+        var game = Folder("Games/Dungeon Warfare 3");
+        _dir.File("Games/Dungeon Warfare 3/Dungeon Warfare 3.exe", "the game", Before);
+        _dir.File("Games/Dungeon Warfare 3/backup/SaveData_0_202612062252.dat", "an old save copied, its time kept", Before);
+        _dir.File("Games/Dungeon Warfare 3/SaveData_0.dat", "save", During);
+        _dir.File("Games/Dungeon Warfare 3/Player.log", "a log", During);
+
+        Assert.Equal([new FoundSave(Path.Combine(game, "SaveData_0.dat"), 1, true)], Find("Dungeon Warfare 3", game));
+    }
+
+    [Fact]
+    public void Files_straight_in_the_game_s_folder_don_t_hide_the_folder_below_it_that_was_written()
     {
         var game = Folder("Games/Lighthouse");
         _dir.File("Games/Lighthouse/settings.ini", "beside the program", During);
+        _dir.File("Games/Lighthouse/Saves/slot1.sav", "save", During);
+        _dir.File("Games/Lighthouse/Saves/slot2.sav", "save", During);
 
-        Assert.Empty(Find("Lighthouse Keeper", game));
+        Assert.Equal(
+            [new FoundSave(Path.Combine(game, "Saves"), 2, false), new FoundSave(Path.Combine(game, "settings.ini"), 1, true)],
+            Find("Lighthouse Keeper", game));
     }
 }
