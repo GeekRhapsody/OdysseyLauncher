@@ -327,6 +327,7 @@ public partial class LaunchController : Node
             {
                 DataDir = _services.Paths.DataDir,
                 PcSaves = _services.PcSaves,
+                MemoryCards = _services.MemoryCards,
             };
             _services.PcSaves.Found += (_, e) =>
             {

@@ -38,7 +38,11 @@ public sealed class ConfigGuard
     /// the line kept the first time the launcher changed the file (its backup) is taken instead, else none.
     /// </param>
     /// <param name="section">The INI section the keys are in (as written in its header); null: anywhere in the file.</param>
-    public static ConfigGuard Record(string file, IReadOnlyList<string> keys, string? saveRoot = null, string? section = null)
+    /// <param name="left">
+    /// Another key of the file says a launch never put it back, though these keys' lines don't name the save root (a
+    /// file name relative to a folder that does): every line is the backup's, as for a line that names it.
+    /// </param>
+    public static ConfigGuard Record(string file, IReadOnlyList<string> keys, string? saveRoot = null, string? section = null, bool left = false)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(keys);
@@ -49,7 +53,7 @@ public sealed class ConfigGuard
         {
             var index = IndexOf(lines, key, section);
             var line = index < 0 ? null : lines[index];
-            if (line is not null && saveRoot is not null && Names(line, saveRoot))
+            if (saveRoot is not null && (left || line is not null && Names(line, saveRoot)))
             {
                 backup ??= System.IO.File.Exists(file + BackupSuffix) ? ReadLines(file + BackupSuffix) : [];
                 var before = IndexOf(backup, key, section);
@@ -160,7 +164,7 @@ public sealed class ConfigGuard
     }
 
     /// <summary>Whether <paramref name="text"/> names a folder in <paramref name="saveRoot"/>, with either kind of slash.</summary>
-    private static bool Names(string text, string saveRoot) =>
+    internal static bool Names(string text, string saveRoot) =>
         text.Replace('\\', '/').Contains(saveRoot.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     private static List<string> ReadLines(string file) => Split(System.IO.File.ReadAllText(file));

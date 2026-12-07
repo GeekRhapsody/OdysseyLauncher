@@ -894,12 +894,14 @@ This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, 
 4. **Each emulator, Windows then Linux** (RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden or a fork, Cemu, RPCS3, Vita3K, Azahar, xemu, Xenia: those you have). As Player 2: launch a game, make an in-game save and a savestate, quit. The log's `Launch saves:` names `saves\player-2\<system>`, and the files are there. Switch to Player 1: the same game has Player 1's saves, not Player 2's. Then start the emulator on its own, outside the launcher: it has its own saves and settings, as before profiles.
 5. **The Switch, PS3, Wii U, 3DS, Vita and Xbox.** Player 2's first game on each takes a while to start (the firmware and installed games are copied into its folder), then runs as it does for you, with your updates and DLC but none of your saves. A second launch starts at once.
 6. **A save folder that's gone.** Set the save folder to a USB stick (Settings > Library > Profiles > Save folder), unplug it, and launch a game: it doesn't start, and says the save folder isn't there.
-7. **Removing.** Remove Player 2, then Player 1: with no profiles, Favourites and Recently played are yours again, emulators use their own folders, and `saves\` is still there.
+7. **PS2 memory cards** (PCSX2). As Player 2, launch two PS2 games: in PCSX2's Memory Cards settings, slots 1 and 2 hold `Folder1.ps2` and `Folder2.ps2`, folder cards. Format and save in each game: each game's save screen shows only its own saves. Then give one game its own card (X on it, Memory card, Its own card) and launch it: slot 1 holds `<its file's name>.ps2` (a game in `Bloody Roar 4 (Europe) (En,Fr,De,Es,It).chd` has `Bloody Roar 4 (Europe) (En,Fr,De,Es,It).ps2`), which PCSX2 made, unformatted, and the game asks to format it; slot 2 is empty; the other game still has the folder cards. A multi-disc game's discs share one card, named without "(Disc n)". Quit, and PCSX2's `[MemoryCards]` in `PCSX2.ini` is your own again. Last, move an old card's saves: launch a game, convert `Mcd001.ps2` in PCSX2's Memory Cards settings (it makes `Mcd001_converted.ps2` and keeps the original), quit, then in `saves\player-2\ps2\` delete the empty `Folder1.ps2` and rename `Mcd001_converted.ps2` to `Folder1.ps2`: the next launch shows the old saves.
+8. **Removing.** Remove Player 2, then Player 1: with no profiles, Favourites and Recently played are yours again, emulators use their own folders, and `saves\` is still there.
 
 ### Send back
 
 - For each emulator: whether step 4 kept the two players' saves apart, and whether it was itself again outside the launcher. If not, its config file (the one named in the log, or beside the emulator).
 - How long step 5's first launches took, and anything missing in them (firmware, an update, a setting).
+- Step 7: whether each game saw only its own saves on the folder cards, whether the file card was made and formatted, and whether the converted card worked as `Folder1.ps2`.
 - Anything that differed, with the log's `Launch` and `Profiles` lines.
 
 ## Profiles: PC games

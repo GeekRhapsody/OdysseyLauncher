@@ -52,7 +52,8 @@ public sealed class ProfileSavesTests : IAsyncLifetime
     /// <param name="saves">The fake profile's <c>saves</c> kind.</param>
     /// <param name="profiles">Whether there are profiles (Claudio's current).</param>
     /// <param name="saveRoot">settings.toml's <c>save_root</c>, if any.</param>
-    private AppConfig LoadConfig(string saves, bool profiles = true, string? saveRoot = null)
+    /// <param name="system">More of the Mega Drive's keys in systems.toml.</param>
+    private AppConfig LoadConfig(string saves, bool profiles = true, string? saveRoot = null, string system = "")
     {
         var profileSettings = !profiles ? string.Empty
             : $"[profiles]\ncurrent = \"claudio\"\n{(saveRoot is null ? string.Empty : $"save_root = '{saveRoot}'\n")}\n[profiles.claudio]\nname = \"Claudio\"\n";
@@ -61,7 +62,7 @@ public sealed class ProfileSavesTests : IAsyncLifetime
             HomeDir = _dir.Path,
             ConfigDir = _dir.Combine("config"),
             Settings = new ConfigFile("settings.toml", $"[paths]\nrom_root = '{_dir.Combine("ROMs")}'\n\n{profileSettings}"),
-            Systems = new ConfigFile("systems.toml", "[systems.megadrive]\nemulator = \"fake\"\n"),
+            Systems = new ConfigFile("systems.toml", $"[systems.megadrive]\nemulator = \"fake\"\n{system}"),
             Emulators = new ConfigFile("emulators.toml", $"""
                 [emulators.fake]
                 name = "Fake Emu"
@@ -261,6 +262,30 @@ public sealed class ProfileSavesTests : IAsyncLifetime
         var copies = ExistingSaves.Find(ProfileSaves.RetroArch, Context(), "megadrive", [_dir.Combine("ROMs", "megadrive", "Sonic.md")]);
 
         Assert.Equal([new SaveCopy(srm, Path.Combine(Folder, "Sonic.srm"))], copies);
+    }
+
+    [Fact]
+    public async Task PCSX2_gets_the_folder_cards_or_the_game_s_own_named_after_its_file_and_its_slots_back_after()
+    {
+        var ini = _dir.File("Emulators/Fake/inis/PCSX2.ini", "[MemoryCards]\nSlot1_Filename = Mcd001.ps2\n");
+        _dir.File("Emulators/Fake/portable.ini");
+        _launcher.MemoryCards = new MemoryCards(_library);
+        string? during = null;
+        _launcher.Starting += (_, _) => during = File.ReadAllText(ini);
+
+        Use(LoadConfig("pcsx2"));
+        await Launch();
+        Assert.Contains("Slot1_Filename=Folder1.ps2", during, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(Path.Combine(Folder, "Folder2.ps2")));
+
+        Use(LoadConfig("pcsx2", system: "memory_card = \"file\"\n"));
+        await _library.SetTitleOverrideAsync(_key, "Sonic the Hedgehog", Ct);
+        await Launch();
+        Assert.Contains("Slot1_Filename=Sonic.ps2", during, StringComparison.Ordinal);
+        Assert.Contains("Slot2_Enable=false", during, StringComparison.Ordinal);
+
+        Assert.Contains("Slot1_Filename = Mcd001.ps2\n", File.ReadAllText(ini), StringComparison.Ordinal);
+        Assert.DoesNotContain("Slot2", File.ReadAllText(ini), StringComparison.Ordinal);
     }
 
     [Fact]

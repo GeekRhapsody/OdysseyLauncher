@@ -39,6 +39,9 @@ public sealed record SaveContext(string Folder, string Executable, string DataDi
 
     /// <summary>Local application data (Windows) or <c>$XDG_DATA_HOME</c> (Linux).</summary>
     public string LocalApplicationData { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>The memory cards the game uses (PCSX2's slots); null leaves the emulator's slots as they are.</summary>
+    public MemoryCardChoice? MemoryCard { get; init; }
 }
 
 /// <summary>

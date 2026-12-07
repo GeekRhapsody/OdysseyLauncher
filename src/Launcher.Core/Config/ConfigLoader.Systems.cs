@@ -103,6 +103,7 @@ public sealed partial class ConfigLoader
                 var steamStore = Bool(entry, prefix, "steam_store") ?? false;
                 var autoControllers = Bool(entry, prefix, "auto_configure_controllers") ?? false;
                 var swapFaceButtons = Bool(entry, prefix, "swap_ab_xy") ?? false;
+                var memoryCard = MemoryCardOf(entry, prefix);
                 var recursive = Bool(entry, prefix, "recursive") ?? true;
 
                 // The system whose card it shows under (A5 Grouped systems); "" (a user's) takes a built-in one out.
@@ -255,7 +256,7 @@ public sealed partial class ConfigLoader
                     id, name, manufacturer, (int?)year, aliases, extensions, emulator, altEmulators, gameModel,
                     (int?)screenScraperId, romDirs, romDirSource, recursive, exclude, igdbPlatforms, steamStore, view.Columns, view.Rows, view.Layout,
                     view.Sort, view.Order, string.IsNullOrWhiteSpace(description) ? null : description, autoControllers, swapFaceButtons,
-                    launchBoxPlatforms, string.IsNullOrEmpty(group) ? null : group)
+                    launchBoxPlatforms, string.IsNullOrEmpty(group) ? null : group, memoryCard)
                 {
                     // The built-in definition's own emulator, offered with the alternatives once the user has chosen another.
                     DefaultEmulator = builtInEmulatorOf.TryGetValue(id, out var builtInEmulator) && emulators.ContainsKey(builtInEmulator) ? builtInEmulator : null,
@@ -265,6 +266,23 @@ public sealed partial class ConfigLoader
 
             CheckGroups(result, groups, table);
             return result;
+        }
+
+        /// <summary>A system's <c>memory_card</c>: "folder" (also when it's not there) or "file"; anything else warns and is "folder".</summary>
+        private MemoryCardMode MemoryCardOf(TomlTableNode entry, string prefix)
+        {
+            var value = String(entry, prefix, "memory_card");
+            if (value == "file")
+            {
+                return MemoryCardMode.File;
+            }
+
+            if (value is not null && value != "folder" && entry.TryGet("memory_card", out var node))
+            {
+                Warning(node, prefix + ".memory_card", $"'{value}' isn't \"folder\" or \"file\", so the folder cards are used");
+            }
+
+            return MemoryCardMode.Folder;
         }
 
         /// <summary>

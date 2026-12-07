@@ -151,6 +151,17 @@ public static partial class TitleParser
     }
 
     /// <summary>
+    /// A file name without its disc tag (<c>Game (USA) (Disc 2)</c> is <c>Game (USA)</c>), so a game's discs share a name;
+    /// a name that's only a disc tag is kept.
+    /// </summary>
+    public static string WithoutDisc(string fileNameWithoutExtension)
+    {
+        ArgumentNullException.ThrowIfNull(fileNameWithoutExtension);
+        var name = DiscTagRegex().Replace(fileNameWithoutExtension, string.Empty).Trim();
+        return name.Length > 0 ? name : fileNameWithoutExtension;
+    }
+
+    /// <summary>
     /// The key the grid sorts by: lower-case, accents removed, a leading "The", "A" or "An" dropped, and
     /// each run of digits prefixed with its length so numbers sort naturally ("Mega Man 2" before "Mega Man 10").
     /// It's internal and never shown.
@@ -249,6 +260,10 @@ public static partial class TitleParser
     /// <summary>"Disc 1", "Disc 2 of 3", "Disk 1", "CD1".</summary>
     [GeneratedRegex(@"^(?:Disc|Disk|CD)\s*(\d+)(?:\s+of\s+\d+)?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex DiscRegex();
+
+    /// <summary><see cref="DiscRegex"/>'s tags in a name, in brackets, with the spaces before them.</summary>
+    [GeneratedRegex(@"\s*\((?:Disc|Disk|CD)\s*\d+(?:\s+of\s+\d+)?\)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex DiscTagRegex();
 
     [GeneratedRegex(@"\s{2,}", RegexOptions.CultureInvariant)]
     private static partial Regex SpacesRegex();

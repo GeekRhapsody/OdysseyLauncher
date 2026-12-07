@@ -9,7 +9,9 @@ using Launcher.App.Navigation;
 using Launcher.App.Screens;
 using Launcher.App.Settings;
 using Launcher.App.Ui;
+using Launcher.Core.Config;
 using Launcher.Core.Files;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
 using Launcher.Core.Models;
@@ -31,6 +33,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     private readonly ItemOptions _options;
     private readonly SettingRow _emulator;
     private readonly SettingRow _saves;
+    private readonly SettingRow _memoryCard;
     private readonly SettingRow _model;
     private readonly SettingRow _metadata;
     private readonly SettingRow _media;
@@ -40,6 +43,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     private GameDetails _game;
     private (string Path, ModelReport Report)? _ownModel;
     private IReadOnlyList<GameMediaInfo> _mediaRows = [];
+    private MemoryCardMode? _card;
     private int _generation;
     private bool _scraping;
     private bool _deleting;
@@ -54,6 +58,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         AddSection("Launching");
         _emulator = AddRow("Emulator", activated: ChooseEmulator);
         _saves = AddRow("Saves", "Where this game keeps its saves, so each profile has its own", "Open", () => Layer.Push(new GameSavesPanel(_options, _game)));
+        _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
 
         AddSection("Look");
         _model = AddRow("Model", activated: ChooseModel);
@@ -146,6 +151,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
                 var model = await options.Models.GetGameModelAsync(key, CancellationToken.None).ConfigureAwait(false);
                 var media = await options.Library.GetGameMediaInfoAsync(game.GameId, CancellationToken.None).ConfigureAwait(false);
+                var card = await options.Settings.Services.MemoryCards.GetAsync(key, CancellationToken.None).ConfigureAwait(false);
                 options.Ui.Queue.Post(() =>
                 {
                     if (generation != _generation || !IsInstanceValid(this))
@@ -153,7 +159,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                         return;
                     }
 
-                    (_game, _ownModel, _mediaRows) = (game, model, media);
+                    (_game, _ownModel, _mediaRows, _card) = (game, model, media, card);
                     ShowGame();
                 });
             }
@@ -173,6 +179,12 @@ public sealed partial class GameOptionsPanel : ListPanel
 
         // A game that runs its own file (A5 Profiles, "PC games") saves in its own folders.
         _saves.Visible = config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile;
+
+        // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
+        _memoryCard.Visible = config.Settings.Profiles.Current is not null && runs?.Saves == ProfileSaves.Pcsx2;
+        var systemCards = system?.MemoryCard ?? MemoryCardMode.Folder;
+        _memoryCard.Value = _card is null ? "The system's" : "Its own";
+        _memoryCard.Detail = MemoryCardText(_card ?? systemCards);
         if (_game.EmulatorOverride is { } own)
         {
             _emulator.Detail = config.Emulators.ContainsKey(own) ? NameOf(own) : $"'{own}', which isn't configured any more: it can't launch until another is chosen";
@@ -261,6 +273,40 @@ public sealed partial class GameOptionsPanel : ListPanel
         Layer.Push(new ChoicePanel($"Emulator for {_game.Title}", "Only this game; the others keep the system's", choices, _game.EmulatorOverride ?? string.Empty, choice =>
             Run(library => library.SetEmulatorOverrideAsync(key, choice.Id.Length == 0 ? null : choice.Id, CancellationToken.None),
                 choice.Id.Length == 0 ? $"It launches with the system's emulator, {systemsName}." : $"It launches with {choice.Title}.")));
+    }
+
+    /// <summary>What a choice of memory cards means for this game.</summary>
+    private string MemoryCardText(MemoryCardMode mode) => mode == MemoryCardMode.Folder
+        ? "Shared folder cards. The game sees only its own saves"
+        : $"Its own card, {MemoryCards.FileName(_game.RomPath)}. Slot 2 is empty";
+
+    private void ChooseMemoryCard()
+    {
+        var systemCards = _options.Settings.Services.Config.FindSystem(_game.Key.SystemId)?.MemoryCard ?? MemoryCardMode.Folder;
+        var choices = new List<Choice>
+        {
+            new(string.Empty, "The system's", MemoryCardText(systemCards)),
+            new("folder", "Folder cards", MemoryCardText(MemoryCardMode.Folder)),
+            new("file", "Its own card", $"{MemoryCards.FileName(_game.RomPath)}. Folder card saves stay there"),
+        };
+        var current = _card switch
+        {
+            MemoryCardMode.Folder => "folder",
+            MemoryCardMode.File => "file",
+            _ => string.Empty,
+        };
+        var (key, cards) = (_game.Key, _options.Settings.Services.MemoryCards);
+        Layer.Push(new ChoicePanel($"Memory card for {_game.Title}", "Only this game; the others keep the system's", choices, current, choice =>
+        {
+            MemoryCardMode? mode = choice.Id switch
+            {
+                "folder" => MemoryCardMode.Folder,
+                "file" => MemoryCardMode.File,
+                _ => null,
+            };
+            Run(_ => cards.SetAsync(key, mode, CancellationToken.None),
+                mode is null ? "It uses the system's memory cards." : $"It uses {choice.Title.ToLowerInvariant()}.");
+        }));
     }
 
     /// <summary>A library write off the main thread, then a status, a reload and the grid told.</summary>

@@ -665,6 +665,10 @@ public enum RomDirSource
 /// <c>group</c> (2026-11-03): the system whose card this system's games show under while <c>group_systems</c> is on
 /// (A5 Grouped systems); null when it has its own card. Checked by the loader: an enabled system that isn't grouped itself.
 /// </param>
+/// <param name="MemoryCard">
+/// <c>memory_card</c> (2026-12-07): with profiles, the memory cards its games use when the emulator's saves kind can
+/// choose them (PCSX2's): two folder cards every game shares, or a card of each game's own. A game can choose its own.
+/// </param>
 public sealed record SystemConfig(
     string Id,
     string Name,
@@ -691,7 +695,8 @@ public sealed record SystemConfig(
     bool AutoConfigureControllers = false,
     bool SwapFaceButtons = false,
     IReadOnlyList<string>? LaunchBoxPlatforms = null,
-    string? Group = null)
+    string? Group = null,
+    MemoryCardMode MemoryCard = MemoryCardMode.Folder)
 {
     /// <summary>Its own games view and order (<c>games_layout</c> and the rest), for <see cref="DisplaySettings.GamesLayoutFor"/> and the others.</summary>
     public GamesView View => new(GamesLayout, GamesColumns, GamesRows, GamesSort, GamesSortOrder);
@@ -730,6 +735,16 @@ public sealed record SystemConfig(
 
         return offered;
     }
+}
+
+/// <summary>
+/// A system's <c>memory_card</c>, or a game's own choice (A5 Profiles): the folder cards every game shares, where the
+/// emulator shows each game only its own saves, or a file card of the game's own, named after it.
+/// </summary>
+public enum MemoryCardMode
+{
+    Folder,
+    File,
 }
 
 /// <summary>An <c>[emulators.&lt;id&gt;]</c> entry.</summary>

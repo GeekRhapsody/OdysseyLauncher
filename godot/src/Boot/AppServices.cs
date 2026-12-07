@@ -54,6 +54,7 @@ public sealed class AppServices : IDisposable
         {
             Manifest = _saveManifest.Value,
         }, LazyThreadSafetyMode.ExecutionAndPublication);
+        MemoryCards = new Launcher.Core.Launching.Saves.MemoryCards(library);
     }
 
     public PlatformPaths Paths { get; }
@@ -111,6 +112,9 @@ public sealed class AppServices : IDisposable
 
     /// <summary>PC games' saves for profiles, made on first use with the manifest and Steam's libraries.</summary>
     public Launcher.Core.Launching.Saves.PcSaves PcSaves => _pcSaves.Value;
+
+    /// <summary>The memory cards PS2 games use with profiles: each game's own choice. Its members use the library: thread pool only.</summary>
+    public Launcher.Core.Launching.Saves.MemoryCards MemoryCards { get; }
 
     private readonly Lazy<Launcher.Core.Launching.Saves.SaveManifest> _saveManifest;
     private readonly Lazy<Launcher.Core.Launching.Saves.PcSaves> _pcSaves;

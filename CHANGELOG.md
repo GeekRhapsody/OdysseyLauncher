@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- Profiles: PS2 games now share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game its own card, named after its file, press X on it and choose Memory card. To do that for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
+
 ### Fixed
 
 - Profiles: Eden, Lichii, Eglantine and Anka now keep each profile's save data and SD card in the profile's own folder too, not only its NAND, so a save data folder set apart in the emulator is no longer shared between profiles. A new profile's SD card starts as a copy of the emulator's.

@@ -185,6 +185,9 @@ public sealed class LaunchService
     /// <summary>PC games' saves for profiles (A5 Profiles, "PC games"); null: a PC game's saves are always shared.</summary>
     public PcSaves? PcSaves { get; set; }
 
+    /// <summary>The memory cards PS2 games use with profiles (A5 Profiles, PCSX2); null leaves PCSX2's slots as they are.</summary>
+    public MemoryCards? MemoryCards { get; set; }
+
     /// <summary>The user's home folder, where some emulators keep their config on Linux.</summary>
     public string HomeDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -328,7 +331,17 @@ public sealed class LaunchService
             plan = plan with { EmulatorName = "Steam", Detached = true };
         }
 
-        var (saves, savesError) = RedirectSaves(game, plan);
+        MemoryCardChoice? card;
+        try
+        {
+            card = await ChooseMemoryCardAsync(game, plan, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException e)
+        {
+            return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
+        }
+
+        var (saves, savesError) = RedirectSaves(game, plan, card);
         if (savesError is not null)
         {
             return Fail(game, plan, LaunchFailure.MissingFile, savesError);
@@ -473,7 +486,7 @@ public sealed class LaunchService
     /// emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops the
     /// launch, so a game never saves where the player wouldn't find it; the default root is made.
     /// </summary>
-    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan)
+    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card)
     {
         var config = Config;
         var profiles = config.Settings.Profiles;
@@ -496,6 +509,7 @@ public sealed class LaunchService
             {
                 WorkingDirectory = plan.WorkingDirectory,
                 LocalApplicationData = LocalApplicationData,
+                MemoryCard = card,
             };
             return (ProfileSaves.Prepare(kind, context), null);
         }
@@ -503,6 +517,23 @@ public sealed class LaunchService
         {
             return (null, $"{profile.Name}'s save folder for this system couldn't be made: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// With a current profile, the memory cards a PS2 game launched with PCSX2 uses: its own choice, else its system's
+    /// <c>memory_card</c>. Null for every other launch, which leaves the emulator's slots alone.
+    /// </summary>
+    private async Task<MemoryCardChoice?> ChooseMemoryCardAsync(GameDetails game, LaunchPlan plan, CancellationToken cancellationToken)
+    {
+        var config = Config;
+        if (MemoryCards is not { } cards || config.Settings.Profiles.Current is null || plan.RunFile
+            || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves != ProfileSaves.Pcsx2)
+        {
+            return null;
+        }
+
+        var mode = config.FindSystem(game.Key.SystemId)?.MemoryCard ?? MemoryCardMode.Folder;
+        return await cards.ChooseAsync(game, mode, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>A save root that isn't there (a drive not connected), for the user; null when it is, or it's the default (made).</summary>

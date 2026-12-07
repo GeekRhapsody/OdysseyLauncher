@@ -1,3 +1,4 @@
+using Launcher.Core.Config;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Tests.TestSupport;
 
@@ -92,6 +93,90 @@ public sealed class ProfileSavesRewriteTests : IDisposable
         Assert.Equal((Folder, Path.Combine(Folder, "states")), ProfileSaves.Pcsx2Folders(context));
         setup.Restore();
         Assert.Equal("[Folders]\nBios = bios\nMemoryCards = memcards\n", File.ReadAllText(ini));
+    }
+
+    private const string Pcsx2Ini = "[Folders]\nMemoryCards = memcards\n\n[MemoryCards]\nSlot1_Enable = true\nSlot1_Filename = Mcd001.ps2\nSlot2_Enable = false\nSlot2_Filename = Mcd002.ps2\n";
+
+    private string Pcsx2(string ini = Pcsx2Ini)
+    {
+        _dir.File("pcsx2/portable.ini");
+        return _dir.File("pcsx2/inis/PCSX2.ini", ini);
+    }
+
+    private SaveContext Pcsx2Context(MemoryCardMode mode, string? file = null) =>
+        Context("pcsx2/pcsx2-qt.exe") with { MemoryCard = new MemoryCardChoice(mode, file) };
+
+    [Fact]
+    public void PCSX2_s_slots_get_two_folder_cards_every_game_shares_made_unformatted_beside_the_old_file_card_and_come_back_after()
+    {
+        var ini = Pcsx2();
+        _dir.File("saves/claudio/switch/Mcd001.ps2", "the old card");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Pcsx2, Pcsx2Context(MemoryCardMode.Folder));
+
+        var text = File.ReadAllText(ini);
+        Assert.Contains("[MemoryCards]\nSlot1_Enable=true\nSlot1_Filename=Folder1.ps2\nSlot2_Enable=true\nSlot2_Filename=Folder2.ps2\n", text, StringComparison.Ordinal);
+        foreach (var card in ProfileSaves.Pcsx2FolderCards)
+        {
+            Assert.Equal(0, new FileInfo(Path.Combine(Folder, card, "_pcsx2_superblock")).Length);
+        }
+
+        Assert.Equal("the old card", File.ReadAllText(Path.Combine(Folder, "Mcd001.ps2")));
+        Assert.Null(setup.Restore());
+        Assert.Equal(Pcsx2Ini, File.ReadAllText(ini));
+    }
+
+    [Fact]
+    public void A_folder_card_there_already_is_left_as_it_is()
+    {
+        Pcsx2();
+        var superblock = _dir.File("saves/claudio/switch/Folder1.ps2/_pcsx2_superblock", "formatted");
+        var save = _dir.File("saves/claudio/switch/Folder1.ps2/BESLES-12345/icon.sys", "a save");
+
+        ProfileSaves.Prepare(ProfileSaves.Pcsx2, Pcsx2Context(MemoryCardMode.Folder)).Restore();
+
+        Assert.Equal("formatted", File.ReadAllText(superblock));
+        Assert.Equal("a save", File.ReadAllText(save));
+    }
+
+    [Fact]
+    public void A_game_s_own_file_card_is_named_in_slot_1_for_PCSX2_to_make_and_slot_2_is_empty()
+    {
+        var ini = Pcsx2();
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Pcsx2, Pcsx2Context(MemoryCardMode.File, "Lighthouse Keeper.ps2"));
+
+        var text = File.ReadAllText(ini);
+        Assert.Contains("Slot1_Enable=true\nSlot1_Filename=Lighthouse Keeper.ps2\nSlot2_Enable=false\nSlot2_Filename = Mcd002.ps2\n", text, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Folder, "Lighthouse Keeper.ps2")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, ProfileSaves.Pcsx2FolderCards[0])));
+        setup.Restore();
+        Assert.Equal(Pcsx2Ini, File.ReadAllText(ini));
+    }
+
+    [Fact]
+    public void PCSX2_s_slots_left_by_a_launch_never_put_back_get_the_player_s_own_back_from_the_first_backup()
+    {
+        var ini = Pcsx2();
+        ProfileSaves.Prepare(ProfileSaves.Pcsx2, Pcsx2Context(MemoryCardMode.Folder));
+
+        // The launcher closed during the game: the next launch finds the profile's folder and cards in the config.
+        var setup = ProfileSaves.Prepare(ProfileSaves.Pcsx2, Pcsx2Context(MemoryCardMode.File, "Lighthouse Keeper.ps2"));
+        setup.Restore();
+
+        Assert.Equal(Pcsx2Ini, File.ReadAllText(ini));
+    }
+
+    [Fact]
+    public void Without_a_memory_card_choice_PCSX2_s_slots_are_left_as_they_are()
+    {
+        var ini = Pcsx2();
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Pcsx2, Context("pcsx2/pcsx2-qt.exe"));
+
+        Assert.Contains("Slot1_Filename = Mcd001.ps2\nSlot2_Enable = false", File.ReadAllText(ini), StringComparison.Ordinal);
+        setup.Restore();
+        Assert.Equal(Pcsx2Ini, File.ReadAllText(ini));
     }
 
     [Fact]

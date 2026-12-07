@@ -16,8 +16,24 @@ public static partial class ProfileSaves
     /// </summary>
     public const string Eden = "eden";
 
-    /// <summary>PCSX2: its memory card and savestate folders in <c>PCSX2.ini</c>'s <c>[Folders]</c>.</summary>
+    /// <summary>
+    /// PCSX2: its memory card and savestate folders in <c>PCSX2.ini</c>'s <c>[Folders]</c>, and the cards in its slots
+    /// (<c>[MemoryCards]</c>): two folder cards every game shares, or a file card of the game's own in slot 1 and none in slot 2.
+    /// </summary>
     public const string Pcsx2 = "pcsx2";
+
+    /// <summary>
+    /// The folder cards in PCSX2's slots 1 and 2, in a profile's PS2 folder. PCSX2 takes a card that's a folder for a
+    /// folder card, and shows a game only its own saves on one. Not <c>Mcd001.ps2</c>, so a file card copied in from
+    /// PCSX2's own folder is never in the way.
+    /// </summary>
+    public static IReadOnlyList<string> Pcsx2FolderCards { get; } = ["Folder1.ps2", "Folder2.ps2"];
+
+    /// <summary>The keys of PCSX2's two slots in <c>[MemoryCards]</c>.</summary>
+    private static readonly string[] Pcsx2SlotKeys = ["Slot1_Enable", "Slot1_Filename", "Slot2_Enable", "Slot2_Filename"];
+
+    /// <summary>The file in a folder card that PCSX2 reads its format from; an empty one is an unformatted card, as PCSX2 makes it.</summary>
+    private const string Pcsx2Superblock = "_pcsx2_superblock";
 
     /// <summary>PPSSPP (Windows): its memory stick, named by <c>installed.txt</c> beside the program; its settings are in it too.</summary>
     public const string Ppsspp = "ppsspp";
@@ -62,8 +78,7 @@ public static partial class ProfileSaves
                     (@"nand_directory\default", "false"), ("nand_directory", Slashes(Path.Combine(context.Folder, "nand")) + "/"),
                     (@"sdmc_directory\default", "false"), ("sdmc_directory", Slashes(Path.Combine(context.Folder, "sdmc")) + "/"))];
             case Pcsx2:
-                return [SetIni(Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini"), "Folders", root,
-                    ("MemoryCards", context.Folder), ("Savestates", Path.Combine(context.Folder, StatesFolder)))];
+                return Pcsx2Rewrite(context, root);
             case DuckStation:
                 var settings = Path.Combine(DuckStationRoot(context), "settings.ini");
                 return [SetIni(settings, "MemoryCards", root, ("Directory", context.Folder)),
@@ -78,6 +93,50 @@ public static partial class ProfileSaves
                 return [SetIni(XemuConfig(context), "sys.files", root, ("hdd_path", $"'{Path.Combine(context.Folder, XemuImage)}'"))];
             default:
                 return [];
+        }
+    }
+
+    /// <summary>
+    /// PCSX2's folders, then its slots. A slot's card is a name in the memory card folder, so a launch never put back
+    /// is told by <c>[Folders] MemoryCards</c>, read before it's written.
+    /// </summary>
+    private static List<ConfigGuard> Pcsx2Rewrite(SaveContext context, string root)
+    {
+        var ini = Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini");
+        var left = IniText.Load(ini).Get("Folders", "MemoryCards") is { } cards && ConfigGuard.Names(cards, root);
+        List<ConfigGuard> guards =
+            [SetIni(ini, "Folders", root, ("MemoryCards", context.Folder), ("Savestates", Path.Combine(context.Folder, StatesFolder)))];
+        if (context.MemoryCard is not { } card)
+        {
+            return guards;
+        }
+
+        guards.Add(ConfigGuard.Record(ini, Pcsx2SlotKeys, root, "MemoryCards", left));
+        var text = IniText.Load(ini);
+        text.Set("MemoryCards", "Slot1_Enable", "true");
+        text.Set("MemoryCards", "Slot1_Filename", card.FileName ?? Pcsx2FolderCards[0]);
+        text.Set("MemoryCards", "Slot2_Enable", card.FileName is null ? "true" : "false");
+        if (card.FileName is null)
+        {
+            text.Set("MemoryCards", "Slot2_Filename", Pcsx2FolderCards[1]);
+            MakeFolderCards(context.Folder);
+        }
+
+        text.Save(ini);
+        return guards;
+    }
+
+    /// <summary>The folder cards not there yet, unformatted, as PCSX2 makes one: a folder with an empty superblock.</summary>
+    private static void MakeFolderCards(string folder)
+    {
+        foreach (var name in Pcsx2FolderCards)
+        {
+            var path = Path.Combine(folder, name);
+            if (!Directory.Exists(path) && !File.Exists(path))
+            {
+                Directory.CreateDirectory(path);
+                File.WriteAllBytes(Path.Combine(path, Pcsx2Superblock), []);
+            }
         }
     }
 

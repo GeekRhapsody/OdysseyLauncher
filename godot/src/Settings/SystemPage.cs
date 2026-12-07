@@ -12,6 +12,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Config;
 using Launcher.Core.Files;
 using Launcher.Core.Importing;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
 using Launcher.Core.Models;
@@ -128,6 +129,11 @@ public sealed partial class SystemPage : GamesViewPanel
             AddNote(profile.RunFile
                 ? "Each game's saves follow Ludusavi's list of save locations, or the folders you give it (X on the game, Saves). A game it doesn't have shares its saves between profiles."
                 : $"Saves are shared between profiles: the launcher can't give each profile its own with {profile.Name}.", profile.RunFile ? UiStyle.Dim : UiStyle.Warning);
+        }
+
+        if (config.Settings.Profiles.Current is { } player && profile is { Saves: ProfileSaves.Pcsx2 })
+        {
+            AddMemoryCardRow(config, system, player);
         }
 
         AddSection("Games view");
@@ -332,6 +338,38 @@ public sealed partial class SystemPage : GamesViewPanel
             activated: () => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, null));
         swap.Adjuster = direction => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, direction > 0);
         ShowYesNo(swap, system.SwapFaceButtons);
+    }
+
+    /// <summary>
+    /// "Memory cards" (<c>memory_card</c>, A5 Profiles, PCSX2): the two folder cards every game shares, or a file card
+    /// of each game's own; a game can choose its own (X on it). Folder or File on A, left and right.
+    /// </summary>
+    private void AddMemoryCardRow(AppConfig config, SystemConfig system, Profile player)
+    {
+        var folder = ProfileSaves.Folder(config.Settings.Profiles.SaveRootOf(_settings.Services.Paths.DataDir), player.Id, system.Id);
+        var row = AddRow("Memory cards", system.MemoryCard == MemoryCardMode.Folder
+            ? "Two shared folder cards. Each game sees only its own saves"
+            : "Each game gets its own card, named after its file. Slot 2 is empty",
+            activated: () => SetMemoryCards(null));
+        row.Adjuster = direction => SetMemoryCards(direction > 0 ? MemoryCardMode.File : MemoryCardMode.Folder);
+        row.Value = system.MemoryCard == MemoryCardMode.Folder ? "Folder" : "File";
+        AddNote($"To move saves from your old card: launch a game, convert Mcd001.ps2 in PCSX2's Memory Cards settings and quit. Then, in {folder}, delete the empty Folder1.ps2 and rename Mcd001_converted.ps2 to Folder1.ps2.");
+    }
+
+    /// <param name="wanted">Folder or File; null turns it to the other.</param>
+    private void SetMemoryCards(MemoryCardMode? wanted)
+    {
+        var system = _settings.Services.Config.FindSystem(_systemId)!;
+        var mode = wanted ?? (system.MemoryCard == MemoryCardMode.Folder ? MemoryCardMode.File : MemoryCardMode.Folder);
+        if (mode == system.MemoryCard)
+        {
+            return;
+        }
+
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "memory_card"], mode == MemoryCardMode.File ? "file" : "folder")],
+            mode == MemoryCardMode.File
+                ? $"{system.Name} games each get their own memory card."
+                : $"{system.Name} games share the folder memory cards.");
     }
 
     private static void ShowYesNo(SettingRow row, bool on)
