@@ -13,6 +13,8 @@
 ## igdb_platforms: IGDB platform ids, cross-checked on 2026-09-28 between RomM's IGDB platform table and an
 # IGDB platform list. NES and SNES add their Japanese twins (Family Computer 99, Super Famicom 58), where
 # Japan-only releases are filed.
+# Every built-in system's checked again on 2026-12-08 against RomM's table (backend/adapters/services/igdb.py):
+# ColecoVision (68) and Intellivision (67) had the Mega Drive's and the 32X's.
 #
 # launchbox_platforms: the LaunchBox Games DB platforms a system's games are looked up on, by their names as LaunchBox
 # writes them (its Platforms.xml, read on 2026-11-01). Arcade boards share "Arcade"; collections of several machines
@@ -410,7 +412,7 @@ extensions = [".bin", ".cas", ".col", ".cv", ".dsk", ".m3u", ".mx1", ".mx2", ".m
 emulator = "retroarch-bluemsx"
 alt_emulators = ["retroarch-gearcoleco", "retroarch-jollycv", "retroarch-blastem", "blastem-colecovision", "openmsx-colecovision", "ares-colecovision", "mesen", "colem-colecovision"]
 screenscraper_id = 48
-igdb_platforms = [29]
+igdb_platforms = [68]
 launchbox_platforms = ["ColecoVision"]
 
 [systems.consolearcade]
@@ -767,7 +769,7 @@ extensions = [".bin", ".int", ".rom", ".7z", ".zip"]
 emulator = "retroarch-freeintv"
 alt_emulators = ["retroarch-mame-intellivision", "mame-intellivision"]
 screenscraper_id = 115
-igdb_platforms = [30]
+igdb_platforms = [67]
 launchbox_platforms = ["Mattel Intellivision"]
 
 [systems.j2me]
