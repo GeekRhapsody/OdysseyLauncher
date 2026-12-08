@@ -27,13 +27,13 @@ public sealed partial class ConfigLoader
                 switch (key)
                 {
                     case "save_root":
-                        saveRoot = ProfileString(node, "profiles.save_root") is { } raw
+                        saveRoot = StringValue(node, "profiles.save_root") is { } raw
                             ? ExpandPath(raw, node, "profiles.save_root", allowRomRoot: false)
                             : null;
                         break;
                     case "current":
                         currentNode = node;
-                        currentId = ProfileString(node, "profiles.current");
+                        currentId = StringValue(node, "profiles.current");
                         break;
                     default:
                         if (ReadProfile(key, node) is { } profile)
@@ -70,11 +70,11 @@ public sealed partial class ConfigLoader
             }
 
             WarnUnknownKeys(entry, prefix, ProfileKeys);
-            var name = entry.TryGet("name", out var nameNode) ? ProfileString(nameNode, prefix + ".name") : null;
+            var name = entry.TryGet("name", out var nameNode) ? StringValue(nameNode, prefix + ".name") : null;
             return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim());
         }
 
-        private string? ProfileString(TomlNode node, string key)
+        private string? StringValue(TomlNode node, string key)
         {
             if (node is TomlScalar { Kind: TomlKind.String, Value: string value })
             {

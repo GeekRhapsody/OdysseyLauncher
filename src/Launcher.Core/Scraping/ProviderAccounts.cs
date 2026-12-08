@@ -21,7 +21,7 @@ public enum CredentialSource
 }
 
 /// <summary>
-/// The scraping providers' credentials (ARCHITECTURE.md A5): <c>ConfigDir/secrets.toml</c>, overridden per value by
+/// The scraping providers' credentials and the RomM server's token (ARCHITECTURE.md A5): <c>ConfigDir/secrets.toml</c>, overridden per value by
 /// <c>ODYSSEY_*</c> environment variables. A release has ScreenScraper's developer credentials built in
 /// (<see cref="BuiltIn"/>), and then uses only those. They exist nowhere else: never in the repo, logs, saved
 /// responses or bench output. <see cref="ToString"/> never shows a value.
@@ -38,6 +38,9 @@ public enum CredentialSource
 /// [igdb]               # ODYSSEY_IGDB_CLIENT_ID, ODYSSEY_IGDB_CLIENT_SECRET (a Twitch application's)
 /// client_id = "..."
 /// client_secret = "..."
+///
+/// [romm]               # ODYSSEY_ROMM_TOKEN (2026-12-08, A5 RomM)
+/// token = "rmm_..."    # a RomM client API token, typed or paired
 /// </code>
 /// </summary>
 public sealed class ProviderAccounts
@@ -53,6 +56,7 @@ public sealed class ProviderAccounts
         ("steamgriddb", "api_key", "ODYSSEY_STEAMGRIDDB_API_KEY"),
         ("igdb", "client_id", "ODYSSEY_IGDB_CLIENT_ID"),
         ("igdb", "client_secret", "ODYSSEY_IGDB_CLIENT_SECRET"),
+        ("romm", "token", "ODYSSEY_ROMM_TOKEN"),
     ];
 
     private readonly Dictionary<string, string> _values;
@@ -87,6 +91,9 @@ public sealed class ProviderAccounts
     public string? IgdbClientId => Get("igdb.client_id");
 
     public string? IgdbClientSecret => Get("igdb.client_secret");
+
+    /// <summary>The RomM server's client API token (2026-12-08, A5 RomM): <c>rmm_</c> and 64 hex digits.</summary>
+    public string? RommToken => Get("romm.token");
 
     /// <summary>Every value set, for redaction.</summary>
     public IReadOnlyCollection<string> Values => _values.Values;

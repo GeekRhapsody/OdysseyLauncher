@@ -388,6 +388,23 @@ The owner's request (2026-11-05), with the owner's decisions: the Windows runner
 - A Linux AppImage updates itself to a newer one through `--update-feed`, keeps its name and user data, and restarts with its arguments, with nothing of the old version left mounted.
 - The workflow, run by hand and on a tag, keeps or releases both builds (its first run is on GitHub); in the Ubuntu 24.04 and Mint 22 VMs, a released AppImage runs and updates itself both ways (the owner's manual test: [manual-tests.md](manual-tests.md#linux-the-release)).
 
+## R1: RomM
+
+The owner's request (2026-12-08), with the owner's decisions: while a RomM server is online, each system shows its local games and the server's games it doesn't have; A on one that's only on the server asks to download it into the system's first ROM folder, shows the download full screen, and launches it; offline, only local games show. The remote games' art is RomM's, synced into the media folder; their look is the overlay's text ("On RomM · 1.2 GB"), not a shader's. Sign-in by pairing code or client API token. RomM is also a scraping provider, local games too. RomM 5 or later (A5 RomM; [romm-api.md](romm-api.md)).
+
+**Scope, in phases**
+1. `LibraryStore`'s reads split into a file of their own; RomM's API checked against the owner's server ([romm-api.md](romm-api.md)).
+2. Core's client and config: `[romm]`, the token in secrets.toml, `RommClient`, `RommConnection`, `odyssey-scrape romm status|platforms`.
+3. The mirror and the library: a catalogue in DataDir, platforms mapped to systems, remote games as `library.db` rows (a migration), scans that never delete them and turn one local when its file appears, a rebuild from the mirror, the grid queries showing them only while online.
+4. The app: the online state rebuilding the grids, Settings > Library > RomM (address, pairing, token, certificate, platforms, sync, disconnect), the overlay's and details' text.
+5. The download and launch: resumable, checked against RomM's hashes, never replacing a file, refused up front when the folder can't take it; the full-screen panel.
+6. RomM as a provider: its metadata and art for remote and local games, its ScreenScraper, IGDB, LaunchBox and SteamGridDB ids stored as matches, its hashes for ScreenScraper.
+
+**Acceptance**
+- The tests pass on Windows and on Linux, on RomM answers recorded from a real server; no test touches the network.
+- The grid queries' time with 10,000 local and 10,000 remote games, and the scroll bench, before and after (core-bench and `bench-export.ps1`).
+- On the owner's server: pairing, a self-signed certificate trusted once, a sync without duplicates, an offline start with only local games, downloads (a cartridge, a multi-disc game, a large ISO; cancelled and resumed) launched in a real emulator, and a favourite and art kept across the download (the owner's manual test: manual-tests.md, once the app has it).
+
 ## Progress
 
 Update this at the end of every milestone: the status, the date, and the evidence (commit, bench JSON and captures).
@@ -408,6 +425,7 @@ Update this at the end of every milestone: the status, the date, and the evidenc
 | L3b Steam and Vita3K on Linux | Done (the VM checks are the owner's manual test: [manual-tests.md](manual-tests.md#linux-steam-and-vita3k)) | 2026-11-04 | on Windows 1,444 tests (1,433 pass, 11 skipped), on Linux 1,441 without the benchmarks (1,382 pass, 59 skipped); the AppImage's checks pass; see the log below |
 | L4 Videos and manuals on Linux | Done (the VM checks are the owner's manual test: [manual-tests.md](manual-tests.md#linux-videos-and-manuals)) | 2026-11-04 | [captures](perf/linux-l4/captures.jpg) (the AppImage in WSLg on software Vulkan: a 4:4:4 video playing, a manual); on Windows 1,452 tests (1,433 pass, 19 skipped), on Linux 1,449 without the benchmarks (1,403 pass, 46 skipped); the AppImage's checks pass; see the log below |
 | L5 The Linux release | Done, but for the workflow's first run on GitHub and the VM checks (the owner's: [manual-tests.md](manual-tests.md#linux-the-release)) | 2026-11-05 | on Windows 1,457 tests (1,434 pass, 23 skipped), on Linux 1,457 without the benchmarks (1,411 pass, 46 skipped); the AppImage's checks pass, its AppStream metadata validates, and 0.22.1 updated itself to 0.22.2 in WSLg; see the log below |
+| R1 RomM | In progress: phases 1 and 2 of 6 (the API checked against the owner's RomM 5.5.2; Core's client, config and online state) | | 41 RomM tests on answers recorded from the owner's server; `odyssey-scrape romm status` and `romm platforms` checked live against it |
 
 ### Log
 

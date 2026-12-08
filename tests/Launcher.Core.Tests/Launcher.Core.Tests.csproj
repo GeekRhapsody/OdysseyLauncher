@@ -35,6 +35,8 @@
       in the shape of its Metadata.zip's files, and its platform names; and ScreenScraper's green placeholder image.
     -->
     <None Include="Scraping\Fixtures\*.json;Scraping\Fixtures\*.xml;Scraping\Fixtures\*.txt;Scraping\Fixtures\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <!-- RomM's answers, recorded from a RomM 5.5.2 server and trimmed, its ScreenScraper credentials replaced (docs/romm-api.md). -->
+    <None Include="Romm\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Test videos for the decoders where Media Foundation can't write them (tools/linux/make-test-videos.sh). -->
     <None Include="Media\Videos\*.mp4" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

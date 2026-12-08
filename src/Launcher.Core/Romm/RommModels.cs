@@ -1,0 +1,201 @@
+using System.Text.Json.Serialization;
+
+namespace Launcher.Core.Romm;
+
+// RomM's answers (docs/romm-api.md), with only the fields the launcher reads. RomM's url_* fields are deliberately
+// absent: url_cover, url_manual and the provider blobs' *_url carry the ScreenScraper credentials RomM used, so they
+// must never be kept, logged or saved, and a type without them can't.
+
+/// <summary><c>GET /api/heartbeat</c>: only its version.</summary>
+public sealed record RommHeartbeat
+{
+    [JsonPropertyName("SYSTEM")]
+    public RommSystemInfo? System { get; init; }
+}
+
+public sealed record RommSystemInfo
+{
+    [JsonPropertyName("VERSION")]
+    public string? Version { get; init; }
+}
+
+/// <summary>A platform (<c>GET /api/platforms</c>). <see cref="FsSlug"/> is its folder's name on disk; <see cref="Slug"/> is RomM's id for it.</summary>
+public sealed record RommPlatform
+{
+    public int Id { get; init; }
+
+    public string? Slug { get; init; }
+
+    public string? FsSlug { get; init; }
+
+    public string? Name { get; init; }
+
+    public int RomCount { get; init; }
+
+    public int? IgdbId { get; init; }
+
+    public int? SsId { get; init; }
+
+    public int? LaunchboxId { get; init; }
+
+    public string? UpdatedAt { get; init; }
+}
+
+/// <summary>A page of <c>GET /api/roms</c>.</summary>
+public sealed record RommRomPage
+{
+    public IReadOnlyList<RommRom> Items { get; init; } = [];
+
+    public int? Total { get; init; }
+
+    /// <summary>Every ROM id the query matches, not only this page's: what a sync compares to find the ones deleted.</summary>
+    public IReadOnlyList<int>? RomIdIndex { get; init; }
+}
+
+/// <summary>A ROM: one game on the server, a single file or a folder of them.</summary>
+public sealed record RommRom
+{
+    public int Id { get; init; }
+
+    public int PlatformId { get; init; }
+
+    public string? FsName { get; init; }
+
+    public long FsSizeBytes { get; init; }
+
+    /// <summary>Its path in RomM's library: <c>roms/&lt;platform folder&gt;/&lt;path&gt;</c>.</summary>
+    public string? FullPath { get; init; }
+
+    public bool HasSimpleSingleFile { get; init; }
+
+    public bool HasNestedSingleFile { get; init; }
+
+    public bool HasMultipleFiles { get; init; }
+
+    public bool MissingFromFs { get; init; }
+
+    public string? Name { get; init; }
+
+    public string? Summary { get; init; }
+
+    public string? CrcHash { get; init; }
+
+    [JsonPropertyName("md5_hash")]
+    public string? Md5Hash { get; init; }
+
+    [JsonPropertyName("sha1_hash")]
+    public string? Sha1Hash { get; init; }
+
+    public string? UpdatedAt { get; init; }
+
+    public int? IgdbId { get; init; }
+
+    public int? SsId { get; init; }
+
+    public int? LaunchboxId { get; init; }
+
+    public int? SgdbId { get; init; }
+
+    public RommMetadatum? Metadatum { get; init; }
+
+    /// <summary>Starts with <c>/assets/romm/resources/</c> and ends in a <c>?ts=</c> cache-buster.</summary>
+    public string? PathCoverLarge { get; init; }
+
+    /// <summary>Each starts with <c>/assets/romm/resources/</c>.</summary>
+    public IReadOnlyList<string>? MergedScreenshots { get; init; }
+
+    /// <summary>Relative to <c>/assets/romm/resources/</c>.</summary>
+    public string? PathManual { get; init; }
+
+    /// <inheritdoc cref="PathManual"/>
+    public string? PathVideo { get; init; }
+
+    public RommMediaPaths? SsMetadata { get; init; }
+
+    public RommMediaPaths? LaunchboxMetadata { get; init; }
+
+    /// <summary>Only with <c>with_files=true</c>.</summary>
+    public IReadOnlyList<RommFile>? Files { get; init; }
+}
+
+/// <summary>A ROM's metadata. <see cref="Companies"/> holds developers and publishers together (RomM's own lists were empty on 5.5.2).</summary>
+public sealed record RommMetadatum
+{
+    public IReadOnlyList<string>? Genres { get; init; }
+
+    public IReadOnlyList<string>? Companies { get; init; }
+
+    /// <summary>"1", "1-2", "4+".</summary>
+    public string? PlayerCount { get; init; }
+
+    /// <summary>Unix milliseconds.</summary>
+    public long? FirstReleaseDate { get; init; }
+
+    /// <summary>Out of 100.</summary>
+    public double? AverageRating { get; init; }
+}
+
+/// <summary>The art a provider's blob (<c>ss_metadata</c>, <c>launchbox_metadata</c>) has on the server, relative to <c>/assets/romm/resources/</c>.</summary>
+public sealed record RommMediaPaths
+{
+    [JsonPropertyName("box2d_back_path")]
+    public string? Box2dBackPath { get; init; }
+
+    [JsonPropertyName("box2d_side_path")]
+    public string? Box2dSidePath { get; init; }
+
+    public string? PhysicalPath { get; init; }
+
+    public string? LogoPath { get; init; }
+
+    public string? FanartPath { get; init; }
+}
+
+/// <summary>One file of a ROM.</summary>
+public sealed record RommFile
+{
+    public int Id { get; init; }
+
+    public string? FileName { get; init; }
+
+    public long FileSizeBytes { get; init; }
+
+    public string? FullPath { get; init; }
+
+    public bool IsTopLevel { get; init; }
+
+    public string? CrcHash { get; init; }
+
+    [JsonPropertyName("md5_hash")]
+    public string? Md5Hash { get; init; }
+
+    [JsonPropertyName("sha1_hash")]
+    public string? Sha1Hash { get; init; }
+}
+
+/// <summary>
+/// What pairing gave: a client API token (<c>POST /api/client-tokens/exchange</c>). <see cref="ToString"/> never shows
+/// the token; <see cref="Id"/> is what revoking it takes.
+/// </summary>
+public sealed class RommPairing
+{
+    public int Id { get; init; }
+
+    public string? Name { get; init; }
+
+    public string? RawToken { get; init; }
+
+    public IReadOnlyList<string>? Scopes { get; init; }
+
+    public override string ToString() => $"RommPairing (token {Id}, '{Name}', redacted)";
+}
+
+internal sealed record RommExchangeRequest(string Code);
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+[JsonSerializable(typeof(RommHeartbeat))]
+[JsonSerializable(typeof(List<RommPlatform>))]
+[JsonSerializable(typeof(RommRomPage))]
+[JsonSerializable(typeof(RommPairing))]
+[JsonSerializable(typeof(RommExchangeRequest))]
+internal sealed partial class RommJsonContext : JsonSerializerContext;

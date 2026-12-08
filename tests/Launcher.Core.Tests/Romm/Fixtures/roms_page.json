@@ -1,0 +1,1235 @@
+{
+ "items": [
+  {
+   "id": 1436,
+   "igdb_id": 2204,
+   "sgdb_id": null,
+   "moby_id": null,
+   "ss_id": 156348,
+   "ra_id": null,
+   "launchbox_id": 31494,
+   "hasheous_id": 629238,
+   "tgdb_id": null,
+   "flashpoint_id": null,
+   "hltb_id": null,
+   "demozoo_id": null,
+   "pouet_id": null,
+   "csdb_id": null,
+   "steam_id": null,
+   "gamelist_id": "2039fc2a-4c54-4a96-ad15-c6a0520d02c4",
+   "libretro_id": "55c3060fd6d8ccf47c656c3dde7f727631682558",
+   "platform_id": 15,
+   "platform_slug": "dos",
+   "platform_fs_slug": "Microsoft MS-DOS",
+   "platform_custom_name": "",
+   "platform_display_name": "DOS",
+   "fs_name": "3 Skulls of the Toltecs (1996).zip",
+   "fs_name_no_tags": "3 Skulls of the Toltecs",
+   "fs_name_no_ext": "3 Skulls of the Toltecs (1996)",
+   "fs_extension": "zip",
+   "fs_path": "roms/Microsoft MS-DOS",
+   "fs_size_bytes": 217656892,
+   "name": "3 Skulls of the Toltecs",
+   "name_sort_key": "000000000003 skulls of the toltecs",
+   "slug": "3-skulls-of-the-toltecs",
+   "summary": "When cowboy Fenimore Fillmore comes into possession of a golden skull by way of an expiring snake-oil salesman, he learns that it is one of three keys that will unlock the treasure of the Toltecs. After the skull is stolen by rustlers, Fenimore sets out to recover all three and unearth the treasure himself.\n\n3 Skulls of the Toltecs is a 3rd person cartoon adventure game in the same vein as The Secret of Monkey Island. The interface is point-and-click, and the player is given a list of verbs to select from to perform actions: open, pick up, use, look, etc, similar to the LucasArts games it emulates. Once a certain portion of the territory has been covered a map becomes available for travel, or the player can ride the train tracks with a hand-pumped trolley or travel by donkey. Puzzles are inventory-based, and the player must talk to other characters in the game and collect items in order to solve them.",
+   "alternative_names": [
+    "Le Trésor des Toltèques"
+   ],
+   "youtube_video_id": "8Kkiv5NTtRg",
+   "metadatum": {
+    "rom_id": 1436,
+    "genres": [
+     "Adventure",
+     "Point-and-click",
+     "Puzzle"
+    ],
+    "franchises": [],
+    "collections": [
+     "Fenimore Fillmore"
+    ],
+    "companies": [
+     "Revistronic",
+     "WB Games"
+    ],
+    "publishers": [],
+    "developers": [],
+    "game_modes": [
+     "Single player"
+    ],
+    "age_ratings": [
+     "6"
+    ],
+    "player_count": "1",
+    "first_release_date": 851990400000,
+    "average_rating": 60.6
+   },
+   "igdb_metadata": {
+    "total_rating": "0.0",
+    "aggregated_rating": "0.0",
+    "first_release_date": 851990400,
+    "youtube_video_id": "8Kkiv5NTtRg",
+    "genres": [
+     "Point-and-click",
+     "Puzzle",
+     "Adventure"
+    ],
+    "franchises": [],
+    "alternative_names": [],
+    "collections": [
+     "Fenimore Fillmore"
+    ],
+    "companies": [
+     "WB Games",
+     "Revistronic"
+    ],
+    "game_modes": [
+     "Single player"
+    ],
+    "age_ratings": [],
+    "platforms": [
+     {
+      "igdb_id": 13,
+      "name": "DOS"
+     }
+    ],
+    "multiplayer_modes": [],
+    "player_count": "1",
+    "expansions": [],
+    "dlcs": [],
+    "remasters": [
+     {
+      "id": 111882,
+      "name": "Fenimore Fillmore: 3 Skulls of the Toltecs",
+      "slug": "fenimore-fillmore-3-skulls-of-the-toltecs",
+      "type": "remaster",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1js3.jpg"
+     }
+    ],
+    "remakes": [],
+    "expanded_games": [],
+    "ports": [],
+    "similar_games": [
+     {
+      "id": 25222,
+      "name": "Rusty Lake: Roots",
+      "slug": "rusty-lake-roots",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co3ys7.jpg"
+     },
+     {
+      "id": 27725,
+      "name": "The Room 4: Old Sins",
+      "slug": "the-room-4-old-sins",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co3bq0.jpg"
+     },
+     {
+      "id": 61,
+      "name": "Monkey Island 2: LeChuck's Revenge",
+      "slug": "monkey-island-2-lechuck-s-revenge",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co30yr.jpg"
+     },
+     {
+      "id": 81275,
+      "name": "Unforeseen Incidents",
+      "slug": "unforeseen-incidents",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1rgf.jpg"
+     },
+     {
+      "id": 18011,
+      "name": "Rusty Lake Hotel",
+      "slug": "rusty-lake-hotel",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co7h4x.jpg"
+     },
+     {
+      "id": 60,
+      "name": "The Secret of Monkey Island",
+      "slug": "the-secret-of-monkey-island",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co28bp.jpg"
+     },
+     {
+      "id": 11367,
+      "name": "Anna's Quest",
+      "slug": "annas-quest",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1rqm.jpg"
+     },
+     {
+      "id": 55190,
+      "name": "Pikuniku",
+      "slug": "pikuniku",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/coa9g1.jpg"
+     },
+     {
+      "id": 18841,
+      "name": "Gibbous: A Cthulhu Adventure",
+      "slug": "gibbous-a-cthulhu-adventure",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1rh9.jpg"
+     },
+     {
+      "id": 13189,
+      "name": "Masochisia",
+      "slug": "masochisia",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1r6p.jpg"
+     }
+    ]
+   },
+   "moby_metadata": {},
+   "ss_metadata": {
+    "bezel_url": null,
+    "box2d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-2D%28eu%29",
+    "box2d_side_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-2D-side%28eu%29",
+    "box2d_back_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-2D-back%28eu%29",
+    "box3d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-3D%28eu%29",
+    "fanart_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=fanart",
+    "fullbox_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-texture%28eu%29",
+    "logo_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=wheel%28eu%29",
+    "manual_url": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=manuel%28eu%29",
+    "marquee_url": null,
+    "miximage_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=mixrbv1%28eu%29",
+    "miximage_v2_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=mixrbv2%28eu%29",
+    "physical_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=support-2D%28eu%29",
+    "screenshot_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=ss%28wor%29",
+    "steamgrid_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=steamgrid",
+    "title_screen_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=sstitle%28wor%29",
+    "video_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=video",
+    "video_normalized_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=video-normalized",
+    "bezel_path": null,
+    "box2d_path": "roms/15/1436/box2d/box2d.png",
+    "box2d_back_path": "roms/15/1436/box2d_back/box2d_back.png",
+    "box2d_side_path": null,
+    "box3d_path": null,
+    "fanart_path": null,
+    "miximage_path": null,
+    "miximage_v2_path": null,
+    "physical_path": "roms/15/1436/physical/physical.png",
+    "marquee_path": null,
+    "logo_path": null,
+    "title_screen_path": null,
+    "video_path": "roms/15/1436/video/video.mp4",
+    "video_normalized_path": null,
+    "ss_score": "",
+    "first_release_date": 820454400,
+    "alternative_names": [
+     "3 Skulls Of The Toltecs",
+     "Le Trésor des Toltèques",
+     "3 Skulls of the Toltecs"
+    ],
+    "age_ratings": [
+     {
+      "rating": "6",
+      "category": "USK"
+     }
+    ],
+    "companies": [
+     "Warner Bros. Games",
+     "Revistronic"
+    ],
+    "franchises": [],
+    "game_modes": [
+     "Single-player"
+    ],
+    "genres": [
+     "Adventure / Point and Click",
+     "Adventure"
+    ],
+    "player_count": "1"
+   },
+   "launchbox_metadata": {
+    "first_release_date": null,
+    "max_players": 1,
+    "release_type": "Released",
+    "cooperative": false,
+    "youtube_video_id": "8Kkiv5NTtRg",
+    "community_rating": 3.025,
+    "community_rating_count": 21,
+    "wikipedia_url": "https://en.wikipedia.org/wiki/3_Skulls_of_the_Toltecs",
+    "esrb": "Not Rated",
+    "genres": [
+     "Adventure"
+    ],
+    "companies": [
+     "GT Interactive Software",
+     "Revistronic"
+    ],
+    "images": [
+     {
+      "url": "https://images.launchbox-app.com/8f2a4250-2eef-46a6-9ceb-150a07f474c0.png",
+      "type": "Banner",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/be3323a5-d152-4680-a3e7-e7d117ec69c4.png",
+      "type": "Box - 3D",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/a7ccf160-c9a2-497e-b422-802a959b2eba.jpg",
+      "type": "Box - Back",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/18866a31-3e2f-41b4-b81d-530667ace60b.jpg",
+      "type": "Box - Back",
+      "region": "United Kingdom"
+     },
+     {
+      "url": "https://images.launchbox-app.com/10ded172-b1e3-479e-b326-119b5e92ddbc.jpg",
+      "type": "Box - Front",
+      "region": "United Kingdom"
+     },
+     {
+      "url": "https://images.launchbox-app.com/fe9f5da2-aebf-4aa9-8e76-54ce5c55cc49.jpg",
+      "type": "Box - Front",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/007d7492-f882-41f1-bc0e-f63374d9614e.jpg",
+      "type": "Box - Front",
+      "region": "Spain"
+     },
+     {
+      "url": "https://images.launchbox-app.com/4387461b-604c-473c-910d-59cc6ae9ffbe.jpg",
+      "type": "Box - Front",
+      "region": "Germany"
+     },
+     {
+      "url": "https://images.launchbox-app.com/d8a7a4d6-b86c-4ae1-8eb1-e31d444fc710.jpg",
+      "type": "Box - Spine",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/7815e29b-56e9-4c61-9c1e-80840965bda1.png",
+      "type": "Clear Logo",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/448d7d7d-c375-4d80-a6f8-cac67d5caab0.png",
+      "type": "Disc",
+      "region": "Germany"
+     },
+     {
+      "url": "https://images.launchbox-app.com/b6de3d2c-145b-4352-a0b0-a60de3b51f8d.png",
+      "type": "Disc",
+      "region": "Spain"
+     },
+     {
+      "url": "https://images.launchbox-app.com/6051e95d-7317-4098-9ee3-9e3d6a5129f0.jpg",
+      "type": "Fanart - Background",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/98d633cb-9ad4-4964-88be-f3e827385932.jpg",
+      "type": "Screenshot - Gameplay",
+      "region": "Spain"
+     },
+     {
+      "url": "https://images.launchbox-app.com/b569c5c1-7da4-41c0-a941-baafbc7aad7c.jpg",
+      "type": "Screenshot - Gameplay",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/0e9e7635-e106-4cb7-a0c6-e54bf041774a.jpg",
+      "type": "Screenshot - Gameplay",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/acdc932a-0b88-4f35-8512-db9542d0c1ce.jpg",
+      "type": "Screenshot - Gameplay",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/e44e686d-15e4-41c5-a89f-4754fc062867.jpg",
+      "type": "Screenshot - Gameplay",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/6dff0fd6-a107-4c5f-8614-3392d6f06625.png",
+      "type": "Screenshot - Game Select",
+      "region": ""
+     },
+     {
+      "url": "https://images.launchbox-app.com/10eb57ec-836a-4662-b94e-a93b79d8baa9.png",
+      "type": "Screenshot - Game Title",
+      "region": ""
+     }
+    ]
+   },
+   "hasheous_metadata": {
+    "tosec_match": false,
+    "mame_arcade_match": false,
+    "mame_mess_match": false,
+    "nointro_match": false,
+    "redump_match": false,
+    "mame_redump_match": false,
+    "whdload_match": false,
+    "ra_match": false,
+    "fbneo_match": false,
+    "puredos_match": false
+   },
+   "flashpoint_metadata": {},
+   "hltb_metadata": {},
+   "demozoo_metadata": null,
+   "pouet_metadata": null,
+   "csdb_metadata": null,
+   "steam_metadata": null,
+   "gamelist_metadata": {
+    "box2d_url": null,
+    "box2d_back_url": null,
+    "box3d_url": null,
+    "fanart_url": null,
+    "image_url": "file://roms/Microsoft MS-DOS/images/3 Skulls of the Toltecs (1996)-image.png",
+    "manual_url": "file://roms/Microsoft MS-DOS/manuals/3 Skulls of the Toltecs (1996)-manual.pdf",
+    "marquee_url": "file://roms/Microsoft MS-DOS/images/3 Skulls of the Toltecs (1996)-marquee.png",
+    "miximage_url": null,
+    "miximage_v2_url": null,
+    "physical_url": null,
+    "screenshot_url": null,
+    "thumbnail_url": "file://roms/Microsoft MS-DOS/images/3 Skulls of the Toltecs (1996)-thumb.png",
+    "title_screen_url": null,
+    "video_url": "file://roms/Microsoft MS-DOS/videos/3 Skulls of the Toltecs (1996)-video.mp4",
+    "rating": null,
+    "first_release_date": "19960101T000000",
+    "sort_name": null,
+    "companies": [
+     "Revistronic",
+     "Warner Bros. Games"
+    ],
+    "franchises": [],
+    "genres": [
+     "Adventure / Point and Click"
+    ],
+    "player_count": "1",
+    "md5_hash": null,
+    "box2d_back_path": null,
+    "box3d_path": null,
+    "fanart_path": null,
+    "miximage_path": null,
+    "miximage_v2_path": null,
+    "physical_path": null,
+    "marquee_path": null,
+    "title_screen_path": null,
+    "video_path": "roms/15/1436/video/video.mp4"
+   },
+   "manual_metadata": {},
+   "path_cover_small": "/assets/romm/resources/roms/15/1436/cover/small.png?ts=2026-08-23 23:59:45",
+   "path_cover_large": "/assets/romm/resources/roms/15/1436/cover/big.png?ts=2026-08-23 23:59:45",
+   "url_cover": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=box-2D%28eu%29",
+   "has_manual": true,
+   "has_soundtrack": false,
+   "path_manual": "roms/15/1436/manual/1436.pdf",
+   "url_manual": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=135&jeuid=156348&media=manuel%28eu%29",
+   "path_video": "roms/15/1436/video/video.mp4",
+   "is_identifying": false,
+   "is_unidentified": false,
+   "is_identified": true,
+   "revision": null,
+   "version": null,
+   "regions": [],
+   "languages": [
+    "en"
+   ],
+   "tags": [
+    "1996"
+   ],
+   "crc_hash": "3587c8a3",
+   "md5_hash": "e28c8580af885020f92bf557d8a556e4",
+   "sha1_hash": "c28f8c2f549f50d0b55dadc9c28b70888a03d98d",
+   "ra_hash": "",
+   "title_id": null,
+   "save_target": null,
+   "save_target_layout": null,
+   "has_simple_single_file": true,
+   "has_nested_single_file": false,
+   "has_multiple_files": false,
+   "is_easyrpg_game": false,
+   "has_jsdos_bundle": false,
+   "full_path": "roms/Microsoft MS-DOS/3 Skulls of the Toltecs (1996).zip",
+   "created_at": "2026-08-23T23:58:30+00:00",
+   "updated_at": "2026-08-23T23:59:45+00:00",
+   "missing_from_fs": false,
+   "is_physical": false,
+   "has_file_on_disk": true,
+   "upc": null,
+   "has_notes": false,
+   "rom_user": {
+    "id": -1,
+    "user_id": -1,
+    "rom_id": -1,
+    "created_at": "2026-12-08T22:38:46.258900+00:00",
+    "updated_at": "2026-12-08T22:38:46.258900+00:00",
+    "last_played": null,
+    "is_main_sibling": false,
+    "backlogged": false,
+    "now_playing": false,
+    "hidden": false,
+    "rating": 0,
+    "difficulty": 0,
+    "completion": 0,
+    "status": null,
+    "pinned_media": null
+   },
+   "merged_screenshots": [
+    "/assets/romm/resources/roms/15/1436/screenshots/0.jpg"
+   ],
+   "merged_ra_metadata": {},
+   "files": [],
+   "sibling_roms": [],
+   "screenshot_path": null
+  },
+  {
+   "id": 1619,
+   "igdb_id": 266501,
+   "sgdb_id": 3277,
+   "moby_id": null,
+   "ss_id": 13506,
+   "ra_id": 3497,
+   "launchbox_id": 8107,
+   "hasheous_id": 252886,
+   "tgdb_id": null,
+   "flashpoint_id": null,
+   "hltb_id": null,
+   "demozoo_id": null,
+   "pouet_id": null,
+   "csdb_id": null,
+   "steam_id": null,
+   "gamelist_id": null,
+   "libretro_id": "1a4fce1974ac76b511a0443c70b2eb4cf8b46007",
+   "platform_id": 16,
+   "platform_slug": "dc",
+   "platform_fs_slug": "Sega Dreamcast",
+   "platform_custom_name": "",
+   "platform_display_name": "Dreamcast",
+   "fs_name": "Alone in the Dark - The New Nightmare (Europe)",
+   "fs_name_no_tags": "Alone in the Dark - The New Nightmare",
+   "fs_name_no_ext": "Alone in the Dark - The New Nightmare (Europe)",
+   "fs_extension": "",
+   "fs_path": "roms/Sega Dreamcast",
+   "fs_size_bytes": 1783294878,
+   "name": "Alone in the Dark: The New Nightmare",
+   "name_sort_key": "alone in the dark: the new nightmare",
+   "slug": "alone-in-the-dark-the-new-nightmare--2",
+   "summary": "The New Nightmare on Dreamcast is the fourth episode of the Alone In The Dark series. You play as Edward Carnby, a master in the study of the paranormal, who investigates the mysterious death of his best friend. You conduct your investigation on Shadow Island, an island not really famous for its enchanting atmosphere. It is also possible to experience the adventure through the eyes of the main female character.",
+   "alternative_names": [
+    "AITD:TNN",
+    "Alone in the Dark - The New Nightmare",
+    "Alone in the Dark 4",
+    "Alone in the Dark 4: По ту сторону кошмара",
+    "Alone in the Dark : The New Nightmare",
+    "Alone in the Dark: Koszmar Powraca",
+    "鬼屋魔影4",
+    "鬼屋魔影4：惡夢之夜"
+   ],
+   "youtube_video_id": "mb6XExJq1p4",
+   "metadatum": {
+    "rom_id": 1619,
+    "genres": [
+     "Adventure",
+     "Puzzle"
+    ],
+    "franchises": [
+     "Alone in the Dark"
+    ],
+    "collections": [
+     "Alone in the Dark"
+    ],
+    "companies": [
+     "CyberFront",
+     "Darkworks",
+     "Infogrames",
+     "Spiral House",
+     "THQ Nordic"
+    ],
+    "publishers": [],
+    "developers": [],
+    "game_modes": [
+     "Single player"
+    ],
+    "age_ratings": [
+     "12",
+     "12",
+     "16",
+     "M"
+    ],
+    "player_count": "1",
+    "first_release_date": 993168000000,
+    "average_rating": 87.5
+   },
+   "igdb_metadata": {
+    "total_rating": "97.9",
+    "aggregated_rating": "0.0",
+    "first_release_date": 993168000,
+    "youtube_video_id": "mb6XExJq1p4",
+    "genres": [
+     "Puzzle",
+     "Adventure"
+    ],
+    "franchises": [
+     "Alone in the Dark"
+    ],
+    "alternative_names": [
+     "Alone in the Dark 4",
+     "鬼屋魔影4",
+     "AITD:TNN",
+     "Alone in the Dark 4: По ту сторону кошмара",
+     "Alone in the Dark: Koszmar Powraca",
+     "鬼屋魔影4：惡夢之夜"
+    ],
+    "collections": [
+     "Alone in the Dark"
+    ],
+    "companies": [
+     "Darkworks",
+     "Infogrames",
+     "Spiral House",
+     "CyberFront",
+     "THQ Nordic"
+    ],
+    "game_modes": [
+     "Single player"
+    ],
+    "age_ratings": [
+     {
+      "rating": "M",
+      "category": "ESRB",
+      "rating_cover_url": "https://www.igdb.com/icons/rating_icons/esrb/esrb_m.png"
+     },
+     {
+      "rating": "16",
+      "category": "CLASS_IND",
+      "rating_cover_url": "https://www.igdb.com/icons/rating_icons/class_ind/class_ind_16.png"
+     },
+     {
+      "rating": "12",
+      "category": "USK",
+      "rating_cover_url": "https://www.igdb.com/icons/rating_icons/usk/usk_12.png"
+     },
+     {
+      "rating": "12",
+      "category": "PEGI",
+      "rating_cover_url": "https://www.igdb.com/icons/rating_icons/pegi/pegi_12.png"
+     }
+    ],
+    "platforms": [
+     {
+      "igdb_id": 6,
+      "name": "PC (Microsoft Windows)"
+     },
+     {
+      "igdb_id": 23,
+      "name": "Dreamcast"
+     },
+     {
+      "igdb_id": 8,
+      "name": "PlayStation 2"
+     }
+    ],
+    "multiplayer_modes": [],
+    "player_count": "1",
+    "expansions": [],
+    "dlcs": [],
+    "remasters": [],
+    "remakes": [],
+    "expanded_games": [],
+    "ports": [],
+    "similar_games": [
+     {
+      "id": 25646,
+      "name": "Don't Knock Twice",
+      "slug": "dont-knock-twice",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1reg.jpg"
+     },
+     {
+      "id": 115304,
+      "name": "Five Nights at Freddy's: Help Wanted",
+      "slug": "five-nights-at-freddys-help-wanted",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co62bd.jpg"
+     },
+     {
+      "id": 11668,
+      "name": "Dollhouse",
+      "slug": "dollhouse",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1r8f.jpg"
+     },
+     {
+      "id": 18225,
+      "name": "The Sinking City",
+      "slug": "the-sinking-city",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co7kpe.jpg"
+     },
+     {
+      "id": 18011,
+      "name": "Rusty Lake Hotel",
+      "slug": "rusty-lake-hotel",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co7h4x.jpg"
+     },
+     {
+      "id": 111130,
+      "name": "Apsulov: End of Gods",
+      "slug": "apsulov-end-of-gods",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1h60.jpg"
+     },
+     {
+      "id": 56033,
+      "name": "Dream Alone",
+      "slug": "dream-alone",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/coa9g6.jpg"
+     },
+     {
+      "id": 107614,
+      "name": "Hello Neighbor: Hide and Seek",
+      "slug": "hello-neighbor-hide-and-seek",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co62em.jpg"
+     },
+     {
+      "id": 26658,
+      "name": "The Dark Occult",
+      "slug": "the-dark-occult",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co1him.jpg"
+     },
+     {
+      "id": 55984,
+      "name": "Blacksad: Under the Skin",
+      "slug": "blacksad-under-the-skin",
+      "type": "similar",
+      "cover_url": "https://images.igdb.com/igdb/image/upload/t_1080p/co61er.jpg"
+     }
+    ]
+   },
+   "moby_metadata": {},
+   "ss_metadata": {
+    "bezel_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=bezel-16-9%28us%29",
+    "box2d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-2D%28eu%29",
+    "box2d_side_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-2D-side%28eu%29",
+    "box2d_back_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-2D-back%28eu%29",
+    "box3d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-3D%28eu%29",
+    "fanart_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=fanart",
+    "fullbox_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-texture%28eu%29",
+    "logo_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=wheel%28wor%29",
+    "manual_url": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=manuel%28us%29",
+    "marquee_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=screenmarquee%28wor%29",
+    "miximage_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=mixrbv1%28eu%29",
+    "miximage_v2_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=mixrbv2%28eu%29",
+    "physical_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=support-2D%28eu%29%5B1%5D",
+    "screenshot_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=ss%28wor%29",
+    "steamgrid_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=steamgrid",
+    "title_screen_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=sstitle%28wor%29",
+    "video_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=video",
+    "video_normalized_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=video-normalized",
+    "bezel_path": null,
+    "box2d_path": "roms/16/1619/box2d/box2d.png",
+    "box2d_back_path": "roms/16/1619/box2d_back/box2d_back.png",
+    "box2d_side_path": null,
+    "box3d_path": null,
+    "fanart_path": null,
+    "miximage_path": null,
+    "miximage_v2_path": null,
+    "physical_path": "roms/16/1619/physical/physical.png",
+    "marquee_path": null,
+    "logo_path": null,
+    "title_screen_path": null,
+    "video_path": "roms/16/1619/video/video.mp4",
+    "video_normalized_path": null,
+    "ss_score": "8.5",
+    "first_release_date": 993168000,
+    "alternative_names": [
+     "Alone in the Dark - The New Nightmare",
+     "Alone in the Dark : The New Nightmare",
+     "Alone in the Dark : The New Nightmare"
+    ],
+    "age_ratings": [
+     {
+      "rating": "15",
+      "category": "ELSPA"
+     },
+     {
+      "rating": "12",
+      "category": "SELL"
+     },
+     {
+      "rating": "12",
+      "category": "USK"
+     },
+     {
+      "rating": "M",
+      "category": "ESRB"
+     }
+    ],
+    "companies": [
+     "Infogrames",
+     "Darkworks"
+    ],
+    "franchises": [
+     "Alone in the Dark"
+    ],
+    "game_modes": [
+     "Single-player"
+    ],
+    "genres": [
+     "Adventure / Survival Horror",
+     "Adventure"
+    ],
+    "player_count": "1"
+   },
+   "launchbox_metadata": {
+    "first_release_date": 1001289600,
+    "max_players": 1,
+    "release_type": "Released",
+    "cooperative": false,
+    "youtube_video_id": "vmT0S0TlRgI",
+    "community_rating": 3.98026315789474,
+    "community_rating_count": 75,
+    "wikipedia_url": "https://en.wikipedia.org/wiki/Alone_in_the_Dark:_The_New_Nightmare",
+    "esrb": "M",
+    "genres": [
+     "Action",
+     "Adventure",
+     "Horror"
+    ],
+    "companies": [
+     "Infogrames",
+     "Darkworks"
+    ],
+    "images": [
+     {
+      "url": "https://images.launchbox-app.com/3d687834-2efe-4d76-9594-720ccdf34772.png",
+      "type": "Box - 3D",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/ae386b50-e9a1-4949-a9f7-526dc9523d15.png",
+      "type": "Box - 3D",
+      "region": "Germany"
+     },
+     {
+      "url": "https://images.launchbox-app.com/43fefce6-4eaa-40ca-a845-db939658a17a.png",
+      "type": "Box - 3D",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/3c85964f-a515-4ee8-93bb-1bfca2901331.png",
+      "type": "Box - 3D",
+      "region": "France"
+     },
+     {
+      "url": "https://images.launchbox-app.com/r2_505b7139-5a44-48f4-b189-095b35ac7905.png",
+      "type": "Box - Back",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/44d46a71-0475-470a-ae71-ab0e97d8aed8.jpg",
+      "type": "Box - Back",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/3da9f913-5b3a-4d36-98a1-e21a7268a9cc.jpg",
+      "type": "Box - Back",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/534c05d6-e31b-4218-b048-9afc6c8c3864.jpg",
+      "type": "Box - Front",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/33dbf2fc-0e00-487d-b805-2b3c9e0eed1d.png",
+      "type": "Box - Front",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/1164ed2e-044a-47c4-b19c-c8254896fb8b.jpg",
+      "type": "Box - Front",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/e5383b0a-6da7-4c75-bbbf-cbccf6c1083e.png",
+      "type": "Box - Front - Reconstructed",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/03c7fd73-bf33-4e91-a795-f3e5229b0553.png",
+      "type": "Box - Front - Reconstructed",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/8a259673-1301-4377-9848-a72b0cddb40c.jpg",
+      "type": "Box - Spine",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/7b3427d4-9b0b-48bc-8c13-dbe99d4b0f11.jpg",
+      "type": "Box - Spine",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/aca7e97f-5bf1-49ae-821b-c7346025576d.png",
+      "type": "Clear Logo",
+      "region": "World"
+     },
+     {
+      "url": "https://images.launchbox-app.com/0a546b10-7117-41c2-9c80-cd03729d0e13.png",
+      "type": "Clear Logo",
+      "region": "World"
+     },
+     {
+      "url": "https://images.launchbox-app.com/c2551cfa-a647-4154-bdcc-9a2b38872413.png",
+      "type": "Disc",
+      "region": "North America"
+     },
+     {
+      "url": "https://images.launchbox-app.com/ac6717c9-d08a-4d31-826b-97884b96f2ab.png",
+      "type": "Disc",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/79e19d79-9c3b-4221-aa80-f43c07e206d0.jpg",
+      "type": "Disc",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/efe8b901-c58c-494f-963d-734893d371a8.jpg",
+      "type": "Disc",
+      "region": "Europe"
+     },
+     {
+      "url": "https://images.launchbox-app.com/b2278035-8b1c-4134-aed5-60271ef35efc.jpg",
+      "type": "Fanart - Background",
+      "region": ""
+     }
+    ]
+   },
+   "hasheous_metadata": {
+    "tosec_match": false,
+    "mame_arcade_match": false,
+    "mame_mess_match": false,
+    "nointro_match": false,
+    "redump_match": false,
+    "mame_redump_match": true,
+    "whdload_match": false,
+    "ra_match": false,
+    "fbneo_match": false,
+    "puredos_match": false
+   },
+   "flashpoint_metadata": {},
+   "hltb_metadata": {},
+   "demozoo_metadata": null,
+   "pouet_metadata": null,
+   "csdb_metadata": null,
+   "steam_metadata": null,
+   "gamelist_metadata": {},
+   "manual_metadata": {},
+   "path_cover_small": "/assets/romm/resources/roms/16/1619/cover/small.png?ts=2026-08-24 14:43:01",
+   "path_cover_large": "/assets/romm/resources/roms/16/1619/cover/big.png?ts=2026-08-24 14:43:01",
+   "url_cover": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=box-2D%28eu%29",
+   "has_manual": true,
+   "has_soundtrack": false,
+   "path_manual": "roms/16/1619/manual/1619.pdf",
+   "url_manual": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=23&jeuid=13506&media=manuel%28us%29",
+   "path_video": "roms/16/1619/video/video.mp4",
+   "is_identifying": false,
+   "is_unidentified": false,
+   "is_identified": true,
+   "revision": null,
+   "version": null,
+   "regions": [
+    "Europe"
+   ],
+   "languages": [],
+   "tags": [],
+   "crc_hash": "df6dbfd4",
+   "md5_hash": "89c5d37460cc4a6eb84bedd96f529c9d",
+   "sha1_hash": "aa43b76c153fd860bef47bb08ca597dcf566e081",
+   "ra_hash": "648d0d434b6da69e2c5b659b391015c8",
+   "title_id": null,
+   "save_target": null,
+   "save_target_layout": null,
+   "has_simple_single_file": false,
+   "has_nested_single_file": false,
+   "has_multiple_files": true,
+   "is_easyrpg_game": false,
+   "has_jsdos_bundle": false,
+   "full_path": "roms/Sega Dreamcast/Alone in the Dark - The New Nightmare (Europe)",
+   "created_at": "2026-08-24T14:41:08+00:00",
+   "updated_at": "2026-08-24T14:43:01+00:00",
+   "missing_from_fs": false,
+   "is_physical": false,
+   "has_file_on_disk": true,
+   "upc": null,
+   "has_notes": false,
+   "rom_user": {
+    "id": -1,
+    "user_id": -1,
+    "rom_id": -1,
+    "created_at": "2026-12-08T22:38:46.321796+00:00",
+    "updated_at": "2026-12-08T22:38:46.321796+00:00",
+    "last_played": null,
+    "is_main_sibling": false,
+    "backlogged": false,
+    "now_playing": false,
+    "hidden": false,
+    "rating": 0,
+    "difficulty": 0,
+    "completion": 0,
+    "status": null,
+    "pinned_media": null
+   },
+   "merged_screenshots": [
+    "/assets/romm/resources/roms/16/1619/screenshots/0.jpg"
+   ],
+   "merged_ra_metadata": {
+    "first_release_date": 993168000,
+    "genres": [
+     "Survival Horror"
+    ],
+    "companies": [
+     "Infogrames",
+     "Darkworks"
+    ],
+    "achievements": []
+   },
+   "files": [],
+   "sibling_roms": [],
+   "screenshot_path": null
+  },
+  {
+   "id": 40,
+   "igdb_id": null,
+   "sgdb_id": null,
+   "moby_id": null,
+   "ss_id": 12677,
+   "ra_id": null,
+   "launchbox_id": null,
+   "hasheous_id": null,
+   "tgdb_id": null,
+   "flashpoint_id": null,
+   "hltb_id": null,
+   "demozoo_id": null,
+   "pouet_id": null,
+   "csdb_id": null,
+   "steam_id": null,
+   "gamelist_id": null,
+   "libretro_id": null,
+   "platform_id": 1,
+   "platform_slug": "sega32",
+   "platform_fs_slug": "Sega 32X",
+   "platform_custom_name": "",
+   "platform_display_name": "Sega 32X",
+   "fs_name": "videos",
+   "fs_name_no_tags": "videos",
+   "fs_name_no_ext": "videos",
+   "fs_extension": "",
+   "fs_path": "roms/Sega 32X",
+   "fs_size_bytes": 90851322,
+   "name": "After Burner Complete",
+   "name_sort_key": "after burner complete",
+   "slug": null,
+   "summary": "Afterburner is a conversion of the arcade game of the same name. The goal is simple: use your F-14 Tomcat and shoot as many enemies as you can. This aircraft has two weapons: lock-on missiles and Vulcan cannons (basically machine guns). In some versions there is an option to let the cannons shoot automatically all the time.\n\nThe game is viewed from behind the plane with you fighting wave after wave of enemy fighters. But at heart it offers the usual shooter mechanics, meaning you spend most of your time dodging and shooting. Sometimes you come across a friendly supply plane and if you dock with it you can replenish your missiles.",
+   "alternative_names": [
+    "After Burner"
+   ],
+   "youtube_video_id": null,
+   "metadatum": {
+    "rom_id": 40,
+    "genres": [
+     "Shooter",
+     "Shooter / Plane, TPV"
+    ],
+    "franchises": [
+     "After Burner"
+    ],
+    "collections": [],
+    "companies": [
+     "Rutubo Games",
+     "SEGA"
+    ],
+    "publishers": [],
+    "developers": [],
+    "game_modes": [],
+    "age_ratings": [
+     "3",
+     "A",
+     "KA"
+    ],
+    "player_count": "1",
+    "first_release_date": 788918400000,
+    "average_rating": 70.0
+   },
+   "igdb_metadata": {},
+   "moby_metadata": {},
+   "ss_metadata": {
+    "bezel_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=bezel-16-9%28wor%29",
+    "box2d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-2D%28eu%29",
+    "box2d_side_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-2D-side%28eu%29",
+    "box2d_back_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-2D-back%28eu%29",
+    "box3d_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-3D%28eu%29",
+    "fanart_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=fanart",
+    "fullbox_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-texture%28eu%29",
+    "logo_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=wheel%28wor%29",
+    "manual_url": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=manuel%28us%29",
+    "marquee_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=screenmarquee%28wor%29",
+    "miximage_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=mixrbv1%28eu%29",
+    "miximage_v2_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=mixrbv2%28eu%29",
+    "physical_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=support-2D%28eu%29",
+    "screenshot_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=ss%28wor%29",
+    "steamgrid_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=steamgrid",
+    "title_screen_url": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=sstitle%28wor%29",
+    "video_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=video",
+    "video_normalized_url": "https://neoclone.screenscraper.fr/api2/mediaVideoJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=video-normalized",
+    "bezel_path": null,
+    "box2d_path": "roms/1/40/box2d/box2d.png",
+    "box2d_back_path": null,
+    "box2d_side_path": null,
+    "box3d_path": null,
+    "fanart_path": null,
+    "miximage_path": null,
+    "miximage_v2_path": null,
+    "physical_path": null,
+    "marquee_path": null,
+    "logo_path": null,
+    "title_screen_path": null,
+    "video_path": null,
+    "video_normalized_path": null,
+    "ss_score": "7.0",
+    "first_release_date": 788918400,
+    "alternative_names": [
+     "After Burner",
+     "After Burner",
+     "After Burner Complete",
+     "After Burner Complete"
+    ],
+    "age_ratings": [
+     {
+      "rating": "KA",
+      "category": "ESRB"
+     },
+     {
+      "rating": "A",
+      "category": "CERO"
+     },
+     {
+      "rating": "3",
+      "category": "ELSPA"
+     }
+    ],
+    "companies": [
+     "SEGA",
+     "Rutubo Games"
+    ],
+    "franchises": [
+     "After Burner"
+    ],
+    "game_modes": [],
+    "genres": [
+     "Shooter / Plane, TPV",
+     "Shooter"
+    ],
+    "player_count": "1"
+   },
+   "launchbox_metadata": {},
+   "hasheous_metadata": {},
+   "flashpoint_metadata": {},
+   "hltb_metadata": {},
+   "demozoo_metadata": null,
+   "pouet_metadata": null,
+   "csdb_metadata": null,
+   "steam_metadata": null,
+   "gamelist_metadata": {},
+   "manual_metadata": {},
+   "path_cover_small": "/assets/romm/resources/roms/1/40/cover/small.png?ts=2026-08-20 22:11:30",
+   "path_cover_large": "/assets/romm/resources/roms/1/40/cover/big.png?ts=2026-08-20 22:11:30",
+   "url_cover": "https://neoclone.screenscraper.fr/api2/mediaJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=box-2D%28eu%29",
+   "has_manual": true,
+   "has_soundtrack": false,
+   "path_manual": "roms/1/40/manual/40.pdf",
+   "url_manual": "https://neoclone.screenscraper.fr/api2/mediaManuelJeu.php?devid=FAKEDEVID&devpassword=FAKEDEVPASSWORD&softname=romm&systemeid=19&jeuid=12677&media=manuel%28us%29",
+   "path_video": null,
+   "is_identifying": false,
+   "is_unidentified": false,
+   "is_identified": true,
+   "revision": null,
+   "version": null,
+   "regions": [],
+   "languages": [],
+   "tags": [],
+   "crc_hash": "4a9b738d",
+   "md5_hash": "3409c56f3e71b557ed8e320384642937",
+   "sha1_hash": "6f7a0779ad720538f66e8c864b4d07133c7a34fe",
+   "ra_hash": "15e3ea3cec111d082e485e874555ee07",
+   "title_id": null,
+   "save_target": null,
+   "save_target_layout": null,
+   "has_simple_single_file": false,
+   "has_nested_single_file": false,
+   "has_multiple_files": true,
+   "is_easyrpg_game": false,
+   "has_jsdos_bundle": false,
+   "full_path": "roms/Sega 32X/videos",
+   "created_at": "2026-08-20T22:11:09+00:00",
+   "updated_at": "2026-08-20T22:11:30+00:00",
+   "missing_from_fs": false,
+   "is_physical": false,
+   "has_file_on_disk": true,
+   "upc": null,
+   "has_notes": false,
+   "rom_user": {
+    "id": -1,
+    "user_id": -1,
+    "rom_id": -1,
+    "created_at": "2026-12-08T22:38:46.295277+00:00",
+    "updated_at": "2026-12-08T22:38:46.295277+00:00",
+    "last_played": null,
+    "is_main_sibling": false,
+    "backlogged": false,
+    "now_playing": false,
+    "hidden": false,
+    "rating": 0,
+    "difficulty": 0,
+    "completion": 0,
+    "status": null,
+    "pinned_media": null
+   },
+   "merged_screenshots": [
+    "/assets/romm/resources/roms/1/40/screenshots/0.jpg"
+   ],
+   "merged_ra_metadata": {},
+   "files": [],
+   "sibling_roms": [
+    {
+     "id": 1,
+     "name": "After Burner",
+     "fs_name_no_tags": "After Burner Complete",
+     "fs_name_no_ext": "After Burner Complete (Japan, USA)",
+     "is_main_sibling": false,
+     "sort_comparator": "after burner"
+    }
+   ],
+   "screenshot_path": null
+  }
+ ],
+ "total": 3,
+ "limit": 1000,
+ "offset": 0,
+ "char_index": {},
+ "rom_id_index": [
+  1436,
+  1619,
+  40
+ ]
+}

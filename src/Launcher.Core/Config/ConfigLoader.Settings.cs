@@ -172,6 +172,7 @@ public sealed partial class ConfigLoader
             {
                 MediaDir = mediaDir,
                 Profiles = ReadProfiles(tree),
+                Romm = ReadRomm(tree),
             };
         }
 

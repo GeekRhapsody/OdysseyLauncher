@@ -58,6 +58,11 @@ const string Usage = """
                                   images, marquees, videos and manuals copied in as covers, screenshots, logos,
                                   videos and manuals
 
+    RomM (2026-12-08; A5 RomM):
+      romm [status]               The RomM server's state: whether it answers, its version, whether it takes the
+                                  token, and its platforms and games
+      romm platforms              Each of its platforms: id, slug, games, IGDB and ScreenScraper ids, folder
+
     Themes (2026-10-16; A6 Downloading themes):
       inspect-theme [--json] <folder>
                                   Checks a theme as the app loads it, and its models against the spec and budgets;
@@ -73,7 +78,7 @@ const string Usage = """
 
     <rel path> is the ROM's path under its system's ROM folder, as on disk: megadrive/Sonic the Hedgehog 3 (Europe).md
     Credentials: ConfigDir/secrets.toml ([screenscraper] dev_id, dev_password, username, password;
-    [steamgriddb] api_key; [igdb] client_id, client_secret), or ODYSSEY_* environment variables. The Steam store
+    [steamgriddb] api_key; [igdb] client_id, client_secret; [romm] token), or ODYSSEY_* environment variables. The Steam store
     ("steam") needs none; it looks up systems with steam_store = true (Windows and Steam) by title. LaunchBox
     ("launchbox") needs none either; it looks up systems with launchbox_platforms in its local copy.
     """;
@@ -197,6 +202,18 @@ foreach (var diagnostic in loaded.Diagnostics.Concat(accounts.Diagnostics).Where
 Console.WriteLine($"Config: {paths.ConfigDir}");
 Console.WriteLine($"Data:   {paths.DataDir}");
 Console.WriteLine($"Media:  {MediaFolder.Of(loaded.Config.Settings, paths.DataDir)}");
+
+// The RomM commands need the config and the token, not the library.
+if (arguments[0] == "romm")
+{
+    using var cancelRomm = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;
+        cancelRomm.Cancel();
+    };
+    return await RommCommands.RunAsync(loaded.Config.Settings.Romm, accounts.Accounts, arguments.Skip(1).ToList(), cancelRomm.Token);
+}
 
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>

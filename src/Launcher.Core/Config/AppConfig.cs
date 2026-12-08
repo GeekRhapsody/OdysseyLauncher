@@ -74,6 +74,20 @@ public sealed record Settings(
 
     /// <summary><c>[profiles]</c> (2026-12-03, A5 Profiles): the players and the current one. None by default.</summary>
     public ProfileSettings Profiles { get; init; } = ProfileSettings.None;
+
+    /// <summary><c>[romm]</c> (2026-12-08, A5 RomM): the RomM server whose games show beside the local ones. Off by default.</summary>
+    public RommSettings Romm { get; init; } = RommSettings.Off;
+}
+
+/// <summary>A RomM server (<c>[romm]</c>, 2026-12-08, A5 RomM). Its token is a secret (<c>secrets.toml</c>), not here.</summary>
+/// <param name="Url">The server's address, ending in '/' (RomM may sit under a path); null: no server, RomM is off.</param>
+/// <param name="Certificate">
+/// The SHA-256 of a certificate the user chose to trust (a home server's self-signed one), as 64 upper-case hex digits;
+/// null: only certificates the system trusts.
+/// </param>
+public sealed record RommSettings(Uri? Url, string? Certificate)
+{
+    public static readonly RommSettings Off = new(null, null);
 }
 
 /// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>

@@ -1,0 +1,36 @@
+{
+ "SYSTEM": {
+  "VERSION": "5.5.2",
+  "GIT_BRANCH": null,
+  "SHOW_SETUP_WIZARD": false
+ },
+ "METADATA_SOURCES": {
+  "ANY_SOURCE_ENABLED": true,
+  "IGDB_API_ENABLED": true,
+  "SS_API_ENABLED": true,
+  "SS_DEV_CREDENTIALS_SET": true,
+  "MOBY_API_ENABLED": false,
+  "STEAMGRIDDB_API_ENABLED": true,
+  "RA_API_ENABLED": true,
+  "LAUNCHBOX_API_ENABLED": true,
+  "HASHEOUS_API_ENABLED": true,
+  "PLAYMATCH_API_ENABLED": false,
+  "TGDB_API_ENABLED": false,
+  "FLASHPOINT_API_ENABLED": false,
+  "HLTB_API_ENABLED": false,
+  "DEMOZOO_API_ENABLED": false,
+  "POUET_API_ENABLED": false,
+  "CSDB_API_ENABLED": false,
+  "STEAM_API_ENABLED": false,
+  "LIBRETRO_API_ENABLED": true
+ },
+ "DEVICE_INSTALL": {
+  "ENABLED": true,
+  "EXCLUDED_PLATFORM_SLUGS": [
+   "win",
+   "win3x",
+   "win9x",
+   "windows-apps"
+  ]
+ }
+}
