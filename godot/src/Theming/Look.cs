@@ -55,7 +55,8 @@ public readonly struct LookBackdrop(
 /// The icon.sys-style look on screen (A6): a four-corner gradient on a background canvas layer, an ambient colour, and
 /// up to three directional lights in view space (children of the camera). <see cref="Show"/> cross-fades to another
 /// look over the theme's <c>look_transition_ms</c>, the way entering a system does; <see cref="Tick"/> drives it with
-/// no allocation. At rest, each corner renders as its exact hex value (Linear tonemapper, Colour ambient, no glow).
+/// no allocation. At rest, each corner averages to its hex value (Linear tonemapper, Colour ambient, no glow; the
+/// layer dithers against the Mobile renderer's 10-bit buffer, A6 "Banding").
 /// <para>
 /// A look's wallpaper (A6 Background) is drawn over the gradient by the same layer, from one of two slots, so a
 /// cross-fade between two wallpapers, or to or from none, blends them as it blends the corners. One still loading

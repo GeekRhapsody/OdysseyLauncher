@@ -16,6 +16,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- Backgrounds are smooth: dark colour gradients no longer show as a few wide stripes.
 - Profiles: Eden, Lichii, Eglantine and Anka now keep each profile's save data and SD card in the profile's own folder too, not only its NAND, so a save data folder set apart in the emulator is no longer shared between profiles. A new profile's SD card starts as a copy of the emulator's.
 - Profiles: a PC game that saves straight into its own folder (Dungeon Warfare 3, say) now has its save file offered on its Saves page after you've played it.
 - Profiles: looking for where a PC game saved, after you've played it, takes seconds instead of most of a minute, so closing the launcher soon after the game is much less likely to lose what it found.

@@ -92,6 +92,8 @@ The look's corners at rest, captured with `--no-overlay` (the overlay's scrims d
 
 The Mobile renderer composites the canvas background through its 3D buffer, whose precision moves dark values by up to 2/255. Forward+ renders every corner exactly, so the theme code is right; M1 chose Mobile for 36–42% less GPU time, and the shift isn't visible.
 
+Since 2026-12-08 the background is dithered against that buffer's steps (ARCHITECTURE.md A6, "Banding"), so single pixels vary and these values hold for averages instead: Memory Card's corners now average 26.7 30.6 73.4, 26.9 30.7 73.6, 3.9 4.0 12.5 and 9.8 9.8 36.0 over 16 × 16 pixels, closer to the expected values than the undithered ones above.
+
 ## Themes at run time
 
 - **Switching** (`--nav-script` `theme`, in the editor run): the next theme was loaded 67 ms after it was asked for, and applied in 2.2 ms on the main thread (templates, layout, look, and the shown list loaded again). Its texture arrays were built and warmed on a worker in 26–31 ms.
