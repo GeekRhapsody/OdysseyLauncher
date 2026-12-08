@@ -1,0 +1,90 @@
+# RomM's API, as the launcher uses it
+
+Working notes for the RomM integration (decided 2026-12-08: remote games beside local ones, download then launch; the design goes into ARCHITECTURE.md as it lands). Checked on 2026-12-08 against the owner's server (RomM 5.5.2, 16 platforms, 1,846 ROMs) with a read-only client token, and against rommapp/romm's `master` (generated TypeScript models, backend, nginx template). The raw responses are in `artifacts/romm/` (gitignored: they contain RomM's ScreenScraper credentials, below).
+
+## Server and sign-in
+
+- **Reachable and its version:** `GET /api/heartbeat`, no auth. `SYSTEM.VERSION` is `"5.5.2"`. Its other sections are `METADATA_SOURCES`, `FILESYSTEM`, `EMULATION`, `FRONTEND`, `OIDC`, `NOTIFICATIONS`, `DEVICE_INSTALL`, `CONVERTO`, `SAVE_SYNC`, `ROM_PATCHER` and `TASKS`. The launcher requires 5.0 or later. `GET /openapi.json` is open too, about 690 KB.
+- **Client API tokens:** `Authorization: Bearer rmm_<64 hex>`. Made in RomM under Administration > Client API Tokens with a name, an optional expiry and scopes (a subset of the user's). Shown once; up to 25 a user; a password change doesn't revoke them. The launcher needs `platforms.read` and `roms.read`; art needs none (below).
+- **Pairing:** in RomM, the token's owner calls `POST /api/client-tokens/{id}/pair`, which returns `{ code, expires_in }` (8 digits, 5 minutes, single use). The launcher sends `POST /api/client-tokens/exchange` with `{ "code": "…" }`; the OpenAPI document gives it no security. It gets back `ClientTokenCreateSchema`: `id` (int), `name`, `scopes`, `expires_at`, `last_used_at`, `created_at`, `user_id`, `device_id`, and `raw_token`, the secret. Keep `id`: `DELETE /api/client-tokens/{id}` revokes it, which a token may do to itself.
+- **No sign-in:** `/api/roms`, `/api/platforms` and `/content/` answer 401.
+
+## Platforms → systems
+
+`GET /api/platforms` (scope `platforms.read`; `updated_after` optional) returns an array.
+
+- **Fields:** `id`, `slug`, `fs_slug`, `name`, `display_name`, `custom_name`, `rom_count`, `fs_size_bytes`, `updated_at`, `missing_from_fs`, `igdb_id`, `ss_id`, `launchbox_id`, and others.
+- **`fs_slug` is the platform's folder as named on disk**, such as `"Sony PlayStation 2"` or `"Sega Dreamcast"`. It's not a slug, so it's useless for matching. Match on **`slug`** instead (RomM's own: `ps2`, `dc`, `sms`, `lynx`, `sega32`, `win3x`), against our ids and aliases.
+- **Mapping test on the owner's 16 platforms,** in the order slug or alias, then IGDB id, then ScreenScraper id, a step whose answer is ambiguous falling through to the next:
+  - by slug or alias: 9 (`dc` is `dreamcast`'s alias, `sms` is `mastersystem`'s);
+  - by IGDB id: 3 (`lynx` is `atarilynx`, `neo-geo-pocket` is `ngp`, `neo-geo-pocket-color` is `ngpc`);
+  - by ScreenScraper id: `win3x` is `windows3x`;
+  - `sega32`: IGDB 30 is ambiguous, then ScreenScraper 19 makes it `sega32x`;
+  - `gp32` is unmapped: we have no GP32 system.
+- **Bug in our defaults:** `intellivision` has `igdb_platforms = [30]`, which is the 32X's (RomM's 32X says 30). Intellivision is IGDB's 67. A fix of its own.
+- **Regional variants** share their system's ids. An ambiguous IGDB or ScreenScraper id should prefer the one candidate without a built-in `group`, so it never lands on a variant.
+
+## ROMs
+
+`GET /api/roms` (scope `roms.read`) returns a page: `items`, `total` (with `with_total=true`), `limit`, `offset`, `char_index`, and `rom_id_index`, the ids of every ROM matching the query, all 1,846 here.
+
+- **List lean, then fetch files only where needed.** `files[]` is 80% `archive_members`: one 1 GB DOS zip lists 5,685 members, about 1 MB of JSON.
+  - 1,000 ROMs `with_files=true`: 17.7 MB, 7.5 s.
+  - `with_files=false`: 3.9 MB, 2.0 s.
+  - `with_files=false&with_provider_metadata=true`, gzip: 2.3 MB, 2.5 s.
+  - So the sync lists every page `with_files=false&with_provider_metadata=true` (gzip), then asks for `files` only for `has_multiple_files` ROMs (`rom_ids=…&with_files=true`): 26 of 1,000 here.
+- **Deletions:** `rom_id_index` lists every id the query matches, so one listing finds the deleted ones. There are no tombstones.
+- **Paths:**
+  - `full_path`: `roms/<platform folder>/<rel path>`, where `rel path` is the predicted `rel_path`. The owner's library is laid out as `roms/<platform>/`.
+  - A single file: `fs_path = "roms/Microsoft MS-DOS"`, `fs_name = "3 Skulls of the Toltecs (1996).zip"`.
+  - A multi-disc folder: `fs_name` is the folder, and `files` has the `.chd` discs and an `.m3u`, all `is_top_level`.
+- **RomM indexes ES-DE's media folders as games.** It lists a 32X "game" called `videos` (MP4 files), a GP32 `images` and a Windows 3.x `manuals`. A remote ROM is shown only if its predicted file passes the system's extensions **and** its `exclude` globs (`[scanning] exclude`), as a scan of the downloaded file would.
+- **Fields the launcher reads:**
+  - Ids: `id`, `platform_id`, `platform_slug`, `ss_id`, `igdb_id`, `launchbox_id`, `sgdb_id`.
+  - Files: `fs_name`, `fs_size_bytes`, `full_path`, `has_simple_single_file`, `has_nested_single_file`, `has_multiple_files`, `missing_from_fs`, `is_unidentified`.
+  - Hashes: `crc_hash`, `md5_hash`, `sha1_hash` (for multi-file ROMs, per file).
+  - `name`, `summary`.
+  - `updated_at`: ISO 8601 with an offset, such as `2026-08-23T23:59:45+00:00`.
+  - `metadatum`:
+    - `genres`;
+    - `companies`, which holds developer and publisher mixed: `developers` and `publishers` were empty for all 1,000;
+    - `player_count` (`"1"`, `"1-2"`, `"4+"`);
+    - `first_release_date` (Unix ms; 20 of 1,000 null);
+    - `average_rating`, **0 to 100**.
+- **Never read `url_cover`, `url_manual` or the provider blobs' `*_url` values.** RomM writes ScreenScraper media URLs carrying RomM's own developer id and password in plain text. The launcher's JSON types simply have no such properties, so the values are never kept, logged or saved, and test fixtures must strip them.
+
+## Art
+
+**Served by nginx at `/assets/romm/resources/<path>` without auth** (200 with no token). That URL prefix comes back in different forms:
+- `path_cover_large` and `path_cover_small` already include it and end in `?ts=2026-08-23 23:59:45`, a cache-buster with a space, so encode it.
+- `merged_screenshots` entries include it.
+- `path_manual`, `path_video` and the provider blobs' `*_path` values are relative (`roms/15/1436/manual/1436.pdf`) and need it prepended.
+
+| Our kind | RomM field | Owner's server, of 1,000 | Example size |
+|---|---|---|---|
+| cover | `path_cover_large` (`cover/big.png`, 517×680; `small.png` is 206×272, too small) | 982 | 600 KB PNG |
+| screenshot | `merged_screenshots[0]` | 997 | |
+| back | `ss_metadata` or `launchbox_metadata` `.box2d_back_path` | 407 | 800 KB PNG |
+| spine | `.box2d_side_path` | 0 (not in the server's `scan.media`) | |
+| label | `.physical_path` | 418 | |
+| logo | `.logo_path` | 0 | |
+| hero | `.fanart_path` | 0 | |
+| manual | `path_manual` (PDF; may be `.md` or `.txt`, skipped) | 649 | 5 MB |
+| video | `path_video` | 495 | 2 MB |
+
+What's missing on the owner's server is RomM's `scan.media` setting, not RomM's ability: adding `box2d_side`, `logo` and `fanart`, then an "Update Metadata" scan, fills them. A first art sync of this library is large, about 1.1 GB of covers alone, so it runs as a low-priority job card.
+
+## Downloads
+
+- `GET /api/roms/{id}/content/{file_name}?file_ids=<file id>` (scope `roms.read`; HEAD too). The file name is URL-encoded.
+- **Checked on a 3,335-byte game:**
+  - HEAD gives `Content-Length`, `Accept-Ranges: bytes`, `ETag` and `Last-Modified`.
+  - `Range: bytes=0-99` answers 206 with `Content-Range: bytes 0-99/3335`; `Range: bytes=100-` answers 206 with the rest.
+  - So a resume sends `Range` with `If-Range: <ETag>`, and a changed file starts again.
+- The bulk zip (`GET /api/roms/download?rom_ids=…`, made on the fly) isn't used: it can't be resumed or checked file by file.
+
+## Still to check
+
+- Pairing end to end (needs the owner in RomM's UI).
+- A multi-file ROM's per-file download (`file_ids`).
+- Whether `updated_after` is worth using, given `rom_id_index` (the lean full listing of 1,846 ROMs is two requests, under 5 s).
