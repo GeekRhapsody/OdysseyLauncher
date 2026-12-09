@@ -217,6 +217,42 @@ internal static partial class LibraryStore
         upsert.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// A remote game downloaded (A5 RomM, "Downloading"): its row becomes local, with its file's size and times as a
+    /// scan would read them, keeping its id, so its media, metadata, favourite and history stay. Its hashes go, as new
+    /// content's do in a scan: RomM's are of an archive's contents, not of the file. False when it's no longer a remote
+    /// row (a sync or a scan got there first).
+    /// </summary>
+    public static bool MarkDownloaded(SqliteConnection connection, GameKey game, long sizeBytes, long mtimeMs, long addedMs)
+    {
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            UPDATE games SET remote = 0, size_bytes = $size, mtime_ms = $mtime, added_ms = $added, crc32 = NULL, md5 = NULL, sha1 = NULL
+            WHERE system_id = $system AND path_key = $key AND remote = 1
+            """;
+        foreach (var (name, value) in (ReadOnlySpan<(string, object)>)[
+            ("$system", game.SystemId), ("$key", game.PathKey), ("$size", sizeBytes), ("$mtime", mtimeMs), ("$added", addedMs)])
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        if (command.ExecuteNonQuery() == 0)
+        {
+            return false;
+        }
+
+        command.CommandText = """
+            UPDATE systems SET game_count = (SELECT COUNT(*) FROM games WHERE system_id = $system AND remote = 0),
+                remote_count = (SELECT COUNT(*) FROM games WHERE system_id = $system AND remote = 1)
+            WHERE system_id = $system
+            """;
+        command.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     private static Dictionary<string, Row> LoadRows(SqliteConnection connection, SqliteTransaction transaction, string systemId)
     {
         using var select = connection.CreateCommand();

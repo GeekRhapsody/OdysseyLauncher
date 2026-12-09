@@ -7,7 +7,8 @@ namespace Launcher.Core.Tests.TestSupport;
 
 /// <summary>A request the fake handler saw.</summary>
 /// <param name="IfNoneMatch">The <c>If-None-Match</c> header (a conditional download), as sent.</param>
-public sealed record RecordedRequest(string Method, Uri Uri, string? Body, string? Authorization, string? ClientId, string? IfNoneMatch = null)
+public sealed record RecordedRequest(
+    string Method, Uri Uri, string? Body, string? Authorization, string? ClientId, string? IfNoneMatch = null, long? RangeFrom = null, string? IfRange = null)
 {
     public string? Query(string name) => HttpUtility.ParseQueryString(Uri.Query)[name];
 }
@@ -56,7 +57,9 @@ public sealed class FakeHttpHandler : HttpMessageHandler
             body,
             request.Headers.Authorization?.ToString(),
             request.Headers.TryGetValues("Client-ID", out var ids) ? ids.FirstOrDefault() : null,
-            request.Headers.IfNoneMatch.Count > 0 ? request.Headers.IfNoneMatch.ToString() : null);
+            request.Headers.IfNoneMatch.Count > 0 ? request.Headers.IfNoneMatch.ToString() : null,
+            request.Headers.Range?.Ranges.FirstOrDefault()?.From,
+            request.Headers.IfRange?.ToString());
         Requests.Enqueue(recorded);
         if (Offline)
         {

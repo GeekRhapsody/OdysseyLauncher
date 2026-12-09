@@ -65,6 +65,9 @@ const string Usage = """
       romm sync                   Brings the RomM catalogue (DataDir/romm/catalogue.db) up to date with the server
                                   and puts its games in the library: how many were added, linked to local games
                                   and removed, and the platforms no system takes
+      romm download <system>/<rel path>
+                                  Downloads a game only on the RomM server into its system's first ROM folder
+                                  (resuming a stopped download, checking RomM's hash), and makes it a local game
 
     Themes (2026-10-16; A6 Downloading themes):
       inspect-theme [--json] <folder>
@@ -206,8 +209,8 @@ Console.WriteLine($"Config: {paths.ConfigDir}");
 Console.WriteLine($"Data:   {paths.DataDir}");
 Console.WriteLine($"Media:  {MediaFolder.Of(loaded.Config.Settings, paths.DataDir)}");
 
-// The RomM commands need the config and the token; only sync needs the library.
-if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] == "sync"))
+// The RomM commands need the config and the token; only sync and download need the library.
+if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] is "sync" or "download"))
 {
     using var cancelRomm = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
@@ -266,6 +269,9 @@ try
         case "providers":
             await Providers();
             return 0;
+        case "romm" when arguments[1] == "download":
+            return await RommCommands.DownloadAsync(
+                loaded.Config.Settings.Romm, accounts.Accounts, library, Key(Require(arguments.Count > 2 ? string.Join(' ', arguments.Skip(2)) : null)), stop.Token);
         case "romm":
             return await RommCommands.SyncAsync(loaded.Config.Settings.Romm, accounts.Accounts, library, stop.Token);
         case "game":

@@ -81,6 +81,9 @@ What's missing on the owner's server is RomM's `scan.media` setting, not RomM's 
   - HEAD gives `Content-Length`, `Accept-Ranges: bytes`, `ETag` and `Last-Modified`.
   - `Range: bytes=0-99` answers 206 with `Content-Range: bytes 0-99/3335`; `Range: bytes=100-` answers 206 with the rest.
   - So a resume sends `Range` with `If-Range: <ETag>`, and a changed file starts again.
+- **Checked 2026-12-09, downloading for real:**
+  - Without `file_ids`, a single-file ROM comes back as the file itself (nginx serves it; no redirect reaches the client). With `file_ids=<one id>`, a file of a folder ROM comes back alone, as it is: a 530 MB 3DO game in three files (two CHDs and an `.m3u`) arrived that way, stopped after 4 s and resumed from its part.
+  - **RomM's hashes of an archive are of what's inside it, not of the archive.** Kaboom!'s zip (3,335 bytes, SHA-1 `a2aec6ff…`) has RomM's `sha1_hash` `a80f876a…`, the SHA-1 of the `.a52` inside. RomM's source (`roms_handler.py`, `archives.py`) hashes a zip, tar, gzip, bzip2, xz or 7-Zip by its largest file (by libmagic's type, a RAR by its name), and the ROM-level hash of a single archive spans all its files. Anything else, a CHD included, is hashed as it is. So a download checks the hash only of a file that isn't an archive.
 - The bulk zip (`GET /api/roms/download?rom_ids=…`, made on the fly) isn't used: it can't be resumed or checked file by file.
 
 ## Syncing (checked 2026-12-08)
@@ -92,5 +95,4 @@ What's missing on the owner's server is RomM's `scan.media` setting, not RomM's 
 
 ## Still to check
 
-- Pairing end to end (needs the owner in RomM's UI).
-- A multi-file ROM's per-file download (`file_ids`).
+- Pairing end to end (needs the owner in RomM's UI). The owner paired on 2026-12-09; a server that redirects http:// to https:// made it look refused (A5 RomM, "Moved").

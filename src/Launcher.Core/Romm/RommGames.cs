@@ -94,7 +94,7 @@ public static class RommGames
     /// A path in RomM's library (<c>roms/&lt;platform folder&gt;/...</c>, or <c>&lt;platform folder&gt;/roms/...</c> in its
     /// other layout) relative to the platform's folder; null when it isn't in it.
     /// </summary>
-    private static string? InPlatform(string? fullPath, RommPlatform platform)
+    internal static string? InPlatform(string? fullPath, RommPlatform platform)
     {
         if (string.IsNullOrEmpty(fullPath) || string.IsNullOrEmpty(platform.FsSlug))
         {

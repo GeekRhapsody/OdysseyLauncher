@@ -119,6 +119,23 @@ public sealed class RommServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_downloaded_game_is_a_local_one_at_once_and_keeps_its_favourite()
+    {
+        var key = new GameKey("snes", "f-zero (usa).sfc");
+        _handler.On("GET", u => u.AbsolutePath == "/api/roms/1/content/F-Zero%20%28USA%29.sfc", _ => FakeHttpHandler.Bytes(new byte[512], "application/octet-stream"));
+        await _romm.SyncAsync(null, Ct);
+        await _library.SetFavouriteAsync(key, true, Ct);
+
+        var plan = await _romm.PlanDownloadAsync(key, Ct);
+        var game = await _romm.DownloadAsync(plan!, null, Ct);
+
+        Assert.Equal((null, 512L), (plan!.Refusal, plan.TotalBytes));
+        Assert.Equal((false, true, 512L), (game.Remote, game.IsFavourite, game.SizeBytes));
+        Assert.True(File.Exists(_dir.Combine("ROMs", "snes", "F-Zero (USA).sfc")));
+        Assert.Null(await _romm.PlanDownloadAsync(key, Ct));
+    }
+
+    [Fact]
     public async Task Forgetting_the_server_removes_its_games_and_its_catalogue()
     {
         await _romm.SyncAsync(null, Ct);

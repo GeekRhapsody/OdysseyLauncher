@@ -161,6 +161,60 @@ public sealed class RommService : IDisposable
         }
     }
 
+    /// <summary>
+    /// What downloading <paramref name="game"/> takes (<see cref="RommDownloader.Plan"/>), from the catalogue, without
+    /// the network: its files, what's already here, the free space, or why it can't be downloaded. Null when it isn't
+    /// in the library or isn't a remote game any more.
+    /// </summary>
+    public async Task<RommDownloadPlan?> PlanDownloadAsync(GameKey game, CancellationToken cancellationToken)
+    {
+        var details = await _library.GetGameAsync(game, cancellationToken).ConfigureAwait(false);
+        if (details is not { Remote: true, RommId: { } romId })
+        {
+            return null;
+        }
+
+        var found = await LockedAsync(
+            () => Task.Run(() => _library.Config.Settings.Romm.Url is { } server && File.Exists(CataloguePath) ? FindRom(server, (int)romId) : null, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        return found is { } rom
+            ? await Task.Run(() => RommDownloader.Plan(details, rom.Rom, rom.Platform, _log), cancellationToken).ConfigureAwait(false)
+            : new RommDownloadPlan(details, details.RomDir, [], 0, 0, null,
+                "The server's catalogue doesn't have it any more. Sync with it (Settings > Library > RomM server), then try again.");
+    }
+
+    /// <summary>
+    /// Downloads <paramref name="plan"/>'s game (<see cref="RommDownloader.DownloadAsync"/>), then makes it a local game
+    /// (<see cref="LibraryService.MarkDownloadedAsync"/>); returns it as it is now, to launch. Throws
+    /// <see cref="RommDownloadException"/> when it fails, and <see cref="InvalidOperationException"/> without an address or a token.
+    /// </summary>
+    public async Task<GameDetails> DownloadAsync(RommDownloadPlan plan, IProgress<RommDownloadProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        var settings = _library.Config.Settings.Romm;
+        var token = _token();
+        if (settings.Url is not { } server || string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException("RomM needs the server's address and a token.");
+        }
+
+        using (var http = _clients(settings.Certificate, static _ => { }))
+        {
+            await Task.Run(() => RommDownloader.DownloadAsync(plan, http, server, token, _clock, progress, cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        _log.Write(LogLevel.Info, $"RomM: downloaded {plan.Game.Title} into {plan.Folder}.");
+        await _library.MarkDownloadedAsync(plan.Game, CancellationToken.None).ConfigureAwait(false);
+        return await _library.GetGameAsync(plan.Game.Key, CancellationToken.None).ConfigureAwait(false) ?? plan.Game with { Remote = false };
+    }
+
+    private (RommRom Rom, RommPlatform Platform)? FindRom(Uri server, int romId)
+    {
+        using var catalogue = RommCatalogue.Open(CataloguePath, server, _log);
+        return catalogue.Find(romId);
+    }
+
     private RommClient Client(Uri server, string? token, HttpClient http) =>
         new(server,
             token,
@@ -168,10 +222,8 @@ public sealed class RommService : IDisposable
             new ProviderGate(RommClient.Provider, 2, null, null, _clock, ScraperHttp.RealDelay(_clock)));
 
     /// <summary>Reads the catalogue (null without a server or one) and runs <paramref name="use"/> with it, one at a time with syncs and forgets.</summary>
-    private async Task<T> WithCatalogueAsync<T>(Func<RommSnapshot?, Task<T>> use, CancellationToken cancellationToken)
-    {
-        await _catalogue.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+    private Task<T> WithCatalogueAsync<T>(Func<RommSnapshot?, Task<T>> use, CancellationToken cancellationToken) =>
+        LockedAsync(async () =>
         {
             RommSnapshot? snapshot = null;
             if (_library.Config.Settings.Romm.Url is { } server && File.Exists(CataloguePath))
@@ -184,6 +236,15 @@ public sealed class RommService : IDisposable
             }
 
             return await use(snapshot).ConfigureAwait(false);
+        }, cancellationToken);
+
+    /// <summary>Runs <paramref name="use"/> while no sync, apply or forget changes the catalogue.</summary>
+    private async Task<T> LockedAsync<T>(Func<Task<T>> use, CancellationToken cancellationToken)
+    {
+        await _catalogue.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await use().ConfigureAwait(false);
         }
         finally
         {

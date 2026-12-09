@@ -60,6 +60,37 @@ public sealed partial class LibraryService
         }
     }
 
+    /// <summary>
+    /// A remote game is downloaded (A5 RomM, "Downloading"): its row becomes local without a rescan, as a deleted game's
+    /// goes without one, with its file's size and times read as a scan reads them (a folder game's size is 0), and
+    /// <see cref="MediaChanged"/> is raised for it. False when it was no longer a remote game. Does I/O: never on the main thread.
+    /// </summary>
+    public async Task<bool> MarkDownloadedAsync(GameDetails game, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        FileSystemInfo entry = Directory.Exists(game.RomPath) ? new DirectoryInfo(game.RomPath) : new FileInfo(game.RomPath);
+        var size = entry is FileInfo file ? file.Length : 0;
+        var created = new DateTimeOffset(entry.CreationTimeUtc).ToUnixTimeMilliseconds();
+        var modified = new DateTimeOffset(entry.LastWriteTimeUtc).ToUnixTimeMilliseconds();
+        await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var marked = await _writer.RunAsync(
+                c => LibraryStore.MarkDownloaded(c, game.Key, size, modified, Math.Max(created, 0)),
+                cancellationToken).ConfigureAwait(false);
+            if (marked)
+            {
+                RaiseMediaChanged([game.Key]);
+            }
+
+            return marked;
+        }
+        finally
+        {
+            _jobLock.Release();
+        }
+    }
+
     /// <summary>A rebuild's remote games, from the catalogue as it is (no network), with their media; nothing without a server or a catalogue.</summary>
     private void RebuildRemote(SqliteConnection connection, AppConfig config, bool indexMedia, CancellationToken cancellationToken)
     {

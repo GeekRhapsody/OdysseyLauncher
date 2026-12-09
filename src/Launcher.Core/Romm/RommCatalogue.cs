@@ -74,6 +74,33 @@ public sealed class RommCatalogue : IDisposable
         new(ReadAll("platforms", RommJsonContext.Default.RommPlatform),
             ReadAll("roms", RommJsonContext.Default.RommRom));
 
+    /// <summary>One ROM and its platform, as the last sync left them; null when the catalogue has either no longer (or can't read it).</summary>
+    public (RommRom Rom, RommPlatform Platform)? Find(int romId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT r.json, p.json FROM roms r JOIN platforms p ON p.id = json_extract(r.json, '$.platform_id') WHERE r.id = $id
+            """;
+        command.Parameters.AddWithValue("$id", romId);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+        {
+            return null;
+        }
+
+        try
+        {
+            var rom = JsonSerializer.Deserialize(reader.GetString(0), RommJsonContext.Default.RommRom);
+            var platform = JsonSerializer.Deserialize(reader.GetString(1), RommJsonContext.Default.RommPlatform);
+            return rom is null || platform is null ? null : (rom, platform);
+        }
+        catch (JsonException e)
+        {
+            _log.Write(LogLevel.Warning, $"RomM catalogue: ROM {romId} couldn't be read ({e.Message}).");
+            return null;
+        }
+    }
+
     /// <summary>The ids of the ROMs the catalogue has.</summary>
     public HashSet<int> RomIds()
     {

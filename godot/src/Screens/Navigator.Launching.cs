@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Godot;
 using Launcher.App.Grid;
 using Launcher.App.Launching;
+using Launcher.Core.Library;
 
 namespace Launcher.App.Screens;
 
@@ -23,11 +24,7 @@ public sealed partial class Navigator
             return;
         }
 
-        _screen = Screen.Launching;
-        _launchPad = Gamepads.Pressing();
-        _launchStartedAt = _clock;
-        _launchSeconds = _gamesGrid.LaunchSeconds;
-        _gamesGrid.PlayLaunch();
+        BeginLaunch();
         var key = _focusKey;
         if (_focusedGame is { GameId: var id } game && id == key)
         {
@@ -63,6 +60,35 @@ public sealed partial class Navigator
             {
             }
         }, token);
+    }
+
+    /// <summary>
+    /// Main thread: a game just downloaded from the RomM server is launched as if A had been pressed on it, if it's
+    /// still the focused game in the games grid; false otherwise.
+    /// </summary>
+    public bool LaunchDownloaded(GameDetails game)
+    {
+        if (_screen != Screen.Games || game.Remote || game.GameId != _focusKey || Launcher is null || _games is not { } games)
+        {
+            return false;
+        }
+
+        // It's on this computer now: the overlay no longer says it's on RomM.
+        _focusedGame = game;
+        _overlay.ShowHeading(games.Row(_focusedIndex).Title, games.SystemName(_focusedIndex));
+        BeginLaunch();
+        _launchGame = game;
+        return true;
+    }
+
+    /// <summary>The launch clip plays, and the navigation waits for it; the game starts once it ends and its details are here.</summary>
+    private void BeginLaunch()
+    {
+        _screen = Screen.Launching;
+        _launchPad = Gamepads.Pressing();
+        _launchStartedAt = _clock;
+        _launchSeconds = _gamesGrid.LaunchSeconds;
+        _gamesGrid.PlayLaunch();
     }
 
     /// <summary>Main thread: the launch controller says the game has ended (or never started).</summary>

@@ -924,12 +924,12 @@ This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games
 
 ## RomM: connecting and browsing
 
-This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "The app") with your own RomM 5 server, from a copy of your user folder (`--user-dir`), about 30 minutes. Downloading isn't in it yet: A on a server's game only says where it is.
+This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "The app") with your own RomM 5 server, from a copy of your user folder (`--user-dir`), about 30 minutes. Downloading is the next section.
 
 1. **The address.** Settings > Library > RomM server: it says Off. Address: type your server's (`http://<server>:<port>`). The Connection row says "Not signed in" (or "Not trusted": step 3).
 2. **Pairing.** In RomM, Client API Tokens: make a token if you have none, and choose Pair on it. In the launcher, "Pair with a code", type the code it shows (8 letters and digits, such as 3F8N-5FKA, within its minute; with or without the dash). Pairing gives that token a new secret, so anything else using its old one stops working. The Token row shows dots, the Connection row "Online", RomM's version and its games, and a "Syncing with your RomM server" card runs. `secrets.toml` has `[romm] token`; no other file has the token, nor has the log. Note what RomM's menus are called, if this step's words don't match them.
 3. **A self-signed certificate** (only with https and your own certificate). Connection says "Not trusted"; A shows its SHA-256 and asks. Compare it with your server's, then Trust it: it goes online, and `settings.toml` has `certificate`. Changing the address to another https server you don't trust asks again. If a reverse proxy sends your server's http:// address to https:// (Caddy does), type the http:// one: Connection says "Moved" with the https address (not "Refused"), and A, Use it, saves that address and goes online.
-4. **The games.** Close the settings once the sync's card says Done: systems only on the server have cards, and a system you have locally counts the server's games too. Open one: its server games are among yours, with no game twice (a cartridge you have, a multi-disc `.m3u` game, a `.cue`/`.bin` folder, a PS3 folder game). On a server game, once the focus rests, the overlay says "<system> · On RomM · <size>". Y shows its details (Size: "on your RomM server, not downloaded"); X its options, with no "Delete this game". A says it's on your server.
+4. **The games.** Close the settings once the sync's card says Done: systems only on the server have cards, and a system you have locally counts the server's games too. Open one: its server games are among yours, with no game twice (a cartridge you have, a multi-disc `.m3u` game, a `.cue`/`.bin` folder, a PS3 folder game). On a server game, once the focus rests, the overlay says "<system> · On RomM · <size>". Y shows its details (Size: "on your RomM server, not downloaded"); X its options, with no "Delete this game". A asks to download it (next section).
 5. **Platforms.** Settings > Library > RomM server > Platforms: every platform with its system, and those not shown in yellow (GP32 and Browser on yours). Give one a system: its games show there at once. Set it back to Automatic.
 6. **Show RomM games.** Set it to No: only your own games show (systems only on the server go). Back to Yes: they're back, the focus where it was.
 7. **Offline at start.** Quit, unplug the network (or turn the server off), and start the launcher: only your own games show, and none appear and then go. RomM server says Offline. Plug it back in: within a few seconds the server's games appear without a restart (the network change checks again).
@@ -941,3 +941,22 @@ This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "T
 
 - Any game shown twice, or not shown though RomM has it for a system the launcher has, with its RomM platform and file name.
 - Anything that needed a restart, any focus jump, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
+
+## RomM: downloading and playing
+
+This checks downloading a game from your RomM server and playing it (ARCHITECTURE.md A5 RomM, "Downloading"), with a real emulator, from the same copy of your user folder, connected as above, about 40 minutes. Note each game's ROM folder first: it's where the download goes.
+
+1. **A cartridge game.** In a system whose emulator you have, A on a small game only on the server: "Download <title>?" says its size, the folder, the free space there, and "It starts once it's here". Download and play: the download screen (the bar, what has arrived, the speed, the time left) shows briefly, then the game starts in the emulator. Quit it: the overlay no longer says "On RomM", Y's details show its size on this computer, and X's options have "Delete this game" again. The file is in the folder, with nothing beside it.
+2. **A favourite and art kept.** Before downloading another server game, make it a favourite (L3); if it has art, note it. Download and play it: it's still a favourite, in Favourites too, with the same art, and Recently played has it once you've played.
+3. **A multi-disc game** (a folder with an `.m3u`, or a `.cue`/`.bin`): its files all arrive in a folder of their own, and it launches as a scan would show it (the `.m3u` where the system takes one).
+4. **A large game, stopped and resumed.** A on a large game (a PS2 or Dreamcast ISO, say), Download and play, then B halfway: "Stop the download?" says what's kept; Stop goes back to the grid, and the game is still on the server. A on it again: the question says how much came before, and the download carries on from there rather than from the start. Let it finish: it launches.
+5. **Quit halfway.** Start a large download, then quit the launcher (View, Quit) or close its window. Start it again: A on the game carries on from where it stopped.
+6. **Refused up front.** Give a system a ROM folder you can't write to (a read-only share), then A on one of its server games: it says the launcher can't save files there, and nothing is downloaded. With a file of the game's name already in the folder (a different file), it says it never replaces a file.
+7. **Offline.** Unplug the network, then A on a server game you were shown before: it says the server can't be reached (or the game has gone with the server's games, which is also right).
+8. **Delete it, and it's back.** X on a downloaded game, Delete this game: after the next sync (Sync now), it's a server game again.
+
+### Send back
+
+- Any game that didn't launch after its download, or launched the wrong file, with its system, RomM platform and file names.
+- Any "didn't arrive whole" message (with the game), and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
+- Any `.odyssey-part` or `.odyssey-etag` file left beside a game that finished.

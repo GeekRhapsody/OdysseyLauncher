@@ -59,7 +59,7 @@ public static class RomHasher
     /// <summary>The standard (IEEE, reflected) CRC-32 of <paramref name="data"/>.</summary>
     public static uint Crc32(ReadOnlySpan<byte> data) => ~UpdateCrc(0xFFFF_FFFFu, data);
 
-    private static uint UpdateCrc(uint crc, ReadOnlySpan<byte> data)
+    internal static uint UpdateCrc(uint crc, ReadOnlySpan<byte> data)
     {
         foreach (var b in data)
         {

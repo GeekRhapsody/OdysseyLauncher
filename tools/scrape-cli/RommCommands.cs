@@ -4,7 +4,7 @@ using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 
 /// <summary>
-/// <c>romm status</c>, <c>romm platforms</c> and <c>romm sync</c> (2026-12-08, A5 RomM): the RomM server <c>[romm]</c> names, checked
+/// <c>romm status</c>, <c>romm platforms</c>, <c>romm sync</c> and <c>romm download</c> (2026-12-08, A5 RomM): the RomM server <c>[romm]</c> names, checked
 /// with the token from secrets.toml or ODYSSEY_ROMM_TOKEN, for live tests. Nothing printed contains the token.
 /// </summary>
 internal static class RommCommands
@@ -14,7 +14,7 @@ internal static class RommCommands
         var command = arguments.Count > 0 ? arguments[0] : "status";
         if (command is not ("status" or "platforms"))
         {
-            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms or sync.");
+            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms, sync or download.");
             return 2;
         }
 
@@ -61,6 +61,56 @@ internal static class RommCommands
         }
 
         return 0;
+    }
+
+    /// <summary>Downloads a remote game, then makes it local: what was there, how long it took, and where it went.</summary>
+    public static async Task<int> DownloadAsync(
+        RommSettings settings, ProviderAccounts accounts, LibraryService library, GameKey game, CancellationToken cancellationToken)
+    {
+        if (settings.Url is null || accounts.RommToken is null)
+        {
+            Console.Error.WriteLine("RomM needs [romm] url in settings.toml and a token in secrets.toml ([romm] token) or ODYSSEY_ROMM_TOKEN.");
+            return 1;
+        }
+
+        using var romm = new RommService(library, () => accounts.RommToken, log: new ConsoleLog());
+        var plan = await romm.PlanDownloadAsync(game, cancellationToken);
+        if (plan is null)
+        {
+            Console.Error.WriteLine($"{game.SystemId}/{game.PathKey} isn't a game only on the RomM server (`romm sync` first?).");
+            return 1;
+        }
+
+        var free = plan.FreeBytes is { } bytes ? $"{bytes:N0} bytes free" : "free space unknown";
+        Console.WriteLine($"{plan.Game.Title}: {plan.Files.Count} file(s), {plan.TotalBytes:N0} bytes, {plan.DoneBytes:N0} already here; into {plan.Folder} ({free}).");
+        if (plan.Refusal is not null)
+        {
+            Console.Error.WriteLine(plan.Refusal);
+            return 1;
+        }
+
+        var started = DateTime.UtcNow;
+        var last = -1L;
+        var progress = new Progress<RommDownloadProgress>(p =>
+        {
+            var tenth = p.Total == 0 ? 10 : p.Received * 10 / p.Total;
+            if (tenth != last)
+            {
+                last = tenth;
+                Console.WriteLine($"  {p.Received:N0} of {p.Total:N0} bytes");
+            }
+        });
+        try
+        {
+            var local = await romm.DownloadAsync(plan, progress, cancellationToken);
+            Console.WriteLine($"Downloaded in {(DateTime.UtcNow - started).TotalSeconds:0.0} s: {local.RomPath} ({(local.Remote ? "still remote" : "now a local game")}).");
+            return 0;
+        }
+        catch (RommDownloadException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
     }
 
     private static RommClient Client(RommSettings settings, string token, HttpClient http)
