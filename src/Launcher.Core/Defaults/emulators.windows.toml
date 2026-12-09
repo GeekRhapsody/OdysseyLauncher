@@ -3069,3 +3069,24 @@ args = ["--machine", "tbblue", "--realvideo", "--enabletimexvideo", "--tbblue-fa
 name = "Fuse"
 executable = "{emulators}/Fuse/fuse.exe"
 args = ["{rom}"]
+
+# GamePark GP32 (2026-12-09; not an ES-DE system). GP32emu starts a game directly; set its BIOS once in its own
+# settings for the games that need the real firmware. MAME's gp32 driver is marked not working, and needs the
+# gp32.zip BIOS in the system's ROM folder.
+[emulators.gp32emu]
+name = "GP32emu"
+executable = "{emulators}/GP32emu/GP32emu-win64.exe"
+args = ["--smc", "{rom}"]
+
+[emulators.retroarch-mame-gp32]
+name = "RetroArch: MAME - Current"
+executable = "{retroarch}/retroarch.exe"
+core = "{retroarch}/cores/mame_libretro.dll"
+args = ["-L", "{core}", "--fullscreen", "gp32 -rompath \"{rom_dir};{rom_root}/gp32\" -memc \"{rom}\""]
+saves = "retroarch"
+
+[emulators.mame-gp32]
+name = "MAME · GamePark GP32"
+executable = "{emulators}/mame/mame.exe"
+args = ["-rompath", "{rom_dir};{rom_root}/gp32", "gp32", "-memc", "{rom}"]
+saves = "mame"

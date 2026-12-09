@@ -6,7 +6,8 @@ the size the launcher bakes every image to (TextureDerivatives.Size): anything l
 
 Only the images of built-in systems are kept (systems.toml), plus the virtual cards' (renamed). A regional variant
 ES-DE has no image for gets its system's (COPIES): Dreamcast (NA/JP) the Dreamcast's, whose controller has the North
-American and Japanese orange swirl.
+American and Japanese orange swirl. The images made by hand for systems ES-DE's set lacks (HAND_MADE) are kept, unless
+the set has one of its own.
 Needs Pillow. Run from the repo root:
 
     python tools/slab-logos.py [--source=slab_images]
@@ -25,6 +26,7 @@ SOURCE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--sourc
 TARGET = 'godot/themes/slab/logos'
 RENAMES = {'auto-favorites': 'favourites', 'auto-lastplayed': 'recently_played', 'auto-allgames': 'all_games'}
 COPIES = {'dreamcastnajp': 'dreamcast'}   # a regional variant's image, and the system whose image it is
+HAND_MADE = {'gp32', 'ps5', 'switch2'}     # made by hand in the set's layout (CLAUDE.md, the godot/themes/slab/ row)
 MAX_SIDE = 512
 MARGIN = 0.02          # of the cropped picture's longer side, so soft edges and shadows aren't cut
 ALPHA_THRESHOLD = 4    # alpha at or below this counts as empty
@@ -34,7 +36,8 @@ ids = set(re.findall(r'^\[systems\.([A-Za-z0-9_-]+)\]', toml, re.M))
 
 os.makedirs(TARGET, exist_ok=True)
 for name in os.listdir(TARGET):
-    os.remove(os.path.join(TARGET, name))
+    if os.path.splitext(name)[0] not in HAND_MADE:
+        os.remove(os.path.join(TARGET, name))
 
 kept, skipped, before, after = 0, [], 0, 0
 for name in sorted(os.listdir(SOURCE)):

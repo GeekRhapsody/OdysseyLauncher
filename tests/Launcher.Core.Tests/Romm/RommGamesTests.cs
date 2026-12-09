@@ -68,10 +68,18 @@ public class RommGamesTests
     [Fact]
     public void A_platform_no_system_has_isnt_shown_and_says_where_to_choose_one()
     {
-        var mapping = RommPlatformMap.Map([Platform(1, "gp32", "GamePark GP32", ss: 101)], Config());
+        var mapping = RommPlatformMap.Map([Platform(1, "pippin", "Apple Pippin")], Config());
 
         Assert.Empty(mapping.Systems);
         Assert.Contains("Settings > Library > RomM", Assert.Single(mapping.Unmapped).Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RomMs_GP32_is_the_GP32_and_its_Browser_platform_is_Flash()
+    {
+        // As the owner's server has them (2026-12-09): Browser by IGDB's "Web browser" platform, 82.
+        Assert.Equal("gp32", SystemOf(Platform(1, "gp32", "GamePark GP32", ss: 101)));
+        Assert.Equal("flash", SystemOf(Platform(2, "browser", "Adobe Flash", igdb: 82)));
     }
 
     // ---- ROMs as games -----------------------------------------------------------------------------
@@ -136,7 +144,7 @@ public class RommGamesTests
         var (platform, _, _) = Dreamcast();
         var missing = new RommRom { Id = 1, PlatformId = 16, FsName = "Rez.chd", FullPath = "roms/Sega Dreamcast/Rez.chd", HasSimpleSingleFile = true, MissingFromFs = true };
         var elsewhere = missing with { Id = 2, PlatformId = 99, MissingFromFs = false };
-        var snapshot = new RommSnapshot([platform, Platform(99, "gp32", "GamePark GP32")], [missing, elsewhere]);
+        var snapshot = new RommSnapshot([platform, Platform(99, "pippin", "Apple Pippin")], [missing, elsewhere]);
 
         Assert.Empty(RommGames.From(snapshot, RommPlatformMap.Map(snapshot.Platforms, Config())));
     }

@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- GamePark GP32: a new system (ROM folder `gp32`), played with GP32emu by default, or RetroArch's MAME core or MAME. Every theme has its art: in Console, a white GP32 that takes a SmartMedia card and plays a game when you focus it.
 - RomM: connect your RomM server in Settings > Library > RomM server, with a pairing code or a token. While the launcher can reach it, the server's games show in their systems beside yours, marked "On RomM" with their size; without it, only your own games show. Press A on one to download it into the system's ROM folder and play it: the download shows full screen, B stops it, and downloading it again carries on from where it stopped. The server's games get their covers, screenshots and details from RomM after each sync, and RomM can also be a scraping provider for your own games (Settings > Scraping > Fallbacks).
 - Profiles: PS2 games now share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game its own card, named after its file, press X on it and choose Memory card. To do that for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
 

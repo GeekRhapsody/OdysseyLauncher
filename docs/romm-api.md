@@ -20,7 +20,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
   - by IGDB id: 3 (`lynx` is `atarilynx`, `neo-geo-pocket` is `ngp`, `neo-geo-pocket-color` is `ngpc`);
   - by ScreenScraper id: `win3x` is `windows3x`;
   - `sega32`: IGDB 30 is ambiguous, then ScreenScraper 19 makes it `sega32x`;
-  - `gp32` is unmapped: we have no GP32 system.
+  - `gp32` was unmapped: we had no GP32 system. It's the built-in `gp32` from 2026-12-09, and RomM's Browser platform (added on the server since, IGDB 82, folder "Adobe Flash") is our `flash` by IGDB id.
 - **Bug in our defaults:** `intellivision` has `igdb_platforms = [30]`, which is the 32X's (RomM's 32X says 30). Intellivision is IGDB's 67. A fix of its own.
 - **Regional variants** share their system's ids. An ambiguous IGDB or ScreenScraper id should prefer the one candidate without a built-in `group`, so it never lands on a variant.
 

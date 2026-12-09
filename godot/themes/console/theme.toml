@@ -255,6 +255,9 @@ model = "models/systems/gamate.glb"            # built by tools/console-models/g
 [systems.gmaster]
 model = "models/systems/gmaster.glb"           # built by tools/console-models/gmaster.py: Hartung's Game Master, slate grey under its glossy black band, standing; its focused clip drops a cartridge (a made-up game) into its back, shows the start-up screen and the game's title and plays it on its 64 x 64 dots, then takes the cartridge out
 
+[systems.gp32]
+model = "models/systems/gp32.glb"              # built by tools/console-models/gp32.py: Game Park's GP32, the white unit, standing; its focused clip drops a SmartMedia card (a made-up game) into the slot in its top, lights the power light, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
+
 [systems.gamecom]
 model = "models/systems/gamecom.glb"           # built by tools/console-models/gamecom.py: Tiger's Game.com, silver over its charcoal band, its stylus in its groove, standing; its focused clip slides a cartridge (a made-up game) into its right end, switches on, taps GAME on the menu with the stylus, plays the game, then switches off and takes the cartridge out
 

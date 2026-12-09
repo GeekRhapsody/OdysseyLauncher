@@ -799,6 +799,9 @@ colour = "#5C619E"
 [systems.gmaster]                       # Hartung Game Master
 colour = "#899E5C"
 
+[systems.gp32]                         # GamePark GP32
+colour = "#5C8A9E"
+
 [systems.gx4000]                       # Amstrad GX4000
 colour = "#5C9E69"
 

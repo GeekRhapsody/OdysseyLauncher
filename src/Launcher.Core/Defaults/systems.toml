@@ -610,6 +610,7 @@ description = "Adobe Flash (formerly Macromedia Flash and FutureSplash) was a mu
 extensions = [".ruf", ".swf"]
 emulator = "ruffle"
 alt_emulators = ["arcadeflashweb"]
+igdb_platforms = [82]
 launchbox_platforms = ["Web Browser"]
 
 [systems.fm7]
@@ -748,6 +749,17 @@ emulator = "retroarch-mame-gmaster"
 alt_emulators = ["mame-gmaster"]
 screenscraper_id = 103
 launchbox_platforms = ["Hartung Game Master"]
+
+[systems.gp32]
+name = "GamePark GP32"
+manufacturer = "Game Park"
+year = 2001
+description = "The GP32 is a handheld game console released in 2001 by Game Park, a South Korean company. Built around a 32-bit ARM920T processor with a 320x240 colour screen, it was sold mainly in South Korea and, from 2002, by mail order in Europe. Its games came on SmartMedia cards, which also took homebrew software downloaded from the internet, and that open software scene was what the console became best known for."
+extensions = [".smc", ".zip"]
+emulator = "gp32emu"
+alt_emulators = ["retroarch-mame-gp32", "mame-gp32"]
+screenscraper_id = 101
+launchbox_platforms = ["GamePark GP32"]
 
 [systems.gx4000]
 name = "Amstrad GX4000"
