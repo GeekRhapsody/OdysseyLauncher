@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- RomM: connect your RomM server in Settings > Library > RomM server, with a pairing code or a token. While the launcher can reach it, the server's games show in their systems beside yours, marked "On RomM" with their size; without it, only your own games show. Downloading them from the launcher is coming in a later version.
 - Profiles: PS2 games now share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game its own card, named after its file, press X on it and choose Memory card. To do that for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
 
 ### Fixed

@@ -14,6 +14,7 @@ namespace Launcher.Core.Romm;
 /// <summary>
 /// RomM's API (A5 RomM; docs/romm-api.md), through <see cref="ScraperHttp"/> and a gate of its own. The token goes in
 /// a header, never a URL. A refused token closes the gate, as a provider's does: a new token needs a new client.
+/// Redirects aren't followed (<see cref="MovedTo"/>).
 /// </summary>
 public sealed class RommClient
 {
@@ -45,6 +46,12 @@ public sealed class RommClient
         _http = http;
         _gate = gate;
     }
+
+    /// <summary>
+    /// Where the server answered a request from instead, when it redirected one to the same request at another address
+    /// (a reverse proxy sending http:// to https://, say): the address to use. Null until then.
+    /// </summary>
+    public Uri? MovedTo { get; private set; }
 
     /// <summary><c>SYSTEM.VERSION</c> from <c>GET /api/heartbeat</c>, which needs no token: whether the server answers at all.</summary>
     public async Task<string?> GetVersionAsync(TimeSpan timeout, CancellationToken cancellationToken)
@@ -103,7 +110,7 @@ public sealed class RommClient
     }
 
     /// <summary>
-    /// Exchanges an 8-digit pairing code (<see cref="RommAddress.ParsePairingCode"/>) for a client API token
+    /// Exchanges a pairing code (<see cref="RommAddress.ParsePairingCode"/>) for a client API token
     /// (<c>POST /api/client-tokens/exchange</c>, which needs no token).
     /// </summary>
     /// <exception cref="ProviderException">The code is wrong or has expired (<see cref="ProviderFailure.Rejected"/>), or the server failed.</exception>
@@ -111,16 +118,17 @@ public sealed class RommClient
     {
         ArgumentNullException.ThrowIfNull(code);
         var body = JsonSerializer.Serialize(new RommExchangeRequest(code), RommJsonContext.Default.RommExchangeRequest);
+        var uri = new Uri(_server, "api/client-tokens/exchange");
         var (reply, kind) = await _http.SendAsync(
             Provider,
             _gate,
-            () => new HttpRequestMessage(HttpMethod.Post, new Uri(_server, "api/client-tokens/exchange"))
+            () => new HttpRequestMessage(HttpMethod.Post, uri)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json"),
             },
             reply => reply.Status is 403 or 404 or 422
-                ? new Classification(ReplyKind.Rejected, "RomM didn't accept the code: it may be mistyped or more than 5 minutes old. Make a new one in RomM")
-                : ScraperHttp.ClassifyCommon(reply, RefusedMessage),
+                ? new Classification(ReplyKind.Rejected, "RomM didn't accept the code: it may be mistyped or more than a minute old. Make a new one in RomM")
+                : Classify(reply, uri, "pairing"),
             "pairing",
             cancellationToken).ConfigureAwait(false);
         var pairing = kind == ReplyKind.Ok ? Parse(reply, RommJsonContext.Default.RommPairing, "pairing") : null;
@@ -142,6 +150,7 @@ public sealed class RommClient
         var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.All,
+            AllowAutoRedirect = false,
             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         };
         handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
@@ -207,7 +216,7 @@ public sealed class RommClient
 
                 return request;
             },
-            reply => ScraperHttp.ClassifyCommon(reply, RefusedMessage),
+            reply => Classify(reply, uri, what),
             what,
             cancellationToken,
             timeout).ConfigureAwait(false);
@@ -217,6 +226,26 @@ public sealed class RommClient
         }
 
         return Parse(reply, type, what);
+    }
+
+    private Classification Classify(HttpReply reply, Uri sent, string what) =>
+        reply.Status is >= 300 and < 400 ? throw Moved(reply, sent, what) : ScraperHttp.ClassifyCommon(reply, RefusedMessage);
+
+    /// <summary>
+    /// A redirect, which isn't followed: .NET drops the token on the way, so RomM would refuse every request as if the
+    /// token were wrong. When it's to the same request at another address, that address is <see cref="MovedTo"/>.
+    /// </summary>
+    private ProviderException Moved(HttpReply reply, Uri sent, string what)
+    {
+        var asked = sent.AbsoluteUri[_server.AbsoluteUri.Length..];
+        var target = reply.Location?.AbsoluteUri;
+        if (target is not null && target.EndsWith(asked, StringComparison.Ordinal) && RommAddress.ParseUrl(target[..^asked.Length]) is { } moved)
+        {
+            MovedTo = moved;
+            return new ProviderException(Provider, ProviderFailure.Rejected, $"{what}: the server answers at {moved} instead (HTTP {reply.Status}): use that address");
+        }
+
+        return new ProviderException(Provider, ProviderFailure.Rejected, $"{what}: the server sends the launcher elsewhere (HTTP {reply.Status}): is the address RomM's?");
     }
 
     private static T Parse<T>(HttpReply reply, JsonTypeInfo<T> type, string what)

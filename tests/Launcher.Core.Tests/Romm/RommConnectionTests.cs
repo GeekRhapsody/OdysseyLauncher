@@ -65,6 +65,21 @@ public class RommConnectionTests
         Assert.Equal((RommState.NoToken, "5.5.2"), (none.State, none.Version));
     }
 
+    [Fact]
+    public async Task A_server_that_redirects_to_https_has_moved_there_rather_than_refusing_the_token()
+    {
+        var (connection, handler) = Create();
+        handler.On("GET", u => u.Scheme == Uri.UriSchemeHttp, request => new HttpResponseMessage(HttpStatusCode.PermanentRedirect)
+        {
+            Headers = { Location = new Uri("https://romm.test" + request.Uri.PathAndQuery) },
+        });
+
+        var status = await connection.CheckAsync(Settings, Token, CancellationToken.None);
+
+        Assert.Equal((RommState.Moved, new Uri("https://romm.test/")), (status.State, status.MovedTo));
+        Assert.Single(handler.Requests);
+    }
+
     [Theory]
     [InlineData("4.4.1", RommState.TooOld)]
     [InlineData("5.0.0", RommState.Online)]

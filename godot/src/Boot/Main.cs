@@ -222,7 +222,8 @@ public partial class Main : Node3D
         _scrollBench?.Dispose();
         _deviceStatus?.Dispose();
 
-        // A scrape still running pauses (it stays queued) before the library closes.
+        // A scrape still running pauses (it stays queued) before the library closes; so does a RomM sync.
+        _romm?.Dispose();
         _jobs?.Dispose();
         _loader.FreeScenes();
         _streamer?.Dispose();
@@ -681,6 +682,7 @@ public partial class Main : Node3D
             _navigator!.BakeAfterScans = true;
             _navigator.BakeLogos();
             _ = services.CheckInstallsAsync();
+            _romm?.Check();
             if (services.Config.Settings.Scanning.ScanAtLaunch)
             {
                 _navigator.Rescan(null, RescanMedia.SystemsWithNewGames);
@@ -717,6 +719,7 @@ public partial class Main : Node3D
         var context = new UiContext(_ui!, _queue, PlatformServices.CreateFileLocations(services.Paths.HomeDir), services.Paths.HomeDir,
             services.Paths.DataDir, () => services.Config.Settings.RomRoot, AppServices.CreateImageDecoder(), _videoDecoder, PlatformServices.CreatePdfRenderer());
         _settings = new SettingsController(services, context, _jobs) { Rescan = navigator.Rescan, ThemesList = _options.ThemesList, UpdateFeed = _options.UpdateFeed };
+        BuildRomm(navigator);
         _profileId = services.Config.Settings.Profiles.Current?.Id;
         _settings.ConfigApplied += config =>
         {
@@ -928,6 +931,7 @@ public partial class Main : Node3D
                 _statusBar = bar;
                 ShowStatusBar();
                 monitor.Changed += status => _queue.Post(() => bar.Show(status));
+                monitor.Changed += status => _queue.Post(() => _romm?.OnNetwork(status));
                 _deviceStatus = monitor;
                 _settings!.DeviceStatus = monitor;
                 if (_launch is { } launch)
@@ -1078,6 +1082,10 @@ public partial class Main : Node3D
                 break;
             case "running":
                 Launch().ShowRunningScreenForDebug("Example Game");
+                break;
+            case "romm":
+                settings.Open();
+                GetTree().CreateTimer(0).Timeout += () => _ui!.Push(new RommPage(settings));
                 break;
             case "themes":
                 // A frame after the settings, as when its row opens it (the settings' first focus lands on a page then hidden).

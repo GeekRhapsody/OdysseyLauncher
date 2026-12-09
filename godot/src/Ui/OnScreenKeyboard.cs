@@ -185,6 +185,8 @@ public sealed partial class OnScreenKeyboard : UiPanel
             return;
         }
 
+        // Taken now: Enter and Escape close the keyboard, which then has no viewport of its own.
+        var viewport = GetViewport();
         var handled = true;
         if (key.CtrlPressed && key.Keycode == Godot.Key.V)
         {
@@ -238,7 +240,7 @@ public sealed partial class OnScreenKeyboard : UiPanel
 
         if (handled)
         {
-            GetViewport().SetInputAsHandled();
+            viewport.SetInputAsHandled();
         }
     }
 

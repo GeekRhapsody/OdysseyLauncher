@@ -37,6 +37,17 @@ public class RommConfigTests
         Assert.Equal(string.Concat(Enumerable.Repeat("ABCDEF0123456789", 4)), result.Config.Settings.Romm.Certificate);
     }
 
+    [Fact]
+    public void The_servers_games_show_unless_show_remote_is_false()
+    {
+        Assert.True(Load("[romm]\nurl = \"http://192.168.0.10:8080\"\n").Config.Settings.Romm.ShowRemote);
+        Assert.False(Load("[romm]\nurl = \"http://192.168.0.10:8080\"\nshow_remote = false\n").Config.Settings.Romm.ShowRemote);
+
+        var wrong = Load("[romm]\nshow_remote = \"no\"\n");
+        Assert.True(wrong.Config.Settings.Romm.ShowRemote);
+        Assert.Contains(wrong.Diagnostics, d => d.Severity == Severity.Error && d.Key == "romm.show_remote");
+    }
+
     [Theory]
     [InlineData("192.168.0.10:8080")]
     [InlineData("ftp://romm.home")]
@@ -68,11 +79,13 @@ public class RommConfigTests
     }
 
     [Theory]
-    [InlineData("1234 5678", "12345678")]
-    [InlineData("1234-5678", "12345678")]
-    [InlineData("1234567", null)]
-    [InlineData("1234567a", null)]
-    public void A_pairing_code_is_eight_digits(string typed, string? expected)
+    [InlineData("3F8N-5FKA", "3F8N5FKA")]
+    [InlineData("3f8n 5fka", "3F8N5FKA")]
+    [InlineData("12345678", "12345678")]
+    [InlineData("3F8N-5FK", null)]
+    [InlineData("3F8N-5FK!", null)]
+    [InlineData("3F8N-5FKAB", null)]
+    public void A_pairing_code_is_eight_letters_and_digits(string typed, string? expected)
     {
         Assert.Equal(expected, RommAddress.ParsePairingCode(typed));
     }

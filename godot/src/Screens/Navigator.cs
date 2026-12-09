@@ -597,6 +597,11 @@ public sealed partial class Navigator : Node
                     if (_focusKey == key && _screen is Screen.Games or Screen.Launching)
                     {
                         _focusedGame = game;
+                        if (game.Remote && _games is { } remote)
+                        {
+                            ShowRemoteHeading(remote, game);
+                        }
+
                         if (_games is { } games && games.Row(_focusedIndex).IsFavourite != game.IsFavourite)
                         {
                             UpdateFavourite(games, key, game.IsFavourite);
@@ -785,8 +790,9 @@ public sealed partial class Navigator : Node
         source.BindTemplates(_theme.GameTemplateOf, _theme.ChosenTemplateOf, _gamesGrid.Templates.Count);
         ReleasePerGameModels();
         RequestPerGameModels(source);
+        // A game reloaded away (a RomM game when the server went) leaves the focus where it was.
         var focus = focusIndex
-            ?? (focusGame is { } game ? Math.Max(0, source.IndexOf(game))
+            ?? (focusGame is { } game ? (source.IndexOf(game) is >= 0 and var found ? found : reloading ? Math.Max(0, _gamesGrid.FocusIndex) : 0)
             : _lastGame.TryGetValue(source.Id, out var gameId) ? Math.Max(0, source.IndexOf(gameId)) : 0);
         BindGames(source, Math.Min(focus, Math.Max(0, source.Count - 1)));
         if (reloading)

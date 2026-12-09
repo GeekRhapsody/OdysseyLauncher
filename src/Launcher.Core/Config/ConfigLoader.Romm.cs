@@ -9,7 +9,7 @@ public sealed partial class ConfigLoader
         // ---- settings.toml [romm] (2026-12-08, A5 RomM) --------------------------------------------------
 
         /// <summary>
-        /// <c>[romm]</c>: <c>url</c>, <c>certificate</c> and <c>[romm.platforms]</c>. A bad address is an error and RomM
+        /// <c>[romm]</c>: <c>url</c>, <c>certificate</c>, <c>show_remote</c> and <c>[romm.platforms]</c>. A bad address is an error and RomM
         /// stays off; a bad fingerprint is an error and only certificates the system trusts are accepted. A platform
         /// override naming no system is reported when the platforms are matched (<see cref="RommPlatformMap"/>).
         /// </summary>
@@ -54,7 +54,7 @@ public sealed partial class ConfigLoader
                 }
             }
 
-            return new RommSettings(url, certificate) { Platforms = platforms };
+            return new RommSettings(url, certificate) { Platforms = platforms, ShowRemote = Bool(table, "romm", "show_remote") ?? true };
         }
     }
 }

@@ -1,0 +1,195 @@
+using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
+using Launcher.Core.Scraping;
+
+namespace Launcher.Core.Romm;
+
+/// <summary>A check's outcome, and whether it showed or hid the server's games.</summary>
+public sealed record RommCheck(RommStatus Status, bool ShownChanged);
+
+/// <summary>What a sync did to the catalogue, then to the library.</summary>
+public sealed record RommSyncOutcome(RommSyncResult Catalogue, RommApplyResult Library);
+
+/// <summary>
+/// The launcher's RomM server (A5 RomM), for the app and <c>odyssey-scrape</c>: checks it, which shows its games while
+/// it's online (and <c>[romm] show_remote</c> is on) and hides them otherwise; syncs its catalogue into the library;
+/// applies the catalogue again without the network (after a platform's system changed); and forgets it. Syncs, applies
+/// and forgets run one at a time. Network and file I/O: never on the main thread.
+/// </summary>
+public sealed class RommService : IDisposable
+{
+    private readonly LibraryService _library;
+    private readonly Func<string?> _token;
+    private readonly Func<string?, Action<string>, HttpClient> _clients;
+    private readonly TimeProvider _clock;
+    private readonly ILog _log;
+    private readonly SemaphoreSlim _catalogue = new(1, 1);
+
+    /// <param name="token">Reads the token (secrets.toml, <c>ODYSSEY_ROMM_TOKEN</c>) at each use, so a new one counts at once.</param>
+    /// <param name="clients">Makes the HttpClients, as <see cref="RommConnection"/>'s do; tests pass one over a fake handler.</param>
+    public RommService(
+        LibraryService library, Func<string?> token, Func<string?, Action<string>, HttpClient>? clients = null, TimeProvider? clock = null, ILog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(library);
+        ArgumentNullException.ThrowIfNull(token);
+        _library = library;
+        _token = token;
+        _clients = clients ?? RommClient.CreateHttpClient;
+        _clock = clock ?? TimeProvider.System;
+        _log = log ?? new NullLog();
+        Connection = new RommConnection(_clients, _clock, _log);
+    }
+
+    public RommConnection Connection { get; }
+
+    private string CataloguePath => RommCatalogue.PathIn(_library.DataDir);
+
+    /// <summary>Checks the server (<see cref="RommConnection.CheckAsync"/>), then shows or hides its games (<see cref="UpdateShown"/>).</summary>
+    public async Task<RommCheck> CheckAsync(CancellationToken cancellationToken)
+    {
+        var status = await Connection.CheckAsync(_library.Config.Settings.Romm, _token(), cancellationToken).ConfigureAwait(false);
+        return new RommCheck(status, UpdateShown());
+    }
+
+    /// <summary>
+    /// Shows the server's games in the library (<see cref="LibraryService.ShowRemote"/>) while the last check found it
+    /// online and <c>[romm] show_remote</c> is on, else hides them; true when that changed. Also for after a config change.
+    /// </summary>
+    public bool UpdateShown()
+    {
+        var show = Connection.Status.State == RommState.Online && _library.Config.Settings.Romm.ShowRemote;
+        if (show == _library.ShowRemote)
+        {
+            return false;
+        }
+
+        _library.ShowRemote = show;
+        return true;
+    }
+
+    /// <summary>
+    /// Brings the catalogue up to date with the server (<see cref="RommSync"/>), then makes the library's remote games
+    /// its ROMs (<see cref="LibraryService.ApplyRommAsync"/>). Throws <see cref="ProviderException"/> when the server
+    /// fails, and <see cref="InvalidOperationException"/> without an address or a token.
+    /// </summary>
+    public async Task<RommSyncOutcome> SyncAsync(IProgress<JobProgress>? progress, CancellationToken cancellationToken)
+    {
+        var settings = _library.Config.Settings.Romm;
+        var token = _token();
+        if (settings.Url is not { } server || string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException("RomM needs the server's address and a token.");
+        }
+
+        await _catalogue.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var http = _clients(settings.Certificate, static _ => { });
+            var client = Client(server, token, http);
+            RommSyncResult sync;
+            RommSnapshot snapshot;
+            using (var catalogue = await Task.Run(() => RommCatalogue.Open(CataloguePath, server, _log), cancellationToken).ConfigureAwait(false))
+            {
+                sync = await RommSync.RunAsync(client, catalogue, progress, cancellationToken).ConfigureAwait(false);
+                snapshot = catalogue.Read();
+            }
+
+            var applied = await _library.ApplyRommAsync(snapshot, cancellationToken).ConfigureAwait(false);
+            return new RommSyncOutcome(sync, applied);
+        }
+        finally
+        {
+            _catalogue.Release();
+        }
+    }
+
+    /// <summary>
+    /// Exchanges the code RomM shows for pairing (<see cref="RommAddress.ParsePairingCode"/>) for its token,
+    /// which the caller saves in secrets.toml. Throws <see cref="ProviderException"/> when the server refuses the code or
+    /// fails, and <see cref="InvalidOperationException"/> without an address.
+    /// </summary>
+    public async Task<RommPairing> PairAsync(string code, CancellationToken cancellationToken)
+    {
+        var settings = _library.Config.Settings.Romm;
+        if (settings.Url is not { } server)
+        {
+            throw new InvalidOperationException("RomM needs the server's address.");
+        }
+
+        using var http = _clients(settings.Certificate, static _ => { });
+        return await Client(server, null, http).ExchangeCodeAsync(code, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The catalogue's platforms as the last sync left them, without the network, for choosing their systems; none
+    /// without a server or a catalogue.
+    /// </summary>
+    public Task<IReadOnlyList<RommPlatform>> ReadPlatformsAsync(CancellationToken cancellationToken) =>
+        WithCatalogueAsync<IReadOnlyList<RommPlatform>>(snapshot => Task.FromResult(snapshot?.Platforms ?? []), cancellationToken);
+
+    /// <summary>
+    /// The catalogue applied to the library again as it is, without the network: after <c>[romm.platforms]</c> changed.
+    /// Null without a server or a catalogue.
+    /// </summary>
+    public Task<RommApplyResult?> ApplyCatalogueAsync(CancellationToken cancellationToken) =>
+        WithCatalogueAsync(async snapshot => snapshot is null ? null : await _library.ApplyRommAsync(snapshot, cancellationToken).ConfigureAwait(false),
+            cancellationToken);
+
+    /// <summary>
+    /// Forgets the server, for a disconnect: its games are hidden, the catalogue's file goes, and the library's remote
+    /// games and links go with it.
+    /// </summary>
+    public async Task<RommApplyResult> ForgetAsync(CancellationToken cancellationToken)
+    {
+        await _catalogue.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            _library.ShowRemote = false;
+            foreach (var suffix in (ReadOnlySpan<string>)["", "-wal", "-shm"])
+            {
+                if (File.Exists(CataloguePath + suffix))
+                {
+                    File.Delete(CataloguePath + suffix);
+                }
+            }
+
+            return await _library.ApplyRommAsync(RommSnapshot.Empty, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _catalogue.Release();
+        }
+    }
+
+    private RommClient Client(Uri server, string? token, HttpClient http) =>
+        new(server,
+            token,
+            new ScraperHttp(http, _clock, ScraperHttp.RealDelay(_clock), RetryPolicy.Default, _log),
+            new ProviderGate(RommClient.Provider, 2, null, null, _clock, ScraperHttp.RealDelay(_clock)));
+
+    /// <summary>Reads the catalogue (null without a server or one) and runs <paramref name="use"/> with it, one at a time with syncs and forgets.</summary>
+    private async Task<T> WithCatalogueAsync<T>(Func<RommSnapshot?, Task<T>> use, CancellationToken cancellationToken)
+    {
+        await _catalogue.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RommSnapshot? snapshot = null;
+            if (_library.Config.Settings.Romm.Url is { } server && File.Exists(CataloguePath))
+            {
+                snapshot = await Task.Run(() =>
+                {
+                    using var catalogue = RommCatalogue.Open(CataloguePath, server, _log);
+                    return catalogue.Read();
+                }, cancellationToken).ConfigureAwait(false);
+            }
+
+            return await use(snapshot).ConfigureAwait(false);
+        }
+        finally
+        {
+            _catalogue.Release();
+        }
+    }
+
+    public void Dispose() => _catalogue.Dispose();
+}

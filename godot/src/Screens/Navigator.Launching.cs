@@ -17,6 +17,12 @@ public sealed partial class Navigator
             return;
         }
 
+        if (_focusedGame is { Remote: true } remote && remote.GameId == _focusKey)
+        {
+            RemoteGameChosen?.Invoke(remote);
+            return;
+        }
+
         _screen = Screen.Launching;
         _launchPad = Gamepads.Pressing();
         _launchStartedAt = _clock;
@@ -41,6 +47,11 @@ public sealed partial class Navigator
                     if (found is null)
                     {
                         FinishLaunch("That game isn't in the library any more. Rescan to refresh it.");
+                    }
+                    else if (found.Remote)
+                    {
+                        FinishLaunch(null);
+                        RemoteGameChosen?.Invoke(found);
                     }
                     else
                     {

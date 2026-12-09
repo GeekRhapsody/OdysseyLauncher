@@ -208,6 +208,18 @@ public sealed class LaunchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_game_only_on_the_RomM_server_isnt_launched()
+    {
+        UseArgs(LogArg);
+
+        var outcome = await _launcher.LaunchAsync(await Game() with { Remote = true, RommId = 7 }, null, Ct);
+
+        Assert.Equal((LaunchStatus.Failed, LaunchFailure.MissingFile), (outcome.Status, outcome.Failure));
+        Assert.Contains("RomM server", outcome.Reason, StringComparison.Ordinal);
+        Assert.False(File.Exists(Log));
+    }
+
+    [Fact]
     public async Task A_rom_named_like_a_placeholder_stays_literal()
     {
         UseArgs($"{LogArg}, \"{{rom_file}}\"");

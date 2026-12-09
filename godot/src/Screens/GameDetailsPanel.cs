@@ -60,7 +60,7 @@ public sealed partial class GameDetailsPanel : UiPanel
         _favouriteChanged = favouriteChanged;
         _game = loaded.Game;
         var systemName = services.Config.FindSystem(_game.Key.SystemId)?.Name ?? _game.Key.SystemId;
-        Subtitle = $"{systemName} · {Path.GetFileName(_game.RelPath)}";
+        Subtitle = $"{systemName} · {Path.GetFileName(_game.RelPath)}{(_game.Remote ? " · On RomM" : string.Empty)}";
 
         // The metadata and description: one focusable block that up and down scroll.
         _info = new PanelContainer { FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };

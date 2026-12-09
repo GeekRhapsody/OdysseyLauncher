@@ -66,8 +66,8 @@ public static class DetailsFormatter
             { } s => "Failed · " + Relative(s.ScrapedAt, now),
         });
         // A folder game's size isn't known: the scan never lists its contents. (On a worker: LoadAsync.)
-        Add(rows, "Size", game.SizeBytes == 0 && Launcher.Core.Scanning.FolderGame.IsFolder(game.RomPath)
-            ? "A folder"
+        Add(rows, "Size", game.Remote ? Ui.UiStyle.Size(game.SizeBytes) + " · on your RomM server, not downloaded"
+            : game.SizeBytes == 0 && Launcher.Core.Scanning.FolderGame.IsFolder(game.RomPath) ? "A folder"
             : Ui.UiStyle.Size(game.SizeBytes));
         return rows;
     }

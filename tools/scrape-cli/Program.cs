@@ -267,7 +267,7 @@ try
             await Providers();
             return 0;
         case "romm":
-            return await RommCommands.SyncAsync(loaded.Config.Settings.Romm, accounts.Accounts, library, paths.DataDir, stop.Token);
+            return await RommCommands.SyncAsync(loaded.Config.Settings.Romm, accounts.Accounts, library, stop.Token);
         case "game":
             {
                 var key = await EnsureGame(Require(argument));

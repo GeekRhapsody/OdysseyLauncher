@@ -46,12 +46,15 @@ public static class RommAddress
         return string.Join(':', fingerprint.Chunk(2).Select(pair => new string(pair)));
     }
 
-    /// <summary>RomM's pairing code: 8 digits, which RomM shows for 5 minutes. Spaces and dashes typed between them are dropped.</summary>
+    /// <summary>
+    /// RomM's pairing code: 8 letters and digits, which RomM shows as "3F8N-5FKA" for a minute. Spaces and dashes typed
+    /// between them are dropped and letters made capitals, as RomM itself does with the code it's sent.
+    /// </summary>
     public static string? ParsePairingCode(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var digits = text.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
-        return digits.Length == 8 && digits.All(char.IsAsciiDigit) ? digits : null;
+        var code = text.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        return code.Length == 8 && code.All(char.IsAsciiLetterOrDigit) ? code.ToUpperInvariant() : null;
     }
 
     /// <summary>The leading version of RomM's <c>SYSTEM.VERSION</c> ("5.5.2"); null when it isn't one (a development build's).</summary>

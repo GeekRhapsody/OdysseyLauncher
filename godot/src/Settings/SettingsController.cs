@@ -30,6 +30,9 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
     /// <summary>The item options (M7 part 2), which a system's page also shows: its models and "scrape this system".</summary>
     public Options.ItemOptions? Options { get; set; }
 
+    /// <summary>The RomM server's link (A5 RomM), for its page; set when the settings are built.</summary>
+    public RommLink? Romm { get; set; }
+
     /// <summary>The device's battery and network, read for the status indicators; null until the warm-up builds them.</summary>
     public DeviceStatusMonitor? DeviceStatus { get; set; }
 

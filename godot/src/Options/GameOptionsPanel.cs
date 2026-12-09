@@ -39,7 +39,6 @@ public sealed partial class GameOptionsPanel : ListPanel
     private readonly SettingRow _media;
     private readonly SettingRow _scrape;
     private readonly SettingRow _clear;
-    private readonly SettingRow _delete;
     private GameDetails _game;
     private (string Path, ModelReport Report)? _ownModel;
     private IReadOnlyList<GameMediaInfo> _mediaRows = [];
@@ -53,7 +52,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     {
         _options = options;
         _game = game;
-        Subtitle = $"{options.SystemName(game.Key.SystemId)} · {game.RelPath}";
+        Subtitle = $"{options.SystemName(game.Key.SystemId)} · {game.RelPath}{(game.Remote ? " · On your RomM server" : string.Empty)}";
 
         AddSection("Launching");
         _emulator = AddRow("Emulator", activated: ChooseEmulator);
@@ -72,9 +71,13 @@ public sealed partial class GameOptionsPanel : ListPanel
         _clear = AddRow("Reset this game", "Removes what was scraped, every image (yours too), its model and your edits", activated: AskToClear);
         _clear.DetailColour = UiStyle.Warning;
 
-        AddSection("Delete");
-        _delete = AddRow("Delete this game", DeleteDetail(game), activated: AskToDelete);
-        _delete.DetailColour = UiStyle.Bad;
+        // A game only on the RomM server has no file here to delete (A5 RomM).
+        if (!game.Remote)
+        {
+            AddSection("Delete");
+            var delete = AddRow("Delete this game", DeleteDetail(game), activated: AskToDelete);
+            delete.DetailColour = UiStyle.Bad;
+        }
 
         SetHints(CommonHints.ChooseRemoveBack);
         _options.Jobs.GamesUpdated += OnGamesUpdated;

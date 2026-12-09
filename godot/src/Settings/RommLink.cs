@@ -1,0 +1,343 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Godot;
+using Launcher.App.Boot;
+using Launcher.App.Ui;
+using Launcher.Core.Config;
+using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
+using Launcher.Core.Platform;
+using Launcher.Core.Romm;
+using Launcher.Core.Scraping;
+
+namespace Launcher.App.Settings;
+
+/// <summary>
+/// The app's side of the RomM server (A5 RomM). It checks the server on the thread pool once the launcher is
+/// interactive, when the network changes, and when <c>[romm]</c> changes; shows or hides the server's games as it comes
+/// and goes; and syncs its catalogue, a job with a progress card, after a check that finds it online when it wasn't.
+/// Main thread, but for what it runs on the thread pool.
+/// </summary>
+public sealed class RommLink : IDisposable
+{
+    /// <summary>A sync's job (<see cref="BackgroundJobs"/>).</summary>
+    public const string SyncKind = "romm";
+
+    private readonly AppServices _services;
+    private readonly BackgroundJobs _jobs;
+    private readonly MainThreadQueue _queue;
+    private readonly CancellationTokenSource _shutdown = new();
+    private RommSettings _settings;
+    private NetworkKind? _network;
+    private bool _checking;
+    private bool? _checkAgain;
+
+    public RommLink(AppServices services, BackgroundJobs jobs, MainThreadQueue queue)
+    {
+        _services = services;
+        _jobs = jobs;
+        _queue = queue;
+        _settings = services.Config.Settings.Romm;
+        var configDir = services.Paths.ConfigDir;
+        Service = new RommService(
+            services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
+    }
+
+    public RommService Service { get; }
+
+    /// <summary>The last check's outcome (Unknown before the first, Off without a server).</summary>
+    public RommStatus Status => Service.Connection.Status;
+
+    public bool Checking => _checking;
+
+    public bool Syncing => _jobs.Running(SyncKind) is not null;
+
+    /// <summary>The last sync's outcome this session, and when it ended; null before one.</summary>
+    public (RommSyncOutcome Outcome, DateTime At)? LastSync { get; private set; }
+
+    /// <summary>Main thread: a check began or ended (<see cref="Checking"/>, <see cref="Status"/>), or a sync did: for the settings' RomM page.</summary>
+    public event Action? Changed;
+
+    /// <summary>Main thread: the server's games came, went or changed, with the systems as they now are, for the navigator.</summary>
+    public event Action<IReadOnlyList<SystemSummary>>? LibraryChanged;
+
+    /// <summary>
+    /// Main thread: checks the server on the thread pool; a check that finds it online when it wasn't, or one asked to
+    /// <paramref name="sync"/>, syncs it. Checks don't overlap: one asked for during another follows it.
+    /// </summary>
+    public void Check(bool sync = false)
+    {
+        if (_checking)
+        {
+            _checkAgain = (_checkAgain ?? false) || sync;
+            return;
+        }
+
+        _checking = true;
+        Changed?.Invoke();
+        var was = Status.State;
+        var service = Service;
+        var token = _shutdown.Token;
+        _ = Task.Run(async () =>
+        {
+            RommCheck? check = null;
+            try
+            {
+                check = await service.CheckAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM: the check failed: {e.Message}");
+            }
+
+            _queue.Post(() => OnChecked(was, check, sync));
+        }, token);
+    }
+
+    private void OnChecked(RommState was, RommCheck? check, bool sync)
+    {
+        _checking = false;
+        Changed?.Invoke();
+        if (check is not null)
+        {
+            if (check.ShownChanged)
+            {
+                RefreshLibrary();
+            }
+
+            if (check.Status.State == RommState.Online && (sync || was != RommState.Online))
+            {
+                Sync();
+            }
+        }
+
+        if (_checkAgain is { } again)
+        {
+            _checkAgain = null;
+            Check(again);
+        }
+    }
+
+    /// <summary>
+    /// Main thread, from the device's status: a change of network (connected, disconnected, another kind) checks the
+    /// server again. The first status only sets where it stands: the launcher checks once it's interactive.
+    /// </summary>
+    public void OnNetwork(DeviceStatus status)
+    {
+        var kind = status.Network.Kind;
+        if (_network == kind)
+        {
+            return;
+        }
+
+        var first = _network is null;
+        _network = kind;
+        if (!first && _settings.Url is not null)
+        {
+            Check();
+        }
+    }
+
+    /// <summary>
+    /// Main thread: saved config. Another address or certificate checks (and syncs) the server again; <c>show_remote</c>
+    /// shows or hides its games; changed <c>[romm.platforms]</c> apply the catalogue again, without the network.
+    /// </summary>
+    public void OnConfigApplied(AppConfig config)
+    {
+        var old = _settings;
+        _settings = config.Settings.Romm;
+        if (old.Url != _settings.Url || old.Certificate != _settings.Certificate)
+        {
+            Check(sync: true);
+        }
+        else if (Service.UpdateShown())
+        {
+            RefreshLibrary();
+        }
+
+        if (_settings.Url is not null && !SamePlatforms(old.Platforms, _settings.Platforms))
+        {
+            Reapply();
+        }
+    }
+
+    private static bool SamePlatforms(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
+        a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var system) && system == p.Value);
+
+    /// <summary>
+    /// Main thread: brings the catalogue and the library up to date with the server, as a job with a progress card. False
+    /// when one is running, or the server isn't online.
+    /// </summary>
+    public bool Sync()
+    {
+        if (Syncing || Status.State != RommState.Online)
+        {
+            return false;
+        }
+
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        var job = _jobs.Start(SyncKind, "Syncing with your RomM server", "games", cancel.Cancel);
+        var service = Service;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var outcome = await service.SyncAsync(new JobSink(job), cancel.Token).ConfigureAwait(false);
+                var library = outcome.Library.Library;
+                GD.Print(string.Create(CultureInfo.InvariantCulture,
+                    $"RomM: synced {outcome.Catalogue.Roms} games on {outcome.Catalogue.Platforms} platforms ({outcome.Catalogue.Fetched} fetched, {outcome.Catalogue.Removed} removed); library: {library.Added} added, {library.Updated} updated, {library.Removed} removed, {library.Linked} linked."));
+                _queue.Post(() =>
+                {
+                    LastSync = (outcome, DateTime.Now);
+                    _jobs.End(job, JobState.Finished, Describe(outcome));
+                    Changed?.Invoke();
+                    if (library.Added + library.Updated + library.Removed + library.Linked > 0)
+                    {
+                        RefreshLibrary();
+                    }
+                });
+            }
+            catch (OperationCanceledException)
+            {
+                _queue.Post(() =>
+                {
+                    _jobs.End(job, JobState.Cancelled, "Sync stopped. It carries on from there next time.");
+                    Changed?.Invoke();
+                });
+            }
+            catch (Exception e)
+            {
+                GD.PrintErr($"RomM: the sync failed: {e.Message}");
+                _queue.Post(() =>
+                {
+                    _jobs.End(job, JobState.Failed, $"The sync failed: {e.Message}");
+                    Changed?.Invoke();
+                });
+            }
+            finally
+            {
+                cancel.Dispose();
+            }
+        }, cancel.Token);
+        return true;
+    }
+
+    /// <summary>What a sync did, for its card.</summary>
+    public static string Describe(RommSyncOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        var library = outcome.Library.Library;
+        var text = library.Added + library.Updated + library.Removed == 0
+            ? string.Create(CultureInfo.InvariantCulture, $"Done: no changes. {outcome.Catalogue.Roms:N0} games on the server.")
+            : string.Create(CultureInfo.InvariantCulture, $"Done: {library.Added:N0} new, {library.Updated:N0} changed, {library.Removed:N0} removed.");
+        var unmapped = outcome.Library.Unmapped.Count;
+        return unmapped == 0 ? text
+            : text + $" {unmapped} platform{(unmapped == 1 ? "'s" : "s'")} games aren't shown: Settings > Library > RomM > Platforms.";
+    }
+
+    /// <summary>Main thread: the catalogue applied again on the thread pool (a platform's system changed), then the grids.</summary>
+    private void Reapply()
+    {
+        var service = Service;
+        var token = _shutdown.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await service.ApplyCatalogueAsync(token).ConfigureAwait(false) is not null)
+                {
+                    _queue.Post(RefreshLibrary);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM: the platforms' systems couldn't be applied: {e.Message}");
+            }
+        }, token);
+    }
+
+    /// <summary>
+    /// Main thread, for a disconnect once <c>[romm]</c> and the token are removed: the server's games, links and
+    /// catalogue go on the thread pool; <paramref name="done"/> gets why that failed, or null.
+    /// </summary>
+    public void Forget(Action<string?> done)
+    {
+        var service = Service;
+        var token = _shutdown.Token;
+        _ = Task.Run(async () =>
+        {
+            string? failure = null;
+            try
+            {
+                await service.ForgetAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                failure = e.Message;
+                GD.PushError($"RomM: the server's games couldn't be removed: {failure}");
+            }
+
+            _queue.Post(() =>
+            {
+                LastSync = null;
+                RefreshLibrary();
+                Changed?.Invoke();
+                done(failure);
+            });
+        }, token);
+    }
+
+    /// <summary>Main thread: reads the systems again on the thread pool, then raises <see cref="LibraryChanged"/>.</summary>
+    private void RefreshLibrary()
+    {
+        var library = _services.Library;
+        var token = _shutdown.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var systems = await library.GetSystemsAsync(token).ConfigureAwait(false);
+                _queue.Post(() => LibraryChanged?.Invoke(systems));
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM: the systems couldn't be read again: {e.Message}");
+            }
+        }, token);
+    }
+
+    /// <summary>Stops checks and syncs (a sync keeps what it wrote; the next one carries on).</summary>
+    public void Dispose() => _shutdown.Cancel();
+
+    private sealed class JobSink(BackgroundJob job) : IProgress<JobProgress>
+    {
+        public void Report(JobProgress value) => job.Report(value.Done, value.Total);
+    }
+
+    /// <summary>RomM's log in Godot's output. Its messages never hold the token, which goes in a header.</summary>
+    private sealed class RommLog : ILog
+    {
+        public static RommLog Instance { get; } = new();
+
+        public void Write(LogLevel level, string message) =>
+            GD.Print(message.StartsWith("RomM:", StringComparison.Ordinal) ? message : $"RomM: {level}: {message}");
+    }
+}

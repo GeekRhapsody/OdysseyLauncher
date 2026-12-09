@@ -257,6 +257,11 @@ public sealed class LaunchService
     private async Task<LaunchOutcome> RunAsync(
         GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, CancellationToken cancellationToken)
     {
+        if (game.Remote)
+        {
+            return Fail(game, null, LaunchFailure.MissingFile, $"{game.Title} isn't downloaded: it's on your RomM server.");
+        }
+
         var (emulator, resolveError) = LaunchPlanner.Resolve(Config, game, emulatorOverride);
         if (emulator is null)
         {

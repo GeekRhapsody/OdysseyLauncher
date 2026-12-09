@@ -35,7 +35,8 @@ public sealed record Classification(ReplyKind Kind, string? Message = null, Date
 }
 
 /// <summary>A response, read in full.</summary>
-public sealed record HttpReply(int Status, byte[] Body, TimeSpan? RetryAfter, string? MediaType)
+/// <param name="Location">A redirect's target, absolute, for a client that doesn't follow redirects (RomM's).</param>
+public sealed record HttpReply(int Status, byte[] Body, TimeSpan? RetryAfter, string? MediaType, Uri? Location = null)
 {
     public string Text => System.Text.Encoding.UTF8.GetString(Body);
 }
@@ -91,7 +92,8 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
                     using var message = request();
                     using var response = await Client.SendAsync(message, HttpCompletionOption.ResponseContentRead, attemptTimeout.Token).ConfigureAwait(false);
                     var body = await response.Content.ReadAsByteArrayAsync(attemptTimeout.Token).ConfigureAwait(false);
-                    reply = new HttpReply((int)response.StatusCode, body, RetryAfter(response), response.Content.Headers.ContentType?.MediaType);
+                    var location = message.RequestUri is { } sent && response.Headers.Location is { } target ? new Uri(sent, target) : null;
+                    reply = new HttpReply((int)response.StatusCode, body, RetryAfter(response), response.Content.Headers.ContentType?.MediaType, location);
 
                     // Decided while this request still holds its slot, so a pause or closure reaches every request
                     // queued behind it before any of them goes out.

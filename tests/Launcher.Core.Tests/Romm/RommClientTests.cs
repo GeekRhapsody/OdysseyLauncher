@@ -184,12 +184,12 @@ public class RommClientTests
         var (client, handler) = Create(token: null);
         handler.On("POST", At("/api/client-tokens/exchange"), _ => FakeHttpHandler.Json(Fixture("pairing.json")));
 
-        var pairing = await client.ExchangeCodeAsync("12345678", CancellationToken.None);
+        var pairing = await client.ExchangeCodeAsync("3F8N5FKA", CancellationToken.None);
 
         Assert.Equal((7, "rmm_" + string.Concat(Enumerable.Repeat("0123456789abcdef", 4))), (pairing.Id, pairing.RawToken));
         Assert.DoesNotContain("rmm_", pairing.ToString(), StringComparison.Ordinal);
         var request = Assert.Single(handler.Requests);
-        Assert.Equal(("""{"code":"12345678"}""", null), (request.Body, request.Authorization));
+        Assert.Equal(("""{"code":"3F8N5FKA"}""", null), (request.Body, request.Authorization));
     }
 
     [Theory]
@@ -200,10 +200,10 @@ public class RommClientTests
         var (client, handler) = Create(token: null);
         handler.On("POST", At("/api/client-tokens/exchange"), _ => FakeHttpHandler.Json("""{"detail": "Invalid or expired code"}""", status));
 
-        var failure = await Assert.ThrowsAsync<ProviderException>(() => client.ExchangeCodeAsync("12345678", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<ProviderException>(() => client.ExchangeCodeAsync("3F8N5FKA", CancellationToken.None));
 
         Assert.Equal(ProviderFailure.Rejected, failure.Failure);
-        Assert.Contains("5 minutes", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("a minute old", failure.Message, StringComparison.Ordinal);
     }
 
     [Fact]

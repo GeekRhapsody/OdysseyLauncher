@@ -921,3 +921,23 @@ This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games
 
 - For each game: whether the players' saves were kept apart, its Saves page's text, and the `Launch` lines of the log.
 - A game Ludusavi matched wrongly (its title and the entry it chose), or one whose save folder it didn't find.
+
+## RomM: connecting and browsing
+
+This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "The app") with your own RomM 5 server, from a copy of your user folder (`--user-dir`), about 30 minutes. Downloading isn't in it yet: A on a server's game only says where it is.
+
+1. **The address.** Settings > Library > RomM server: it says Off. Address: type your server's (`http://<server>:<port>`). The Connection row says "Not signed in" (or "Not trusted": step 3).
+2. **Pairing.** In RomM, Client API Tokens: make a token if you have none, and choose Pair on it. In the launcher, "Pair with a code", type the code it shows (8 letters and digits, such as 3F8N-5FKA, within its minute; with or without the dash). Pairing gives that token a new secret, so anything else using its old one stops working. The Token row shows dots, the Connection row "Online", RomM's version and its games, and a "Syncing with your RomM server" card runs. `secrets.toml` has `[romm] token`; no other file has the token, nor has the log. Note what RomM's menus are called, if this step's words don't match them.
+3. **A self-signed certificate** (only with https and your own certificate). Connection says "Not trusted"; A shows its SHA-256 and asks. Compare it with your server's, then Trust it: it goes online, and `settings.toml` has `certificate`. Changing the address to another https server you don't trust asks again. If a reverse proxy sends your server's http:// address to https:// (Caddy does), type the http:// one: Connection says "Moved" with the https address (not "Refused"), and A, Use it, saves that address and goes online.
+4. **The games.** Close the settings once the sync's card says Done: systems only on the server have cards, and a system you have locally counts the server's games too. Open one: its server games are among yours, with no game twice (a cartridge you have, a multi-disc `.m3u` game, a `.cue`/`.bin` folder, a PS3 folder game). On a server game, once the focus rests, the overlay says "<system> · On RomM · <size>". Y shows its details (Size: "on your RomM server, not downloaded"); X its options, with no "Delete this game". A says it's on your server.
+5. **Platforms.** Settings > Library > RomM server > Platforms: every platform with its system, and those not shown in yellow (GP32 and Browser on yours). Give one a system: its games show there at once. Set it back to Automatic.
+6. **Show RomM games.** Set it to No: only your own games show (systems only on the server go). Back to Yes: they're back, the focus where it was.
+7. **Offline at start.** Quit, unplug the network (or turn the server off), and start the launcher: only your own games show, and none appear and then go. RomM server says Offline. Plug it back in: within a few seconds the server's games appear without a restart (the network change checks again).
+8. **Offline while browsing.** In a system with server games, focus one and unplug the network: the server's games go, and the focus stays at the same place in the list.
+9. **Sync now.** Add a game on the server (or remove one) and scan it in RomM, then Sync now: the card says what changed, and the game appears (or goes).
+10. **Disconnect.** Disconnect, Yes: the server's games go, `settings.toml` has no `url` or `certificate`, `secrets.toml` no token, and `romm\catalogue.db` is gone from the user folder. Delete the token in RomM afterwards.
+
+### Send back
+
+- Any game shown twice, or not shown though RomM has it for a system the launcher has, with its RomM platform and file name.
+- Anything that needed a restart, any focus jump, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.

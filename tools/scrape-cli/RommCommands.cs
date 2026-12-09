@@ -40,7 +40,7 @@ internal static class RommCommands
     }
 
     /// <summary>Syncs the catalogue with the server, then applies it to the library.</summary>
-    public static async Task<int> SyncAsync(RommSettings settings, ProviderAccounts accounts, LibraryService library, string dataDir, CancellationToken cancellationToken)
+    public static async Task<int> SyncAsync(RommSettings settings, ProviderAccounts accounts, LibraryService library, CancellationToken cancellationToken)
     {
         if (settings.Url is null || accounts.RommToken is null)
         {
@@ -48,21 +48,14 @@ internal static class RommCommands
             return 1;
         }
 
-        using var http = RommClient.CreateHttpClient(settings.Certificate);
-        var client = Client(settings, accounts.RommToken, http);
+        using var romm = new RommService(library, () => accounts.RommToken, log: new ConsoleLog());
         var started = DateTime.UtcNow;
-        RommSnapshot snapshot;
-        using (var catalogue = RommCatalogue.Open(RommCatalogue.PathIn(dataDir), settings.Url, new ConsoleLog()))
-        {
-            var sync = await RommSync.RunAsync(client, catalogue, null, cancellationToken);
-            Console.WriteLine($"Catalogue: {sync.Roms} games on {sync.Platforms} platforms; {sync.Fetched} fetched, {sync.Removed} removed ({(DateTime.UtcNow - started).TotalSeconds:0.0} s).");
-            snapshot = catalogue.Read();
-        }
-
-        var result = await library.ApplyRommAsync(snapshot, cancellationToken);
-        var r = result.Library;
+        var outcome = await romm.SyncAsync(null, cancellationToken);
+        var sync = outcome.Catalogue;
+        Console.WriteLine($"Catalogue: {sync.Roms} games on {sync.Platforms} platforms; {sync.Fetched} fetched, {sync.Removed} removed ({(DateTime.UtcNow - started).TotalSeconds:0.0} s).");
+        var r = outcome.Library.Library;
         Console.WriteLine($"Library: {r.Added} remote games added, {r.Updated} updated, {r.Removed} removed; {r.Linked} local games linked, in {r.Systems.Count} systems.");
-        foreach (var unmapped in result.Unmapped)
+        foreach (var unmapped in outcome.Library.Unmapped)
         {
             Console.WriteLine($"  Not shown: {unmapped.Platform.Name} ({unmapped.Platform.Slug}, {unmapped.Platform.RomCount} games): {unmapped.Why}");
         }

@@ -94,6 +94,9 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
     /// (<see cref="Romm.RommPlatformMap"/>); an empty one leaves the platform out.
     /// </summary>
     public IReadOnlyDictionary<string, string> Platforms { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary><c>show_remote</c>: whether the server's games show while it's online. Off, only the local ones do.</summary>
+    public bool ShowRemote { get; init; } = true;
 }
 
 /// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>

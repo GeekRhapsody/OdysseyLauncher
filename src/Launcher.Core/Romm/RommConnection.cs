@@ -19,6 +19,9 @@ public enum RommState
     /// <summary>Its certificate isn't one the system trusts, nor the one the user chose (<see cref="RommStatus.Certificate"/> is it).</summary>
     Untrusted,
 
+    /// <summary>It answers from another address than its own (<see cref="RommStatus.MovedTo"/> is it): see <see cref="RommClient.MovedTo"/>.</summary>
+    Moved,
+
     /// <summary>It answers, but it's older than <see cref="RommConnection.MinimumVersion"/>.</summary>
     TooOld,
 
@@ -38,8 +41,9 @@ public enum RommState
 /// <param name="Certificate">For <see cref="RommState.Untrusted"/>: the certificate's SHA-256, for the "trust this server?" question.</param>
 /// <param name="Platforms">Online: the server's platforms.</param>
 /// <param name="Games">Online: its ROMs, across every platform.</param>
+/// <param name="MovedTo">For <see cref="RommState.Moved"/>: the address it answers at, for the "use this address?" question.</param>
 public sealed record RommStatus(
-    RommState State, string? Version = null, string? Message = null, string? Certificate = null, int Platforms = 0, int Games = 0)
+    RommState State, string? Version = null, string? Message = null, string? Certificate = null, int Platforms = 0, int Games = 0, Uri? MovedTo = null)
 {
     public static readonly RommStatus Off = new(RommState.Off);
 
@@ -156,9 +160,12 @@ public sealed class RommConnection
         }
         catch (ProviderException e)
         {
-            return refused is not null
-                ? new RommStatus(RommState.Untrusted, Message: "the server's certificate isn't trusted", Certificate: refused)
-                : new RommStatus(RommState.Offline, Message: $"{url} doesn't answer as a RomM server ({e.Message})");
+            return (refused, client.MovedTo) switch
+            {
+                ({ } certificate, _) => new RommStatus(RommState.Untrusted, Message: "the server's certificate isn't trusted", Certificate: certificate),
+                (_, { } moved) => new RommStatus(RommState.Moved, Message: $"{url} sends the launcher to {moved}", MovedTo: moved),
+                _ => new RommStatus(RommState.Offline, Message: $"{url} doesn't answer as a RomM server ({e.Message})"),
+            };
         }
 
         if (RommAddress.ParseVersion(version) is { } parsed && parsed < MinimumVersion)
