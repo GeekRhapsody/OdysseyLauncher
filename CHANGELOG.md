@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.5.0 (2026-12-09)
+
 ### New
 
 - GamePark GP32: a new system (ROM folder `gp32`), played with GP32emu by default, or with RetroArch's MAME core or MAME.
