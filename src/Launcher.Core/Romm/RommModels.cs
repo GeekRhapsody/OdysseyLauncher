@@ -88,6 +88,9 @@ public sealed record RommRom
 
     public string? UpdatedAt { get; init; }
 
+    /// <summary>Its regions, as RomM has them: ScreenScraper's codes (<c>jp</c>) or names (<c>Japan</c>), and tags such as <c>Unlicensed</c>.</summary>
+    public IReadOnlyList<string>? Regions { get; init; }
+
     public int? IgdbId { get; init; }
 
     public int? SsId { get; init; }

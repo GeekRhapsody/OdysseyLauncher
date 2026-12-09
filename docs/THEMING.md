@@ -133,6 +133,9 @@ video = "videos/ps2.mp4"              # an MP4 that its card plays while focused
 [systems.ps2.slots]                   # its card's chains, slot by slot, over [defaults.system_slots]
 cover = ["logo", "authored"]
 
+[systems.ps2.region_templates]        # a template for a region's games, where they came in another box (see "Regions" below)
+jp = "jewel_case"
+
 [systems.ps2.look.background]         # the look while its games are shown; replaces the theme's whole block
 top_left     = "#1E2A4E"
 top_right    = "#3A2418"
@@ -159,7 +162,8 @@ idle_bob = 1.0                        # how far the other items bob: 0 to 3 time
 - **A menu font** has to fit menus laid out for the default font at 1280×800. A much wider font can cut titles short (with "…") or wrap details onto more lines, so check your menus with `--open=settings` at `--ui-size=large` (section 10). Any character missing from your font is drawn in a system font.
 - **Motion** (`[motion]`) scales the motion that the grid adds to models (section 8), in both grids and on a system's details screen: 1 is the launcher's own, 0.5 is half and 0 is none. A clip still replaces the motion it stands for.
 - **System ids** are the launcher's own, such as `gb`, `snes`, `megadrive`, `psx`, `ps2` and the rest of its built-in catalogue (ES-DE's ids), plus any system the user defines. An entry for a system the user doesn't have is ignored.
-  - **Regional variants** are systems of their own: `dreamcastnajp` (Dreamcast (NA/JP)), `segacd` (Sega CD), `megacdjp` (Mega-CD (JP)), `sfc` (Super Famicom) and `saturnjp` (Saturn (JP)). If your theme gives a system a card or a logo, give its variants one as well. While variants are grouped (the default), their games appear in their system's card, with that system's card, logo and look. A variant's own card shows when the user turns grouping off. A variant's games always use the variant's own template.
+  - **Regions:** a system's games from one region can have another template than the rest, as Japanese Saturn games came in a CD jewel case and European ones in a tall case. `[systems.<id>.region_templates]` maps a region code to a template id, from your theme or Memory Card. The codes are ScreenScraper's, in lower case: `jp`, `us`, `eu`, `wor` (World), `uk`, `fr`, `de`, `kr`, `asi` and the rest. A game's regions come from its file name's region tag, such as `(Japan)` or `(USA, Europe)`; a game on the user's RomM server with no tag uses RomM's. A game takes a region's template only when every region it lists has the same one, so a `(USA, Europe)` game whose `us` has a template and `eu` doesn't keeps the system's. Memory Card gives the Dreamcast's `us` and `jp` games the `jewel_case`, the Mega-CD's `jp` games the `jewel_case` and `us` games the `segacd_case`, the SNES's `jp` games the `snes_box_vertical`, and the Saturn's `jp` games the `saturn_jewel_case`. If your theme gives a system its own `game_template`, that template is used for every region unless your theme also gives that system its own `region_templates` (section 5).
+  - **Regional variants** (`dreamcastnajp`, `megacdjp`, `sfc`, `saturnjp`) were systems of their own until 2026-12-09, and now aren't: their games are their systems' and get their boxes from `region_templates`. An entry for one of them is used only by a user who defines that system. `segacd` (Sega CD) is a system of its own.
   - **Favourites, Recently played and All games** are `favourites`, `recently_played` and `all_games`. Their `model`, `tint`, `logo` and `slots` keys work as a system's do, and their games keep their own systems' templates.
 - **Mistakes never stop the launcher.** It reports each problem with its file, line, column and key, for example:
 
@@ -289,10 +293,12 @@ For each game and each system card, the launcher tries these candidates in order
 2. The template the user chose for the game (X on the game, then Model): an id from your theme, or else from Memory Card. That list shows your templates, then Memory Card's, so a template that no system uses still has a use.
 3. The user's template for the system: `ConfigDir/models/templates/<system>.glb`.
 4. The user's `game_model` for the system in `systems.toml`: an id from your theme, or else from Memory Card.
-5. Your theme's `[systems.<system>] game_template`.
-6. Your theme's `[defaults] game_template`.
-7. Memory Card's template for the system.
-8. Memory Card's default template.
+5. Your theme's `[systems.<system>.region_templates]` template for the game's region (when every region the game lists has the same one).
+6. Your theme's `[systems.<system>] game_template`.
+7. Your theme's `[defaults] game_template`.
+8. Memory Card's `region_templates` template for the game's region.
+9. Memory Card's template for the system.
+10. Memory Card's default template.
 
 The user's own models (1 and 3) use the default slot chains, and a chosen template (2 and 4) uses its theme's chains.
 

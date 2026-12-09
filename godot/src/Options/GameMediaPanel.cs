@@ -121,7 +121,7 @@ public sealed partial class GameMediaPanel : UiPanel
             return shown;
         }
 
-        var template = templates[Math.Clamp(theme.GameTemplateOf(_game.Key.SystemId, _game.TemplateOverride), 0, templates.Count - 1)];
+        var template = templates[Math.Clamp(theme.GameTemplateOf(_game.Key.SystemId, _game.TemplateOverride, _game.Region), 0, templates.Count - 1)];
         for (var slot = 0; slot < shown.Length; slot++)
         {
             shown[slot] = template.HasSlot(slot);

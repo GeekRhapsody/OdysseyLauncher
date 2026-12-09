@@ -77,6 +77,9 @@ public sealed class ModelResolverTests
         [systems.megadrive]
         colour = "#1F3E8C"
         game_template = "clamshell"
+
+        [systems.megadrive.region_templates]
+        jp = "jewel_case"
         """, new FakeThemeFiles().Model("models/systems/generic.glb", "label", "case")
             .Model("models/templates/dvd_case.glb", "cover", "back", "spine", "case")
             .Model("models/templates/jewel_case.glb", "cover", "back", "spine", "case")
@@ -417,5 +420,58 @@ public sealed class ModelResolverTests
         var layered = new ModelResolver(logos, withBaseLogo, UserModels.None(ConfigDir), Config(), DataDir);
         Assert.Equal(new LogoFile(ThemeCatalog.BaseId, "logos/megadrive.webp", withBaseLogo.PathOf("logos/megadrive.webp")), layered.LogoOf("megadrive"));
         Assert.Equal(logos.PathOf("logos/ps2.png"), layered.LogoOf("ps2")!.Path);
+    }
+
+    // ---- Region templates (A6 region_templates, 2026-12-09) --------------------------------------
+
+    [Fact]
+    public void A_regions_games_try_each_themes_region_template_before_its_system_template()
+    {
+        var resolver = Resolver();
+
+        Assert.Equal(["jp"], resolver.RegionsOf("megadrive"));
+        Assert.Empty(resolver.RegionsOf("ps2"));
+        Assert.Equal("ThemeRegion:jewel_case.glb > ThemeSystem:clamshell.glb > ThemeDefault:dvd_case.glb", Describe(resolver.GameTemplates("megadrive", "jp")));
+
+        // A region the theme has no template for is the system's games' list.
+        Assert.Equal(Describe(resolver.GameTemplates("megadrive")), Describe(resolver.GameTemplates("megadrive", "us")));
+    }
+
+    [Fact]
+    public void An_active_themes_own_choice_for_a_system_wins_over_the_base_themes_region_template()
+    {
+        // The active theme's default (as Classic View's flat covers) comes before the base theme's region template, so
+        // a theme that gives every game one template keeps it for every region.
+        var resolver = Resolver(Active);
+
+        Assert.Equal(
+            "ThemeDefault:wide.glb > BaseRegion:jewel_case.glb > BaseSystem:clamshell.glb > BaseDefault:dvd_case.glb",
+            Describe(resolver.GameTemplates("megadrive", "jp")));
+
+        // The user's game_model comes before every theme's.
+        var chosen = Resolver(config: Config("[systems.megadrive]\ngame_model = \"dvd_case\"\n"));
+        Assert.Equal(ModelLevel.GameModelSetting, chosen.GameTemplates("megadrive", "jp")[0].Level);
+    }
+
+    [Fact]
+    public void An_active_themes_region_templates_come_before_its_own_system_template_and_add_to_the_base_themes_regions()
+    {
+        var regions = ThemeFixtures.Parse("""
+            name = "Regions"
+
+            [templates.tall]
+            model = "tall.glb"
+
+            [systems.megadrive]
+            game_template = "tall"
+
+            [systems.megadrive.region_templates]
+            us = "clamshell"
+            """, new FakeThemeFiles().Model("tall.glb", "cover"), Base, id: "regions").Theme!;
+        var resolver = Resolver(regions);
+
+        Assert.Equal(["us", "jp"], resolver.RegionsOf("megadrive"));
+        Assert.Equal("ThemeRegion:clamshell.glb > ThemeSystem:tall.glb > BaseDefault:dvd_case.glb", Describe(resolver.GameTemplates("megadrive", "us")));
+        Assert.Equal("ThemeSystem:tall.glb > BaseRegion:jewel_case.glb > BaseSystem:clamshell.glb > BaseDefault:dvd_case.glb", Describe(resolver.GameTemplates("megadrive", "jp")));
     }
 }

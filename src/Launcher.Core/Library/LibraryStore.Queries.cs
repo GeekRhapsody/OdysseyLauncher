@@ -1,5 +1,6 @@
 using Launcher.Core.Config;
 using Launcher.Core.Media;
+using Launcher.Core.Scraping;
 using Microsoft.Data.Sqlite;
 
 namespace Launcher.Core.Library;
@@ -41,7 +42,7 @@ internal static partial class LibraryStore
     // overridden; the COALESCE keeps overridden titles in their own place. Another order (A4 Grid queries) joins what
     // it sorts by, and sorts in a temporary B-tree, as All games always does.
     private const string GamesColumns =
-        "g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name";
+        "g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name, g.region";
 
     private const string GamesFrom = """
         FROM games g
@@ -114,7 +115,7 @@ internal static partial class LibraryStore
 
     // Uses the partial index play_stats_recent.
     private const string RecentSql = """
-        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name
+        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name, g.region
         FROM user.play_stats p
         JOIN games g ON g.system_id = p.system_id AND g.path_key = p.path_key
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
@@ -146,7 +147,8 @@ internal static partial class LibraryStore
                 reader.IsDBNull(6) ? 0 : reader.GetInt64(6),
                 reader.IsDBNull(7) ? 0 : reader.GetInt64(7),
                 NullableString(reader, 8),
-                NullableString(reader, 9)));
+                NullableString(reader, 9),
+                RegionCodes.Normalise(NullableString(reader, 10))));
         }
 
         return games;
@@ -367,7 +369,8 @@ internal static partial class LibraryStore
                 reader.IsDBNull(7) ? 0 : reader.GetInt64(7),
                 reader.IsDBNull(8) ? 0 : reader.GetInt64(8),
                 NullableString(reader, 9),
-                NullableString(reader, 10))));
+                NullableString(reader, 10),
+                RegionCodes.Normalise(NullableString(reader, 11)))));
         }
 
         return rows;

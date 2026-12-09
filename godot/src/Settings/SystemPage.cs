@@ -405,8 +405,8 @@ public sealed partial class SystemPage : GamesViewPanel
     // ---- Games view ------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The system's group (A5 Grouped systems), both ways. A group's own system (the Dreamcast, X on its card) has a row
-    /// for each system grouped under it, or grouped by default and taken out: "&lt;variant&gt; in this card". A grouped
+    /// The system's group (A5 Grouped systems), both ways. A group's own system (the Mega Drive, X on its card) has a row
+    /// for each system grouped under it, or grouped by default and taken out: "&lt;system&gt; in this card". A grouped
     /// system (reached from Settings, ROM folders, as it has no card) has "Show under &lt;its system&gt;". Yes keeps its games
     /// in that card, No gives it its own (<c>group = ""</c>).
     /// </summary>
@@ -423,7 +423,7 @@ public sealed partial class SystemPage : GamesViewPanel
             var memberId = member.Id;
             var detail = grouping
                 ? $"{GamesOf(memberId)}. Yes: its games are in this card, each in its own box. No: a card of its own"
-                : "Settings > Appearance > Group regional variants is off, so every variant has its own card";
+                : "Settings > Appearance > Group systems is off, so every grouped system has its own card";
             var row = AddRow($"{member.Name} in this card", detail, activated: () => SetGrouped(memberId, null));
             row.Adjuster = direction => SetGrouped(memberId, direction > 0);
             ShowYesNo(row, member.Group is not null);
@@ -436,7 +436,7 @@ public sealed partial class SystemPage : GamesViewPanel
 
         var own = grouping
             ? $"Yes: its games are in {parent.Name}'s card, each in its own box. No: a card of its own"
-            : "Settings > Appearance > Group regional variants is off, so every variant has its own card";
+            : "Settings > Appearance > Group systems is off, so every grouped system has its own card";
         var shown = AddRow($"Show under {parent.Name}", own, activated: () => SetGrouped(_systemId, null));
         shown.Adjuster = direction => SetGrouped(_systemId, direction > 0);
         ShowYesNo(shown, system.Group is not null);

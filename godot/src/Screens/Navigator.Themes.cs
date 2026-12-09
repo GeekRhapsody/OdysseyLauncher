@@ -147,7 +147,7 @@ public sealed partial class Navigator
             // theme's chains name.
             var focusIndex = Math.Max(0, _gamesGrid.FocusIndex);
             var focusGame = focusIndex < games.Count ? games.Row(focusIndex).GameId : 0;
-            games.BindTemplates(theme.GameTemplateOf, theme.ChosenTemplateOf, _gamesGrid.Templates.Count);
+            games.BindTemplates(theme.GameTemplateOf, theme.RegionTemplatesOf, theme.ChosenTemplateOf, _gamesGrid.Templates.Count);
             BindGames(games, focusIndex);
             LoadGames(shownEntry, null, focusGame);
         }

@@ -10,6 +10,10 @@ namespace Launcher.Core.Library;
 /// </param>
 /// <param name="UpdatedMs">When RomM last changed it (unix ms), as its row's <c>mtime_ms</c>.</param>
 /// <param name="Title">RomM's name for it; null when it has none (the file name's title is used).</param>
+/// <param name="Region">
+/// Its row's <c>region</c>: its file name's region tag as written, else RomM's <c>regions</c> joined (<c>jp</c>,
+/// <c>Japan</c>); null for neither.
+/// </param>
 public sealed record RemoteGame(
     string SystemId,
     string RelPath,
@@ -22,7 +26,8 @@ public sealed record RemoteGame(
     string? Crc32,
     string? Md5,
     string? Sha1,
-    RemoteMetadata Metadata);
+    RemoteMetadata Metadata,
+    string? Region = null);
 
 /// <summary>A remote game's metadata, as the library stores a scrape's (release date ISO 8601, rating 0 to 1).</summary>
 public sealed record RemoteMetadata(

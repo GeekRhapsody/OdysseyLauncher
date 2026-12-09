@@ -300,21 +300,28 @@ public sealed class GamesSource : IGridSource
 
     /// <summary>
     /// Main thread: which grid template each game uses: the template the user chose for it, when the theme has it
-    /// loaded (<paramref name="chosenTemplate"/>, -1 when not), else its system's. Per-game models are given as they
-    /// load (<see cref="SetModel"/>); until then a game shows its template.
+    /// loaded (<paramref name="chosenTemplate"/>, -1 when not), else its regions' (<paramref name="regionTemplates"/>, A6
+    /// <c>region_templates</c>), else its system's. Per-game models are given as they load (<see cref="SetModel"/>);
+    /// until then a game shows its template.
     /// </summary>
-    public void BindTemplates(Func<string, int> systemTemplate, Func<string, int> chosenTemplate, int templateCount)
+    public void BindTemplates(
+        Func<string, int> systemTemplate, Func<string, Dictionary<string, int>?> regionTemplates, Func<string, int> chosenTemplate, int templateCount)
     {
         _systemTemplate = new int[_systemIds.Length];
+        var byRegion = new Dictionary<string, int>?[_systemIds.Length];
         for (var s = 0; s < _systemIds.Length; s++)
         {
             _systemTemplate[s] = systemTemplate(_systemIds[s]);
+            byRegion[s] = regionTemplates(_systemIds[s]);
         }
 
         _template = new int[_rows.Length];
         for (var i = 0; i < _rows.Length; i++)
         {
-            _template[i] = _rows[i].Template is { } chosen && chosenTemplate(chosen) is var t and >= 0 ? t : _systemTemplate[_system[i]];
+            var system = _system[i];
+            _template[i] = _rows[i].Template is { } chosen && chosenTemplate(chosen) is var t and >= 0
+                ? t
+                : RegionTemplates.Pick(_rows[i].Regions, byRegion[system], _systemTemplate[system]);
         }
 
         _models = new ItemTemplate?[_modelPaths.Count];

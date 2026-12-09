@@ -99,143 +99,84 @@ public class ConfigLoaderTests
     }
 
     [Fact]
-    public void The_Dreamcasts_regional_variant_launches_and_scrapes_as_the_Dreamcast_from_its_own_folder()
+    public void ES_DEs_regional_folders_are_aliases_of_their_systems_and_the_Sega_CD_is_a_system_of_its_own()
     {
-        // dreamcastnajp is the Dreamcast for North American and Japanese art: only its folder and its name differ, so a
-        // change to the Dreamcast's emulators, extensions or scraping ids must reach it too (systems.toml).
+        // A5 Regions (2026-12-09): a game's region's box comes from its theme's region_templates, so the regional
+        // variants (2026-11-02 to 2026-12-09) are gone and their folders are their systems' again.
         var systems = Load().Config.Systems.ToDictionary(s => s.Id);
-        var (dreamcast, variant) = (systems["dreamcast"], systems["dreamcastnajp"]);
 
-        Assert.Equal(dreamcast.Extensions, variant.Extensions);
-        Assert.Equal(dreamcast.Emulator, variant.Emulator);
-        Assert.Equal(dreamcast.AltEmulators, variant.AltEmulators);
-        Assert.Equal(dreamcast.ScreenScraperId, variant.ScreenScraperId);
-        Assert.Equal(dreamcast.IgdbPlatforms, variant.IgdbPlatforms);
-        Assert.Equal(dreamcast.LaunchBoxPlatforms, variant.LaunchBoxPlatforms);
-        Assert.Equal((dreamcast.Manufacturer, dreamcast.Year), (variant.Manufacturer, variant.Year));
-        Assert.Equal(("Dreamcast (NA/JP)", Path.GetFullPath(Path.Combine(Home, "ROMs", "dreamcastnajp"))), (variant.Name, variant.RomDirs[0]));
-        Assert.Empty(variant.Aliases);
+        Assert.Equal(["dc", "dreamcastnajp"], systems["dreamcast"].Aliases);
+        Assert.Equal(["megacdjp"], systems["megacd"].Aliases);
+        Assert.Equal(["snesna", "sfc", "superfamicom"], systems["snes"].Aliases);
+        Assert.Equal(["saturnjp"], systems["saturn"].Aliases);
+        Assert.All((string[])["dreamcastnajp", "megacdjp", "sfc", "saturnjp"], id => Assert.DoesNotContain(id, systems.Keys));
+
+        // The Sega CD keeps its own folder and card, and launches and scrapes as the Mega-CD.
+        var (megacd, segacd) = (systems["megacd"], systems["segacd"]);
+        Assert.Equal(("Sega CD", Path.GetFullPath(Path.Combine(Home, "ROMs", "segacd"))), (segacd.Name, segacd.RomDirs[0]));
+        Assert.Equal(megacd.Extensions, segacd.Extensions);
+        Assert.Equal((megacd.Emulator, megacd.ScreenScraperId), (segacd.Emulator, segacd.ScreenScraperId));
+        Assert.Equal(megacd.AltEmulators, segacd.AltEmulators);
+        Assert.Equal(megacd.IgdbPlatforms, segacd.IgdbPlatforms);
+        Assert.Equal(megacd.LaunchBoxPlatforms, segacd.LaunchBoxPlatforms);
+        Assert.Equal((null, null), (segacd.Group, segacd.DefaultGroup));
     }
 
     [Fact]
-    public void The_Mega_CDs_regional_variants_launch_and_scrape_as_the_Mega_CD_each_from_its_own_folder()
+    public void A_user_who_defines_a_former_variant_has_it_as_their_own_system_with_its_folder()
     {
-        // megacd is the European Mega-CD (the PAL case); segacd (Sega CD, the North American long box) and megacdjp
-        // (Mega-CD (JP), the CD jewel case) vary it. ES-DE's three folders are each a system's, not aliases (systems.toml).
-        var systems = Load().Config.Systems.ToDictionary(s => s.Id);
-        var megacd = systems["megacd"];
+        // Its id is the user's, so the built-in system's alias of it gives way, with a warning.
+        var result = Load(systems: """
+            [systems.saturnjp]
+            name = "Saturn (JP)"
+            extensions = [".chd"]
+            emulator = "retroarch-beetle-saturn"
+            group = "saturn"
+            """);
 
-        Assert.Equal(("Mega-CD", Path.GetFullPath(Path.Combine(Home, "ROMs", "megacd"))), (megacd.Name, megacd.RomDirs[0]));
-        Assert.Empty(megacd.Aliases);
-        foreach (var (id, name) in (ReadOnlySpan<(string, string)>)[("segacd", "Sega CD"), ("megacdjp", "Mega-CD (JP)")])
-        {
-            var variant = systems[id];
-            Assert.Equal(megacd.Extensions, variant.Extensions);
-            Assert.Equal(megacd.Emulator, variant.Emulator);
-            Assert.Equal(megacd.AltEmulators, variant.AltEmulators);
-            Assert.Equal(megacd.ScreenScraperId, variant.ScreenScraperId);
-            Assert.Equal(megacd.IgdbPlatforms, variant.IgdbPlatforms);
-            Assert.Equal(megacd.LaunchBoxPlatforms, variant.LaunchBoxPlatforms);
-            Assert.Equal((megacd.Manufacturer, megacd.Year), (variant.Manufacturer, variant.Year));
-            Assert.Equal((name, Path.GetFullPath(Path.Combine(Home, "ROMs", id))), (variant.Name, variant.RomDirs[0]));
-            Assert.Equal(("megacd", "megacd"), (variant.Group, variant.DefaultGroup));
-            Assert.Empty(variant.Aliases);
-        }
+        var saturnjp = result.Config.FindSystem("saturnjp")!;
+        Assert.Equal(("Saturn (JP)", Path.GetFullPath(Path.Combine(Home, "ROMs", "saturnjp")), "saturn"), (saturnjp.Name, saturnjp.RomDirs[0], saturnjp.Group));
+        Assert.Empty(result.Config.FindSystem("saturn")!.Aliases);
+        var warning = Single(result, Severity.Warning);
+        Assert.Equal("systems.saturn.aliases", warning.Key);
+        Assert.Contains("'saturnjp' is already used by systems.saturnjp", warning.Message, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void The_Super_Famicom_launches_and_scrapes_as_the_SNES_from_its_own_folders()
+    public void No_system_is_grouped_by_default()
     {
-        // sfc is the SNES for Japanese art (the tall box); snes keeps the North American folder, whose games came in the
-        // European games' landscape box (systems.toml).
-        var systems = Load().Config.Systems.ToDictionary(s => s.Id);
-        var (snes, sfc) = (systems["snes"], systems["sfc"]);
-
-        Assert.Equal(snes.Extensions, sfc.Extensions);
-        Assert.Equal(snes.Emulator, sfc.Emulator);
-        Assert.Equal(snes.AltEmulators, sfc.AltEmulators);
-        Assert.Equal(snes.ScreenScraperId, sfc.ScreenScraperId);
-        Assert.Equal(snes.IgdbPlatforms, sfc.IgdbPlatforms);
-        Assert.Equal(snes.LaunchBoxPlatforms, sfc.LaunchBoxPlatforms);
-        Assert.Equal((snes.Manufacturer, snes.Year), (sfc.Manufacturer, sfc.Year));
-        Assert.Equal(("Super Famicom", Path.GetFullPath(Path.Combine(Home, "ROMs", "sfc"))), (sfc.Name, sfc.RomDirs[0]));
-        Assert.Equal(("snes", "snes"), (sfc.Group, sfc.DefaultGroup));
-        Assert.Equal(["superfamicom"], sfc.Aliases);
-        Assert.Equal(["snesna"], snes.Aliases);
-    }
-
-    [Fact]
-    public void The_Japanese_Saturn_launches_and_scrapes_as_the_Saturn_from_its_own_folder()
-    {
-        // saturnjp is the Saturn for Japanese art (the CD jewel case); saturn keeps the European and North American
-        // games, whose tall cases its template takes the shape of (systems.toml). ES-DE's saturnjp folder was saturn's
-        // alias until 2026-12-01.
-        var systems = Load().Config.Systems.ToDictionary(s => s.Id);
-        var (saturn, saturnjp) = (systems["saturn"], systems["saturnjp"]);
-
-        Assert.Equal(saturn.Extensions, saturnjp.Extensions);
-        Assert.Equal(saturn.Emulator, saturnjp.Emulator);
-        Assert.Equal(saturn.AltEmulators, saturnjp.AltEmulators);
-        Assert.Equal(saturn.ScreenScraperId, saturnjp.ScreenScraperId);
-        Assert.Equal(saturn.IgdbPlatforms, saturnjp.IgdbPlatforms);
-        Assert.Equal(saturn.LaunchBoxPlatforms, saturnjp.LaunchBoxPlatforms);
-        Assert.Equal((saturn.Manufacturer, saturn.Year), (saturnjp.Manufacturer, saturnjp.Year));
-        Assert.Equal(("Saturn (JP)", Path.GetFullPath(Path.Combine(Home, "ROMs", "saturnjp"))), (saturnjp.Name, saturnjp.RomDirs[0]));
-        Assert.Equal(("saturn", "saturn"), (saturnjp.Group, saturnjp.DefaultGroup));
-        Assert.Empty(saturnjp.Aliases);
-        Assert.Empty(saturn.Aliases);
-    }
-
-    [Fact]
-    public void Only_regional_variants_are_grouped_by_default_each_under_the_system_it_varies()
-    {
-        // A5 Grouped systems: the built-in groups are the regional variants' alone, so the console theme's cards for
-        // add-ons (Mega-CD, 32X) stay; a variant launches and scrapes as its system, so its group is that system.
+        // A5 Grouped systems: the built-in groups were the regional variants'; grouping is the user's now.
         var config = Load().Config;
-        var grouped = config.Systems.Where(s => s.Group is not null).ToList();
 
-        Assert.Contains(grouped, s => s.Id == "dreamcastnajp");
-        Assert.Contains(grouped, s => s.Id == "segacd");
-        foreach (var variant in grouped)
-        {
-            var parent = config.FindSystem(variant.Group!);
-            Assert.NotNull(parent);
-            Assert.Null(parent.Group);
-            Assert.Equal(variant.Group, variant.DefaultGroup);
-            Assert.Equal(parent.Extensions, variant.Extensions);
-            Assert.Equal((parent.Emulator, parent.ScreenScraperId), (variant.Emulator, variant.ScreenScraperId));
-        }
-
+        Assert.All(config.Systems, s => Assert.Equal((null, null), (s.Group, s.DefaultGroup)));
         Assert.True(config.Settings.Display.GroupSystems);
-        Assert.Equal("dreamcast", config.GroupParentOf(config.FindSystem("dreamcastnajp")!)?.Id);
-        Assert.Equal(["dreamcast", "dreamcastnajp"], config.GroupMembers("dreamcast"));
-        Assert.Equal(["megacd", "segacd", "megacdjp"], config.GroupMembers("megacd"));
-        Assert.Equal(["snes", "sfc"], config.GroupMembers("snes"));
-        Assert.Equal(["saturn", "saturnjp"], config.GroupMembers("saturn"));
-        Assert.Equal(["megadrive"], config.GroupMembers("megadrive"));
+        Assert.Equal(["megacd"], config.GroupMembers("megacd"));
     }
 
     [Fact]
     public void Grouping_turns_off_for_every_system_with_the_setting_or_for_one_with_an_empty_group()
     {
-        var off = Load(settings: """
+        var off = Load(
+            settings: """
             [display]
             group_systems = false
+            """,
+            systems: """
+            [systems.sega32x]
+            group = "megadrive"
             """);
         Assert.Empty(off.Diagnostics);
         Assert.False(off.Config.Settings.Display.GroupSystems);
-        Assert.Null(off.Config.GroupParentOf(off.Config.FindSystem("dreamcastnajp")!));
-        Assert.Equal(["dreamcast"], off.Config.GroupMembers("dreamcast"));
+        Assert.Null(off.Config.GroupParentOf(off.Config.FindSystem("sega32x")!));
+        Assert.Equal(["megadrive"], off.Config.GroupMembers("megadrive"));
 
         var alone = Load(systems: """
-            [systems.dreamcastnajp]
+            [systems.sega32x]
             group = ""
             """);
         Assert.Empty(alone.Diagnostics);
-        var variant = alone.Config.FindSystem("dreamcastnajp")!;
-        Assert.Null(variant.Group);
-        Assert.Equal("dreamcast", variant.DefaultGroup);
-        Assert.Equal(["dreamcast"], alone.Config.GroupMembers("dreamcast"));
+        Assert.Null(alone.Config.FindSystem("sega32x")!.Group);
+        Assert.Equal(["megadrive"], alone.Config.GroupMembers("megadrive"));
 
         var user = Load(systems: """
             [systems.sega32x]
@@ -243,35 +184,39 @@ public class ConfigLoaderTests
             """);
         Assert.Empty(user.Diagnostics);
         Assert.Equal(["megadrive", "sega32x"], user.Config.GroupMembers("megadrive"));
+        Assert.Equal("megadrive", user.Config.GroupParentOf(user.Config.FindSystem("sega32x")!)?.Id);
         Assert.Null(user.Config.FindSystem("sega32x")!.DefaultGroup);
     }
 
     [Theory]
-    [InlineData("[systems.dreamcastnajp]\ngroup = \"dreamcats\"\n", "unknown system 'dreamcats'")]
-    [InlineData("[systems.dreamcastnajp]\ngroup = \"dreamcastnajp\"\n", "can't be grouped under itself")]
-    [InlineData("[systems.dreamcast]\ngroup = \"saturn\"\n", "groups don't nest")]
+    [InlineData("[systems.sega32x]\ngroup = \"megadrvie\"\n", "unknown system 'megadrvie'")]
+    [InlineData("[systems.sega32x]\ngroup = \"sega32x\"\n", "can't be grouped under itself")]
+    [InlineData("[systems.megadrive]\ngroup = \"snes\"\n[systems.sega32x]\ngroup = \"megadrive\"\n", "groups don't nest")]
     public void A_group_that_cant_be_used_is_a_warning_and_the_system_keeps_its_own_card(string systems, string problem)
     {
         var result = Load(systems: systems);
 
         var warning = Single(result, Severity.Warning);
         Assert.Contains(problem, warning.Message, StringComparison.Ordinal);
-        Assert.EndsWith(".group", warning.Key, StringComparison.Ordinal);
-        Assert.Null(result.Config.FindSystem("dreamcastnajp")!.Group);
-        Assert.Contains("dreamcast", result.Config.Systems.Select(s => s.Id));
+        Assert.Equal("systems.sega32x.group", warning.Key);
+        Assert.Null(result.Config.FindSystem("sega32x")!.Group);
+        Assert.Contains("megadrive", result.Config.Systems.Select(s => s.Id));
     }
 
     [Fact]
-    public void A_variant_whose_system_is_disabled_has_its_own_card_with_only_a_note()
+    public void A_system_grouped_under_a_disabled_one_has_its_own_card_with_only_a_note()
     {
         var result = Load(systems: """
-            [systems.dreamcast]
+            [systems.megadrive]
             enabled = false
+
+            [systems.sega32x]
+            group = "megadrive"
             """);
 
         var note = Single(result, Severity.Info);
-        Assert.Equal("systems.dreamcastnajp.group", note.Key);
-        Assert.Null(result.Config.FindSystem("dreamcastnajp")!.Group);
+        Assert.Equal("systems.sega32x.group", note.Key);
+        Assert.Null(result.Config.FindSystem("sega32x")!.Group);
     }
 
     [Fact]
@@ -1802,7 +1747,7 @@ public class ConfigLoaderTests
     {
         var systems = Load().Config.Systems;
 
-        foreach (var id in (string[])["3do", "pcenginecd", "neogeocd", "megacd", "segacd", "megacdjp", "amigacd32", "cdimono1"])
+        foreach (var id in (string[])["3do", "pcenginecd", "neogeocd", "megacd", "segacd", "amigacd32", "cdimono1"])
         {
             Assert.DoesNotContain(".bin", systems.Single(s => s.Id == id).Extensions);
         }

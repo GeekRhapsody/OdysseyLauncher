@@ -126,9 +126,12 @@ public static class RommGames
         var updated = DateTimeOffset.TryParse(rom.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
             ? time.ToUnixTimeMilliseconds()
             : 0;
+        // RomM's regions stand in when the file name has no region tag (A5 RomM): its themes' region_templates go by it.
+        var region = TitleParser.Parse(LibraryStore.FileStemOf(relPath)).Region
+            ?? Join(rom.Regions);
         return new RemoteGame(
             system.Id, relPath, PathKeys.ToPathKey(relPath), rom.Id, rom.FsSizeBytes, updated, folder, Blank(rom.Name),
-            Blank(crc), Blank(md5), Blank(sha1), metadata);
+            Blank(crc), Blank(md5), Blank(sha1), metadata, region);
     }
 
     /// <summary>An <c>.m3u</c> first (it lists the discs), then another playlist (a <c>.cue</c> or <c>.gdi</c>, which hides its tracks), then the rest.</summary>

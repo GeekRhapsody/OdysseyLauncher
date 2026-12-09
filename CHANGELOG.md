@@ -16,6 +16,13 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - RomM: connect your RomM server in Settings > Library > RomM server, with a pairing code or a token. While the launcher can reach it, the server's games show in their systems beside yours, marked "On RomM" with their size; without it, only your own games show. Press A on one to download it into the system's ROM folder and play it: the download shows full screen, B stops it, and downloading it again carries on from where it stopped. The server's games get their covers, screenshots and details from RomM after each sync, and RomM can also be a scraping provider for your own games (Settings > Scraping > Fallbacks).
 - Profiles: PS2 games now share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game its own card, named after its file, press X on it and choose Memory card. To do that for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
 
+### Changed
+
+- Games show in their own region's box, wherever they are, your RomM server's included. A game's region comes from its file name, such as "(Japan)". Japanese Saturn games come in a CD jewel case. North American and Japanese Dreamcast games come in the standard CD jewel case. Japanese Mega-CD games come in a jewel case, and North American ones in the Sega CD long box. Japanese SNES games come in the Super Famicom's tall box. A game with no region in its name keeps its system's box; X on it, then Model, chooses another.
+- Saturn (JP), Super Famicom, Mega-CD (JP) and Dreamcast (NA/JP) are no longer separate systems: their games are the Saturn's, SNES's, Mega-CD's and Dreamcast's. Move the games in their `saturnjp`, `sfc`, `superfamicom`, `megacdjp` and `dreamcastnajp` folders into the system's own folder: those folders are read only when the system's own folder doesn't exist. Their favourites, play history and art don't carry over.
+- Sega CD has its own card again, outside the Mega-CD's. Settings > Appearance > Group regional variants is now called Group systems.
+- Themes can give a region's games their own box (`region_templates`: see the theme guide).
+
 ### Fixed
 
 - Scraping from IGDB finds ColecoVision and Intellivision games: they were looked up among Mega Drive and 32X games.

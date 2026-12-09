@@ -217,7 +217,7 @@ public sealed class BuiltInModelTests
     public void The_jewel_cases_faces_have_their_scans_proportions(string template, int front, int frontHeight, int back, int spine)
     {
         // Sized by ScreenScraper's scans (a back and a spine 680 high), each face's art spanning it whole, so none of it
-        // is cropped or hidden under the chamfers: Saturn (JP)'s Japanese art, the PlayStation's and the Dreamcast's PAL
+        // is cropped or hidden under the chamfers: the Japanese Saturn art, the PlayStation's and the Dreamcast's PAL
         // art, the PAL Mega-CD's (JewelCaseBuilder). The disc's face is the label.
         var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
         var model = Load(ThemeFixtures.BaseFolder, theme.Templates[template].Model);
@@ -235,12 +235,12 @@ public sealed class BuiltInModelTests
     }
 
     [Fact]
-    public void The_Dreamcasts_games_are_in_the_PAL_case_and_its_NA_JP_variants_in_the_CD_jewel_case()
+    public void The_Dreamcasts_games_are_in_the_PAL_case_and_its_North_American_and_Japanese_ones_in_the_CD_jewel_case()
     {
-        var systems = ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems;
+        var dreamcast = ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems["dreamcast"];
 
-        Assert.Equal("dreamcast_jewel_case", systems["dreamcast"].GameTemplate);
-        Assert.Equal("jewel_case", systems["dreamcastnajp"].GameTemplate);
+        Assert.Equal("dreamcast_jewel_case", dreamcast.GameTemplate);
+        Assert.Equal(new Dictionary<string, string> { ["us"] = "jewel_case", ["jp"] = "jewel_case" }, dreamcast.RegionTemplates);
     }
 
     [Fact]
@@ -260,25 +260,27 @@ public sealed class BuiltInModelTests
     [Fact]
     public void The_Mega_CDs_games_are_in_the_PAL_case_the_Sega_CDs_in_the_long_box_and_the_Japanese_in_the_jewel_case()
     {
+        // A North American game in the Mega-CD's folder is in the Sega CD's long box too.
         var systems = ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems;
 
         Assert.Equal("megacd_case", systems["megacd"].GameTemplate);
+        Assert.Equal(new Dictionary<string, string> { ["jp"] = "jewel_case", ["us"] = "segacd_case" }, systems["megacd"].RegionTemplates);
         Assert.Equal("segacd_case", systems["segacd"].GameTemplate);
-        Assert.Equal("jewel_case", systems["megacdjp"].GameTemplate);
+        Assert.Null(systems["segacd"].RegionTemplates);
     }
 
     [Fact]
-    public void The_SNESs_games_are_in_the_landscape_box_and_the_Super_Famicoms_in_the_tall_one()
+    public void The_SNESs_games_are_in_the_landscape_box_and_the_Japanese_ones_in_the_Super_Famicoms_tall_one()
     {
         // snes_box_vertical is sized by ScreenScraper's Japanese scans (a 478 x 864 front with a 136 x 864 spine).
-        var systems = ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems;
+        var snes = ThemeFixtures.Load(ThemeFixtures.BaseFolder).Systems["snes"];
 
-        Assert.Equal("snes_box_horizontal", systems["snes"].GameTemplate);
-        Assert.Equal("snes_box_vertical", systems["sfc"].GameTemplate);
+        Assert.Equal("snes_box_horizontal", snes.GameTemplate);
+        Assert.Equal(new Dictionary<string, string> { ["jp"] = "snes_box_vertical" }, snes.RegionTemplates);
     }
 
     [Fact]
-    public void The_Saturns_games_are_in_the_box_shaped_by_their_art_and_the_Japanese_Saturns_in_their_jewel_case()
+    public void The_Saturns_games_are_in_the_box_shaped_by_their_art_and_the_Japanese_ones_in_their_jewel_case()
     {
         // European and North American Saturn games came in tall cases, whose scans the default box takes the shape of;
         // Japanese ones came in a CD jewel case.
@@ -286,7 +288,7 @@ public sealed class BuiltInModelTests
 
         Assert.Null(theme.Systems["saturn"].GameTemplate);
         Assert.Equal("generic_box_spine", theme.Defaults.GameTemplate);
-        Assert.Equal("saturn_jewel_case", theme.Systems["saturnjp"].GameTemplate);
+        Assert.Equal(new Dictionary<string, string> { ["jp"] = "saturn_jewel_case" }, theme.Systems["saturn"].RegionTemplates);
     }
 
     [Theory]

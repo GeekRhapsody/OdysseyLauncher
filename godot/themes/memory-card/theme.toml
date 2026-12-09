@@ -47,7 +47,7 @@ model = "models/templates/dvd_case.glb"
 
 # The jewel cases are built by JewelCaseBuilder: each launch clip opens the lid and lifts the disc out. The disc's label
 # slot shows its scan, else the model's own blank silver disc.
-[templates.jewel_case]             # Dreamcast (NA/JP), Mega-CD (JP) and the other CD systems: 142 x 125 x 10.4 mm
+[templates.jewel_case]             # North American and Japanese Dreamcast games, Japanese Mega-CD games, and the other CD systems: 142 x 125 x 10.4 mm
 model = "models/templates/jewel_case.glb"
 
 [templates.jewel_case.slots]
@@ -59,7 +59,7 @@ model = "models/templates/psx_jewel_case.glb"
 [templates.psx_jewel_case.slots]
 label = ["label", "authored"]
 
-[templates.saturn_jewel_case]      # Saturn (JP): the jewel case sized by ScreenScraper's Japanese art (1:1 front, 792 x 680 back, 37 x 680 spine): 145.32 x 125 x 10.4 mm
+[templates.saturn_jewel_case]      # Japanese Saturn games: the jewel case sized by ScreenScraper's Japanese art (1:1 front, 792 x 680 back, 37 x 680 spine): 145.32 x 125 x 10.4 mm
 model = "models/templates/saturn_jewel_case.glb"
 
 [templates.saturn_jewel_case.slots]
@@ -97,7 +97,7 @@ shape = "media"                    # the depth from the spine's height over its 
 [templates.snes_box_horizontal]    # SNES (US, Europe): a landscape cardboard box, its spine on the top and bottom; 190 x 139 x 28 mm
 model = "models/templates/snes_box_horizontal.glb"
 
-[templates.snes_box_vertical]      # Super Famicom: a portrait cardboard box, its spine on both sides; 99.6 x 180 x 29.1 mm
+[templates.snes_box_vertical]      # Japanese SNES games (the Super Famicom's): a portrait cardboard box, its spine on both sides; 99.6 x 180 x 29.1 mm
 model = "models/templates/snes_box_vertical.glb"
 
 [templates.generic_box_logo]       # Windows, Steam: the same box, with the game's logo along its spine
@@ -283,6 +283,9 @@ energy = 0.25
 colour = "#6C5BA6"
 game_template = "snes_box_horizontal"
 
+[systems.snes.region_templates]    # the Super Famicom's tall box (2026-12-09; the sfc system's until then)
+jp = "snes_box_vertical"
+
 [systems.snes.look.background]
 top_left     = "#362F4C"
 top_right    = "#362F4C"
@@ -300,31 +303,6 @@ colour = "#D7CBFF"
 energy = 0.55
 
 [[systems.snes.look.lights]]
-direction = [0.0, 0.9, -0.4]
-colour = "#FF9060"
-energy = 0.25
-
-[systems.sfc]                      # Super Famicom: the SNES's colour and look, in the tall box
-colour = "#6C5BA6"
-game_template = "snes_box_vertical"
-
-[systems.sfc.look.background]
-top_left     = "#362F4C"
-top_right    = "#362F4C"
-bottom_left  = "#08070B"
-bottom_right = "#171421"
-
-[[systems.sfc.look.lights]]
-direction = [-0.5, -0.4, -0.75]
-colour = "#FFFFFF"
-energy = 1.0
-
-[[systems.sfc.look.lights]]
-direction = [0.7, -0.2, -0.6]
-colour = "#D7CBFF"
-energy = 0.55
-
-[[systems.sfc.look.lights]]
 direction = [0.0, 0.9, -0.4]
 colour = "#FF9060"
 energy = 0.25
@@ -431,6 +409,9 @@ energy = 0.25
 [systems.saturn]                   # Saturn
 colour = "#4A4F5C"
 
+[systems.saturn.region_templates]  # the jewel case sized by Japanese art (2026-12-09; the saturnjp system's until then)
+jp = "saturn_jewel_case"
+
 [systems.saturn.look.background]
 top_left     = "#40434C"
 top_right    = "#40434C"
@@ -452,34 +433,13 @@ direction = [0.0, 0.9, -0.4]
 colour = "#FF9060"
 energy = 0.25
 
-[systems.saturnjp]                 # Saturn (JP): the Saturn's colour and look, in the jewel case sized by its art
-colour = "#4A4F5C"
-game_template = "saturn_jewel_case"
-
-[systems.saturnjp.look.background]
-top_left     = "#40434C"
-top_right    = "#40434C"
-bottom_left  = "#090A0B"
-bottom_right = "#1B1D21"
-
-[[systems.saturnjp.look.lights]]
-direction = [-0.5, -0.4, -0.75]
-colour = "#FFFFFF"
-energy = 1.0
-
-[[systems.saturnjp.look.lights]]
-direction = [0.7, -0.2, -0.6]
-colour = "#E9EFFF"
-energy = 0.55
-
-[[systems.saturnjp.look.lights]]
-direction = [0.0, 0.9, -0.4]
-colour = "#FF9060"
-energy = 0.25
-
 [systems.dreamcast]                # Dreamcast
 colour = "#D06A1E"
 game_template = "dreamcast_jewel_case"
+
+[systems.dreamcast.region_templates]  # the CD jewel case of North America and Japan (2026-12-09; the dreamcastnajp system's until then)
+us = "jewel_case"
+jp = "jewel_case"
 
 [systems.dreamcast.look.background]
 top_left     = "#4C2D15"
@@ -498,31 +458,6 @@ colour = "#FFC79D"
 energy = 0.55
 
 [[systems.dreamcast.look.lights]]
-direction = [0.0, 0.9, -0.4]
-colour = "#FF9060"
-energy = 0.25
-
-[systems.dreamcastnajp]            # Dreamcast (NA/JP): the Dreamcast's colour and look, in the CD jewel case
-colour = "#D06A1E"
-game_template = "jewel_case"
-
-[systems.dreamcastnajp.look.background]
-top_left     = "#4C2D15"
-top_right    = "#4C2D15"
-bottom_left  = "#0B0603"
-bottom_right = "#211308"
-
-[[systems.dreamcastnajp.look.lights]]
-direction = [-0.5, -0.4, -0.75]
-colour = "#FFFFFF"
-energy = 1.0
-
-[[systems.dreamcastnajp.look.lights]]
-direction = [0.7, -0.2, -0.6]
-colour = "#FFC79D"
-energy = 0.55
-
-[[systems.dreamcastnajp.look.lights]]
 direction = [0.0, 0.9, -0.4]
 colour = "#FF9060"
 energy = 0.25
@@ -1003,13 +938,13 @@ colour = "#5C7C9E"
 colour = "#5C7D9E"
 game_template = "megacd_case"
 
-[systems.segacd]                       # Sega CD (Mega-CD's North American variant): the long box
+[systems.megacd.region_templates]      # 2026-12-09: Japan's CD jewel case (the megacdjp system's until then), and North America's long box
+jp = "jewel_case"
+us = "segacd_case"
+
+[systems.segacd]                       # Sega CD: the long box
 colour = "#5C7D9E"
 game_template = "segacd_case"
-
-[systems.megacdjp]                     # Mega-CD (JP) (Mega-CD's Japanese variant): the CD jewel case
-colour = "#5C7D9E"
-game_template = "jewel_case"
 
 [systems.sg-1000]                       # SG-1000
 colour = "#5C7A9E"

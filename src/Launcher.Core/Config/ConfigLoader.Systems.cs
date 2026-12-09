@@ -288,7 +288,7 @@ public sealed partial class ConfigLoader
         /// <summary>
         /// Each <c>group</c> must name an enabled system that isn't grouped itself (one level, as in Batocera); otherwise
         /// it's a warning and the system keeps its own card. A parent that's disabled (or has errors) is only noted: the
-        /// user turned it off, and its variants carry on alone.
+        /// user turned it off, and the systems grouped under it carry on alone.
         /// </summary>
         private void CheckGroups(List<SystemConfig> systems, Dictionary<string, (string Parent, TomlNode Node)> groups, TomlTableNode table)
         {

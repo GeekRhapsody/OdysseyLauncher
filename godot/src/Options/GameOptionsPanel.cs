@@ -219,7 +219,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         }
         else
         {
-            _model.Detail = $"The system's: {_options.Theme.GameModelInUse(_game.Key.SystemId)?.Description ?? "its template"} · A chooses a template or a .glb";
+            _model.Detail = $"The system's: {_options.Theme.GameModelInUse(_game.Key.SystemId, _game.Region)?.Description ?? "its template"} · A chooses a template or a .glb";
             _model.DetailColour = UiStyle.Dim;
             _model.Value = "Change";
         }
@@ -348,7 +348,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     {
         var choices = new List<Choice>
         {
-            new(SystemsTemplate, "The system's template", _options.Theme.GameModelInUse(_game.Key.SystemId)?.Description ?? "Whatever the theme gives it"),
+            new(SystemsTemplate, "The system's template", _options.Theme.GameModelInUse(_game.Key.SystemId, _game.Region)?.Description ?? "Whatever the theme gives it"),
             new(OwnModel, "Your own model…", "A .glb, or a zip of an OBJ model, for this game only"),
         };
         choices.AddRange(ItemOptions.TemplateChoices(_options.Theme.Plan.Resolver));

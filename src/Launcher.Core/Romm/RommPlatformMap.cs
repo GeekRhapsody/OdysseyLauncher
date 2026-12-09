@@ -12,8 +12,8 @@ public sealed record RommPlatformMapping(IReadOnlyDictionary<int, SystemConfig> 
 /// Matches RomM's platforms to the enabled systems (A5 RomM), in order: <c>[romm.platforms]</c> by the platform's slug;
 /// its slug, then its folder's name, as a system's id or alias (RomM's slugs and ES-DE's names mostly agree); its IGDB
 /// id in one system's <c>igdb_platforms</c>; its ScreenScraper id as one system's <c>screenscraper_id</c>. Where an id
-/// fits several systems, a regional variant gives way to the system it varies (it shares its ids); still several,
-/// the next way is tried. Nothing matched: the platform's games aren't shown. Pure.
+/// fits several systems, the next way is tried. Nothing matched: the platform's games aren't shown. A game's region
+/// doesn't change its system: its theme's <c>region_templates</c> give it its region's box (A6). Pure.
 /// </summary>
 public static class RommPlatformMap
 {
@@ -75,15 +75,10 @@ public static class RommPlatformMap
             : (null, "no system has its name or ids: choose one in Settings > Library > RomM > Platforms");
     }
 
-    /// <summary>The one system among <paramref name="candidates"/>, a regional variant giving way to the rest; null for none, or several.</summary>
+    /// <summary>The one system among <paramref name="candidates"/>; null for none, or several.</summary>
     private static SystemConfig? One(IEnumerable<SystemConfig> candidates)
     {
         var list = candidates.ToList();
-        if (list.Count > 1)
-        {
-            list = list.FindAll(s => s.DefaultGroup is null);
-        }
-
         return list.Count == 1 ? list[0] : null;
     }
 }

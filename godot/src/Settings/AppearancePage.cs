@@ -13,8 +13,8 @@ namespace Launcher.App.Settings;
 /// <summary>
 /// Settings, Appearance (the Layout page until 2026-11-07, with the theme and which systems show moved in from the main
 /// page): the theme, chosen from a list and applied at once, and the theme downloader. Then how the systems and the
-/// games are shown (<c>[display]</c> in settings.toml): whether systems without games have a card and whether regional
-/// variants show in their system's (A5 Grouped systems); the systems as a grid, a grid with
+/// games are shown (<c>[display]</c> in settings.toml): whether systems without games have a card and whether grouped
+/// systems show in their group's (A5 Grouped systems); the systems as a grid, a grid with
 /// labels, a carousel, one at a time or a coverflow; the games as a grid, a grid with labels, a carousel, a list with
 /// the focused game's model beside it, a coverflow or a showcase; each grid's columns and rows (automatic, or a number); and the order of each (what they're sorted by, and which way). A changes a row
 /// through a list; left and right step through its values. Each change is saved at once, and the grid behind shows
@@ -55,7 +55,7 @@ public sealed partial class AppearancePage : ListPanel
         _emptySystems = AddRow("Show systems without games", "A card for every system, even one with nothing in its ROM folders",
             activated: () => SetShowEmptySystems(null));
         _emptySystems.Adjuster = direction => SetShowEmptySystems(direction > 0);
-        _groupSystems = AddRow("Group regional variants", "A variant's games in its console's card, each in its own box, such as Dreamcast (NA/JP) games in the Dreamcast's card",
+        _groupSystems = AddRow("Group systems", "A grouped system's games in its group's card, each in its own box (a system's group is on its page)",
             activated: () => SetGroupSystems(null));
         _groupSystems.Adjuster = direction => SetGroupSystems(direction > 0);
         _systems = AddRow("Systems view", activated: () => ChooseLayout("systems_layout", "Systems view", SystemsChoices()));
@@ -500,7 +500,7 @@ public sealed partial class AppearancePage : ListPanel
         }
 
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["display", "group_systems"], wanted)],
-            wanted ? "Regional variants show in their console's card." : "Every regional variant has a card of its own.");
+            wanted ? "Grouped systems show in their group's card." : "Every grouped system has a card of its own.");
     }
 
     // ---- Summary --------------------------------------------------------------------------------------

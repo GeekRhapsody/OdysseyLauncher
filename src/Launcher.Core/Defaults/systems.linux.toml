@@ -1,7 +1,6 @@
 # Linux's own values for the built-in systems, merged over systems.toml on Linux (docs/ARCHITECTURE.md A5, "Built-in
 # emulators on Linux"): a system's emulator and alternatives where Linux's differ (its Windows default where Linux has
-# it), and its extensions without Windows' own file types and with Linux's (.desktop, .sh, .AppImage). A regional
-# variant has its system's.
+# it), and its extensions without Windows' own file types and with Linux's (.desktop, .sh, .AppImage).
 
 format = 1
 
@@ -83,9 +82,6 @@ extensions = [".ipk3", ".iwad", ".pk3", ".pk4", ".pwad", ".wad", ".desktop", ".s
 [systems.dreamcast]
 alt_emulators = ["flycast", "flycast-dojo", "redream"]
 
-[systems.dreamcastnajp]
-alt_emulators = ["flycast", "flycast-dojo", "redream"]
-
 [systems.fds]
 alt_emulators = ["mesen", "retroarch-nestopia", "nestopia-ue", "retroarch-fceumm", "mednafen-fds", "ares-fds"]
 
@@ -124,9 +120,6 @@ alt_emulators = ["retroarch-genesis-plus-gx-wide", "retroarch-smsplus", "retroar
 alt_emulators = ["retroarch-genesis-plus-gx-wide", "retroarch-picodrive", "ares-segacd", "jgenesis"]
 
 [systems.segacd]
-alt_emulators = ["retroarch-genesis-plus-gx-wide", "retroarch-picodrive", "ares-segacd", "jgenesis"]
-
-[systems.megacdjp]
 alt_emulators = ["retroarch-genesis-plus-gx-wide", "retroarch-picodrive", "ares-segacd", "jgenesis"]
 
 [systems.megadrive]
@@ -221,9 +214,6 @@ alt_emulators = ["retroarch-snes9x2010", "retroarch-snes9x2005-plus", "snes9x", 
 [systems.saturn]
 alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "retroarch-yabause", "ymir", "mednafen-saturn"]
 
-[systems.saturnjp]
-alt_emulators = ["retroarch-kronos", "kronos", "retroarch-yabasanshiro", "retroarch-yabause", "ymir", "mednafen-saturn"]
-
 [systems.sega32x]
 alt_emulators = ["ares-sega32x"]
 
@@ -234,9 +224,6 @@ alt_emulators = ["retroarch-genesis-plus-gx-wide", "retroarch-gearsystem", "retr
 alt_emulators = ["mesen-sgb", "retroarch-sameboy", "retroarch-mgba", "mgba"]
 
 [systems.snes]
-alt_emulators = ["retroarch-snes9x2010", "retroarch-snes9x2005-plus", "snes9x", "retroarch-bsnes", "retroarch-bsnes-hd-beta", "retroarch-bsnes-jg", "retroarch-bsnes-mercury-accuracy", "bsnes", "retroarch-beetle-supafaust", "retroarch-mesen-s", "mesen", "mednafen-snes", "ares-satellaview", "jgenesis"]
-
-[systems.sfc]
 alt_emulators = ["retroarch-snes9x2010", "retroarch-snes9x2005-plus", "snes9x", "retroarch-bsnes", "retroarch-bsnes-hd-beta", "retroarch-bsnes-jg", "retroarch-bsnes-mercury-accuracy", "bsnes", "retroarch-beetle-supafaust", "retroarch-mesen-s", "mesen", "mednafen-snes", "ares-satellaview", "jgenesis"]
 
 [systems.steam]

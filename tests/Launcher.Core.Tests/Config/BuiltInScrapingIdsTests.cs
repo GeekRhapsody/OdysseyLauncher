@@ -7,7 +7,8 @@ public class BuiltInScrapingIdsTests
 {
     // Systems that share their IGDB platform by design: IGDB files every PC game under Windows, and every arcade
     // board under Arcade.
-    private static readonly string[][] SharedIgdbPlatforms = [["desktop", "steam", "windows"], ["arcade", "fbneo", "mame"]];
+    // The Mega-CD and the Sega CD are one console, sold in two regions as two systems (A5 Regions).
+    private static readonly string[][] SharedIgdbPlatforms = [["desktop", "steam", "windows"], ["arcade", "fbneo", "mame"], ["megacd", "segacd"]];
 
     private static IReadOnlyList<SystemConfig> BuiltInSystems() =>
         new ConfigLoader().Load(new ConfigSources
@@ -22,10 +23,9 @@ public class BuiltInScrapingIdsTests
     public void No_two_consoles_share_an_IGDB_platform()
     {
         // ColecoVision had the Mega Drive's 29 and Intellivision the 32X's 30 (written from memory; found against
-        // RomM's IGDB table on 2026-12-08), so IGDB lookups for their games searched the wrong console. A regional
-        // variant shares its system's id, as its group says.
+        // RomM's IGDB table on 2026-12-08), so IGDB lookups for their games searched the wrong console.
         var byPlatform = BuiltInSystems()
-            .SelectMany(s => (s.IgdbPlatforms ?? []).Select(platform => (Platform: platform, Console: s.DefaultGroup ?? s.Id)))
+            .SelectMany(s => (s.IgdbPlatforms ?? []).Select(platform => (Platform: platform, Console: s.Id)))
             .GroupBy(p => p.Platform);
 
         foreach (var platform in byPlatform)

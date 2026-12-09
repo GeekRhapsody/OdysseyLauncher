@@ -169,7 +169,7 @@ public sealed record ScanningSettings(IReadOnlyList<string> Exclude, bool ScanAt
 public sealed record DisplaySettings(string Theme, ScreenMode ScreenMode = ScreenMode.Borderless, bool HideEmptySystems = true)
 {
     /// <summary>
-    /// <c>group_systems</c> (2026-11-03): a system with a <c>group</c> (a regional variant) shows its games under its
+    /// <c>group_systems</c> (2026-11-03): a system with a <c>group</c> shows its games under its
     /// group's card instead of a card of its own (A5 Grouped systems). On by default.
     /// </summary>
     public bool GroupSystems { get; init; } = true;
@@ -731,7 +731,7 @@ public sealed record SystemConfig(
     public string? DefaultEmulator { get; init; }
 
     /// <summary>
-    /// The built-in definition's <c>group</c> (a regional variant's system), whether or not the user took it out with
+    /// The built-in definition's <c>group</c> (none since 2026-12-09, when the regional variants went), whether or not the user took it out with
     /// <c>group = ""</c>; null for a system that isn't grouped by default.
     /// </summary>
     public string? DefaultGroup { get; init; }

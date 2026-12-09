@@ -647,6 +647,36 @@ public sealed class ThemeLoaderTests
     }
 
     [Fact]
+    public void Region_templates_name_a_template_for_a_regions_games_and_leave_out_what_isnt_one()
+    {
+        // A6 region_templates (2026-12-09): region codes are ScreenScraper's, in lower case, and each names a template
+        // of either theme, as game_template does.
+        var result = ThemeFixtures.Parse("""
+            name = "Regions"
+
+            [systems.snes]
+            game_template = "box"
+
+            [systems.snes.region_templates]
+            jp = "jewel_case"
+            us = "box"
+            japan = "jewel_case"
+            eu = "jewel_cas"
+            """, baseTheme: InlineBase);
+
+        Assert.Equal(new Dictionary<string, string> { ["jp"] = "jewel_case", ["us"] = "box" }, result.Theme!.Systems["snes"].RegionTemplates);
+        var warning = Single(result, Severity.Warning);
+        Assert.Equal("systems.snes.region_templates.japan", warning.Key);
+        Assert.Contains("'japan' isn't a region code", warning.Message, StringComparison.Ordinal);
+        var error = Single(result, Severity.Error);
+        Assert.Equal("systems.snes.region_templates.eu", error.Key);
+        Assert.Contains("no template 'jewel_cas' in this theme or the base theme (did you mean 'jewel_case'?)", error.Message, StringComparison.Ordinal);
+
+        // A system with no table has none.
+        Assert.Null(ThemeFixtures.Parse("name = \"None\"\n[systems.snes]\ngame_template = \"box\"\n", baseTheme: InlineBase).Theme!.Systems["snes"].RegionTemplates);
+    }
+
+    [Fact]
     public void A_template_with_a_base_templates_id_extends_it_key_by_key()
     {
         var result = ThemeFixtures.Parse("""
@@ -942,10 +972,14 @@ public sealed class ThemeLoaderTests
             Assert.Equal([SlotSource.Media(MediaSlots.Logo), SlotSource.Authored], card.ChainFor(MediaSlots.Label, systemCard: true).Sources);
         }
 
-        // Every image in its logos folder is some built-in system's, or a virtual card's.
-        var known = config.Systems.Select(s => s.Id).Concat(["favourites", "recently_played", "all_games", "astrocade"]).ToHashSet(StringComparer.Ordinal);
+        // Every image in its logos folder is some built-in system's, a virtual card's, or a former system's, kept for a
+        // user who defines it in systems.toml.
+        var known = config.Systems.Select(s => s.Id).Concat(["favourites", "recently_played", "all_games", "astrocade"]).Concat(FormerVariants).ToHashSet(StringComparer.Ordinal);
         Assert.All(Directory.GetFiles(slab.PathOf(Theme.LogosFolder)), file => Assert.Contains(Path.GetFileNameWithoutExtension(file), known));
     }
+
+    /// <summary>The regional variants (2026-11-02 to 2026-12-09), whose images the themes keep (A5 Regions).</summary>
+    private static readonly string[] FormerVariants = ["dreamcastnajp", "megacdjp", "sfc", "saturnjp"];
 
     [Fact]
     public void The_classic_view_theme_loads_cleanly_with_flat_covers_logo_cards_a_wallpaper_and_no_motion()
@@ -988,9 +1022,10 @@ public sealed class ThemeLoaderTests
             }
         }
 
-        // The virtual cards have logos, and every image in its logos folder is some built-in system's or a virtual card's.
+        // The virtual cards have logos, and every image in its logos folder is some built-in system's, a virtual card's
+        // or a former system's.
         Assert.All((string[])["favourites", "recently_played", "all_games"], id => Assert.NotNull(resolver.LogoOf(id)));
-        var known = config.Systems.Select(s => s.Id).Concat(["favourites", "recently_played", "all_games"]).ToHashSet(StringComparer.Ordinal);
+        var known = config.Systems.Select(s => s.Id).Concat(["favourites", "recently_played", "all_games"]).Concat(FormerVariants).ToHashSet(StringComparer.Ordinal);
         Assert.All(Directory.GetFiles(classic.PathOf(Theme.LogosFolder)), file => Assert.Contains(Path.GetFileNameWithoutExtension(file), known));
     }
 

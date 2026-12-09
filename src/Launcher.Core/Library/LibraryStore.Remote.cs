@@ -8,7 +8,7 @@ namespace Launcher.Core.Library;
 // by a rebuild. Scans keep them (ApplyOne); only this replaces or deletes them.
 internal static partial class LibraryStore
 {
-    private sealed record Row(long GameId, string RelPath, bool Remote, long? RommId, long DirId, long SizeBytes, long MtimeMs);
+    private sealed record Row(long GameId, string RelPath, bool Remote, long? RommId, long DirId, long SizeBytes, long MtimeMs, string? Region);
 
     /// <summary>
     /// Makes each of <paramref name="systems"/>' remote rows <paramref name="games"/>' (theirs only), in one
@@ -68,7 +68,8 @@ internal static partial class LibraryStore
                 changed.Add(new GameKey(system.Id, game.PathKey));
             }
             else if (row.RommId != game.RommId || row.MtimeMs != game.UpdatedMs || row.SizeBytes != game.SizeBytes
-                || row.DirId != dir || !string.Equals(row.RelPath, game.RelPath, StringComparison.Ordinal))
+                || row.DirId != dir || !string.Equals(row.RelPath, game.RelPath, StringComparison.Ordinal)
+                || !string.Equals(row.Region, game.Region, StringComparison.Ordinal))
             {
                 // RomM changed it (new art, say): the next RomM art batch asks again (ScrapeStore.RommGames).
                 Execute(connection, transaction, "DELETE FROM scrape_log WHERE game_id = $id AND scraper = 'romm'", ("$id", row.GameId));
@@ -184,7 +185,7 @@ internal static partial class LibraryStore
               """;
         foreach (var (name, value) in (ReadOnlySpan<(string, object?)>)[
             ("$system", systemId), ("$dir", dir), ("$rel", game.RelPath), ("$key", game.PathKey), ("$size", game.SizeBytes),
-            ("$mtime", game.UpdatedMs), ("$title", title.Title), ("$sort", title.SortTitle), ("$region", title.Region),
+            ("$mtime", game.UpdatedMs), ("$title", title.Title), ("$sort", title.SortTitle), ("$region", game.Region),
             ("$languages", title.Languages), ("$revision", title.Revision), ("$disc", title.Disc), ("$tags", title.Tags),
             ("$crc", game.Crc32), ("$md5", game.Md5), ("$sha1", game.Sha1), ("$romm", game.RommId), ("$id", gameId)])
         {
@@ -259,7 +260,7 @@ internal static partial class LibraryStore
     {
         using var select = connection.CreateCommand();
         select.Transaction = transaction;
-        select.CommandText = "SELECT path_key, game_id, rel_path, remote, romm_id, dir_id, size_bytes, mtime_ms FROM games WHERE system_id = $system";
+        select.CommandText = "SELECT path_key, game_id, rel_path, remote, romm_id, dir_id, size_bytes, mtime_ms, region FROM games WHERE system_id = $system";
         select.Parameters.AddWithValue("$system", systemId);
         using var reader = select.ExecuteReader();
         var rows = new Dictionary<string, Row>(StringComparer.Ordinal);
@@ -267,7 +268,7 @@ internal static partial class LibraryStore
         {
             rows[reader.GetString(0)] = new Row(
                 reader.GetInt64(1), reader.GetString(2), reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7));
+                reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7), reader.IsDBNull(8) ? null : reader.GetString(8));
         }
 
         return rows;

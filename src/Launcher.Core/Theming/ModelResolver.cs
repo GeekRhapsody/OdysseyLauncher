@@ -74,11 +74,17 @@ public enum ModelLevel
     /// <summary>The user's <c>game_model</c> for the system in systems.toml: a template id in the active theme, else the base theme.</summary>
     GameModelSetting,
 
+    /// <summary>The active theme's <c>[systems.&lt;id&gt;.region_templates]</c> entry for the game's region (2026-12-09).</summary>
+    ThemeRegion,
+
     /// <summary>The active theme's <c>[systems.&lt;id&gt;]</c> entry.</summary>
     ThemeSystem,
 
     /// <summary>The active theme's <c>[defaults]</c>.</summary>
     ThemeDefault,
+
+    /// <summary>The base theme's <c>[systems.&lt;id&gt;.region_templates]</c> entry for the game's region (when another theme is active).</summary>
+    BaseRegion,
 
     /// <summary>The base theme's <c>[systems.&lt;id&gt;]</c> entry (when another theme is active).</summary>
     BaseSystem,
@@ -147,7 +153,8 @@ public sealed record ModelCandidate(
 /// come from the library, so nothing is probed per item.
 /// <para>
 /// Games: the per-game model; the game's chosen template (<see cref="GameChoice"/>); <c>ConfigDir/models/templates/&lt;system&gt;.glb</c>; the user's <c>game_model</c>; the
-/// active theme's template for the system; its default template; then the base theme's two. Cards:
+/// active theme's template for the game's region (<see cref="RegionsOf"/>); its template for the system; its default
+/// template; then the base theme's three. Cards:
 /// <c>ConfigDir/models/systems/&lt;system&gt;.glb</c>; the active theme's model for the system; its default; then the
 /// base theme's. The app loads candidates in order and uses the first that loads, so a broken or rejected model
 /// falls through to the next. A theme's template id may be its own or the base theme's.
@@ -189,8 +196,31 @@ public sealed class ModelResolver
     /// <summary>Problems found while resolving (a <c>game_model</c> no theme defines).</summary>
     public IReadOnlyList<Diagnostic> Diagnostics => _diagnostics;
 
-    /// <summary>The system-level candidates for its games (every level but the per-game model), best first, without repeats.</summary>
-    public IReadOnlyList<ModelCandidate> GameTemplates(string systemId)
+    /// <summary>
+    /// The region codes either theme gives the system's games a template for (<c>region_templates</c>), each of which
+    /// has its own list of candidates (<see cref="GameTemplates(string, string?)"/>); empty for none.
+    /// </summary>
+    public IReadOnlyList<string> RegionsOf(string systemId)
+    {
+        ArgumentNullException.ThrowIfNull(systemId);
+        var codes = new List<string>();
+        foreach (var (theme, _, _) in Themes())
+        {
+            if (theme.Systems.TryGetValue(systemId, out var entry) && entry.RegionTemplates is { } regions)
+            {
+                codes.AddRange(regions.Keys.Where(code => !codes.Contains(code)));
+            }
+        }
+
+        return codes;
+    }
+
+    /// <summary>
+    /// The system-level candidates for its games (every level but the per-game model), best first, without repeats:
+    /// for its games of <paramref name="region"/> (a region code), with each theme's template for the region before its
+    /// template for the system; null for the rest.
+    /// </summary>
+    public IReadOnlyList<ModelCandidate> GameTemplates(string systemId, string? region = null)
     {
         ArgumentNullException.ThrowIfNull(systemId);
         var candidates = new List<ModelCandidate>();
@@ -207,7 +237,14 @@ public sealed class ModelResolver
 
         foreach (var (theme, systemLevel, defaultLevel) in Themes())
         {
-            if (theme.Systems.TryGetValue(systemId, out var entry) && entry.GameTemplate is { } id && TemplateOf(theme, id) is { } assigned)
+            theme.Systems.TryGetValue(systemId, out var entry);
+            if (region is not null && entry?.RegionTemplates?.GetValueOrDefault(region) is { } regional && TemplateOf(theme, regional) is { } forRegion)
+            {
+                Add(systemLevel == ModelLevel.ThemeSystem ? ModelLevel.ThemeRegion : ModelLevel.BaseRegion, forRegion,
+                    $"[systems.{systemId}.region_templates] {region}");
+            }
+
+            if (entry?.GameTemplate is { } id && TemplateOf(theme, id) is { } assigned)
             {
                 Add(systemLevel, assigned, $"[systems.{systemId}]");
             }

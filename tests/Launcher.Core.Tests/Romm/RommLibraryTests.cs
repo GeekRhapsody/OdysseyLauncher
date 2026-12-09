@@ -98,6 +98,27 @@ public sealed class RommLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_remote_games_region_is_its_file_names_tag_else_RomMs_and_the_grid_reads_it_as_codes()
+    {
+        // A6 region_templates go by it: RomM keeps a Japanese Saturn game in its one Saturn platform, and its region
+        // gives it the jewel case.
+        _library.ShowRemote = true;
+        await Apply(File(1, "F-Zero (Japan).sfc") with { Regions = ["us"] }, File(2, "Pilotwings.sfc") with { Regions = ["jp", "Unlicensed"] }, File(3, "Mario Paint.sfc"));
+
+        Assert.Equal("Japan", (await Details("f-zero (japan).sfc")).Region);
+        Assert.Equal("jp, Unlicensed", (await Details("pilotwings.sfc")).Region);
+        Assert.Null((await Details("mario paint.sfc")).Region);
+        var codes = (await _library.GetGamesAsync("snes", Ct)).Games.ToDictionary(g => g.Title, g => g.Regions);
+        Assert.Equal(new Dictionary<string, string?> { ["F-Zero"] = "jp", ["Pilotwings"] = "jp", ["Mario Paint"] = null }, codes);
+        Assert.All(await _library.GetAllGamesAsync(default, Ct), r => Assert.Equal(codes[r.Game.Title], r.Game.Regions));
+
+        // RomM's regions changing changes the row, though nothing else did.
+        var result = await Apply(File(1, "F-Zero (Japan).sfc") with { Regions = ["us"] }, File(2, "Pilotwings.sfc") with { Regions = ["eu"] }, File(3, "Mario Paint.sfc"));
+        Assert.Equal((0, 1), (result.Library.Added, result.Library.Updated));
+        Assert.Equal("eu", (await Details("pilotwings.sfc")).Region);
+    }
+
+    [Fact]
     public async Task A_game_already_local_is_linked_and_not_shown_twice()
     {
         Rom("snes/F-Zero (USA).sfc");

@@ -30,20 +30,6 @@ public sealed partial class LaunchBoxScraper : IScraper
     /// <summary>How long a provider with no copy of the database rests after the download failed.</summary>
     private static readonly TimeSpan DownloadRetry = TimeSpan.FromHours(1);
 
-    /// <summary>
-    /// LaunchBox's region names to ScreenScraper's region codes (<see cref="ScreenScraperScraper.KnownRegions"/>). A
-    /// region with no code here (South America, Hong Kong) ranks after every wanted one; an image with no region ranks
-    /// as World.
-    /// </summary>
-    private static readonly Dictionary<string, string> RegionCodes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["World"] = "wor", ["North America"] = "us", ["United States"] = "us", ["Canada"] = "ca", ["Europe"] = "eu",
-        ["United Kingdom"] = "uk", ["Germany"] = "de", ["France"] = "fr", ["Spain"] = "sp", ["Italy"] = "it",
-        ["The Netherlands"] = "nl", ["Sweden"] = "se", ["Finland"] = "fi", ["Norway"] = "no", ["Greece"] = "gr",
-        ["Russia"] = "ru", ["Japan"] = "jp", ["Asia"] = "asi", ["China"] = "cn", ["Korea"] = "kr",
-        ["Australia"] = "au", ["Oceania"] = "oce", ["Brazil"] = "br",
-    };
-
     /// <summary>Each media kind's LaunchBox image types, most wanted first: the first type the game has wins, then its best region.</summary>
     private static readonly (string Kind, string[] Types)[] MediaTypes =
     [
@@ -315,7 +301,8 @@ public sealed partial class LaunchBoxScraper : IScraper
     /// <summary>Where a region comes in <paramref name="regions"/>; a region it lacks (or LaunchBox's with no code) after all of them; none as World.</summary>
     private static int Rank(string? region, string[] regions)
     {
-        var code = region is null ? "wor" : RegionCodes.GetValueOrDefault(region);
+        // A region LaunchBox names with no code (South America, Hong Kong) ranks after every wanted one.
+        var code = region is null ? "wor" : RegionCodes.CodeOf(region);
         return code is not null && Array.IndexOf(regions, code) is var i and >= 0 ? i : regions.Length;
     }
 

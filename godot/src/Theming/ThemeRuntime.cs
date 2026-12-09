@@ -8,6 +8,7 @@ using Launcher.Core.Config;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
 using Launcher.Core.Platform;
+using Launcher.Core.Scraping;
 using Launcher.Core.Theming;
 using Theme = Launcher.Core.Theming.Theme;
 using ThemeLook = Launcher.Core.Theming.Look;
@@ -34,6 +35,17 @@ public sealed class ThemePlan
         {
             GameCandidates[system.Id] = resolver.GameTemplates(system.Id);
             CardCandidates[system.Id] = resolver.SystemModels(system.Id);
+
+            // A6 region_templates: each region's games have candidates of their own, loaded beside the system's.
+            var regions = resolver.RegionsOf(system.Id);
+            if (regions.Count > 0)
+            {
+                Regions[system.Id] = regions;
+                foreach (var region in regions)
+                {
+                    GameCandidates[RegionKey(system.Id, region)] = resolver.GameTemplates(system.Id, region);
+                }
+            }
         }
 
         // Favourites, Recently played and All games have no system, but a theme can give each its own card ([systems.favourites]).
@@ -76,12 +88,22 @@ public sealed class ThemePlan
     /// <summary>The manifests' problems and the resolver's.</summary>
     public IReadOnlyList<Diagnostic> Diagnostics { get; }
 
+    /// <summary>
+    /// Each system's games' candidates by its id, and its region's games' (<see cref="Regions"/>) by
+    /// <see cref="RegionKey"/>.
+    /// </summary>
     public Dictionary<string, IReadOnlyList<ModelCandidate>> GameCandidates { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The region codes a theme gives each system's games a template for (A6 <c>region_templates</c>); a system with none isn't in it.</summary>
+    public Dictionary<string, IReadOnlyList<string>> Regions { get; } = new(StringComparer.Ordinal);
 
     public Dictionary<string, IReadOnlyList<ModelCandidate>> CardCandidates { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Each card's logo, by system id (or the virtual cards' ids); empty when no card shows one.</summary>
     public Dictionary<string, ThemeLogo> Logos { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>A region's games' key in <see cref="GameCandidates"/>; a system's id has no '|'.</summary>
+    public static string RegionKey(string systemId, string region) => systemId + "|" + region;
 
     private bool AnyCardShowsLogo()
     {
@@ -134,6 +156,7 @@ public sealed class ThemeRuntime
     private readonly List<ItemTemplate> _gameTemplates = [];
     private readonly List<ItemTemplate> _cardTemplates = [];
     private readonly Dictionary<string, int> _gameTemplateOf = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, int>> _regionTemplateOf = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _cardTemplateOf = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModelCandidate> _choices = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _chosenTemplateOf = new(StringComparer.Ordinal);
@@ -202,6 +225,7 @@ public sealed class ThemeRuntime
         Collect(Plan.GameCandidates, _gameChoice, false, _gameTemplates, _gameTemplateOf, null);
         Collect(Plan.CardCandidates, _cardChoice, true, _cardTemplates, _cardTemplateOf, _shownCards);
         CollectChoices();
+        CollectRegions();
         if (_gameTemplates.Count == 0 || _cardTemplates.Count == 0)
         {
             throw new InvalidOperationException($"No model of the theme '{Plan.Active.Id}' or the base theme could be loaded (see the warnings above).");
@@ -265,9 +289,17 @@ public sealed class ThemeRuntime
     /// <summary>The games grid template index for a system's games (the first template for a system it doesn't know).</summary>
     public int GameTemplateOf(string systemId) => _gameTemplateOf.TryGetValue(systemId, out var t) ? t : 0;
 
-    /// <summary>The games grid template index a game shows: its chosen template's when that's loaded, else its system's.</summary>
-    public int GameTemplateOf(string systemId, string? chosen) =>
-        chosen is not null && ChosenTemplateOf(chosen) is var t and >= 0 ? t : GameTemplateOf(systemId);
+    /// <summary>
+    /// The games grid template index a game shows: its chosen template's when that's loaded, else its regions' (its
+    /// region tag as written, as <see cref="GameDetails.Region"/> has it), else its system's.
+    /// </summary>
+    public int GameTemplateOf(string systemId, string? chosen, string? region) =>
+        chosen is not null && ChosenTemplateOf(chosen) is var t and >= 0
+            ? t
+            : RegionTemplates.Pick(RegionCodes.Normalise(region), RegionTemplatesOf(systemId), GameTemplateOf(systemId));
+
+    /// <summary>The games grid template index for each region code a theme gives the system's games one for; null for none.</summary>
+    public Dictionary<string, int>? RegionTemplatesOf(string systemId) => _regionTemplateOf.GetValueOrDefault(systemId);
 
     /// <summary>The games grid template index of a template some game chose (2026-10-07), or -1 when it isn't loaded.</summary>
     public int ChosenTemplateOf(string templateId) => _chosenTemplateOf.TryGetValue(templateId, out var t) ? t : -1;
@@ -297,6 +329,7 @@ public sealed class ThemeRuntime
             _gameTemplateOf.Clear();
             _cardTemplateOf.Clear();
             _chosenTemplateOf.Clear();
+            _regionTemplateOf.Clear();
         }
     }
 
@@ -332,8 +365,27 @@ public sealed class ThemeRuntime
     public int CardTemplateOf(string? systemId) =>
         _cardTemplateOf.TryGetValue(systemId ?? ThemePlan.VirtualCards, out var t) ? t : _cardTemplateOf[ThemePlan.VirtualCards];
 
-    /// <summary>The candidate a system's games use, once ready (the options panel says which: M7); null if none loaded.</summary>
-    public ModelCandidate? GameModelInUse(string systemId) => InUse(Plan.GameCandidates, _gameChoice, systemId);
+    /// <summary>
+    /// The candidate a system's games use, once ready (the options panel says which: M7); null if none loaded. With
+    /// <paramref name="region"/> (a game's region tag as written), the one its region's games use.
+    /// </summary>
+    public ModelCandidate? GameModelInUse(string systemId, string? region = null)
+    {
+        var system = GameTemplateOf(systemId);
+        var picked = RegionTemplates.Pick(RegionCodes.Normalise(region), RegionTemplatesOf(systemId), system);
+        if (picked != system)
+        {
+            foreach (var (code, index) in _regionTemplateOf[systemId])
+            {
+                if (index == picked)
+                {
+                    return InUse(Plan.GameCandidates, _gameChoice, ThemePlan.RegionKey(systemId, code));
+                }
+            }
+        }
+
+        return InUse(Plan.GameCandidates, _gameChoice, systemId);
+    }
 
     /// <summary>
     /// The candidate a system's card uses, once ready; null if none loaded. For a system not shown, whose card isn't
@@ -430,6 +482,21 @@ public sealed class ThemeRuntime
             }
 
             _chosenTemplateOf[id] = index;
+        }
+    }
+
+    /// <summary>Each system's region codes' template indices, from their candidates as collected; a region none loaded for has the system's.</summary>
+    private void CollectRegions()
+    {
+        foreach (var (systemId, regions) in Plan.Regions)
+        {
+            var indices = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var region in regions)
+            {
+                indices[region] = _gameTemplateOf.TryGetValue(ThemePlan.RegionKey(systemId, region), out var t) ? t : GameTemplateOf(systemId);
+            }
+
+            _regionTemplateOf[systemId] = indices;
         }
     }
 

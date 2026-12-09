@@ -21,6 +21,10 @@ public sealed record SystemSummary(string SystemId, string Name, int GameCount, 
 /// The name the user gave it to sort by (<c>game_overrides.sort_name</c>); null when it sorts by its title. The grid's
 /// letter jump goes by it, as the order does.
 /// </param>
+/// <param name="Regions">
+/// Its regions as region codes (<see cref="Scraping.RegionCodes.Normalise"/>: <c>us,eu</c>), from its file name's tag,
+/// else RomM's; null for none. Its theme's <c>region_templates</c> go by them (A6).
+/// </param>
 public readonly record struct GameRow(
     long GameId,
     string Title,
@@ -30,7 +34,8 @@ public readonly record struct GameRow(
     long CoverSizeBytes = 0,
     long CoverMtimeMs = 0,
     string? Template = null,
-    string? SortTitle = null);
+    string? SortTitle = null,
+    string? Regions = null);
 
 /// <summary>One indexed media file: what the grid needs to name its derivative and crop it.</summary>
 /// <param name="Path">Relative to DataDir (<c>media/&lt;system&gt;/&lt;folder&gt;/...</c>).</param>

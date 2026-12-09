@@ -2,6 +2,7 @@ using System.Globalization;
 using Launcher.Core.Config;
 using Launcher.Core.Media;
 using Launcher.Core.Models;
+using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Theming;
 
@@ -111,7 +112,7 @@ public static class ThemeLoader
     private static readonly string[] TemplateKeys = ["model", "slots", "shape", "fit", "video", "video_delay_ms"];
     private static readonly string[] Shapes = ["model", "media"];
     private static readonly string[] Fits = ["crop", "whole"];
-    private static readonly string[] SystemKeys = ["model", "tint", "game_template", "colour", "look", "logo", "slots", "video"];
+    private static readonly string[] SystemKeys = ["model", "tint", "game_template", "region_templates", "colour", "look", "logo", "slots", "video"];
     private static readonly string[] SourceKeywords = ["generated", "authored"];
     private static readonly string[] UiKeys = ["menu"];
     private static readonly string[] MenuKeys = ["background", "text", "accent", "font"];
@@ -986,7 +987,7 @@ public static class ThemeLoader
             v.WarnUnknownKeys(table, "defaults", DefaultsKeys);
             var model = ModelPath(table, "defaults", "system_model", required: false);
             var tint = v.Bool(table, "defaults", "tint_system_model") ?? false;
-            var template = TemplateId(table, "defaults", templates);
+            var template = TemplateId(table, "defaults", "game_template", templates);
             if (v.Table(table, "defaults", "system_slots") is { } slotsTable)
             {
                 ReadSlots(slotsTable, "defaults.system_slots", systemSlots, card: true);
@@ -1022,7 +1023,10 @@ public static class ThemeLoader
                 v.WarnUnknownKeys(entry, prefix, SystemKeys);
                 var model = ModelPath(entry, prefix, "model", required: false);
                 var tint = v.Bool(entry, prefix, "tint");
-                var template = TemplateId(entry, prefix, templates);
+                var template = TemplateId(entry, prefix, "game_template", templates);
+                var regions = v.Table(entry, prefix, "region_templates") is { } regionTable
+                    ? ReadRegionTemplates(regionTable, prefix + ".region_templates", templates)
+                    : null;
                 var colour = Colour(entry, prefix, "colour", required: false);
                 var systemLook = v.Table(entry, prefix, "look") is { } lookTable ? ReadLook(lookTable, prefix + ".look", look, entry) ?? look : look;
                 var logo = ImagePath(entry, prefix, "logo");
@@ -1041,15 +1045,39 @@ public static class ThemeLoader
                     video = null;
                 }
 
-                systems[id] = new ThemeSystem(id, model, tint, template, colour, systemLook, logo, slots.Count > 0 ? slots : null, video);
+                systems[id] = new ThemeSystem(id, model, tint, template, colour, systemLook, logo, slots.Count > 0 ? slots : null, video, regions);
             }
 
             return systems;
         }
 
-        private string? TemplateId(TomlTableNode table, string prefix, Dictionary<string, GameTemplate> templates)
+        /// <summary><c>[systems.&lt;id&gt;.region_templates]</c>: region code to template id; a code ScreenScraper doesn't have, or a template neither theme has, is left out.</summary>
+        private Dictionary<string, string>? ReadRegionTemplates(TomlTableNode table, string prefix, Dictionary<string, GameTemplate> templates)
         {
-            if (v.String(table, prefix, "game_template") is not { } id)
+            var regions = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var code in table.Keys)
+            {
+                if (!RegionCodes.IsCode(code) || code != code.ToLowerInvariant())
+                {
+                    table.TryGet(code, out var node);
+                    var known = string.Join(", ", ScreenScraperScraper.KnownRegions.Select(r => r.Code));
+                    v.Warning(node!, $"{prefix}.{code}", $"'{code}' isn't a region code (they're ScreenScraper's, in lower case: {known}); it's ignored");
+                    continue;
+                }
+
+                if (TemplateId(table, prefix, code, templates) is { } id)
+                {
+                    regions[code] = id;
+                }
+            }
+
+            return regions.Count > 0 ? regions : null;
+        }
+
+        /// <summary>A template id at <paramref name="key"/> (<c>game_template</c>, or a region's): this theme's or the base's; null, with why, for neither.</summary>
+        private string? TemplateId(TomlTableNode table, string prefix, string key, Dictionary<string, GameTemplate> templates)
+        {
+            if (v.String(table, prefix, key) is not { } id)
             {
                 return null;
             }
@@ -1059,20 +1087,20 @@ public static class ThemeLoader
                 return id;
             }
 
-            table.TryGet("game_template", out var node);
+            table.TryGet(key, out var node);
 
             // A model's path where its template's id belongs: say how a .glb becomes a template.
             if (id.EndsWith(".glb", StringComparison.OrdinalIgnoreCase) || id.Contains('/', StringComparison.Ordinal))
             {
                 var name = Path.GetFileNameWithoutExtension(id).ToLowerInvariant();
-                v.Error(node, prefix + ".game_template",
-                    $"'{id}' is a model, but game_template names a template: declare it with [templates.{name}] and model = \"{id}\" " +
-                    $"(and shape = \"media\" for a box shaped by each game's art), then write game_template = \"{name}\"; the next model in line is used");
+                v.Error(node, $"{prefix}.{key}",
+                    $"'{id}' is a model, but {key} names a template: declare it with [templates.{name}] and model = \"{id}\" " +
+                    $"(and shape = \"media\" for a box shaped by each game's art), then write {key} = \"{name}\"; the next model in line is used");
                 return null;
             }
 
             var known = templates.Keys.Concat(BaseTemplates.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-            v.Error(node, prefix + ".game_template",
+            v.Error(node, $"{prefix}.{key}",
                 $"no template '{id}' in this theme or the base theme{TomlValidator.Suggest(id, known)}; the next model in line is used");
             return null;
         }

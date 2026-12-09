@@ -22,7 +22,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
   - `sega32`: IGDB 30 is ambiguous, then ScreenScraper 19 makes it `sega32x`;
   - `gp32` was unmapped: we had no GP32 system. It's the built-in `gp32` from 2026-12-09, and RomM's Browser platform (added on the server since, IGDB 82, folder "Adobe Flash") is our `flash` by IGDB id.
 - **Bug in our defaults:** `intellivision` has `igdb_platforms = [30]`, which is the 32X's (RomM's 32X says 30). Intellivision is IGDB's 67. A fix of its own.
-- **Regional variants** share their system's ids. An ambiguous IGDB or ScreenScraper id should prefer the one candidate without a built-in `group`, so it never lands on a variant.
+- **Regional variants** shared their system's ids, so an ambiguous IGDB or ScreenScraper id preferred the one candidate without a built-in `group`. They're gone since 2026-12-09 (ARCHITECTURE.md A5, "Regions"): a game's region gives it its box, not its system.
 
 ## ROMs
 
@@ -44,6 +44,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
   - Files: `fs_name`, `fs_size_bytes`, `full_path`, `has_simple_single_file`, `has_nested_single_file`, `has_multiple_files`, `missing_from_fs`, `is_unidentified`.
   - Hashes: `crc_hash`, `md5_hash`, `sha1_hash` (for multi-file ROMs, per file).
   - `name`, `summary`.
+  - `regions` (2026-12-09): RomM's regions for the ROM, as its scan found them: ScreenScraper's codes (`jp`, `us`, `eu`) on some ROMs and No-Intro's names (`Japan`, `USA`, `Europe`, `World`, and tags such as `Unlicensed`) on others, mostly from the file name's tags. The owner's server (1,000 ROMs): Saturn 21 `jp`, 47 `us`, 46 `eu`, 5 `USA`; Dreamcast 18 `jp`, 30 `us`, 53 `eu`. A remote game's region is its file name's tag, else these (`RegionCodes` reads both forms). The catalogue keeps a ROM's JSON as it was synced, so a ROM synced before 2026-12-09 has no `regions` until RomM changes it.
   - `updated_at`: ISO 8601 with an offset, such as `2026-08-23T23:59:45+00:00`.
   - `metadatum`:
     - `genres`;

@@ -787,7 +787,7 @@ public sealed partial class Navigator : Node
         }
 
         _games = source;
-        source.BindTemplates(_theme.GameTemplateOf, _theme.ChosenTemplateOf, _gamesGrid.Templates.Count);
+        source.BindTemplates(_theme.GameTemplateOf, _theme.RegionTemplatesOf, _theme.ChosenTemplateOf, _gamesGrid.Templates.Count);
         ReleasePerGameModels();
         RequestPerGameModels(source);
         // A game reloaded away (a RomM game when the server went) leaves the focus where it was.

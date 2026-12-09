@@ -123,6 +123,10 @@ public sealed record GameTemplate(
 /// <c>video</c>: an MP4, relative to the theme's folder, that the card's <see cref="Model"/> plays on its <c>video</c>
 /// material while it's focused (A6 Card videos). Null for none, and always null without a <see cref="Model"/>.
 /// </param>
+/// <param name="RegionTemplates">
+/// <c>[systems.&lt;id&gt;.region_templates]</c> (2026-12-09): a template id (this theme's or the base's) for the games of
+/// a region code, where they need another box than <see cref="GameTemplate"/>. Null for none.
+/// </param>
 public sealed record ThemeSystem(
     string Id,
     string? Model,
@@ -132,7 +136,8 @@ public sealed record ThemeSystem(
     Look Look,
     string? Logo = null,
     IReadOnlyDictionary<int, SlotChain>? Slots = null,
-    string? Video = null);
+    string? Video = null,
+    IReadOnlyDictionary<string, string>? RegionTemplates = null);
 
 /// <summary><c>[defaults]</c>.</summary>
 /// <param name="SystemModel">The card for systems without their own model, relative to the theme's folder.</param>
