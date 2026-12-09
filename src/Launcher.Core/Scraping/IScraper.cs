@@ -12,6 +12,9 @@ public static class ScraperIds
     public const string SteamGridDb = "steamgriddb";
     public const string Steam = "steam";
     public const string LaunchBox = "launchbox";
+
+    /// <summary>The user's RomM server (A5 RomM, "Scraping").</summary>
+    public const string Romm = "romm";
 }
 
 /// <summary>The metadata a provider can supply (the <c>metadata</c> columns, A4).</summary>
@@ -41,6 +44,9 @@ public static class MatchMethods
 
     /// <summary>ScreenScraper's id from an imported ES-DE gamelist (2026-10-04): fetched by id, as any stored match is.</summary>
     public const string Gamelist = "gamelist";
+
+    /// <summary>A provider's id that RomM gave for the game (A5 RomM, "Scraping"): fetched by id, as any stored match is.</summary>
+    public const string Romm = "romm";
 }
 
 /// <summary>Everything a provider may use to find a game.</summary>
@@ -55,7 +61,11 @@ public sealed record ScrapeQuery(
     string Title,
     long SizeBytes,
     RomHashes? Hashes,
-    IReadOnlySet<string> WantedMedia);
+    IReadOnlySet<string> WantedMedia)
+{
+    /// <summary>The RomM server's ROM the game is (<c>romm_id</c>), for <see cref="ScraperIds.Romm"/>; null when it's none.</summary>
+    public long? RommId { get; init; }
+}
 
 /// <summary>One image a provider offers. <see cref="Url"/> may carry credentials (ScreenScraper): never log it unredacted.</summary>
 /// <param name="Region">The provider's region code, when it has one.</param>
@@ -87,6 +97,12 @@ public sealed record ScrapedGame(
     IReadOnlyList<ScrapedMedia>? Media = null)
 {
     public IReadOnlyList<ScrapedMedia> MediaOrEmpty => Media ?? [];
+
+    /// <summary>
+    /// The game's ids at other providers, provider → id, when this provider knows them (RomM): stored as their matches
+    /// (<see cref="MatchMethods.Romm"/>) for a game with none, so they fetch it by id instead of searching.
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? OtherIds { get; init; }
 
     public bool Has(MetadataField field) => field switch
     {

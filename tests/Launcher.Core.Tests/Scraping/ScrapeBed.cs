@@ -61,6 +61,7 @@ public sealed class ScrapeBed : IAsyncDisposable
     public static readonly string[] AllCredentials = [DevId, DevPassword, SsUser, SsPassword, SgdbKey, IgdbClientId, IgdbSecret];
 
     private int _tokens;
+    private string _settings = string.Empty;
 
     private ScrapeBed(TempDir dir) => Dir = dir;
 
@@ -119,9 +120,10 @@ public sealed class ScrapeBed : IAsyncDisposable
 
     public static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Scraping", "Fixtures", name));
 
-    public static async Task<ScrapeBed> CreateAsync(string? scraping = null)
+    /// <param name="settings">More of settings.toml, after <c>[scraping]</c> (a <c>[romm]</c> table, say).</param>
+    public static async Task<ScrapeBed> CreateAsync(string? scraping = null, string? settings = null)
     {
-        var bed = new ScrapeBed(new TempDir());
+        var bed = new ScrapeBed(new TempDir()) { _settings = settings ?? string.Empty };
         bed.Paths = PlatformPaths.InOneFolder(bed.Dir.Combine("user"), bed.Dir.Path);
         bed.Config = bed.LoadConfig(scraping);
         bed.Library = await LibraryService.OpenAsync(bed.Config, bed.Paths.DataDir, bed.Clock, TestContext.Current.CancellationToken);
@@ -141,7 +143,7 @@ public sealed class ScrapeBed : IAsyncDisposable
             DefaultEmulators = BuiltInDefaults.Read(BuiltInDefaults.WindowsEmulatorsFileName),
             PlatformSettings = null,
             PlatformSystems = null,
-            Settings = new ConfigFile("settings.toml", $"[paths]\nrom_root = '{Dir.Combine("ROMs")}'\n\n[scraping]\n{scraping ?? string.Empty}\n"),
+            Settings = new ConfigFile("settings.toml", $"[paths]\nrom_root = '{Dir.Combine("ROMs")}'\n\n[scraping]\n{scraping ?? string.Empty}\n{_settings}\n"),
         });
         Assert.False(result.HasErrors, string.Join('\n', result.Diagnostics));
         return result.Config;

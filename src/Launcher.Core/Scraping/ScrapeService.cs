@@ -30,6 +30,12 @@ public sealed class ScrapeService : IDisposable
     /// </summary>
     public const string ManualKind = "manual";
 
+    /// <summary>
+    /// The batch kind of the RomM server's art for its games (<see cref="ScrapeRommAsync"/>): only RomM is asked, as a
+    /// remote game's art is the server's unless the user scrapes it on its own (A5 RomM; the owner's choice, 2026-12-08).
+    /// </summary>
+    public const string RommKind = "romm";
+
     /// <summary>A game scraped within this long is skipped by <see cref="SystemScrapeFilter.NotRecent"/>.</summary>
     public static readonly TimeSpan RecentScrape = TimeSpan.FromDays(30);
 
@@ -96,6 +102,8 @@ public sealed class ScrapeService : IDisposable
                 new SteamGridDbScraper(http, options.Accounts, _log, accountsFile),
                 new SteamStoreScraper(http, settings, _log),
                 new LaunchBoxScraper(LaunchBox, http, settings, _log),
+                new Romm.RommScraper(_library, http, options.Retry, _log,
+                    options.HttpHandler is { } handler ? _ => new HttpClient(handler, disposeHandler: false) : null),
             }.ToDictionary(s => s.Id, StringComparer.Ordinal);
         }
     }
@@ -205,7 +213,8 @@ public sealed class ScrapeService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(systemId);
         var recentSince = RecentSince();
-        return _library.ReadAsync(c => ScrapeStore.CountSystem(c, systemId, recentSince), cancellationToken);
+        var showRemote = _library.ShowRemote;
+        return _library.ReadAsync(c => ScrapeStore.CountSystem(c, systemId, recentSince, showRemote), cancellationToken);
     }
 
     /// <summary>Scrapes one game, ahead of any batch that's running.</summary>
@@ -327,7 +336,7 @@ public sealed class ScrapeService : IDisposable
     {
         var hashes = await HashAsync(context, system, [ScraperIds.ScreenScraper], settings, cancellationToken).ConfigureAwait(false);
         return new ScrapeQuery(context.Key, system, Path.GetFileName(context.RelPath), TitleMatcher.SearchTerm(context.FileTitle),
-            context.SizeBytes, hashes, new HashSet<string>(StringComparer.Ordinal));
+            context.SizeBytes, hashes, new HashSet<string>(StringComparer.Ordinal)) { RommId = context.RommId };
     }
 
     /// <param name="minMatch">The similarity a title hit needs to be listed, in percent (<see cref="ScrapingSettings.MinMatch"/>); the file's own hit is always listed.</param>
@@ -555,7 +564,25 @@ public sealed class ScrapeService : IDisposable
         }
 
         var recentSince = RecentSince();
-        return RunBatchAsync("system", systemId, 1, c => ScrapeStore.SystemGames(c, systemId, filter, recentSince), cancellationToken);
+        var showRemote = _library.ShowRemote;
+        return RunBatchAsync("system", systemId, 1, c => ScrapeStore.SystemGames(c, systemId, filter, recentSince, showRemote), cancellationToken);
+    }
+
+    /// <summary>
+    /// Gets the RomM server's metadata and art for its games that RomM hasn't given them yet, from RomM alone
+    /// (<see cref="RommKind"/>; <see cref="ScrapeStore.RommGames"/>), after a sync. Behind every other batch.
+    /// </summary>
+    /// <summary>How many games <see cref="ScrapeRommAsync"/> would take on now, so a sync with nothing for it starts no batch.</summary>
+    public Task<int> CountRommAsync(CancellationToken cancellationToken)
+    {
+        var config = _library.Config;
+        return _library.ReadAsync(c => ScrapeStore.RommGames(c, config).Count, cancellationToken);
+    }
+
+    public Task<ScrapeBatchResult> ScrapeRommAsync(CancellationToken cancellationToken)
+    {
+        var config = _library.Config;
+        return RunBatchAsync(RommKind, null, 2, c => ScrapeStore.RommGames(c, config), cancellationToken);
     }
 
     /// <summary>The unix ms from which a scrape counts as recent (<see cref="SystemScrapeFilter.NotRecent"/>).</summary>
@@ -708,6 +735,15 @@ public sealed class ScrapeService : IDisposable
             LaunchBox?.Dispose();
         }
 
+        if (_client is not null)
+        {
+            // The providers made here: RomM's has a client of its own.
+            foreach (var owned in _scrapers.Values.OfType<IDisposable>())
+            {
+                owned.Dispose();
+            }
+        }
+
         _client?.Dispose();
         _lifetime.Dispose();
     }
@@ -720,8 +756,10 @@ public sealed class ScrapeService : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var notices = SkippedNotices();
 
-        // A game with a chosen match is scraped even if no configured provider can be: the chosen one may be outside the order.
-        if (kind != ManualKind && !_library.Config.Settings.Scraping.ProviderOrder.Any(id => _scrapers.TryGetValue(id, out var s) && s.Unavailable is null))
+        // A game with a chosen match is scraped even if no configured provider can be: the chosen one may be outside the
+        // order. A RomM batch needs RomM alone.
+        IEnumerable<string> needed = kind == RommKind ? [ScraperIds.Romm] : _library.Config.Settings.Scraping.ProviderOrder;
+        if (kind != ManualKind && !needed.Any(id => _scrapers.TryGetValue(id, out var s) && s.Unavailable is null))
         {
             // Nothing could be scraped: say why instead of failing every game.
             foreach (var notice in notices)
@@ -773,15 +811,23 @@ public sealed class ScrapeService : IDisposable
         var token = _lifetime.Token;
         var running = new ConcurrentDictionary<(long, long), bool>();
         var exited = false;
+        var prepared = false;
         try
         {
-            await PrepareProvidersAsync(token).ConfigureAwait(false);
             while (!token.IsCancellationRequested)
             {
                 long generation;
                 lock (_runLock)
                 {
                     generation = _generation;
+                }
+
+                // Once a batch needs the configured providers: a RomM batch alone prepares none of them (ScreenScraper's
+                // account check, LaunchBox's 110 MB download), as it asks RomM alone.
+                if (!prepared && await NeedsProvidersAsync(token).ConfigureAwait(false))
+                {
+                    await PrepareProvidersAsync(token).ConfigureAwait(false);
+                    prepared = true;
                 }
 
                 var workers = Workers();
@@ -884,7 +930,7 @@ public sealed class ScrapeService : IDisposable
         ScrapeGameResult result;
         try
         {
-            result = await ScrapeOneAsync(job.Game, token).ConfigureAwait(false);
+            result = await ScrapeOneAsync(job.Game, before.Kind, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -1006,6 +1052,10 @@ public sealed class ScrapeService : IDisposable
         return Math.Clamp(most, 1, Math.Max(1, _options.MaxWorkers));
     }
 
+    /// <summary>Whether a batch waiting in the queue asks the configured providers: any but a RomM batch.</summary>
+    private async Task<bool> NeedsProvidersAsync(CancellationToken cancellationToken) =>
+        (await _library.ReadAsync(ScrapeStore.UnfinishedBatches, cancellationToken).ConfigureAwait(false)).Any(b => b.Kind != RommKind);
+
     private async Task PrepareProvidersAsync(CancellationToken cancellationToken)
     {
         foreach (var id in _library.Config.Settings.Scraping.ProviderOrder)
@@ -1094,7 +1144,7 @@ public sealed class ScrapeService : IDisposable
 
     // ---- One game ----------------------------------------------------------------------------------
 
-    private async Task<ScrapeGameResult> ScrapeOneAsync(GameKey key, CancellationToken cancellationToken)
+    private async Task<ScrapeGameResult> ScrapeOneAsync(GameKey key, string batchKind, CancellationToken cancellationToken)
     {
         var config = _library.Config;
         var settings = config.Settings.Scraping;
@@ -1105,8 +1155,10 @@ public sealed class ScrapeService : IDisposable
             return new ScrapeGameResult(key, "skipped", [], [], [new ProviderLog("-", "skipped", "not in the library")]);
         }
 
-        // The game's manual matches first, the latest choice first (the user chose those games), then the configured order.
-        var order = context.ManualOrder.Concat(settings.ProviderOrder).Distinct(StringComparer.Ordinal).Where(_scrapers.ContainsKey).ToList();
+        // The game's manual matches first, the latest choice first (the user chose those games), then the configured
+        // order; RomM alone in a RomM batch.
+        var order = (batchKind == RommKind ? [ScraperIds.Romm] : context.ManualOrder.Concat(settings.ProviderOrder))
+            .Distinct(StringComparer.Ordinal).Where(_scrapers.ContainsKey).ToList();
         var hashes = await HashAsync(context, system, order, settings, cancellationToken).ConfigureAwait(false);
 
         // A kind the game has a file for on disk, wherever it came from, isn't downloaded again (A4). The disk decides, not
@@ -1119,7 +1171,7 @@ public sealed class ScrapeService : IDisposable
         }, cancellationToken).ConfigureAwait(false);
         var merge = new ScrapeMerge(wanted);
         var query = new ScrapeQuery(key, system, Path.GetFileName(context.RelPath), TitleMatcher.SearchTerm(context.FileTitle),
-            context.SizeBytes, hashes, wanted);
+            context.SizeBytes, hashes, wanted) { RommId = context.RommId };
 
         var log = new List<ProviderLog>();
         var found = new List<string>();
@@ -1130,6 +1182,9 @@ public sealed class ScrapeService : IDisposable
 
         // Providers whose manual match answered: what they'd brought in before is replaced (ScrapeStore.SaveReplacing).
         var replaced = new HashSet<string>(StringComparer.Ordinal);
+
+        // The game's ids at other providers that one gave (RomM), for those without a match of their own: fetched by id.
+        var related = new Dictionary<string, (string Id, string Method)>(StringComparer.Ordinal);
 
         // Asks one provider for the game: its manual match, else its stored match, else a lookup.
         async Task AskAsync(string id, IScraper scraper, IReadOnlySet<string> wantedMedia)
@@ -1146,7 +1201,7 @@ public sealed class ScrapeService : IDisposable
                     result = await scraper.FetchAsync(manualMatch, providerQuery, cancellationToken).ConfigureAwait(false);
                     method = MatchMethods.Manual;
                 }
-                else if (context.StoredMatches.TryGetValue(id, out var stored))
+                else if (context.StoredMatches.TryGetValue(id, out var stored) || related.TryGetValue(id, out stored))
                 {
                     result = await scraper.FetchAsync(stored.Id, providerQuery, cancellationToken).ConfigureAwait(false);
                     method = stored.Method;
@@ -1168,6 +1223,7 @@ public sealed class ScrapeService : IDisposable
                     merge.Add(id, game, scraper.Capabilities);
                     found.Add(id);
                     matches[id] = (game.ProviderGameId, method ?? MatchMethods.Filename);
+                    Relate(related, game, context);
                     responses[id] = ("ok", result.Response);
                     log.Add(new ProviderLog(id, "ok", null));
                 }
@@ -1341,6 +1397,12 @@ public sealed class ScrapeService : IDisposable
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        // The ids another provider gave are kept as the matches of those not asked this time.
+        foreach (var (provider, match) in related)
+        {
+            matches.TryAdd(provider, match);
+        }
+
         var write = new ScrapeWrite(found.Count > 0 ? merge.Metadata() : null, matches, saved, log, status, found, now, gone);
         if (replaced.Count > 0)
         {
@@ -1359,10 +1421,28 @@ public sealed class ScrapeService : IDisposable
         return new ScrapeGameResult(key, status, found, saved.Select(s => s.Kind).ToList(), log) { MediaSources = sources };
     }
 
-    /// <summary>ScreenScraper wants a hash: small files are hashed once, and the hashes kept in the library.</summary>
+    /// <summary>
+    /// The game's ids at other providers that <paramref name="game"/> carries (RomM's), kept for those with no match of
+    /// their own (manual or stored): a match the user chose, or one a provider found, wins over another provider's word.
+    /// </summary>
+    private void Relate(Dictionary<string, (string Id, string Method)> related, ScrapedGame game, GameContext context)
+    {
+        foreach (var (provider, id) in game.OtherIds ?? new Dictionary<string, string>())
+        {
+            if (_scrapers.ContainsKey(provider) && !context.ManualMatches.ContainsKey(provider) && !context.StoredMatches.ContainsKey(provider))
+            {
+                related.TryAdd(provider, (id, MatchMethods.Romm));
+            }
+        }
+    }
+
+    /// <summary>
+    /// ScreenScraper wants a hash: small files are hashed once, and the hashes kept in the library. A game only on the
+    /// RomM server has no file: its hashes are RomM's (A5 RomM).
+    /// </summary>
     private async Task<RomHashes?> HashAsync(GameContext context, SystemConfig system, List<string> order, ScrapingSettings settings, CancellationToken cancellationToken)
     {
-        if (context.Hashes is not null || settings.HashLimitBytes <= 0 || context.SizeBytes > settings.HashLimitBytes
+        if (context.Hashes is not null || context.Remote || settings.HashLimitBytes <= 0 || context.SizeBytes > settings.HashLimitBytes
             || !RomHasher.IsHashable(context.RelPath)
             || !order.Contains(ScraperIds.ScreenScraper) || _scrapers[ScraperIds.ScreenScraper] is not { Unavailable: null } screenScraper
             || screenScraper.Unsupported(system) is not null

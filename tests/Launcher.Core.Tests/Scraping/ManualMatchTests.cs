@@ -50,7 +50,7 @@ public sealed class ManualMatchTests : IAsyncLifetime
         var search = (await service.SearchMatchesAsync(Key(Sonic), null, Ct))!;
 
         Assert.Equal("Sonic the Hedgehog 3", search.Term);                      // the file name's title, without its tags
-        Assert.Equal(["screenscraper", "launchbox", "igdb", "steamgriddb", "steam"], search.Providers.Select(p => p.Provider));
+        Assert.Equal(["screenscraper", "launchbox", "igdb", "steamgriddb", "steam", "romm"], search.Providers.Select(p => p.Provider));
         var ss = search.Providers[0];
         Assert.Null(ss.Problem);
         Assert.True(ss.InOrder);

@@ -147,7 +147,8 @@ public static class ScrapedResponses
     /// Reads a saved response back into a game with the provider's own parser, offline. Null when it isn't a
     /// response the parser understands.
     /// </summary>
-    public static ScrapedGame? Parse(SavedScrape scrape, ScrapingSettings settings, SystemConfig system)
+    /// <param name="server">The RomM server's address (<c>[romm] url</c>), which RomM's art is on; RomM's answers need it.</param>
+    public static ScrapedGame? Parse(SavedScrape scrape, ScrapingSettings settings, SystemConfig system, Uri? server = null)
     {
         ArgumentNullException.ThrowIfNull(scrape);
         if (scrape.Response is null)
@@ -162,6 +163,7 @@ public static class ScrapedResponses
             ScraperIds.Igdb => IgdbScraper.Parse(scrape.Response, settings, system),
             ScraperIds.Steam => SteamStoreScraper.Parse(scrape.Response),
             ScraperIds.LaunchBox => LaunchBoxScraper.Parse(scrape.Response, settings),
+            ScraperIds.Romm => Romm.RommScraper.Parse(scrape.Response, server),
             _ => null,
         };
     }

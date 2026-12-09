@@ -28,6 +28,12 @@ public sealed record GameContext(
 {
     /// <summary>The providers with a manual match, the most recently chosen first: they're asked first, in this order.</summary>
     public IReadOnlyList<string> ManualOrder { get; init; } = [];
+
+    /// <summary>Only on the RomM server (A5 RomM): there's no file to hash; its hashes are RomM's.</summary>
+    public bool Remote { get; init; }
+
+    /// <summary>The RomM server's ROM the game is (<c>romm_id</c>); null when it's none.</summary>
+    public long? RommId { get; init; }
 }
 
 /// <summary>A provider's outcome, for <c>scrape_log</c>.</summary>
@@ -68,10 +74,12 @@ internal static class ScrapeStore
         long size;
         int? disc;
         RomHashes? hashes;
+        bool remote;
+        long? rommId;
         using (var command = connection.CreateCommand())
         {
             command.CommandText = """
-                SELECT g.game_id, g.rel_path, d.path, g.size_bytes, g.disc, g.crc32, g.md5, g.sha1
+                SELECT g.game_id, g.rel_path, d.path, g.size_bytes, g.disc, g.crc32, g.md5, g.sha1, g.remote, g.romm_id
                 FROM games g JOIN rom_dirs d ON d.dir_id = g.dir_id
                 WHERE g.system_id = $system AND g.path_key = $key
                 """;
@@ -91,6 +99,8 @@ internal static class ScrapeStore
             hashes = reader.IsDBNull(5) || reader.IsDBNull(6) || reader.IsDBNull(7)
                 ? null
                 : new RomHashes(reader.GetString(5), reader.GetString(6), reader.GetString(7));
+            remote = reader.GetBoolean(8);
+            rommId = reader.IsDBNull(9) ? null : reader.GetInt64(9);
         }
 
         var stored = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
@@ -135,6 +145,8 @@ internal static class ScrapeStore
         return new GameContext(key, gameId, relPath, romPath, size, fileTitle, disc, hashes, stored, manual, media, titleOverride)
         {
             ManualOrder = manualOrder.Select(m => m.Provider).ToList(),
+            Remote = remote,
+            RommId = rommId,
         };
     }
 
@@ -589,9 +601,11 @@ internal static class ScrapeStore
 
     /// <summary>
     /// A system's games that <paramref name="filter"/> picks, in grid order. <paramref name="recentSince"/> (unix ms) is
-    /// when a scrape starts to count as recent, for <see cref="SystemScrapeFilter.NotRecent"/>.
+    /// when a scrape starts to count as recent, for <see cref="SystemScrapeFilter.NotRecent"/>. Its games only on the
+    /// RomM server only while they're shown (<paramref name="showRemote"/>, A5 RomM).
     /// </summary>
-    public static List<GameKey> SystemGames(SqliteConnection connection, string systemId, SystemScrapeFilter filter = SystemScrapeFilter.All, long recentSince = 0)
+    public static List<GameKey> SystemGames(
+        SqliteConnection connection, string systemId, SystemScrapeFilter filter = SystemScrapeFilter.All, long recentSince = 0, bool showRemote = false)
     {
         using var command = connection.CreateCommand();
         var condition = filter switch
@@ -601,9 +615,10 @@ internal static class ScrapeStore
             SystemScrapeFilter.NotRecent => " AND " + NotRecent,
             _ => string.Empty,
         };
-        command.CommandText = $"SELECT g.path_key FROM games g WHERE g.system_id = $system{condition} ORDER BY g.sort_title, g.game_id";
+        command.CommandText = $"SELECT g.path_key FROM games g WHERE g.system_id = $system AND (g.remote = 0 OR $remote){condition} ORDER BY g.sort_title, g.game_id";
         command.Parameters.AddWithValue("$system", systemId);
         command.Parameters.AddWithValue("$since", recentSince);
+        command.Parameters.AddWithValue("$remote", showRemote);
         using var reader = command.ExecuteReader();
         var keys = new List<GameKey>();
         while (reader.Read())
@@ -616,9 +631,9 @@ internal static class ScrapeStore
 
     /// <summary>
     /// A system's games, its "missing" ones (as <see cref="MissingGames"/>) and each <see cref="SystemScrapeFilter"/>'s,
-    /// counted in one pass. <paramref name="recentSince"/> as for <see cref="SystemGames"/>.
+    /// counted in one pass. <paramref name="recentSince"/> and <paramref name="showRemote"/> as for <see cref="SystemGames"/>.
     /// </summary>
-    public static SystemScrapeCount CountSystem(SqliteConnection connection, string systemId, long recentSince)
+    public static SystemScrapeCount CountSystem(SqliteConnection connection, string systemId, long recentSince, bool showRemote = false)
     {
         using var command = connection.CreateCommand();
         command.CommandText = $"""
@@ -629,10 +644,11 @@ internal static class ScrapeStore
                    COALESCE(SUM(CASE WHEN {NotRecent} THEN 1 ELSE 0 END), 0)
             FROM games g
             LEFT JOIN scrape_state s ON s.game_id = g.game_id
-            WHERE g.system_id = $system
+            WHERE g.system_id = $system AND (g.remote = 0 OR $remote)
             """;
         command.Parameters.AddWithValue("$system", systemId);
         command.Parameters.AddWithValue("$since", recentSince);
+        command.Parameters.AddWithValue("$remote", showRemote);
         using var reader = command.ExecuteReader();
         reader.Read();
         return new SystemScrapeCount(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4));
@@ -662,6 +678,35 @@ internal static class ScrapeStore
                 LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
                 WHERE g.system_id = $system AND g.remote = 0
                   AND (s.status IS NULL OR s.status IN ('not_found', 'error') OR m.game_id IS NULL)
+                ORDER BY g.sort_title, g.game_id
+                """;
+            command.Parameters.AddWithValue("$system", system.Id);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                keys.Add(new GameKey(system.Id, reader.GetString(0)));
+            }
+        }
+
+        return keys;
+    }
+
+    /// <summary>
+    /// The games only on the RomM server whose art and metadata RomM hasn't given yet (A5 RomM, "Scraping"): never
+    /// asked, asked and failed, or changed on the server since (a sync that changes a remote game drops RomM's
+    /// <c>scrape_log</c> row). In config order of systems, then grid order.
+    /// </summary>
+    public static List<GameKey> RommGames(SqliteConnection connection, AppConfig config)
+    {
+        var keys = new List<GameKey>();
+        foreach (var system in config.Systems)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT g.path_key FROM games g
+                LEFT JOIN scrape_log l ON l.game_id = g.game_id AND l.scraper = 'romm'
+                WHERE g.system_id = $system AND g.remote = 1
+                  AND (l.game_id IS NULL OR l.status = 'error')
                 ORDER BY g.sort_title, g.game_id
                 """;
             command.Parameters.AddWithValue("$system", system.Id);

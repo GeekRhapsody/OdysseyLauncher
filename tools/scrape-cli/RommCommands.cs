@@ -4,7 +4,7 @@ using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 
 /// <summary>
-/// <c>romm status</c>, <c>romm platforms</c>, <c>romm sync</c> and <c>romm download</c> (2026-12-08, A5 RomM): the RomM server <c>[romm]</c> names, checked
+/// <c>romm status</c>, <c>romm platforms</c>, <c>romm sync</c>, <c>romm download</c> and <c>romm art</c> (2026-12-08, A5 RomM): the RomM server <c>[romm]</c> names, checked
 /// with the token from secrets.toml or ODYSSEY_ROMM_TOKEN, for live tests. Nothing printed contains the token.
 /// </summary>
 internal static class RommCommands
@@ -14,7 +14,7 @@ internal static class RommCommands
         var command = arguments.Count > 0 ? arguments[0] : "status";
         if (command is not ("status" or "platforms"))
         {
-            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms, sync or download.");
+            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms, sync, download or art.");
             return 2;
         }
 

@@ -68,6 +68,8 @@ const string Usage = """
       romm download <system>/<rel path>
                                   Downloads a game only on the RomM server into its system's first ROM folder
                                   (resuming a stopped download, checking RomM's hash), and makes it a local game
+      romm art                    Gets the RomM server's art and metadata for its games RomM hasn't given them yet,
+                                  from RomM alone, as the launcher does after a sync
 
     Themes (2026-10-16; A6 Downloading themes):
       inspect-theme [--json] <folder>
@@ -210,7 +212,7 @@ Console.WriteLine($"Data:   {paths.DataDir}");
 Console.WriteLine($"Media:  {MediaFolder.Of(loaded.Config.Settings, paths.DataDir)}");
 
 // The RomM commands need the config and the token; only sync and download need the library.
-if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] is "sync" or "download"))
+if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] is "sync" or "download" or "art"))
 {
     using var cancelRomm = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
@@ -269,6 +271,14 @@ try
         case "providers":
             await Providers();
             return 0;
+        case "romm" when arguments[1] == "art":
+            {
+                Console.WriteLine($"{await service.CountRommAsync(stop.Token)} games want RomM's art.");
+                var result = await service.ScrapeRommAsync(stop.Token);
+                Console.WriteLine($"Done: {result.Done - result.Failed} of {result.Total} games, {result.Failed} failed.");
+                return result.Failed > 0 ? 1 : 0;
+            }
+
         case "romm" when arguments[1] == "download":
             return await RommCommands.DownloadAsync(
                 loaded.Config.Settings.Romm, accounts.Accounts, library, Key(Require(arguments.Count > 2 ? string.Join(' ', arguments.Skip(2)) : null)), stop.Token);

@@ -64,6 +64,9 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
     /// <summary>How long one attempt may take, from leaving the gate to the whole body read, unless the caller says otherwise.</summary>
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a video's or a manual's download may take: they're megabytes, and a provider's servers can be slow.</summary>
+    public static readonly TimeSpan LongTimeout = TimeSpan.FromMinutes(5);
+
     /// <param name="request">Makes a fresh request for each attempt.</param>
     /// <param name="what">Names the request in messages ("lookup", "cover download").</param>
     /// <param name="timeout">How long one attempt may take (default <see cref="DefaultTimeout"/>): longer for a video.</param>

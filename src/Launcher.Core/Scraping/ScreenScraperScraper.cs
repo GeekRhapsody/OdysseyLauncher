@@ -57,8 +57,6 @@ public sealed partial class ScreenScraperScraper : IScraper
     /// </summary>
     public const int SearchCoverSide = 256;
 
-    /// <summary>How long a video's or a manual's download may take: they're megabytes, and ScreenScraper's servers can be slow.</summary>
-    private static readonly TimeSpan VideoTimeout = TimeSpan.FromMinutes(5);
 
     /// <summary>Asked after <c>[scraping] regions</c>, in this order, when none of those has a name, date or medium.</summary>
     public static readonly IReadOnlyList<string> FallbackRegions = ["wor", "us", "eu", "ss", "jp"];
@@ -388,7 +386,7 @@ public sealed partial class ScreenScraperScraper : IScraper
             throw new ProviderException(Id, ProviderFailure.Rejected, $"{media.Kind}: the media URL isn't on screenscraper.fr");
         }
 
-        var timeout = media.Kind is MediaKinds.Video or MediaKinds.Manual ? VideoTimeout : (TimeSpan?)null;
+        var timeout = media.Kind is MediaKinds.Video or MediaKinds.Manual ? ScraperHttp.LongTimeout : (TimeSpan?)null;
         var (reply, kind) = await _http.SendAsync(Id, Gate, () => Get(uri.AbsoluteUri), ClassifyMedia, media.Kind + " download", cancellationToken, timeout).ConfigureAwait(false);
         if (kind == ReplyKind.NotFound)
         {

@@ -157,6 +157,7 @@ public sealed partial class GameArtPanel : UiPanel
         ScraperIds.Igdb => "IGDB",
         ScraperIds.Steam => "the Steam store",
         ScraperIds.LaunchBox => "LaunchBox",
+        ScraperIds.Romm => "your RomM server",
         _ => provider,
     };
 

@@ -80,7 +80,7 @@ internal static class ScrapedRestore
 
                 matches[provider] = (saved.GameId, saved.Method ?? MatchMethods.Filename);
                 found.Add(provider);
-                if (ScrapedResponses.Parse(saved, config.Settings.Scraping, system) is { } game)
+                if (ScrapedResponses.Parse(saved, config.Settings.Scraping, system, config.Settings.Romm.Url) is { } game)
                 {
                     merge.Add(provider, game, CapabilitiesOf(provider));
                 }
@@ -109,6 +109,7 @@ internal static class ScrapedRestore
         ScraperIds.SteamGridDb => SteamGridDbScraper.Supplies,
         ScraperIds.Steam => SteamStoreScraper.Supplies,
         ScraperIds.LaunchBox => LaunchBoxScraper.Supplies,
+        ScraperIds.Romm => Romm.RommScraper.Supplies,
         _ => new ScraperCapabilities(new HashSet<MetadataField>(), new HashSet<string>()),
     };
 }

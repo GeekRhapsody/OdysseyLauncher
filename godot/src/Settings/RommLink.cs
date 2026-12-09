@@ -65,6 +65,9 @@ public sealed class RommLink : IDisposable
     /// <summary>Main thread: the server's games came, went or changed, with the systems as they now are, for the navigator.</summary>
     public event Action<IReadOnlyList<SystemSummary>>? LibraryChanged;
 
+    /// <summary>Main thread: a sync finished, so the server's games may want its art (A5 RomM, "Scraping").</summary>
+    public event Action? Synced;
+
     /// <summary>
     /// Main thread: checks the server on the thread pool; a check that finds it online when it wasn't, or one asked to
     /// <paramref name="sync"/>, syncs it. Checks don't overlap: one asked for during another follows it.
@@ -203,6 +206,8 @@ public sealed class RommLink : IDisposable
                     {
                         RefreshLibrary();
                     }
+
+                    Synced?.Invoke();
                 });
             }
             catch (OperationCanceledException)

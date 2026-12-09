@@ -19,7 +19,7 @@ public sealed partial class ConfigLoader : IConfigLoader
     public const string DefaultRomRoot = "{home}/ROMs";
 
     /// <summary>The scraping providers <c>[scraping] provider</c> and <c>fallback</c> can name.</summary>
-    public static IReadOnlyList<string> Scrapers { get; } = ["screenscraper", "igdb", "steamgriddb", "steam", "launchbox"];
+    public static IReadOnlyList<string> Scrapers { get; } = ["screenscraper", "igdb", "steamgriddb", "steam", "launchbox", "romm"];
 
     /// <summary>Used when <c>scraping.hash_limit_mb</c> is missing or invalid.</summary>
     public const long DefaultHashLimitMb = 64;

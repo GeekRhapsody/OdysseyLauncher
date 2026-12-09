@@ -343,6 +343,38 @@ public sealed class LibraryJobs : IDisposable
     public bool ScrapeMissing() => RunBatch("missing", "Scraping missing metadata", (scraper, token) => scraper.ScrapeAllMissingAsync(token));
 
     /// <summary>
+    /// After a RomM sync (A5 RomM, "Scraping"): the server's art and metadata for its games RomM hasn't given them yet,
+    /// from RomM alone, as a batch with its card; nothing when no game needs it. Main thread. When another batch is
+    /// running, it waits for the next sync.
+    /// </summary>
+    public void ScrapeRomm()
+    {
+        if (Scraping)
+        {
+            return;
+        }
+
+        var token = _shutdown.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await Scraper().CountRommAsync(token).ConfigureAwait(false) > 0)
+                {
+                    _queue.Post(() => RunBatch(ScrapeService.RommKind, "Getting art from your RomM server", (scraper, cancel) => scraper.ScrapeRommAsync(cancel)));
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM: its art couldn't be counted: {e}");
+            }
+        }, token);
+    }
+
+    /// <summary>
     /// Starts scraping a system's games in the background (the system options panel, M7): every one, or those
     /// <paramref name="filter"/> picks (2026-10-04). Main thread; false if a batch is running.
     /// </summary>

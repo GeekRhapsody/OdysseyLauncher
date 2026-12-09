@@ -70,6 +70,8 @@ internal static partial class LibraryStore
             else if (row.RommId != game.RommId || row.MtimeMs != game.UpdatedMs || row.SizeBytes != game.SizeBytes
                 || row.DirId != dir || !string.Equals(row.RelPath, game.RelPath, StringComparison.Ordinal))
             {
+                // RomM changed it (new art, say): the next RomM art batch asks again (ScrapeStore.RommGames).
+                Execute(connection, transaction, "DELETE FROM scrape_log WHERE game_id = $id AND scraper = 'romm'", ("$id", row.GameId));
                 WriteRemote(connection, transaction, system.Id, dir, game, row.GameId);
                 updated++;
                 changed.Add(new GameKey(system.Id, game.PathKey));

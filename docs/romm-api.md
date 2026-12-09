@@ -72,6 +72,8 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
 | manual | `path_manual` (PDF; may be `.md` or `.txt`, skipped) | 649 | 5 MB |
 | video | `path_video` | 495 | 2 MB |
 
+Checked 2026-12-09 by the launcher's RomM provider: 97 Atari 5200 games' covers and screenshots fetched without a token, `path_cover_large`'s `?ts=` with its space sent encoded (`%20`).
+
 What's missing on the owner's server is RomM's `scan.media` setting, not RomM's ability: adding `box2d_side`, `logo` and `fanart`, then an "Update Metadata" scan, fills them. A first art sync of this library is large, about 1.1 GB of covers alone, so it runs as a low-priority job card.
 
 ## Downloads

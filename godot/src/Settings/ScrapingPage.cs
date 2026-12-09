@@ -48,6 +48,7 @@ public sealed partial class ScrapingPage : ListPanel
         ScraperIds.SteamGridDb => "SteamGridDB",
         ScraperIds.Steam => "Steam store",
         ScraperIds.LaunchBox => "LaunchBox Games DB",
+        ScraperIds.Romm => "RomM",
         _ => provider,
     };
 
@@ -67,6 +68,7 @@ public sealed partial class ScrapingPage : ListPanel
         ScraperIds.SteamGridDb => "Community covers, heroes and logos; no metadata",
         ScraperIds.Steam => "Steam's own art and store metadata, for Windows and Steam games",
         ScraperIds.LaunchBox => "Metadata, boxes, logos, fan art and disc art; no account, a 110 MB download",
+        ScraperIds.Romm => "Your RomM server's metadata and art, for the games it has (Settings > Library > RomM server)",
         _ => string.Empty,
     };
 

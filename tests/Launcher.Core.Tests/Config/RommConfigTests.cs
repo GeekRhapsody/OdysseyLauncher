@@ -13,7 +13,10 @@ public class RommConfigTests
             HomeDir = Path.Combine(Path.GetTempPath(), "odyssey-home"),
             ConfigDir = Path.Combine(Path.GetTempPath(), "odyssey-home", "config"),
             Settings = new ConfigFile("user/settings.toml", settings),
+            // Windows' defaults on any OS, as ConfigLoaderTests', so Linux's systems don't name emulators Windows' lack.
             DefaultEmulators = BuiltInDefaults.Read(BuiltInDefaults.WindowsEmulatorsFileName),
+            PlatformSettings = null,
+            PlatformSystems = null,
             FileExists = _ => true,
         });
 

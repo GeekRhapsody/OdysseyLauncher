@@ -24,6 +24,7 @@ public sealed partial class ScrapeMediaPage : ListPanel
         (ScraperIds.Igdb, IgdbScraper.Supplies),
         (ScraperIds.SteamGridDb, SteamGridDbScraper.Supplies),
         (ScraperIds.Steam, SteamStoreScraper.Supplies),
+        (ScraperIds.Romm, Launcher.Core.Romm.RommScraper.Supplies),
     ];
 
     private static readonly Hint[] Hints = [new("On or off", Prompt.Accept), new("Back", Prompt.Back)];

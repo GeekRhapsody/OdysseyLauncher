@@ -960,3 +960,18 @@ This checks downloading a game from your RomM server and playing it (ARCHITECTUR
 - Any game that didn't launch after its download, or launched the wrong file, with its system, RomM platform and file names.
 - Any "didn't arrive whole" message (with the game), and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
 - Any `.odyssey-part` or `.odyssey-etag` file left beside a game that finished.
+
+## RomM: art and scraping
+
+This checks RomM as a scraping provider (ARCHITECTURE.md A5 RomM, "Scraping") with your own server, from the same copy of your user folder, connected as above, about 30 minutes. In RomM, have `scan.media` collect what you want (`box2d_back`, `box2d_side`, `logo`, `fanart`) and run an "Update Metadata" scan first.
+
+1. **Art after a sync.** Sync now (Settings > Library > RomM server): once its card is done, a "Getting art from your RomM server" card gets the server's games RomM's art, following Scraping > Media. Its games show RomM's covers in their grids, and the details RomM's description, date and genre. Nothing is asked of ScreenScraper, IGDB or the others: their requests for the day don't change (ScreenScraper's account page). Sync now again: no art card, as nothing needs it.
+2. **Backs, spines, logos and heroes,** where RomM has them: with Media to scrape including them, they're on the server's games too (a back cover on a case's back, a logo in the details).
+3. **A remote game by hand.** X on a server game, scrape it: it uses the configured providers (ScreenScraper first), fetched by RomM's id rather than searched (`--save-responses` shows `gameid=` in ScreenScraper's request). The match panel lists RomM's games with their covers too; choosing another game's art works as for a local one.
+4. **RomM for your own games.** Settings > Scraping > Fallbacks: turn RomM on. Scrape a local game that's also on the server (the same file name): RomM fills what the others lacked; its options say "Found by … and RomM".
+5. **A system's scrape.** X on a system with server games, scrape it: the count includes them while the server is online; offline, it counts only yours.
+
+### Send back
+
+- Any server game without RomM's cover though RomM has one, with its platform and file name.
+- Anything asked of another provider during the RomM art card (the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Scrape'`).

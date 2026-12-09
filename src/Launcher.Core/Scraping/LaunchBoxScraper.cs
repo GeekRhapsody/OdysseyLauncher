@@ -404,7 +404,8 @@ public sealed partial class LaunchBoxScraper : IScraper
     }
 
     /// <summary>How well a name answers a typed search: its similarity, or better when it holds the search as whole words.</summary>
-    private static double SearchScore(string term, string name)
+    /// <summary>How close a normalised name is to a normalised search term: a name holding the term as whole words counts as close.</summary>
+    internal static double SearchScore(string term, string name)
     {
         var score = TitleMatcher.SimilarityOfNormalised(term, name);
         var words = name == term

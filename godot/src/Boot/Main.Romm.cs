@@ -26,6 +26,7 @@ public partial class Main
         _settings!.Romm = romm;
         _settings.ConfigApplied += romm.OnConfigApplied;
         romm.LibraryChanged += navigator.OnRemoteChanged;
+        romm.Synced += _jobs.ScrapeRomm;
         navigator.RemoteGameChosen += game => OfferDownload(navigator, game);
     }
 
