@@ -88,6 +88,12 @@ public sealed record Settings(
 public sealed record RommSettings(Uri? Url, string? Certificate)
 {
     public static readonly RommSettings Off = new(null, null);
+
+    /// <summary>
+    /// <c>[romm.platforms]</c>: the system a RomM platform's games go in, by the platform's slug, overriding the match
+    /// (<see cref="Romm.RommPlatformMap"/>); an empty one leaves the platform out.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Platforms { get; init; } = new Dictionary<string, string>(StringComparer.Ordinal);
 }
 
 /// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>

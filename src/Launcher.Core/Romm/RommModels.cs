@@ -125,6 +125,10 @@ public sealed record RommMetadatum
 
     public IReadOnlyList<string>? Companies { get; init; }
 
+    public IReadOnlyList<string>? Developers { get; init; }
+
+    public IReadOnlyList<string>? Publishers { get; init; }
+
     /// <summary>"1", "1-2", "4+".</summary>
     public string? PlayerCount { get; init; }
 
@@ -194,6 +198,8 @@ internal sealed record RommExchangeRequest(string Code);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(RommHeartbeat))]
+[JsonSerializable(typeof(RommPlatform))]
+[JsonSerializable(typeof(RommRom))]
 [JsonSerializable(typeof(List<RommPlatform>))]
 [JsonSerializable(typeof(RommRomPage))]
 [JsonSerializable(typeof(RommPairing))]

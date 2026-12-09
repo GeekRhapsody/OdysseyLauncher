@@ -646,7 +646,9 @@ internal static class ScrapeStore
 
     /// <summary>
     /// "Missing" (M4): never successfully scraped (no state, or not found or failed), plus every game with no front
-    /// cover. In config order of systems, then grid order.
+    /// cover. In config order of systems, then grid order. Not a game only on the RomM server: its art is RomM's
+    /// unless the user scrapes it on its own (A5 RomM; the owner's choice, 2026-12-08), so this never spends a
+    /// provider's quota on the server's whole library.
     /// </summary>
     public static List<GameKey> MissingGames(SqliteConnection connection, AppConfig config)
     {
@@ -658,7 +660,7 @@ internal static class ScrapeStore
                 SELECT g.path_key FROM games g
                 LEFT JOIN scrape_state s ON s.game_id = g.game_id
                 LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
-                WHERE g.system_id = $system
+                WHERE g.system_id = $system AND g.remote = 0
                   AND (s.status IS NULL OR s.status IN ('not_found', 'error') OR m.game_id IS NULL)
                 ORDER BY g.sort_title, g.game_id
                 """;

@@ -7,12 +7,15 @@ namespace Launcher.Core.Library;
 // The grids' and details' reads, apart from the scan's writes (split at 1,500 lines: CLAUDE.md).
 internal static partial class LibraryStore
 {
-    public static List<SystemSummary> GetSystems(SqliteConnection connection, AppConfig config)
+    /// <param name="showRemote">Whether the RomM server's games count (A5 RomM): while it's online.</param>
+    public static List<SystemSummary> GetSystems(SqliteConnection connection, AppConfig config, bool showRemote = false)
     {
         var rows = new Dictionary<string, (int Count, long? ScannedAt)>(StringComparer.Ordinal);
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = "SELECT system_id, game_count, scanned_at FROM systems";
+            command.CommandText = showRemote
+                ? "SELECT system_id, game_count + remote_count, scanned_at FROM systems"
+                : "SELECT system_id, game_count, scanned_at FROM systems";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -47,7 +50,8 @@ internal static partial class LibraryStore
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
         """;
 
-    private const string Visible = "COALESCE(o.hidden, 0) = 0";
+    // A remote game (only on the RomM server, A5 RomM) shows only while the server is online ($remote).
+    private const string Visible = "COALESCE(o.hidden, 0) = 0 AND (g.remote = 0 OR $remote)";
     private const string TitleKey = "COALESCE(o.sort_title, g.sort_title)";
     private const string PlayStatsJoin = "LEFT JOIN user.play_stats p ON p.profile = $profile AND p.system_id = g.system_id AND p.path_key = g.path_key";
     private const string ReleaseDate = "NULLIF(COALESCE(o.release_date, mt.release_date), '')";
@@ -116,17 +120,19 @@ internal static partial class LibraryStore
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
         LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
-        WHERE p.profile = $profile AND p.last_played_at IS NOT NULL AND COALESCE(o.hidden, 0) = 0
+        WHERE p.profile = $profile AND p.last_played_at IS NOT NULL AND COALESCE(o.hidden, 0) = 0 AND (g.remote = 0 OR $remote)
         ORDER BY p.last_played_at DESC
         LIMIT $limit
         """;
 
-    public static List<GameRow> GetGames(SqliteConnection connection, string systemId, GamesOrdering ordering, string profile, int capacityHint)
+    public static List<GameRow> GetGames(
+        SqliteConnection connection, string systemId, GamesOrdering ordering, string profile, int capacityHint, bool showRemote = false)
     {
         using var command = connection.CreateCommand();
         command.CommandText = GamesSql(ordering);
         command.Parameters.AddWithValue("$system", systemId);
         command.Parameters.AddWithValue("$profile", profile);
+        command.Parameters.AddWithValue("$remote", showRemote);
         using var reader = command.ExecuteReader();
         var games = new List<GameRow>(capacityHint);
         while (reader.Read())
@@ -306,29 +312,31 @@ internal static partial class LibraryStore
     }
 
     /// <summary>Every visible favourite (Favourites), in <paramref name="ordering"/>'s order.</summary>
-    public static List<VirtualGameRow> GetFavourites(SqliteConnection connection, GamesOrdering ordering, AppConfig config) =>
-        ReadVirtual(connection, GamesSql(ordering, favourites: true), null, config);
+    public static List<VirtualGameRow> GetFavourites(SqliteConnection connection, GamesOrdering ordering, AppConfig config, bool showRemote = false) =>
+        ReadVirtual(connection, GamesSql(ordering, favourites: true), null, config, showRemote);
 
-    public static List<VirtualGameRow> GetRecentlyPlayed(SqliteConnection connection, int limit, AppConfig config) =>
-        ReadVirtual(connection, RecentSql, limit, config);
+    public static List<VirtualGameRow> GetRecentlyPlayed(SqliteConnection connection, int limit, AppConfig config, bool showRemote = false) =>
+        ReadVirtual(connection, RecentSql, limit, config, showRemote);
 
     /// <summary>Every visible game of every system (All games), in <paramref name="ordering"/>'s order.</summary>
-    public static List<VirtualGameRow> GetAllGames(SqliteConnection connection, GamesOrdering ordering, AppConfig config) =>
-        ReadVirtual(connection, GamesSql(ordering, allSystems: true), null, config, 4096);
+    public static List<VirtualGameRow> GetAllGames(SqliteConnection connection, GamesOrdering ordering, AppConfig config, bool showRemote = false) =>
+        ReadVirtual(connection, GamesSql(ordering, allSystems: true), null, config, showRemote, 4096);
 
     /// <summary>
     /// Several systems' visible games (a group's card, A5 Grouped systems) in <paramref name="ordering"/>'s order,
     /// merged as All games is: each row with its own system.
     /// </summary>
-    public static List<VirtualGameRow> GetGames(SqliteConnection connection, IReadOnlyList<string> systemIds, GamesOrdering ordering, AppConfig config) =>
-        ReadVirtual(connection, GamesSql(ordering, systemSet: systemIds.Count), null, config, 256, systemIds);
+    public static List<VirtualGameRow> GetGames(
+        SqliteConnection connection, IReadOnlyList<string> systemIds, GamesOrdering ordering, AppConfig config, bool showRemote = false) =>
+        ReadVirtual(connection, GamesSql(ordering, systemSet: systemIds.Count), null, config, showRemote, 256, systemIds);
 
     private static List<VirtualGameRow> ReadVirtual(
-        SqliteConnection connection, string sql, int? limit, AppConfig config, int capacityHint = 0, IReadOnlyList<string>? systemIds = null)
+        SqliteConnection connection, string sql, int? limit, AppConfig config, bool showRemote, int capacityHint = 0, IReadOnlyList<string>? systemIds = null)
     {
         using var command = connection.CreateCommand();
         command.CommandText = sql;
         command.Parameters.AddWithValue("$profile", ProfileOf(config));
+        command.Parameters.AddWithValue("$remote", showRemote);
         if (limit is not null)
         {
             command.Parameters.AddWithValue("$limit", limit.Value);
@@ -386,7 +394,7 @@ internal static partial class LibraryStore
                COALESCE(o.description, mt.description), COALESCE(o.release_date, mt.release_date),
                COALESCE(o.developer, mt.developer), COALESCE(o.publisher, mt.publisher), COALESCE(o.genre, mt.genre),
                COALESCE(o.players, mt.players), COALESCE(o.rating, mt.rating),
-               ss.status, ss.providers, ss.scraped_at, o.template
+               ss.status, ss.providers, ss.scraped_at, o.template, g.remote, g.romm_id
         FROM games g
         JOIN rom_dirs d ON d.dir_id = g.dir_id
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
@@ -455,7 +463,11 @@ internal static partial class LibraryStore
                 reader.GetString(24),
                 NullableString(reader, 25) is { } providers ? providers.Split(',') : [],
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(26))),
-            NullableString(reader, 27));
+            NullableString(reader, 27))
+        {
+            Remote = reader.GetBoolean(28),
+            RommId = reader.IsDBNull(29) ? null : reader.GetInt64(29),
+        };
     }
 
     public static PlayStats? GetPlayStats(SqliteConnection connection, GameKey game, string profile)

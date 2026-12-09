@@ -59,34 +59,43 @@ public sealed class RommClient
         await GetAsync("api/platforms", RommJsonContext.Default.ListRommPlatform, "platforms", authorised: true, cancellationToken, timeout)
             .ConfigureAwait(false);
 
-    /// <summary>
-    /// A page of every ROM, from <paramref name="offset"/>, without their files (a zip's file list can be a megabyte of
-    /// JSON) but with the provider blobs that name the back covers and spines. The first page also has the total and
-    /// every ROM's id (<see cref="RommRomPage.RomIdIndex"/>).
-    /// </summary>
-    public Task<RommRomPage> GetRomsAsync(int offset, CancellationToken cancellationToken)
+    /// <summary>The id of every ROM on the server (<c>rom_id_index</c>), in one small request: what a sync compares to find the ones deleted.</summary>
+    public async Task<IReadOnlyList<int>> GetRomIdsAsync(CancellationToken cancellationToken)
     {
-        var first = offset == 0 ? "true" : "false";
+        var page = await GetAsync("api/roms?limit=1&with_rom_id_index=true&with_provider_metadata=false", RommJsonContext.Default.RommRomPage, "ROM ids", authorised: true, cancellationToken)
+            .ConfigureAwait(false);
+        return page.RomIdIndex ?? throw new ProviderException(Provider, ProviderFailure.Rejected, "ROM ids: RomM didn't list them (RomM 5 or later does)");
+    }
+
+    /// <summary>
+    /// A page of ROMs, from <paramref name="offset"/>, without their files (a zip's file list can be a megabyte of JSON)
+    /// but with the provider blobs that name the back covers and spines; with <paramref name="updatedAfter"/> (ISO 8601),
+    /// only those changed since.
+    /// </summary>
+    public Task<RommRomPage> GetRomsAsync(int offset, string? updatedAfter, CancellationToken cancellationToken)
+    {
+        var since = updatedAfter is null ? string.Empty : "&updated_after=" + Uri.EscapeDataString(updatedAfter);
         return GetAsync(
-            string.Create(CultureInfo.InvariantCulture,
-                $"api/roms?limit={PageSize}&offset={offset}&with_files=false&with_provider_metadata=true&with_rom_id_index={first}&with_total={first}"),
+            string.Create(CultureInfo.InvariantCulture, $"api/roms?limit={PageSize}&offset={offset}&with_files=false&with_provider_metadata=true{since}"),
             RommJsonContext.Default.RommRomPage, "ROM list", authorised: true, cancellationToken);
     }
 
-    /// <summary>These ROMs with their files: the multi-file ones, whose files decide what a scan of them would find.</summary>
-    public async Task<IReadOnlyList<RommRom>> GetRomFilesAsync(IReadOnlyList<int> romIds, CancellationToken cancellationToken)
+    /// <summary>These ROMs, by id (ids RomM no longer has are left out); with <paramref name="withFiles"/>, with their files.</summary>
+    public async Task<IReadOnlyList<RommRom>> GetRomsByIdAsync(IReadOnlyList<int> romIds, bool withFiles, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(romIds);
         var roms = new List<RommRom>(romIds.Count);
         foreach (var chunk in romIds.Chunk(IdsPerRequest))
         {
-            var query = new StringBuilder("api/roms?with_files=true&with_provider_metadata=false");
+            var query = new StringBuilder(withFiles ? "api/roms?with_files=true" : "api/roms?with_files=false");
+            query.Append("&with_provider_metadata=true");
             foreach (var id in chunk)
             {
                 query.Append(CultureInfo.InvariantCulture, $"&rom_ids={id}");
             }
 
-            var page = await GetAsync(query.ToString(), RommJsonContext.Default.RommRomPage, "ROM files", authorised: true, cancellationToken).ConfigureAwait(false);
+            var page = await GetAsync(query.ToString(), RommJsonContext.Default.RommRomPage, withFiles ? "ROM files" : "ROMs", authorised: true, cancellationToken)
+                .ConfigureAwait(false);
             roms.AddRange(page.Items);
         }
 

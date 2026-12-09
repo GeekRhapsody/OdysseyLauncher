@@ -83,8 +83,14 @@ What's missing on the owner's server is RomM's `scan.media` setting, not RomM's 
   - So a resume sends `Range` with `If-Range: <ETag>`, and a changed file starts again.
 - The bulk zip (`GET /api/roms/download?rom_ids=…`, made on the fly) isn't used: it can't be resumed or checked file by file.
 
+## Syncing (checked 2026-12-08)
+
+- `GET /api/roms?limit=1&with_rom_id_index=true` lists every ROM's id in `rom_id_index`: 6 KB and 0.1 s for 2,618 ROMs. It's what finds the ones deleted. With a filter such as `updated_after`, it lists only the ids that match, so it's asked without one.
+- `updated_after` (ISO 8601, URL-encoded) works: only ROMs changed after it come back. A sync asks a second before the catalogue's newest `updated_at`, so a change in that same second isn't missed.
+- The owner's server: 2,618 ROMs on 20 platforms synced in 13.4 s the first time, 0.3 s the next.
+- Among them, besides ES-DE's media folders, RomM listed a NAS's thumbnail folder (`.@__thumb`) and 7 ROMs it had lost (`missing_from_fs`). Neither becomes a game.
+
 ## Still to check
 
 - Pairing end to end (needs the owner in RomM's UI).
 - A multi-file ROM's per-file download (`file_ids`).
-- Whether `updated_after` is worth using, given `rom_id_index` (the lean full listing of 1,846 ROMs is two requests, under 5 s).

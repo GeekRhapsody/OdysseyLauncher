@@ -50,10 +50,13 @@ internal static partial class LibraryStore
     }
 
     /// <summary>The system's games' <c>path_key</c>s, for <see cref="MediaScanner.Scan"/> to index only their media.</summary>
-    public static List<string> LoadGameKeys(SqliteConnection connection, string systemId)
+    /// <param name="remoteOnly">Only its remote games' (A5 RomM): those a scan doesn't find, but whose media it indexes.</param>
+    public static List<string> LoadGameKeys(SqliteConnection connection, string systemId, bool remoteOnly = false)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT path_key FROM games WHERE system_id = $system";
+        command.CommandText = remoteOnly
+            ? "SELECT path_key FROM games WHERE system_id = $system AND remote = 1"
+            : "SELECT path_key FROM games WHERE system_id = $system";
         command.Parameters.AddWithValue("$system", systemId);
         using var reader = command.ExecuteReader();
         var keys = new List<string>();
@@ -273,7 +276,7 @@ internal static partial class LibraryStore
             command.ExecuteNonQuery();
         }
 
-        command.CommandText = "UPDATE systems SET game_count = (SELECT COUNT(*) FROM games WHERE system_id = $system) WHERE system_id = $system";
+        command.CommandText = "UPDATE systems SET game_count = (SELECT COUNT(*) FROM games WHERE system_id = $system AND remote = 0) WHERE system_id = $system";
         command.ExecuteNonQuery();
         transaction.Commit();
     }
@@ -431,7 +434,8 @@ internal static partial class LibraryStore
 
     // ---- Scan results ----------------------------------------------------------------------------
 
-    private sealed record Existing(long GameId, long DirId, string RelPath, long SizeBytes, long MtimeMs, long? AddedMs);
+    /// <param name="Remote">Only on the RomM server (A5 RomM): a scan never deletes it, and a file found at its path makes it local.</param>
+    private sealed record Existing(long GameId, long DirId, string RelPath, long SizeBytes, long MtimeMs, long? AddedMs, bool Remote);
 
     /// <summary>
     /// Writes scan results in one transaction: rows are inserted, updated or deleted by <c>path_key</c>, so a
@@ -535,7 +539,7 @@ internal static partial class LibraryStore
             {
                 existing[reader.GetString(1)] = new Existing(
                     reader.GetInt64(0), reader.GetInt64(2), reader.GetString(3), reader.GetInt64(4), reader.GetInt64(5),
-                    reader.IsDBNull(6) ? null : reader.GetInt64(6));
+                    reader.IsDBNull(6) ? null : reader.GetInt64(6), reader.GetBoolean(7));
             }
         }
 
@@ -559,7 +563,7 @@ internal static partial class LibraryStore
 
             var renamed = !string.Equals(old.RelPath, game.RelPath, StringComparison.Ordinal);
             var contentChanged = old.SizeBytes != game.SizeBytes || old.MtimeMs != game.MtimeMs;
-            if (!renamed && !contentChanged && old.DirId == dirId && old.AddedMs == addedMs)
+            if (!renamed && !contentChanged && old.DirId == dirId && old.AddedMs == addedMs && !old.Remote)
             {
                 unchanged++;
                 continue;
@@ -586,12 +590,20 @@ internal static partial class LibraryStore
             updated++;
         }
 
+        var removed = 0;
         foreach (var gone in existing.Values)
         {
+            if (gone.Remote)
+            {
+                continue;
+            }
+
             s.Bind(s.DeleteGame, ("$id", gone.GameId));
             s.DeleteGame.ExecuteNonQuery();
+            removed++;
         }
 
+        // A folder no longer scanned goes, unless remote games are to be downloaded into it: it then stays, unscanned.
         foreach (var (_, oldDir) in oldDirs)
         {
             s.Bind(s.DeleteDir, ("$id", oldDir.Id));
@@ -606,7 +618,7 @@ internal static partial class LibraryStore
 
         s.Bind(s.UpdateSystem, ("$system", system), ("$now", now));
         s.UpdateSystem.ExecuteNonQuery();
-        return new SystemScanSummary(system, added, updated, existing.Count, unchanged, scan.FilesSeen, scan.PlaylistsRead);
+        return new SystemScanSummary(system, added, updated, removed, unchanged, scan.FilesSeen, scan.PlaylistsRead);
     }
 
     /// <summary>One system's media alone, in a transaction of their own (no ROM scan).</summary>
@@ -896,14 +908,18 @@ internal static partial class LibraryStore
             InsertSystem = Make("INSERT INTO systems (system_id) VALUES ($system) ON CONFLICT DO NOTHING");
             UpdateSystem = Make("""
                 UPDATE systems SET scanned_at = $now,
-                    game_count = (SELECT COUNT(*) FROM games WHERE system_id = $system)
+                    game_count = (SELECT COUNT(*) FROM games WHERE system_id = $system AND remote = 0),
+                    remote_count = (SELECT COUNT(*) FROM games WHERE system_id = $system AND remote = 1)
                 WHERE system_id = $system
                 """);
             SelectDirs = Make("SELECT dir_id, path, position FROM rom_dirs WHERE system_id = $system");
             InsertDir = Make("INSERT INTO rom_dirs (system_id, position, path) VALUES ($system, $position, $path) RETURNING dir_id");
             UpdateDirPosition = Make("UPDATE rom_dirs SET position = $position WHERE dir_id = $id");
-            DeleteDir = Make("DELETE FROM rom_dirs WHERE dir_id = $id");
-            SelectGames = Make("SELECT game_id, path_key, dir_id, rel_path, size_bytes, mtime_ms, added_ms FROM games WHERE system_id = $system");
+            DeleteDir = Make("""
+                DELETE FROM rom_dirs WHERE dir_id = $id AND NOT EXISTS (SELECT 1 FROM games WHERE dir_id = $id);
+                UPDATE rom_dirs SET position = -1 WHERE dir_id = $id;
+                """);
+            SelectGames = Make("SELECT game_id, path_key, dir_id, rel_path, size_bytes, mtime_ms, added_ms, remote FROM games WHERE system_id = $system");
             InsertGame = Make("""
                 INSERT INTO games (system_id, dir_id, rel_path, path_key, size_bytes, mtime_ms, added_ms,
                                    title, sort_title, region, languages, revision, disc, tags)
@@ -911,7 +927,7 @@ internal static partial class LibraryStore
                 """);
             // New content invalidates the hashes.
             UpdateGame = Make("""
-                UPDATE games SET dir_id = $dir, rel_path = $rel, size_bytes = $size, mtime_ms = $mtime, added_ms = $added,
+                UPDATE games SET dir_id = $dir, rel_path = $rel, size_bytes = $size, mtime_ms = $mtime, added_ms = $added, remote = 0,
                     crc32 = CASE WHEN $changed THEN NULL ELSE crc32 END,
                     md5 = CASE WHEN $changed THEN NULL ELSE md5 END,
                     sha1 = CASE WHEN $changed THEN NULL ELSE sha1 END

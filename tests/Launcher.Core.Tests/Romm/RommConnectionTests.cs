@@ -8,7 +8,7 @@ namespace Launcher.Core.Tests.Romm;
 /// <summary>Whether the RomM server is online (A5 RomM): only then do its games show.</summary>
 public class RommConnectionTests
 {
-    private static readonly RommSettings Settings = new(new Uri("http://romm.test:8133/"), null);
+    private static readonly RommSettings Settings = new(new Uri("http://romm.test:8080/"), null);
     private const string Token = "rmm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     private static (RommConnection Connection, FakeHttpHandler Handler) Create()

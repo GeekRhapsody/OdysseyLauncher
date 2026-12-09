@@ -62,6 +62,9 @@ const string Usage = """
       romm [status]               The RomM server's state: whether it answers, its version, whether it takes the
                                   token, and its platforms and games
       romm platforms              Each of its platforms: id, slug, games, IGDB and ScreenScraper ids, folder
+      romm sync                   Brings the RomM catalogue (DataDir/romm/catalogue.db) up to date with the server
+                                  and puts its games in the library: how many were added, linked to local games
+                                  and removed, and the platforms no system takes
 
     Themes (2026-10-16; A6 Downloading themes):
       inspect-theme [--json] <folder>
@@ -203,8 +206,8 @@ Console.WriteLine($"Config: {paths.ConfigDir}");
 Console.WriteLine($"Data:   {paths.DataDir}");
 Console.WriteLine($"Media:  {MediaFolder.Of(loaded.Config.Settings, paths.DataDir)}");
 
-// The RomM commands need the config and the token, not the library.
-if (arguments[0] == "romm")
+// The RomM commands need the config and the token; only sync needs the library.
+if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] == "sync"))
 {
     using var cancelRomm = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
@@ -263,6 +266,8 @@ try
         case "providers":
             await Providers();
             return 0;
+        case "romm":
+            return await RommCommands.SyncAsync(loaded.Config.Settings.Romm, accounts.Accounts, library, paths.DataDir, stop.Token);
         case "game":
             {
                 var key = await EnsureGame(Require(argument));

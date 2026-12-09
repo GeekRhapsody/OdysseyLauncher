@@ -9,8 +9,9 @@ public sealed partial class ConfigLoader
         // ---- settings.toml [romm] (2026-12-08, A5 RomM) --------------------------------------------------
 
         /// <summary>
-        /// <c>[romm]</c>: <c>url</c> and <c>certificate</c>. A bad address is an error and RomM stays off; a bad fingerprint
-        /// is an error and only certificates the system trusts are accepted.
+        /// <c>[romm]</c>: <c>url</c>, <c>certificate</c> and <c>[romm.platforms]</c>. A bad address is an error and RomM
+        /// stays off; a bad fingerprint is an error and only certificates the system trusts are accepted. A platform
+        /// override naming no system is reported when the platforms are matched (<see cref="RommPlatformMap"/>).
         /// </summary>
         private RommSettings ReadRomm(TomlTableNode tree)
         {
@@ -40,7 +41,20 @@ public sealed partial class ConfigLoader
                 }
             }
 
-            return new RommSettings(url, certificate);
+            var platforms = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (SubTable(table, "platforms", "romm.platforms") is { } overrides)
+            {
+                foreach (var slug in overrides.Keys)
+                {
+                    overrides.TryGet(slug, out var node);
+                    if (StringValue(node, $"romm.platforms.{slug}") is { } systemId)
+                    {
+                        platforms[slug] = systemId;
+                    }
+                }
+            }
+
+            return new RommSettings(url, certificate) { Platforms = platforms };
         }
     }
 }

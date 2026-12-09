@@ -16,7 +16,7 @@ namespace Launcher.Core.Library;
 /// Reads use pooled connections on the thread pool; writes run on one dedicated writer thread; scans and
 /// rebuilds run one at a time.
 /// </summary>
-public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
+public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
 {
     public const string LibraryFileName = "library.db";
     public const string UserDataFileName = "userdata.db";
@@ -153,7 +153,7 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     public Task<IReadOnlyList<SystemSummary>> GetSystemsAsync(CancellationToken cancellationToken)
     {
         var config = Config;
-        return _readers.RunAsync<IReadOnlyList<SystemSummary>>(c => LibraryStore.GetSystems(c, config), cancellationToken);
+        return _readers.RunAsync<IReadOnlyList<SystemSummary>>(c => LibraryStore.GetSystems(c, config, ShowRemote), cancellationToken);
     }
 
     public Task<GameList> GetGamesAsync(string systemId, CancellationToken cancellationToken) =>
@@ -163,7 +163,7 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     {
         ArgumentNullException.ThrowIfNull(systemId);
         var profile = Profile;
-        return _readers.RunAsync(c => new GameList(systemId, LibraryStore.GetGames(c, systemId, ordering, profile, 256)), cancellationToken);
+        return _readers.RunAsync(c => new GameList(systemId, LibraryStore.GetGames(c, systemId, ordering, profile, 256, ShowRemote)), cancellationToken);
     }
 
     public Task<IReadOnlyList<GameMediaRow>> GetGameMediaAsync(string systemId, IReadOnlyList<string> kinds, CancellationToken cancellationToken)
@@ -204,14 +204,14 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     public Task<IReadOnlyList<VirtualGameRow>> GetFavouritesAsync(GamesOrdering ordering, CancellationToken cancellationToken)
     {
         var config = Config;
-        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetFavourites(c, ordering, config), cancellationToken);
+        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetFavourites(c, ordering, config, ShowRemote), cancellationToken);
     }
 
     public Task<IReadOnlyList<VirtualGameRow>> GetRecentlyPlayedAsync(int limit, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         var config = Config;
-        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetRecentlyPlayed(c, limit, config), cancellationToken);
+        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetRecentlyPlayed(c, limit, config, ShowRemote), cancellationToken);
     }
 
     public Task<IReadOnlyList<VirtualGameRow>> GetGamesAsync(IReadOnlyList<string> systemIds, GamesOrdering ordering, CancellationToken cancellationToken)
@@ -220,13 +220,13 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         var config = Config;
         return systemIds.Count == 0
             ? Task.FromResult<IReadOnlyList<VirtualGameRow>>([])
-            : _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetGames(c, systemIds, ordering, config), cancellationToken);
+            : _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetGames(c, systemIds, ordering, config, ShowRemote), cancellationToken);
     }
 
     public Task<IReadOnlyList<VirtualGameRow>> GetAllGamesAsync(GamesOrdering ordering, CancellationToken cancellationToken)
     {
         var config = Config;
-        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetAllGames(c, ordering, config), cancellationToken);
+        return _readers.RunAsync<IReadOnlyList<VirtualGameRow>>(c => LibraryStore.GetAllGames(c, ordering, config, ShowRemote), cancellationToken);
     }
 
     public Task<GameDetails?> GetGameAsync(long gameId, CancellationToken cancellationToken)
@@ -452,7 +452,8 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
                 c => systems.Select(s => new ScanCache(
                     LibraryStore.LoadPlaylists(c, s.Id),
                     indexMedia ? LibraryStore.LoadMedia(c, s.Id) : null,
-                    onlyWhereNew ? LibraryStore.LoadGameKeys(c, s.Id).ToHashSet(StringComparer.Ordinal) : null)).ToList(),
+                    onlyWhereNew ? LibraryStore.LoadGameKeys(c, s.Id).ToHashSet(StringComparer.Ordinal) : null,
+                    indexMedia ? LibraryStore.LoadGameKeys(c, s.Id, remoteOnly: true) : [])).ToList(),
                 cancellationToken).ConfigureAwait(false);
             var scans = await Task.Run(() => Scan(systems, caches, indexMedia, media, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
             var keepOnly = systemId is null ? config.Systems.Select(s => s.Id).ToHashSet(StringComparer.Ordinal) : null;
@@ -505,14 +506,7 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var (cache, games) = await _readers.RunAsync(c => (LibraryStore.LoadMedia(c, systemId), LibraryStore.LoadGameKeys(c, systemId)), cancellationToken).ConfigureAwait(false);
-            var scan = await Task.Run(() => MediaScanner.Scan(MediaDir, systemId, cache, games, cancellationToken), cancellationToken).ConfigureAwait(false);
-            var changed = await _writer.RunAsync(c =>
-            {
-                var games = new List<GameKey>();
-                LibraryStore.ApplyMediaOnly(c, systemId, scan, games);
-                return games;
-            }, cancellationToken).ConfigureAwait(false);
+            var changed = await IndexMediaAsync(systemId, cancellationToken).ConfigureAwait(false);
             if (changed.Count > 0)
             {
                 RaiseMediaChanged(changed);
@@ -524,6 +518,19 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
         {
             _jobLock.Release();
         }
+    }
+
+    /// <summary>Indexes one system's media folder for every game it has, under the job lock the caller holds.</summary>
+    private async Task<List<GameKey>> IndexMediaAsync(string systemId, CancellationToken cancellationToken)
+    {
+        var (cache, games) = await _readers.RunAsync(c => (LibraryStore.LoadMedia(c, systemId), LibraryStore.LoadGameKeys(c, systemId)), cancellationToken).ConfigureAwait(false);
+        var scan = await Task.Run(() => MediaScanner.Scan(MediaDir, systemId, cache, games, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await _writer.RunAsync(c =>
+        {
+            var changed = new List<GameKey>();
+            LibraryStore.ApplyMediaOnly(c, systemId, scan, changed);
+            return changed;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>The media clean-up's log, <c>DataDir/logs/media-cleanup.log</c>: every file archived or deleted.</summary>
@@ -707,6 +714,9 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
                 // Scraped metadata and matches come back from saved responses, if any, offline (M4); media is indexed from disk.
                 ScrapedRestore.Apply(connection, DataDir, config, added, manualOrders);
 
+                // The RomM server's games come back from its catalogue, offline, with their media (A5 RomM).
+                RebuildRemote(connection, config, indexMedia, cancellationToken);
+
                 // Leave a single self-contained file behind, with no -wal to carry over.
                 MigrationRunner.Execute(connection, "PRAGMA journal_mode = DELETE");
                 return (scanned, written);
@@ -794,6 +804,8 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
                             anyNew = anyNew || !known!.Contains(game.PathKey);
                         }
 
+                        keys.AddRange(caches?[i].RemoteKeys ?? []);
+
                         // RescanMedia.SystemsWithNewGames: a system with no new game keeps its media rows (null leaves them alone).
                         if (anyNew)
                         {
@@ -845,7 +857,9 @@ public sealed class LibraryService : ILibrary, IPlayHistory, IDisposable
     /// The system's games before the scan, for <see cref="RescanMedia.SystemsWithNewGames"/>: its media folder is indexed
     /// only if the scan finds a game not among them. Null: always indexed.
     /// </param>
-    private sealed record ScanCache(Dictionary<string, PlaylistEntry> Playlists, Dictionary<string, MediaEntry>? Media, HashSet<string>? GameKeys);
+    /// <param name="RemoteKeys">The system's remote games (A5 RomM), whose media a scan indexes too, though it doesn't find their files.</param>
+    private sealed record ScanCache(
+        Dictionary<string, PlaylistEntry> Playlists, Dictionary<string, MediaEntry>? Media, HashSet<string>? GameKeys, List<string> RemoteKeys);
 
     /// <summary>Per system, in config order: the ROM scan and the media found (null when media isn't indexed).</summary>
     private sealed record ScanResults(IReadOnlyList<SystemScan> Roms, IReadOnlyList<MediaScan?> Media, IReadOnlyList<SystemScanTiming> Timings)

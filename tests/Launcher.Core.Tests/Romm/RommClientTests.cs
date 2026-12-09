@@ -13,7 +13,7 @@ namespace Launcher.Core.Tests.Romm;
 /// <summary>RomM's API (A5 RomM; docs/romm-api.md), on answers recorded from a RomM 5.5.2 server.</summary>
 public class RommClientTests
 {
-    private static readonly Uri Server = new("http://romm.test:8133/");
+    private static readonly Uri Server = new("http://romm.test:8080/");
     private const string Token = "rmm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
     internal static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Romm", "Fixtures", name));
@@ -54,14 +54,13 @@ public class RommClientTests
     }
 
     [Fact]
-    public async Task A_page_of_ROMs_has_their_paths_metadata_art_and_every_id()
+    public async Task A_page_of_ROMs_has_their_paths_metadata_and_art()
     {
         var (client, handler) = Create();
         handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json(Fixture("roms_page.json")));
 
-        var page = await client.GetRomsAsync(0, CancellationToken.None);
+        var page = await client.GetRomsAsync(0, null, CancellationToken.None);
 
-        Assert.Equal([1436, 1619, 40], page.RomIdIndex);
         var skulls = page.Items[0];
         Assert.Equal(("3 Skulls of the Toltecs (1996).zip", "roms/Microsoft MS-DOS/3 Skulls of the Toltecs (1996).zip"), (skulls.FsName, skulls.FullPath));
         Assert.True(skulls.HasSimpleSingleFile);
@@ -75,19 +74,32 @@ public class RommClientTests
         Assert.True(page.Items[1].Files is null or { Count: 0 });
 
         var query = Assert.Single(handler.Requests);
-        Assert.Equal(("1000", "0", "false", "true", "true"),
-            (query.Query("limit"), query.Query("offset"), query.Query("with_files"), query.Query("with_provider_metadata"), query.Query("with_rom_id_index")));
+        Assert.Equal(("1000", "0", "false", "true", null),
+            (query.Query("limit"), query.Query("offset"), query.Query("with_files"), query.Query("with_provider_metadata"), query.Query("updated_after")));
     }
 
     [Fact]
-    public async Task Only_the_first_page_asks_for_every_id()
+    public async Task Every_ROMs_id_comes_in_one_small_request()
     {
         var (client, handler) = Create();
-        handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json("""{"items": [], "total": null, "rom_id_index": []}"""));
+        handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json(Fixture("roms_page.json")));
 
-        await client.GetRomsAsync(1000, CancellationToken.None);
+        Assert.Equal([1436, 1619, 40], await client.GetRomIdsAsync(CancellationToken.None));
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(("1", "true"), (request.Query("limit"), request.Query("with_rom_id_index")));
+    }
 
-        Assert.Equal(("1000", "false", "false"), (Assert.Single(handler.Requests).Query("offset"), handler.Requests.First().Query("with_rom_id_index"), handler.Requests.First().Query("with_total")));
+    [Fact]
+    public async Task Changes_since_a_time_are_asked_for_with_it_encoded()
+    {
+        var (client, handler) = Create();
+        handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json("""{"items": []}"""));
+
+        await client.GetRomsAsync(1000, "2026-12-08T22:17:49+00:00", CancellationToken.None);
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(("1000", "2026-12-08T22:17:49+00:00"), (request.Query("offset"), request.Query("updated_after")));
+        Assert.Contains("%2B00%3A00", request.Uri.Query, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -96,7 +108,7 @@ public class RommClientTests
         var (client, handler) = Create();
         handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json(Fixture("roms_files.json")));
 
-        var rom = Assert.Single(await client.GetRomFilesAsync([1619], CancellationToken.None));
+        var rom = Assert.Single(await client.GetRomsByIdAsync([1619], withFiles: true, CancellationToken.None));
 
         Assert.Equal(
             ["Alone in the Dark - The New Nightmare (Europe) (Disc 1).chd", "Alone in the Dark - The New Nightmare (Europe) (Disc 2).chd", "Alone in the Dark - The New Nightmare (Europe).m3u"],
@@ -112,7 +124,7 @@ public class RommClientTests
         var (client, handler) = Create();
         handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json("""{"items": []}"""));
 
-        await client.GetRomFilesAsync([.. Enumerable.Range(1, 1001)], CancellationToken.None);
+        await client.GetRomsByIdAsync([.. Enumerable.Range(1, 1001)], withFiles: false, CancellationToken.None);
 
         Assert.Equal([500, 500, 1], handler.Requests.Select(r => r.Uri.Query.Split("rom_ids=").Length - 1));
     }
@@ -126,7 +138,7 @@ public class RommClientTests
         var (client, handler) = Create();
         handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json(Fixture("roms_page.json")));
 
-        var page = await client.GetRomsAsync(0, CancellationToken.None);
+        var page = await client.GetRomsAsync(0, null, CancellationToken.None);
 
         var kept = JsonSerializer.Serialize(page, RommJsonContext.Default.RommRomPage);
         Assert.DoesNotContain("FAKEDEV", kept, StringComparison.Ordinal);

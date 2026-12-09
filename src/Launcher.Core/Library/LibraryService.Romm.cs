@@ -1,0 +1,92 @@
+using Launcher.Core.Config;
+using Launcher.Core.Media;
+using Launcher.Core.Romm;
+using Microsoft.Data.Sqlite;
+
+namespace Launcher.Core.Library;
+
+/// <summary>What applying the RomM catalogue did, with the platforms no system took.</summary>
+public sealed record RommApplyResult(RemoteApplyResult Library, IReadOnlyList<RommUnmapped> Unmapped);
+
+// A RomM server's games in the library (2026-12-08, A5 RomM).
+public sealed partial class LibraryService
+{
+    private volatile bool _showRemote;
+
+    /// <summary>
+    /// Whether the grids and the systems' counts take in the RomM server's games (A5 RomM): the app sets it while the
+    /// server is online. Off by default, so an offline start never shows them.
+    /// </summary>
+    public bool ShowRemote
+    {
+        get => _showRemote;
+        set => _showRemote = value;
+    }
+
+    /// <summary>
+    /// Makes the library's remote games the catalogue's (<see cref="RommGames"/>, through <see cref="RommPlatformMap"/>),
+    /// and indexes their media; an empty snapshot removes them all (RomM turned off). Raises <see cref="MediaChanged"/>
+    /// for the games added, changed or removed. Does I/O: never on the main thread.
+    /// </summary>
+    public async Task<RommApplyResult> ApplyRommAsync(RommSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var config = Config;
+        var mapping = RommPlatformMap.Map(snapshot.Platforms, config);
+        var games = await Task.Run(() => RommGames.From(snapshot, mapping), cancellationToken).ConfigureAwait(false);
+        await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var result = await _writer.RunAsync(c => LibraryStore.ApplyRemote(c, config.Systems, games), cancellationToken).ConfigureAwait(false);
+            var changed = new List<GameKey>(result.Changed);
+            if (IndexMedia)
+            {
+                foreach (var systemId in result.Systems)
+                {
+                    changed.AddRange(await IndexMediaAsync(systemId, cancellationToken).ConfigureAwait(false));
+                }
+            }
+
+            if (changed.Count > 0)
+            {
+                RaiseMediaChanged(changed);
+            }
+
+            return new RommApplyResult(result, mapping.Unmapped);
+        }
+        finally
+        {
+            _jobLock.Release();
+        }
+    }
+
+    /// <summary>A rebuild's remote games, from the catalogue as it is (no network), with their media; nothing without a server or a catalogue.</summary>
+    private void RebuildRemote(SqliteConnection connection, AppConfig config, bool indexMedia, CancellationToken cancellationToken)
+    {
+        var path = RommCatalogue.PathIn(DataDir);
+        if (config.Settings.Romm.Url is not { } server || !File.Exists(path))
+        {
+            return;
+        }
+
+        RommSnapshot snapshot;
+        using (var catalogue = RommCatalogue.Open(path, server))
+        {
+            snapshot = catalogue.Read();
+        }
+
+        var games = RommGames.From(snapshot, RommPlatformMap.Map(snapshot.Platforms, config));
+        var result = LibraryStore.ApplyRemote(connection, config.Systems, games);
+        if (!indexMedia)
+        {
+            return;
+        }
+
+        // The scan indexed the media of the games it found; the remote games' needs every game's keys again.
+        foreach (var systemId in result.Systems)
+        {
+            var scan = MediaScanner.Scan(MediaDir, systemId, null, LibraryStore.LoadGameKeys(connection, systemId), cancellationToken);
+            LibraryStore.ApplyMediaOnly(connection, systemId, scan, []);
+        }
+    }
+}

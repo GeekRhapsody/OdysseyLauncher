@@ -77,7 +77,17 @@ public sealed record GameDetails(
     string? EmulatorOverride = null,
     GameMetadata? Metadata = null,
     ScrapeInfo? Scrape = null,
-    string? TemplateOverride = null);
+    string? TemplateOverride = null)
+{
+    /// <summary>
+    /// Only on the RomM server (A5 RomM): <see cref="RomPath"/> is where its file would be downloaded to, and
+    /// <see cref="SizeBytes"/> is RomM's.
+    /// </summary>
+    public bool Remote { get; init; }
+
+    /// <summary>The RomM server's id for this game, local or remote; null when it isn't the server's.</summary>
+    public long? RommId { get; init; }
+}
 
 /// <summary>A game's last scrape (<c>scrape_state</c>, M4). Null on <see cref="GameDetails"/> means never scraped.</summary>
 /// <param name="Status">'ok', 'partial' (a provider failed), 'not_found' or 'error'.</param>

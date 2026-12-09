@@ -124,6 +124,42 @@ public sealed class RomScanner
         return new SystemScan(system.Id, dirs, games, playlists, diagnostics, filesSeen, playlistsRead);
     }
 
+    /// <summary>
+    /// What a scan of <paramref name="system"/> would list for a file at <paramref name="relPath"/> (relative to a ROM
+    /// folder, '/'-separated): the file's own path, or the folder game holding it (a folder named with one of the
+    /// system's extensions, which a scan doesn't enter); null when a scan wouldn't list it (excluded, below the top
+    /// level of a scan that doesn't recurse, or not one of the system's extensions). For a RomM ROM's file, which isn't
+    /// on disk yet (A5 RomM); playlists aren't read, so a file a playlist would hide still counts.
+    /// </summary>
+    /// <param name="excludes">The system's <see cref="SystemConfig.Exclude"/>, made by <see cref="GlobPattern.Create"/>.</param>
+    public static string? GameFor(SystemConfig system, GlobPattern[] excludes, string relPath)
+    {
+        ArgumentNullException.ThrowIfNull(system);
+        ArgumentNullException.ThrowIfNull(excludes);
+        ArgumentNullException.ThrowIfNull(relPath);
+        var segments = relPath.Split('/');
+        for (var i = 0; i < segments.Length; i++)
+        {
+            var path = string.Join('/', segments, 0, i + 1);
+            if (segments[i].Length == 0 || (excludes.Length > 0 && IsExcluded(path, excludes)))
+            {
+                return null;
+            }
+
+            if (HasExtension(Path.GetExtension(segments[i].AsSpan()), system.Extensions))
+            {
+                return path;
+            }
+
+            if (!system.Recursive)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
     private static List<string> ResolveDirs(SystemConfig system, List<Diagnostic> diagnostics)
     {
         var dirs = new List<string>();
