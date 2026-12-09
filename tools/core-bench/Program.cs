@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Launcher.Core.Config;
 using Launcher.Core.Library;
+using Launcher.Core.Romm;
 using Launcher.Core.Scanning;
 using Launcher.Core.Tests.Benchmarks;
 
@@ -128,6 +129,29 @@ foreach (var sort in Enum.GetValues<GameSort>())
 await big.SetTitleOverrideAsync(new GameKey("snes", "game 00005 - subtitle (usa).sfc"), "Aaa", default);
 Print($"GetGamesAsync, 10,000 games, one title override: {await MedianAsync(9, async () => await Time(() => big.GetGamesAsync("snes", default))):F2}");
 Print($"GetSystemsAsync (the boot query): {await MedianAsync(9, async () => await Time(() => big.GetSystemsAsync(default))):F2}");
+Print($"GetAllGamesAsync (All games), 10,000 games: {await MedianAsync(9, async () => await Time(() => big.GetAllGamesAsync(new GamesOrdering(GameSort.Alphabetical, SortOrder.Ascending), default))):F2}");
+
+// A RomM server's 10,000 games in the same system (A5 RomM), as a sync applies them: hidden while it's offline, shown
+// while it's online. Their names differ from the local games', so none is linked.
+var server = new RommPlatform { Id = 1, Slug = "snes", FsSlug = "Nintendo SNES", Name = "SNES", RomCount = 10_000 };
+var remote = Enumerable.Range(0, 10_000).Select(i =>
+{
+    var name = string.Create(CultureInfo.InvariantCulture, $"Remote {(i * 7919) % 10_000:D5} - Subtitle (Europe).sfc");
+    return new RommRom
+    {
+        Id = i + 1, PlatformId = 1, FsName = name, FullPath = "roms/Nintendo SNES/" + name, HasSimpleSingleFile = true,
+        FsSizeBytes = 1_048_576, Name = name[..^20], UpdatedAt = "2026-12-01T10:00:00+00:00",
+    };
+}).ToList();
+var snapshot = new RommSnapshot([server], remote);
+Print($"ApplyRommAsync, 10,000 remote games into an empty library's system: {await Time(() => big.ApplyRommAsync(snapshot, default)):F1}");
+Print($"ApplyRommAsync again, nothing changed: {await MedianAsync(5, async () => await Time(() => big.ApplyRommAsync(snapshot, default))):F1}");
+Print($"GetGamesAsync, 10,000 games, 10,000 remote hidden: {await MedianAsync(9, async () => await Time(() => big.GetGamesAsync("snes", default))):F2}");
+Print($"GetSystemsAsync, 10,000 remote hidden: {await MedianAsync(9, async () => await Time(() => big.GetSystemsAsync(default))):F2}");
+big.ShowRemote = true;
+Print($"GetGamesAsync, 10,000 games and 10,000 remote shown: {await MedianAsync(9, async () => await Time(() => big.GetGamesAsync("snes", default))):F2}");
+Print($"GetSystemsAsync, 10,000 remote shown: {await MedianAsync(9, async () => await Time(() => big.GetSystemsAsync(default))):F2}");
+Print($"GetAllGamesAsync (All games), 10,000 games and 10,000 remote shown: {await MedianAsync(9, async () => await Time(() => big.GetAllGamesAsync(new GamesOrdering(GameSort.Alphabetical, SortOrder.Ascending), default))):F2}");
 return 0;
 
 static AppConfig LoadConfig(string romRoot) => new ConfigLoader().Load(new ConfigSources
