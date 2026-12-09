@@ -16,7 +16,7 @@ public sealed record RommSyncOutcome(RommSyncResult Catalogue, RommApplyResult L
 /// applies the catalogue again without the network (after a platform's system changed); and forgets it. Syncs, applies
 /// and forgets run one at a time. Network and file I/O: never on the main thread.
 /// </summary>
-public sealed class RommService : IDisposable
+public sealed partial class RommService : IDisposable
 {
     private readonly LibraryService _library;
     private readonly Func<string?> _token;

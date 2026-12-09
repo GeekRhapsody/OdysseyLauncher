@@ -21,6 +21,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
   - by ScreenScraper id: `win3x` is `windows3x`;
   - `sega32`: IGDB 30 is ambiguous, then ScreenScraper 19 makes it `sega32x`;
   - `gp32` was unmapped: we had no GP32 system. It's the built-in `gp32` from 2026-12-09, and RomM's Browser platform (added on the server since, IGDB 82, folder "Adobe Flash") is our `flash` by IGDB id.
+- **Every platform RomM knows** (its 5.5.2 slug list, 473, with its IGDB and ScreenScraper tables), cross-referenced on 2026-12-09: 166 match a built-in system. Nine more matched none until their slugs became aliases (`atari-xegs`, `dragon-32-slash-64`, `thomson-mo5`, `thomson-to`, `win`, `win9x`, `apple-iigs`, `zx-spectrum-next`, `handheld-electronic-lcd`, `msx2plus`): their ids fit two systems, disagree with ours, or are missing. Built-in systems RomM has no platform for: AGS, ChaiLove, Lutro, Solarus, LowRes NX, Vircon32, Ports, Quake, MESS, Super Game Boy, Future and Visual Pinball, the CPS boards and the arcade groups (RomM's Arcade), and those sharing a platform with another system (Desktop Apps, Mega-CD, MSX1, IBM PC, Thomson TO8, Tano Dragon). RomM's console and handheld platforms with no system here include Xbox One and Series X/S, Magnavox Odyssey, Ouya, Nuon, Casio Loopy, Sega Pico, Playdate, Evercade and Gizmondo.
 - **Bug in our defaults:** `intellivision` has `igdb_platforms = [30]`, which is the 32X's (RomM's 32X says 30). Intellivision is IGDB's 67. A fix of its own.
 - **Regional variants** shared their system's ids, so an ambiguous IGDB or ScreenScraper id preferred the one candidate without a built-in `group`. They're gone since 2026-12-09 (ARCHITECTURE.md A5, "Regions"): a game's region gives it its box, not its system.
 
@@ -95,6 +96,18 @@ What's missing on the owner's server is RomM's `scan.media` setting, not RomM's 
 - `updated_after` (ISO 8601, URL-encoded) works: only ROMs changed after it come back. A sync asks a second before the catalogue's newest `updated_at`, so a change in that same second isn't missed.
 - The owner's server: 2,618 ROMs on 20 platforms synced in 13.4 s the first time, 0.3 s the next.
 - Among them, besides ES-DE's media folders, RomM listed a NAS's thumbnail folder (`.@__thumb`) and 7 ROMs it had lost (`missing_from_fs`). Neither becomes a game.
+
+## Writing (checked 2026-12-09 against RomM 5.5.2's source)
+
+Every write needs the token's `roms.write` scope; a token without it gets 403.
+
+- **`PUT /api/roms/{id}`**, a multipart form. Only the fields sent change: `name`, `summary`, `raw_manual_metadata` (a JSON string; it replaces the ROM's `manual_metadata` whole, so send it merged with `GET /api/roms/{id}`'s), the provider ids, `fs_name` (renames the file: never sent), and `artwork`, an image file (PNG, JPEG, WebP, GIF or JPEG XL, sniffed by libmagic) that becomes the cover and locks it from the providers.
+- **`manual_metadata`** has `genres`, `franchises`, `companies`, `publishers`, `developers`, `game_modes`, `age_ratings`, `first_release_date` (Unix **ms**), `youtube_video_id` and `alternative_names`, and wins over every provider in `metadatum`. No player count or rating: those come from the providers only.
+- **`POST /api/roms/{id}/manuals`**, header `x-upload-filename`, a multipart part named the same: a `.pdf`, `.md` or `.txt`, stored as `<rom id><ext>`, replacing the last one, and locked.
+- **`POST /api/roms/{id}/screenshots`** saves into the ROM's own folder and turns a single-file ROM into a folder of its own first (moving its file), so its path changes. Not used.
+- **`POST /api/roms/physical`**, JSON `{ "platform_id", "name" }`: a game with no file (`is_physical`, `fs_size_bytes` 0, under the platform's folder's `physical` path), matched with RomM's providers by the name before it answers (slow). 409 when the platform has that name already. Any platform takes one; RomM's Windows platform is `win` (Windows' alias from 2026-12-09: its IGDB id 6 and ScreenScraper id 138 are Desktop Apps' and Steam's too, so nothing else matches it), Steam's `steam`.
+- **Logos, spines, videos and the other media types** (`MetadataMediaType`: bezel, box2d, box2d_back, box2d_side, box3d, miximage, physical, screenshot, title_screen, marquee, logo, fanart, video, manual) are stored only by RomM itself, downloaded from its scrapers' URLs into `resources/roms/<platform id>/<rom id>/<type>/`. `PUT /api/roms/{id}`'s `raw_<provider>_metadata` can't add one: `confine_provider_media` drops a path outside those folders and any media URL the stored provider data doesn't already hold. A user's gallery screenshot (`POST /api/screenshots?rom_id=`, scope `assets.write`) is private to that user, not the game's. Checked against 5.5.2 and `master` (8 commits on, no endpoint changed), 2026-12-09.
+- **Uploading a ROM** (`/api/roms/upload/start`, chunks, `/complete`) puts a file in the platform's folder; it's a game only after a scan. Not used: saving never uploads a game's file.
 
 ## Still to check
 

@@ -19,7 +19,11 @@ namespace Launcher.App.Settings;
 /// </summary>
 public sealed partial class ScrapingPage : ListPanel
 {
+    /// <summary>The providers with accounts or keys, each with its page under Providers.</summary>
     private static readonly string[] Providers = [ScraperIds.ScreenScraper, ScraperIds.LaunchBox, ScraperIds.Igdb, ScraperIds.SteamGridDb, ScraperIds.Steam];
+
+    /// <summary>What the default provider can be: those, and the RomM server (2026-12-09), whose connection is on Library's RomM server page.</summary>
+    private static readonly string[] DefaultChoices = [.. Providers, ScraperIds.Romm];
 
     /// <summary>The minimum matches offered; settings.toml can name any percentage, which left and right step on from.</summary>
     private static readonly int[] MinMatchLevels = [0, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
@@ -68,7 +72,7 @@ public sealed partial class ScrapingPage : ListPanel
         ScraperIds.SteamGridDb => "Community covers, heroes and logos; no metadata",
         ScraperIds.Steam => "Steam's own art and store metadata, for Windows and Steam games",
         ScraperIds.LaunchBox => "Metadata, boxes, logos, fan art and disc art; no account, a 110 MB download",
-        ScraperIds.Romm => "Your RomM server's metadata and art, for the games it has (Settings > Library > RomM server)",
+        ScraperIds.Romm => "Your RomM server's metadata and art, for its games (Library > RomM server)",
         _ => string.Empty,
     };
 
@@ -99,8 +103,8 @@ public sealed partial class ScrapingPage : ListPanel
         var provider = AddRow("Default provider", "Asked first for every game", NameOf(scraping.Provider), ChooseProvider);
         provider.Adjuster = direction =>
         {
-            var index = Array.IndexOf(Providers, scraping.Provider);
-            SetProvider(Providers[(index + direction + Providers.Length) % Providers.Length]);
+            var index = Array.IndexOf(DefaultChoices, scraping.Provider);
+            SetProvider(DefaultChoices[(index + direction + DefaultChoices.Length) % DefaultChoices.Length]);
         };
         AddRow("Fallbacks", scraping.Fallback.Count == 0 ? "None: only the default provider is asked" : string.Join(", then ", scraping.Fallback.Select(NameOf)),
             null, () => Layer.Push(new FallbackPage(_settings)));
@@ -164,7 +168,7 @@ public sealed partial class ScrapingPage : ListPanel
     private void ChooseProvider()
     {
         var current = _settings.Services.Config.Settings.Scraping.Provider;
-        var choices = Providers.Select(p => new Choice(p, NameOf(p), AboutOf(p))).ToList();
+        var choices = DefaultChoices.Select(p => new Choice(p, NameOf(p), AboutOf(p))).ToList();
         Layer.Push(new ChoicePanel("Default provider", "Asked first for every game; the fallbacks fill in what it doesn't have", choices, current, choice => SetProvider(choice.Id)));
     }
 

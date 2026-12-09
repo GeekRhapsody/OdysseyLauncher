@@ -71,6 +71,8 @@ public sealed partial class GameOptionsPanel : ListPanel
         _clear = AddRow("Reset this game", "Removes what was scraped, every image (yours too), its model and your edits", activated: AskToClear);
         _clear.DetailColour = UiStyle.Warning;
 
+        AddRommRows();
+
         // A game only on the RomM server has no file here to delete (A5 RomM).
         if (!game.Remote)
         {
@@ -92,6 +94,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     {
         _options.Jobs.GamesUpdated -= OnGamesUpdated;
         _options.Library.MediaChanged -= OnMediaChanged;
+        RemoveRommHandlers();
     }
 
     public override bool Handle(NavCommand command)
@@ -142,6 +145,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         var generation = ++_generation;
         var key = _game.Key;
         var options = _options;
+        var romm = RommOnline ? options.Settings.Romm : null;
         _ = Task.Run(async () =>
         {
             try
@@ -155,6 +159,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                 var model = await options.Models.GetGameModelAsync(key, CancellationToken.None).ConfigureAwait(false);
                 var media = await options.Library.GetGameMediaInfoAsync(game.GameId, CancellationToken.None).ConfigureAwait(false);
                 var card = await options.Settings.Services.MemoryCards.GetAsync(key, CancellationToken.None).ConfigureAwait(false);
+                var rommTarget = await ReadRommTargetAsync(romm, key).ConfigureAwait(false);
                 options.Ui.Queue.Post(() =>
                 {
                     if (generation != _generation || !IsInstanceValid(this))
@@ -162,7 +167,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                         return;
                     }
 
-                    (_game, _ownModel, _mediaRows, _card) = (game, model, media, card);
+                    (_game, _ownModel, _mediaRows, _card, _rommTarget) = (game, model, media, card, rommTarget);
                     ShowGame();
                 });
             }
@@ -245,6 +250,7 @@ public sealed partial class GameOptionsPanel : ListPanel
             { } s => $"Failed {DetailsFormatter.Relative(s.ScrapedAt, DateTimeOffset.Now)}: a provider couldn't be reached",
         };
         _scrape.Value = _scraping ? "Running" : null;
+        ShowRomm();
     }
 
     // ---- Emulator ------------------------------------------------------------------------------------

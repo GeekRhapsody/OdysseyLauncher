@@ -10,7 +10,7 @@ namespace Launcher.Core.Romm;
 /// The catalogue's ROMs as the library's remote games (A5 RomM): each mapped platform's ROMs, at the path a scan of
 /// the downloaded file would find, and only those a scan would show (the system's extensions and excludes, as
 /// <see cref="RomScanner.GameFor"/> applies them), which leaves out what RomM takes for games but a scan wouldn't, such
-/// as ES-DE's media folders. Pure.
+/// as ES-DE's media folders, and its games with no file. Pure.
 /// </summary>
 public static class RommGames
 {
@@ -24,7 +24,9 @@ public static class RommGames
         var seen = new HashSet<(string, string)>();
         foreach (var rom in snapshot.Roms)
         {
+            // A game with no file (RomM's physical games, which saving a game RomM didn't have makes) has nothing to download.
             if (rom.MissingFromFs
+                || rom.IsPhysical
                 || !mapping.Systems.TryGetValue(rom.PlatformId, out var system)
                 || !platforms.TryGetValue(rom.PlatformId, out var platform))
             {

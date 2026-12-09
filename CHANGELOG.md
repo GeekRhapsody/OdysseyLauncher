@@ -10,6 +10,17 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- RomM: press X on a game and choose "Save metadata to RomM" or "Save media to RomM" to send its title, description, genre, developer, publisher and release date, or its cover and manual, to your RomM server. A game the server doesn't have, such as a Windows or Steam shortcut, is added to its platform there, without a file. These show only while the server is connected, and need a RomM token with the `roms.write` scope.
+
+- RomM: a system's settings have "Show RomM games": set it to No to keep the server's games out of that system while they still show everywhere else.
+
+### Changed
+
+- RomM can be the default scraping provider (Settings > Scraping > Default provider), so your server's details and art come first for the games it has, and its matches are listed first when you choose a game's match.
+- More of RomM's platforms find their system by themselves, without choosing one in Settings > Library > RomM server > Platforms: Windows, Windows 9x, Atari XEGS, Dragon 32/64, Thomson MO5 and MO/TO, Apple IIGS, ZX Spectrum Next, handheld LCD games and MSX2+ (as MSX2). RomM's names for them also work as ROM folder names, such as `win`.
+
 ## 1.5.0 (2026-12-09)
 
 ### New

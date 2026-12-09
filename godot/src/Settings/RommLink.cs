@@ -32,6 +32,7 @@ public sealed class RommLink : IDisposable
     private readonly MainThreadQueue _queue;
     private readonly CancellationTokenSource _shutdown = new();
     private RommSettings _settings;
+    private string _hidden;
     private NetworkKind? _network;
     private bool _checking;
     private bool? _checkAgain;
@@ -42,6 +43,7 @@ public sealed class RommLink : IDisposable
         _jobs = jobs;
         _queue = queue;
         _settings = services.Config.Settings.Romm;
+        _hidden = HiddenSystems(services.Config);
         var configDir = services.Paths.ConfigDir;
         Service = new RommService(
             services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
@@ -151,12 +153,15 @@ public sealed class RommLink : IDisposable
 
     /// <summary>
     /// Main thread: saved config. Another address or certificate checks (and syncs) the server again; <c>show_remote</c>
-    /// shows or hides its games; changed <c>[romm.platforms]</c> apply the catalogue again, without the network.
+    /// shows or hides its games; changed <c>[romm.platforms]</c>, or a system's <c>show_remote</c>, apply the catalogue
+    /// again, without the network.
     /// </summary>
     public void OnConfigApplied(AppConfig config)
     {
         var old = _settings;
+        var oldHidden = _hidden;
         _settings = config.Settings.Romm;
+        _hidden = HiddenSystems(config);
         if (old.Url != _settings.Url || old.Certificate != _settings.Certificate)
         {
             Check(sync: true);
@@ -166,11 +171,15 @@ public sealed class RommLink : IDisposable
             RefreshLibrary();
         }
 
-        if (_settings.Url is not null && !SamePlatforms(old.Platforms, _settings.Platforms))
+        if (_settings.Url is not null && (!SamePlatforms(old.Platforms, _settings.Platforms) || oldHidden != _hidden))
         {
             Reapply();
         }
     }
+
+    /// <summary>The systems whose <c>show_remote</c> is off, as one string, so a change to any of them is seen.</summary>
+    private static string HiddenSystems(AppConfig config) =>
+        string.Join(',', config.Systems.Where(s => !s.ShowRemote).Select(s => s.Id));
 
     private static bool SamePlatforms(IReadOnlyDictionary<string, string> a, IReadOnlyDictionary<string, string> b) =>
         a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var system) && system == p.Value);
@@ -248,7 +257,7 @@ public sealed class RommLink : IDisposable
             : text + $" {unmapped} platform{(unmapped == 1 ? "'s" : "s'")} games aren't shown: Settings > Library > RomM > Platforms.";
     }
 
-    /// <summary>Main thread: the catalogue applied again on the thread pool (a platform's system changed), then the grids.</summary>
+    /// <summary>Main thread: the catalogue applied again on the thread pool (a platform's system, or a system's show_remote, changed), then the grids.</summary>
     private void Reapply()
     {
         var service = Service;
@@ -267,7 +276,7 @@ public sealed class RommLink : IDisposable
             }
             catch (Exception e)
             {
-                GD.PushError($"RomM: the platforms' systems couldn't be applied: {e.Message}");
+                GD.PushError($"RomM: the catalogue couldn't be applied again: {e.Message}");
             }
         }, token);
     }

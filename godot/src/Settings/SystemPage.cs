@@ -139,6 +139,10 @@ public sealed partial class SystemPage : GamesViewPanel
         AddSection("Games view");
         AddGroupRows(config, system);
         AddGamesViewRows($"{system.Name}'s", system.View);
+        if (config.Settings.Romm.Url is not null)
+        {
+            AddShowRemoteRow(system);
+        }
 
         if (Options is null)
         {
@@ -338,6 +342,33 @@ public sealed partial class SystemPage : GamesViewPanel
             activated: () => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, null));
         swap.Adjuster = direction => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, direction > 0);
         ShowYesNo(swap, system.SwapFaceButtons);
+    }
+
+    /// <summary>
+    /// "Show RomM games" (<c>show_remote</c>, 2026-12-09, A5 RomM): the system's games on the RomM server beside its own,
+    /// or only its own, while RomM's games show everywhere else. Yes or No on A, left and right.
+    /// </summary>
+    private void AddShowRemoteRow(SystemConfig system)
+    {
+        var row = AddRow("Show RomM games",
+            system.ShowRemote ? "Its games on your RomM server show beside yours" : "Only your own games show here; RomM's still show in other systems",
+            activated: () => SetShowRemote(null));
+        row.Adjuster = direction => SetShowRemote(direction > 0);
+        ShowYesNo(row, system.ShowRemote);
+    }
+
+    /// <param name="on">Wanted on or off; null turns it the other way.</param>
+    private void SetShowRemote(bool? on)
+    {
+        var system = _settings.Services.Config.FindSystem(_systemId)!;
+        var wanted = on ?? !system.ShowRemote;
+        if (wanted == system.ShowRemote)
+        {
+            return;
+        }
+
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "show_remote"], wanted)],
+            wanted ? $"{system.Name}'s games on your RomM server show again." : $"{system.Name} shows only your own games.");
     }
 
     /// <summary>

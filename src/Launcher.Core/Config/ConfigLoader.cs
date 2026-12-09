@@ -60,7 +60,7 @@ public sealed partial class ConfigLoader : IConfigLoader
         "enabled", "name", "manufacturer", "year", "description", "aliases", "extensions", "emulator", "alt_emulators",
         "game_model", "screenscraper_id", "igdb_platforms", "launchbox_platforms", "steam_store", "rom_dirs", "recursive", "exclude",
         "games_layout", "games_columns", "games_rows", "games_sort", "games_sort_order", "auto_configure_controllers", "swap_ab_xy",
-        "group", "memory_card",
+        "group", "memory_card", "show_remote",
     ];
 
     private static readonly string[] SystemRequiredKeys = ["name", "extensions", "emulator"];

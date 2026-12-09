@@ -931,11 +931,12 @@ This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "T
 3. **A self-signed certificate** (only with https and your own certificate). Connection says "Not trusted"; A shows its SHA-256 and asks. Compare it with your server's, then Trust it: it goes online, and `settings.toml` has `certificate`. Changing the address to another https server you don't trust asks again. If a reverse proxy sends your server's http:// address to https:// (Caddy does), type the http:// one: Connection says "Moved" with the https address (not "Refused"), and A, Use it, saves that address and goes online.
 4. **The games.** Close the settings once the sync's card says Done: systems only on the server have cards, and a system you have locally counts the server's games too. Open one: its server games are among yours, with no game twice (a cartridge you have, a multi-disc `.m3u` game, a `.cue`/`.bin` folder, a PS3 folder game). On a server game, once the focus rests, the overlay says "<system> · On RomM · <size>". Y shows its details (Size: "on your RomM server, not downloaded"); X its options, with no "Delete this game". A asks to download it (next section).
 5. **Platforms.** Settings > Library > RomM server > Platforms: every platform with its system, and those not shown in yellow (GP32 and Browser on yours). Give one a system: its games show there at once. Set it back to Automatic.
-6. **Show RomM games.** Set it to No: only your own games show (systems only on the server go). Back to Yes: they're back, the focus where it was.
-7. **Offline at start.** Quit, unplug the network (or turn the server off), and start the launcher: only your own games show, and none appear and then go. RomM server says Offline. Plug it back in: within a few seconds the server's games appear without a restart (the network change checks again).
-8. **Offline while browsing.** In a system with server games, focus one and unplug the network: the server's games go, and the focus stays at the same place in the list.
-9. **Sync now.** Add a game on the server (or remove one) and scan it in RomM, then Sync now: the card says what changed, and the game appears (or goes).
-10. **Disconnect.** Disconnect, Yes: the server's games go, `settings.toml` has no `url` or `certificate`, `secrets.toml` no token, and `romm\catalogue.db` is gone from the user folder. Delete the token in RomM afterwards.
+6. **One system without RomM's games.** In a system that has server games, open its settings (Menu), Games view, Show RomM games: No. Close them: only your own games show in it, and its server games are gone from All games too; another system still shows its server games. Set it back to Yes: they're back.
+7. **Show RomM games.** Set it to No: only your own games show (systems only on the server go). Back to Yes: they're back, the focus where it was.
+8. **Offline at start.** Quit, unplug the network (or turn the server off), and start the launcher: only your own games show, and none appear and then go. RomM server says Offline. Plug it back in: within a few seconds the server's games appear without a restart (the network change checks again).
+9. **Offline while browsing.** In a system with server games, focus one and unplug the network: the server's games go, and the focus stays at the same place in the list.
+10. **Sync now.** Add a game on the server (or remove one) and scan it in RomM, then Sync now: the card says what changed, and the game appears (or goes).
+11. **Disconnect.** Disconnect, Yes: the server's games go, `settings.toml` has no `url` or `certificate`, `secrets.toml` no token, and `romm\catalogue.db` is gone from the user folder. Delete the token in RomM afterwards.
 
 ### Send back
 
@@ -975,3 +976,18 @@ This checks RomM as a scraping provider (ARCHITECTURE.md A5 RomM, "Scraping") wi
 
 - Any server game without RomM's cover though RomM has one, with its platform and file name.
 - Anything asked of another provider during the RomM art card (the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Scrape'`).
+
+## RomM: saving to the server
+
+This checks "Save metadata to RomM" and "Save media to RomM" (ARCHITECTURE.md A5 RomM, "Saving to RomM") with your own server and a RomM token with the `roms.write` scope, from a copy of your user folder, about 20 minutes. It changes games on your server: use a game you don't mind editing, or delete the ones it adds afterwards.
+
+1. **A read-only token.** With your current token, X on a game, Save metadata to RomM: it says the token can only read. The server's games still show.
+2. **A game the server has.** With a `roms.write` token, X on a server game (or a local one RomM has at the same file name). The RomM rows say "Onto '<name>'". Edit its title and description, then Save metadata to RomM: the status lists what was saved; RomM's page for it shows them, and its genres, developer, publisher and release date.
+3. **Its media.** Choose your own cover for it, then Save media to RomM: RomM shows that cover (and the manual, if it has one).
+4. **A Windows game.** X on a Windows (or Steam) game: the rows say "Adds it to RomM's Windows platform, with no file" (or why not, if no platform on your server takes Windows: give it one in Platforms). Save metadata: RomM's Windows platform has it, with its metadata, and the launcher doesn't show it twice after the sync. Save again: it changes that game, and no second one appears in RomM.
+5. **Offline.** Turn the server off: the RomM rows are gone from the options.
+
+### Send back
+
+- Any field or image RomM didn't take, with RomM's version.
+- Any game added twice in RomM, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.

@@ -91,6 +91,24 @@ public sealed partial class LibraryService
         }
     }
 
+    /// <summary>The RomM ROM <paramref name="game"/> was saved to on <paramref name="server"/> (A5 RomM, "Saving to RomM"); null when none.</summary>
+    public Task<int?> GetRommLinkAsync(GameKey game, Uri server, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        return _readers.RunAsync(c => LibraryStore.GetRommLink(c, game, server.AbsoluteUri), cancellationToken);
+    }
+
+    /// <summary>Links <paramref name="game"/> to the RomM ROM it was saved to, or with null unlinks it.</summary>
+    public Task SetRommLinkAsync(GameKey game, Uri server, int? romId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        return _writer.RunAsync(c =>
+        {
+            LibraryStore.SetRommLink(c, game, server.AbsoluteUri, romId);
+            return true;
+        }, cancellationToken);
+    }
+
     /// <summary>A rebuild's remote games, from the catalogue as it is (no network), with their media; nothing without a server or a catalogue.</summary>
     private void RebuildRemote(SqliteConnection connection, AppConfig config, bool indexMedia, CancellationToken cancellationToken)
     {

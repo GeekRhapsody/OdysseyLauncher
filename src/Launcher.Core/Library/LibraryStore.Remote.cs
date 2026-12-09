@@ -14,7 +14,8 @@ internal static partial class LibraryStore
     /// Makes each of <paramref name="systems"/>' remote rows <paramref name="games"/>' (theirs only), in one
     /// transaction: a game a local one already is (the same <c>path_key</c>, or for a folder ROM a file inside it) links
     /// that local game (<c>romm_id</c>) instead of having a row; a remote row of another game goes; every remote row is
-    /// in the folder a download would go to. A local game no ROM is any more loses its link. Remote games get RomM's
+    /// in the folder a download would go to, and a system whose <c>show_remote</c> is off has none (its local games are
+    /// still linked). A local game no ROM is any more loses its link. Remote games get RomM's
     /// title and metadata (source <c>romm</c>), never over another provider's.
     /// </summary>
     public static RemoteApplyResult ApplyRemote(SqliteConnection connection, IReadOnlyList<SystemConfig> systems, IReadOnlyList<RemoteGame> games)
@@ -57,6 +58,12 @@ internal static partial class LibraryStore
             if (LocalFor(game, rows, locals) is { } local)
             {
                 links.TryAdd(local, game.RommId);
+                continue;
+            }
+
+            // A system whose show_remote is off links its local games to the server's but shows none of the others.
+            if (!system.ShowRemote)
+            {
                 continue;
             }
 
@@ -272,6 +279,34 @@ internal static partial class LibraryStore
         }
 
         return rows;
+    }
+
+    /// <summary>The RomM ROM <paramref name="game"/> was saved to on <paramref name="server"/> (userdata.db); null when none.</summary>
+    public static int? GetRommLink(SqliteConnection connection, GameKey game, string server)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT rom_id FROM user.romm_links WHERE system_id = $system AND path_key = $key AND server = $server";
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        command.Parameters.AddWithValue("$server", server);
+        return command.ExecuteScalar() is long id ? (int)id : null;
+    }
+
+    /// <summary>Links <paramref name="game"/> to a RomM ROM on <paramref name="server"/>, or with null unlinks it.</summary>
+    public static void SetRommLink(SqliteConnection connection, GameKey game, string server, int? romId)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = romId is null
+            ? "DELETE FROM user.romm_links WHERE system_id = $system AND path_key = $key AND server = $server"
+            : """
+              INSERT INTO user.romm_links (system_id, path_key, server, rom_id) VALUES ($system, $key, $server, $rom)
+              ON CONFLICT (system_id, path_key, server) DO UPDATE SET rom_id = excluded.rom_id
+              """;
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        command.Parameters.AddWithValue("$server", server);
+        command.Parameters.AddWithValue("$rom", (object?)romId ?? DBNull.Value);
+        command.ExecuteNonQuery();
     }
 
     private static void Execute(SqliteConnection connection, SqliteTransaction transaction, string sql, params (string Name, object? Value)[] values)

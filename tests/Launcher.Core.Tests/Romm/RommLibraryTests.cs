@@ -36,11 +36,12 @@ public sealed class RommLibraryTests : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    private AppConfig LoadConfig() =>
+    private AppConfig LoadConfig(string systems = "") =>
         new ConfigLoader().Load(new ConfigSources
         {
             HomeDir = _dir.Path,
             ConfigDir = _dir.Combine("config"),
+            Systems = new ConfigFile("systems.toml", systems),
             Settings = new ConfigFile("settings.toml", $"[paths]\nrom_root = '{_dir.Combine("ROMs")}'\n[romm]\nurl = '{Server}'\n"),
         }).Config;
 
@@ -175,6 +176,30 @@ public sealed class RommLibraryTests : IAsyncLifetime
 
         Assert.Equal(0, (await Apply(File(1, "F-Zero (USA).sfc"))).Library.Updated);
         Assert.Equal(1, (await Apply(File(1, "F-Zero (USA).sfc", "2026-12-08T09:00:00+00:00"))).Library.Updated);
+    }
+
+    [Fact]
+    public async Task A_system_with_show_remote_off_shows_none_of_the_servers_games_but_keeps_its_own_linked()
+    {
+        Rom("snes/F-Zero (USA).sfc");
+        await _library.RescanAsync(null, null, Ct);
+        _library.ShowRemote = true;
+        _library.Config = LoadConfig("[systems.snes]\nshow_remote = false\n");
+
+        var hidden = await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Pilotwings (USA).sfc"));
+
+        Assert.Equal((0, 1), (hidden.Library.Added, hidden.Library.Linked));
+        Assert.Equal(["F-Zero"], await Titles());
+        Assert.Equal(1L, (await Details("f-zero (usa).sfc")).RommId);
+
+        _library.Config = LoadConfig();
+        var shown = await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Pilotwings (USA).sfc"));
+
+        Assert.Equal(1, shown.Library.Added);
+        Assert.Equal(["F-Zero", "Pilotwings"], await Titles());
+
+        _library.Config = LoadConfig("[systems.snes]\nshow_remote = false\n");
+        Assert.Equal(1, (await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Pilotwings (USA).sfc"))).Library.Removed);
     }
 
     [Fact]

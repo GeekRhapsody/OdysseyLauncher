@@ -82,6 +82,30 @@ public class RommGamesTests
         Assert.Equal("flash", SystemOf(Platform(2, "browser", "Adobe Flash", igdb: 82)));
     }
 
+    [Fact]
+    public void RomMs_Windows_and_Steam_platforms_are_Windows_and_Steam_whatever_their_folders()
+    {
+        // Their IGDB and ScreenScraper ids are Desktop Apps' too, so only the slug tells them apart.
+        Assert.Equal("windows", SystemOf(Platform(1, "win", "PC Games", igdb: 6, ss: 138)));
+        Assert.Equal("steam", SystemOf(Platform(2, "steam", "Steam Library", igdb: 6, ss: 138)));
+    }
+
+    [Theory]
+    [InlineData("atari-xegs", null, 43, "atarixe")]
+    [InlineData("dragon-32-slash-64", 153, 91, "dragon32")]
+    [InlineData("thomson-mo5", 156, 141, "moto")]
+    [InlineData("thomson-to", null, 141, "moto")]
+    [InlineData("win9x", null, 138, "windows9x")]
+    [InlineData("apple-iigs", 115, 51, "apple2gs")]
+    [InlineData("zx-spectrum-next", null, null, "zxnext")]
+    [InlineData("handheld-electronic-lcd", 411, null, "lcdgames")]
+    [InlineData("msx2plus", null, 117, "msx2")]
+    public void RomMs_platforms_whose_ids_fit_several_systems_or_none_match_by_their_slug(string slug, int? igdb, int? ss, string system)
+    {
+        // RomM 5.5.2's slugs and ids (its IGDB and ScreenScraper platform lists): without the alias, each is unmatched.
+        Assert.Equal(system, SystemOf(Platform(1, slug, "Some Folder", igdb, ss)));
+    }
+
     // ---- ROMs as games -----------------------------------------------------------------------------
 
     private static (RommPlatform Platform, SystemConfig System, GlobPattern[] Excludes) Dreamcast(AppConfig? config = null)

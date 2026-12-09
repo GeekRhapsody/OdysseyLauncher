@@ -692,6 +692,10 @@ public enum RomDirSource
 /// <c>memory_card</c> (2026-12-07): with profiles, the memory cards its games use when the emulator's saves kind can
 /// choose them (PCSX2's): two folder cards every game shares, or a card of each game's own. A game can choose its own.
 /// </param>
+/// <param name="ShowRemote">
+/// <c>show_remote</c> (2026-12-09): its games on the RomM server show beside its own while the server is online (and
+/// <c>[romm] show_remote</c> is on). False leaves them out of the library, for this system only (A5 RomM).
+/// </param>
 public sealed record SystemConfig(
     string Id,
     string Name,
@@ -719,7 +723,8 @@ public sealed record SystemConfig(
     bool SwapFaceButtons = false,
     IReadOnlyList<string>? LaunchBoxPlatforms = null,
     string? Group = null,
-    MemoryCardMode MemoryCard = MemoryCardMode.Folder)
+    MemoryCardMode MemoryCard = MemoryCardMode.Folder,
+    bool ShowRemote = true)
 {
     /// <summary>Its own games view and order (<c>games_layout</c> and the rest), for <see cref="DisplaySettings.GamesLayoutFor"/> and the others.</summary>
     public GamesView View => new(GamesLayout, GamesColumns, GamesRows, GamesSort, GamesSortOrder);

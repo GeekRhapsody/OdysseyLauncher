@@ -16,7 +16,7 @@ namespace Launcher.Core.Romm;
 /// a header, never a URL. A refused token closes the gate, as a provider's does: a new token needs a new client.
 /// Redirects aren't followed (<see cref="MovedTo"/>).
 /// </summary>
-public sealed class RommClient
+public sealed partial class RommClient
 {
     /// <summary>The name its gate, its failures and its log lines go by.</summary>
     public const string Provider = "romm";

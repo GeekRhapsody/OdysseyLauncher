@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Launcher.Core.Romm;
@@ -73,6 +74,9 @@ public sealed record RommRom
     public bool HasMultipleFiles { get; init; }
 
     public bool MissingFromFs { get; init; }
+
+    /// <summary>A game with no file (RomM's "physical" games, <c>POST /api/roms/physical</c>): what saving a game RomM doesn't have makes.</summary>
+    public bool IsPhysical { get; init; }
 
     public string? Name { get; init; }
 
@@ -199,6 +203,19 @@ public sealed class RommPairing
 
 internal sealed record RommExchangeRequest(string Code);
 
+/// <summary>
+/// The parts of one ROM (<c>GET /api/roms/{id}</c>, and what <c>POST /api/roms/physical</c> made) a save needs: its id,
+/// and its manual metadata, which a save's own fields are merged into so the rest of it stays.
+/// </summary>
+public sealed record RommRomEdit
+{
+    public int Id { get; init; }
+
+    public JsonObject? ManualMetadata { get; init; }
+}
+
+internal sealed record RommPhysicalRequest(int PlatformId, string Name);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(RommHeartbeat))]
 [JsonSerializable(typeof(RommPlatform))]
@@ -207,4 +224,7 @@ internal sealed record RommExchangeRequest(string Code);
 [JsonSerializable(typeof(RommRomPage))]
 [JsonSerializable(typeof(RommPairing))]
 [JsonSerializable(typeof(RommExchangeRequest))]
+[JsonSerializable(typeof(RommRomEdit))]
+[JsonSerializable(typeof(RommPhysicalRequest))]
+[JsonSerializable(typeof(JsonObject))]
 internal sealed partial class RommJsonContext : JsonSerializerContext;
