@@ -12,25 +12,25 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- GamePark GP32: a new system (ROM folder `gp32`), played with GP32emu by default, or RetroArch's MAME core or MAME. Every theme has its art: in Console, a white GP32 that takes a SmartMedia card and plays a game when you focus it.
-- RomM: connect your RomM server in Settings > Library > RomM server, with a pairing code or a token. While the launcher can reach it, the server's games show in their systems beside yours, marked "On RomM" with their size; without it, only your own games show. Press A on one to download it into the system's ROM folder and play it: the download shows full screen, B stops it, and downloading it again carries on from where it stopped. The server's games get their covers, screenshots and details from RomM after each sync, and RomM can also be a scraping provider for your own games (Settings > Scraping > Fallbacks).
-- Profiles: PS2 games now share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game its own card, named after its file, press X on it and choose Memory card. To do that for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
+- GamePark GP32: a new system (ROM folder `gp32`), played with GP32emu by default, or with RetroArch's MAME core or MAME.
+- RomM: connect your RomM server in Settings > Library > RomM server, with a pairing code or a token. While the server is reachable, its games show in their systems beside yours, marked "On RomM" with their size. Press A on one to download it to the system's ROM folder and play it; B stops the download, and downloading it again picks up where it stopped. RomM supplies those games' covers, screenshots and details, and can also scrape your own games (Settings > Scraping > Fallbacks).
+- Profiles: PS2 games share two folder memory cards in each profile, and each game sees only its own saves, so the cards don't fill up. To give a game a card of its own, press X on it and choose Memory card; to do it for every PS2 game, use Memory cards in the PlayStation 2's settings. Your old card keeps its saves, and the PlayStation 2's settings explain how to move them.
 
 ### Changed
 
-- Games show in their own region's box, wherever they are, your RomM server's included. A game's region comes from its file name, such as "(Japan)". Japanese Saturn games come in a CD jewel case. North American and Japanese Dreamcast games come in the standard CD jewel case. Japanese Mega-CD games come in a jewel case, and North American ones in the Sega CD long box. Japanese SNES games come in the Super Famicom's tall box. A game with no region in its name keeps its system's box; X on it, then Model, chooses another.
-- Saturn (JP), Super Famicom, Mega-CD (JP) and Dreamcast (NA/JP) are no longer separate systems: their games are the Saturn's, SNES's, Mega-CD's and Dreamcast's. Move the games in their `saturnjp`, `sfc`, `superfamicom`, `megacdjp` and `dreamcastnajp` folders into the system's own folder: those folders are read only when the system's own folder doesn't exist. Their favourites, play history and art don't carry over.
-- Sega CD has its own card again, outside the Mega-CD's. Settings > Appearance > Group regional variants is now called Group systems.
-- Themes can give a region's games their own box (`region_templates`: see the theme guide).
+- Games come in their region's box, RomM games included, going by the region in the file name, such as "(Japan)". Japanese Saturn and Mega-CD games and North American and Japanese Dreamcast games get a CD jewel case, North American Mega-CD games the Sega CD long box, and Japanese SNES games the Super Famicom's tall box. A game with no region keeps its system's box; press X on it and choose Model to pick another.
+- Saturn (JP), Super Famicom, Mega-CD (JP) and Dreamcast (NA/JP) are no longer separate systems: their games belong to the Saturn, SNES, Mega-CD and Dreamcast. Move the games in the `saturnjp`, `sfc`, `superfamicom`, `megacdjp` and `dreamcastnajp` folders into the system's own folder (the old folders are read only when it doesn't exist). Their favourites, play history and art don't carry over.
+- Sega CD has its own card again, apart from the Mega-CD. Settings > Appearance > Group regional variants is now Group systems.
+- Themes can give each region's games their own box (`region_templates`, in the theme guide).
 
 ### Fixed
 
-- Scraping from IGDB finds ColecoVision and Intellivision games: they were looked up among Mega Drive and 32X games.
-- Backgrounds are smooth: dark colour gradients no longer show as a few wide stripes.
-- Profiles: Eden, Lichii, Eglantine and Anka now keep each profile's save data and SD card in the profile's own folder too, not only its NAND, so a save data folder set apart in the emulator is no longer shared between profiles. A new profile's SD card starts as a copy of the emulator's.
-- Profiles: a PC game that saves straight into its own folder (Dungeon Warfare 3, say) now has its save file offered on its Saves page after you've played it.
-- Profiles: looking for where a PC game saved, after you've played it, takes seconds instead of most of a minute, so closing the launcher soon after the game is much less likely to lose what it found.
-- Profiles: a PC game run through a Steam emulator no longer lists the emulator's cloud folder on its Saves page when the game never uses it, and where it's used, the page says it was added for you.
+- IGDB scraping finds ColecoVision and Intellivision games, which it was looking for among Mega Drive and 32X games.
+- Dark colour gradients in backgrounds no longer show as a few wide stripes.
+- Profiles: Eden, Lichii, Eglantine and Anka keep each profile's save data and SD card in the profile's folder, as well as its NAND, so a save data folder set apart in the emulator is no longer shared between profiles. A new profile's SD card starts as a copy of the emulator's.
+- Profiles: a PC game that saves into its own folder (Dungeon Warfare 3, for one) now offers that save on its Saves page once you've played it.
+- Profiles: finding where a PC game saved takes seconds instead of most of a minute, so quitting the launcher right after a game is much less likely to cut the search short.
+- Profiles: for a PC game run through a Steam emulator, the Saves page lists the emulator's cloud folder only when the game uses it, and then says it was added for you.
 
 ## 1.4.0 (2026-12-05)
 
