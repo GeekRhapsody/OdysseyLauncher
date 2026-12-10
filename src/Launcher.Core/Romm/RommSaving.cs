@@ -6,13 +6,6 @@ using Launcher.Core.Media;
 
 namespace Launcher.Core.Romm;
 
-/// <summary>What a game's "Save … to RomM" sends: its title and metadata, or its media.</summary>
-public enum RommSaveKind
-{
-    Metadata,
-    Media,
-}
-
 /// <summary>Where saving a game to RomM goes, worked out from the catalogue without the network.</summary>
 /// <param name="RomId">The ROM it changes; null when it adds one to <paramref name="Platform"/>.</param>
 /// <param name="RomName">That ROM's name on the server, when the catalogue has it.</param>
@@ -21,9 +14,12 @@ public sealed record RommSaveTarget(int? RomId, string? RomName, RommPlatform? P
 
 /// <summary>What a save did.</summary>
 /// <param name="Added">The server didn't have the game: it was added, with no file.</param>
-/// <param name="Saved">What was sent, as the launcher names it: fields ("title", "release date") or media kinds.</param>
-/// <param name="Left">What the game has that RomM's API doesn't take (RomM gets it from its own scrapers): fields ("players") or media kinds.</param>
-public sealed record RommSaveOutcome(int RomId, bool Added, IReadOnlyList<string> Saved, IReadOnlyList<string> Left);
+/// <param name="Fields">The fields sent, as the launcher names them ("title", "release date").</param>
+/// <param name="Media">The media kinds sent: the cover, the manual, or neither.</param>
+/// <param name="FieldsLeft">The fields the game has that RomM's API doesn't take ("players"): RomM gets them from its own scrapers.</param>
+/// <param name="MediaLeft">The media kinds the game has that RomM's API doesn't take (screenshots, say).</param>
+public sealed record RommSaveOutcome(
+    int RomId, bool Added, IReadOnlyList<string> Fields, IReadOnlyList<string> Media, IReadOnlyList<string> FieldsLeft, IReadOnlyList<string> MediaLeft);
 
 /// <summary>
 /// Saving a game to RomM (A5 RomM, "Saving to RomM"), what needs no network: which ROM it goes to, and what of the

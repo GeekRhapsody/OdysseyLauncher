@@ -54,7 +54,7 @@ public sealed partial class RommClient
                 return form;
             },
             null,
-            artworkPath is null ? "saving the metadata" : "saving the cover",
+            artworkPath is null ? "saving the metadata" : "saving the metadata and cover",
             cancellationToken,
             artworkPath is null ? null : UploadTimeout).ConfigureAwait(false);
         return reply is not null;

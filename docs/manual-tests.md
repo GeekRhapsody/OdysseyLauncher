@@ -981,13 +981,13 @@ This checks RomM as a scraping provider (ARCHITECTURE.md A5 RomM, "Scraping") wi
 
 ## RomM: saving to the server
 
-This checks "Save metadata to RomM" and "Save media to RomM" (ARCHITECTURE.md A5 RomM, "Saving to RomM") with your own server and a RomM token with the `roms.write` scope, from a copy of your user folder, about 20 minutes. It changes games on your server: use a game you don't mind editing, or delete the ones it adds afterwards.
+This checks "Save to RomM" (ARCHITECTURE.md A5 RomM, "Saving to RomM") with your own server and a RomM token with the `roms.write` scope, from a copy of your user folder, about 20 minutes. It changes games on your server: use a game you don't mind editing, or delete the ones it adds afterwards.
 
-1. **A read-only token.** With your current token, X on a game, Save metadata to RomM: it says the token can only read. The server's games still show.
-2. **A game the server has.** With a `roms.write` token, X on a server game (or a local one RomM has at the same file name). The RomM rows say "Onto '<name>'". Edit its title and description, then Save metadata to RomM: the status lists what was saved; RomM's page for it shows them, and its genres, developer, publisher and release date.
-3. **Its media.** Choose your own cover for it, then Save media to RomM: RomM shows that cover (and the manual, if it has one). RomM keeps it as its cover art, not its box front, so another launcher syncing with the server still gets RomM's box front.
-4. **A Windows game.** X on a Windows (or Steam) game: the rows say "Adds it to RomM's Windows platform, with no file" (or why not, if no platform on your server takes Windows: give it one in Platforms). Save metadata: RomM's Windows platform has it, with its metadata, and the launcher doesn't show it twice after the sync. Save again: it changes that game, and no second one appears in RomM.
-5. **Offline.** Turn the server off: the RomM rows are gone from the options.
+1. **A read-only token.** With your current token, X on a game, Save to RomM: it says the token can only read. The server's games still show.
+2. **A game the server has.** With a `roms.write` token, X on a server game (or a local one RomM has at the same file name). The Save to RomM row says "Onto '<name>' · its details, cover and manual". Edit its title and description, and choose your own cover for it, then Save to RomM: the status lists what was saved; RomM's page for it shows the title, description, genres, developer, publisher and release date, and that cover (and the manual, if it has one).
+3. **Its cover in RomM.** RomM keeps that cover as its cover art, not its box front, so another launcher syncing with the server still gets RomM's box front.
+4. **A Windows game.** X on a Windows (or Steam) game: the row says "Adds it to RomM's Windows platform, with no file" (or why not, if no platform on your server takes Windows: give it one in Platforms). Save to RomM: RomM's Windows platform has it, with its metadata, and the launcher doesn't show it twice after the sync. Save again: it changes that game, and no second one appears in RomM.
+5. **Offline.** Turn the server off: the RomM section is gone from the options.
 
 ### Send back
 

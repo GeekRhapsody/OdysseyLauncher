@@ -11,7 +11,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Launcher.Core.Tests.Romm;
 
-/// <summary>Saving a game's metadata or media to RomM (A5 RomM, "Saving to RomM"), adding it there when RomM doesn't have it.</summary>
+/// <summary>Saving a game's metadata and media to RomM (A5 RomM, "Saving to RomM"), adding it there when RomM doesn't have it.</summary>
 public sealed class RommSavingTests : IAsyncLifetime
 {
     private static readonly Uri Server = new("http://romm.test:8080/");
@@ -76,25 +76,27 @@ public sealed class RommSavingTests : IAsyncLifetime
     {
         Assert.Equal(("Windows", null), ((await _romm.DescribeSaveAsync(HalfLife, Ct))!.Platform?.Name, (await _romm.DescribeSaveAsync(HalfLife, Ct))!.RomId));
 
-        var outcome = await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        var outcome = await _romm.SaveAsync(HalfLife, Ct);
 
         Assert.Equal((9, true), (outcome.RomId, outcome.Added));
-        Assert.Equal(["title", "description", "genre", "developer", "publisher", "release date"], outcome.Saved);
-        Assert.Equal(["players", "rating"], outcome.Left);
+        Assert.Equal(["title", "description", "genre", "developer", "publisher", "release date"], outcome.Fields);
+        Assert.Equal(["players", "rating"], outcome.FieldsLeft);
+        Assert.Empty(outcome.Media);
         var added = JsonNode.Parse(Assert.Single(Sent("POST", "/api/roms/physical")).Body!)!;
         Assert.Equal((5, "Half-Life"), ((int)added["platform_id"]!, (string?)added["name"]));
         var form = Assert.Single(Sent("PUT", "/api/roms/9")).Body!;
         Assert.Contains("Gordon Freeman's first day.", form, StringComparison.Ordinal);
         Assert.Contains("""{"franchises":["Half-Life"],"genres":["Shooter","Action"],"developers":["Valve"],"publishers":["Sierra"],"first_release_date":911433600000}""", form, StringComparison.Ordinal);
         Assert.Equal("Bearer rmm_test", Assert.Single(Sent("PUT", "/api/roms/9")).Authorization);
+        Assert.DoesNotContain("name=artwork", form, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Saving_again_changes_the_ROM_it_was_saved_to_rather_than_adding_another()
     {
-        await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        await _romm.SaveAsync(HalfLife, Ct);
 
-        var again = await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        var again = await _romm.SaveAsync(HalfLife, Ct);
 
         Assert.Equal((9, false), (again.RomId, again.Added));
         Assert.Single(Sent("POST", "/api/roms/physical"));
@@ -104,14 +106,14 @@ public sealed class RommSavingTests : IAsyncLifetime
     [Fact]
     public async Task A_ROM_RomM_has_lost_since_is_forgotten_and_the_game_added_again()
     {
-        await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        await _romm.SaveAsync(HalfLife, Ct);
         _handler
             .On("GET", u => u.AbsolutePath == "/api/roms/9", _ => FakeHttpHandler.Text("""{"detail": "Not found"}""", HttpStatusCode.NotFound))
             .On("POST", u => u.AbsolutePath == "/api/roms/physical", _ => FakeHttpHandler.Json("""{"id": 12}"""))
             .On("GET", u => u.AbsolutePath == "/api/roms/12", _ => FakeHttpHandler.Json("""{"id": 12}"""))
             .On("PUT", u => u.AbsolutePath == "/api/roms/12", _ => FakeHttpHandler.Json("""{"id": 12}"""));
 
-        var outcome = await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        var outcome = await _romm.SaveAsync(HalfLife, Ct);
 
         Assert.Equal((12, true), (outcome.RomId, outcome.Added));
         Assert.Equal(12, (await _romm.DescribeSaveAsync(HalfLife, Ct))!.RomId);
@@ -123,7 +125,7 @@ public sealed class RommSavingTests : IAsyncLifetime
         _handler.On("POST", u => u.AbsolutePath == "/api/roms/physical", _ => FakeHttpHandler.Text("""{"detail": "exists"}""", HttpStatusCode.Conflict));
         _roms.Add(new RommRom { Id = 9, PlatformId = 5, FsName = "Half-Life", FullPath = "roms/windows/physical/Half-Life", IsPhysical = true, Name = "Half-Life", UpdatedAt = "2026-12-09T10:00:00+00:00" });
 
-        var outcome = await _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct);
+        var outcome = await _romm.SaveAsync(HalfLife, Ct);
 
         Assert.Equal((9, false), (outcome.RomId, outcome.Added));
         _library.ShowRemote = true;
@@ -131,7 +133,7 @@ public sealed class RommSavingTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Media_sends_the_cover_and_a_PDF_manual_and_names_what_RomM_cant_take()
+    public async Task The_cover_goes_with_the_metadata_and_a_PDF_manual_after_and_what_RomM_cant_take_is_named()
     {
         _dir.File("data/media/windows/manuals/Half-Life.pdf", "%PDF-1.4");
         _dir.File("data/media/windows/screenshots/Half-Life.png");
@@ -141,20 +143,15 @@ public sealed class RommSavingTests : IAsyncLifetime
         await _library.RescanAsync(null, null, Ct);
         _handler.On("POST", u => u.AbsolutePath == "/api/roms/9/manuals", _ => new HttpResponseMessage(HttpStatusCode.Created));
 
-        var outcome = await _romm.SaveAsync(HalfLife, RommSaveKind.Media, Ct);
+        var outcome = await _romm.SaveAsync(HalfLife, Ct);
 
-        Assert.Equal([MediaKinds.Cover, MediaKinds.Manual], outcome.Saved);
-        Assert.Equal([MediaKinds.Screenshot], outcome.Left);
-        Assert.Contains("name=artwork; filename=cover.png", Assert.Single(Sent("PUT", "/api/roms/9")).Body!, StringComparison.Ordinal);
+        Assert.Equal([MediaKinds.Cover, MediaKinds.Manual], outcome.Media);
+        Assert.Equal([MediaKinds.Screenshot], outcome.MediaLeft);
+        Assert.Contains("title", outcome.Fields);
+        var form = Assert.Single(Sent("PUT", "/api/roms/9")).Body!;
+        Assert.Contains("name=artwork; filename=cover.png", form, StringComparison.Ordinal);
+        Assert.Contains("Gordon Freeman's first day.", form, StringComparison.Ordinal);
         Assert.Contains("name=manual.pdf", Assert.Single(Sent("POST", "/api/roms/9/manuals")).Body!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Media_with_nothing_RomM_can_store_adds_nothing()
-    {
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _romm.SaveAsync(HalfLife, RommSaveKind.Media, Ct));
-
-        Assert.Empty(Sent("POST", "/api/roms/physical"));
     }
 
     [Fact]
@@ -162,7 +159,7 @@ public sealed class RommSavingTests : IAsyncLifetime
     {
         _handler.On("POST", u => u.AbsolutePath == "/api/roms/physical", _ => FakeHttpHandler.Text("""{"detail": "Forbidden"}""", HttpStatusCode.Forbidden));
 
-        var refused = await Assert.ThrowsAsync<ProviderException>(() => _romm.SaveAsync(HalfLife, RommSaveKind.Metadata, Ct));
+        var refused = await Assert.ThrowsAsync<ProviderException>(() => _romm.SaveAsync(HalfLife, Ct));
 
         Assert.Equal(ProviderFailure.Rejected, refused.Failure);
         Assert.Contains("roms.write", refused.Message, StringComparison.Ordinal);
@@ -176,7 +173,7 @@ public sealed class RommSavingTests : IAsyncLifetime
         var mario = new GameKey("n64", "mario.z64");
 
         Assert.Contains("no platform for Nintendo 64", (await _romm.DescribeSaveAsync(mario, Ct))!.Problem, StringComparison.Ordinal);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _romm.SaveAsync(mario, RommSaveKind.Metadata, Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _romm.SaveAsync(mario, Ct));
         Assert.Empty(Sent("POST", "/api/roms/physical"));
     }
 

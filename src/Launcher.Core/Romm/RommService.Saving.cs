@@ -4,8 +4,8 @@ using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Romm;
 
-// Saving a game to RomM (2026-12-09, A5 RomM "Saving to RomM"): its title and metadata, or its cover and manual, onto
-// the ROM it is, or onto a game with no file that the save adds to its system's platform.
+// Saving a game to RomM (2026-12-09, A5 RomM "Saving to RomM"): its title, metadata, cover and manual, onto the ROM it
+// is, or onto a game with no file that the save adds to its system's platform.
 public sealed partial class RommService
 {
     /// <summary>
@@ -25,12 +25,12 @@ public sealed partial class RommService
     }
 
     /// <summary>
-    /// Saves the game's title and metadata, or its media, to RomM, adding it there first when the server doesn't
-    /// have it, and remembers the ROM it went to. A ROM it was saved to before that RomM has since lost is forgotten,
-    /// and the game saved as if it never was. Throws <see cref="ProviderException"/> when the server refuses or
-    /// fails, and <see cref="InvalidOperationException"/> without an address, a token or anything to save.
+    /// Saves the game's title, metadata and media (its cover and manual) to RomM, adding it there first when the server
+    /// doesn't have it, and remembers the ROM it went to. A ROM it was saved to before that RomM has since lost is
+    /// forgotten, and the game saved as if it never was. Throws <see cref="ProviderException"/> when the server refuses
+    /// or fails, and <see cref="InvalidOperationException"/> without an address or a token.
     /// </summary>
-    public async Task<RommSaveOutcome> SaveAsync(GameKey key, RommSaveKind kind, CancellationToken cancellationToken)
+    public async Task<RommSaveOutcome> SaveAsync(GameKey key, CancellationToken cancellationToken)
     {
         var settings = _library.Config.Settings.Romm;
         var token = _token();
@@ -44,12 +44,12 @@ public sealed partial class RommService
         using var http = _clients(settings.Certificate, static _ => { });
         var client = Client(server, token, http);
         var linked = await _library.GetRommLinkAsync(key, server, cancellationToken).ConfigureAwait(false);
-        var outcome = await SaveToAsync(client, server, game, linked, kind, cancellationToken).ConfigureAwait(false);
+        var outcome = await SaveToAsync(client, server, game, linked, cancellationToken).ConfigureAwait(false);
         if (outcome is null && linked is not null && game.RommId is null)
         {
             _log.Write(LogLevel.Info, $"RomM: ROM {linked} that {game.Title} was saved to is gone; saving it afresh.");
             await _library.SetRommLinkAsync(key, server, null, CancellationToken.None).ConfigureAwait(false);
-            outcome = await SaveToAsync(client, server, game, null, kind, cancellationToken).ConfigureAwait(false);
+            outcome = await SaveToAsync(client, server, game, null, cancellationToken).ConfigureAwait(false);
         }
 
         return outcome ?? throw new ProviderException(RommClient.Provider, ProviderFailure.Rejected,
@@ -57,18 +57,9 @@ public sealed partial class RommService
     }
 
     /// <summary>One save onto the ROM the game is, or a new one; null when that ROM is gone from the server.</summary>
-    private async Task<RommSaveOutcome?> SaveToAsync(
-        RommClient client, Uri server, GameDetails game, int? linked, RommSaveKind kind, CancellationToken cancellationToken)
+    private async Task<RommSaveOutcome?> SaveToAsync(RommClient client, Uri server, GameDetails game, int? linked, CancellationToken cancellationToken)
     {
-        // Worked out before anything is added, so a game with nothing RomM can store adds nothing.
-        var media = kind == RommSaveKind.Media
-            ? RommSaving.Media(await _library.GetGameMediaInfoAsync(game.GameId, cancellationToken).ConfigureAwait(false))
-            : default;
-        if (kind == RommSaveKind.Media && media.Cover is null && media.Manual is null)
-        {
-            throw new InvalidOperationException("It has no cover or manual, the only media RomM can store.");
-        }
-
+        var media = RommSaving.Media(await _library.GetGameMediaInfoAsync(game.GameId, cancellationToken).ConfigureAwait(false));
         var target = await TargetAsync(game, linked, cancellationToken).ConfigureAwait(false);
         var (romId, added) = target.RomId is { } id ? (id, false) : await AddAsync(client, game, target, cancellationToken).ConfigureAwait(false);
         if (game.RommId is null)
@@ -77,62 +68,37 @@ public sealed partial class RommService
             await _library.SetRommLinkAsync(game.Key, server, romId, CancellationToken.None).ConfigureAwait(false);
         }
 
-        List<string>? saved;
-        List<string> left;
-        if (kind == RommSaveKind.Metadata)
-        {
-            (saved, left) = await SaveMetadataAsync(client, romId, game, cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            saved = await SaveMediaAsync(client, romId, media.Cover, media.Manual, cancellationToken).ConfigureAwait(false);
-            left = media.Left;
-        }
-
-        if (saved is null)
+        if (await client.GetRomEditAsync(romId, cancellationToken).ConfigureAwait(false) is not { } rom)
         {
             return null;
         }
 
-        _log.Write(LogLevel.Info, $"RomM: saved {game.Title}'s {string.Join(", ", saved)} to ROM {romId}{(added ? ", which it added" : string.Empty)}.");
-        return new RommSaveOutcome(romId, added, saved, left);
-    }
-
-    private async Task<(List<string>? Saved, List<string> Left)> SaveMetadataAsync(RommClient client, int romId, GameDetails game, CancellationToken cancellationToken)
-    {
-        if (await client.GetRomEditAsync(romId, cancellationToken).ConfigureAwait(false) is not { } rom)
-        {
-            return (null, []);
-        }
-
+        // The fields and the cover go in one request; the manual has a request of its own.
         var (fields, saved, left) = RommSaving.Metadata(game, rom.ManualMetadata);
-        return await client.UpdateRomAsync(romId, fields, null, cancellationToken).ConfigureAwait(false) ? (saved, left) : (null, []);
-    }
-
-    private async Task<List<string>?> SaveMediaAsync(RommClient client, int romId, string? cover, string? manual, CancellationToken cancellationToken)
-    {
-        var saved = new List<string>();
-        if (cover is not null)
+        var cover = media.Cover is null ? null : _library.MediaPath(media.Cover);
+        if (!await client.UpdateRomAsync(romId, fields, cover, cancellationToken).ConfigureAwait(false))
         {
-            if (!await client.UpdateRomAsync(romId, [], _library.MediaPath(cover), cancellationToken).ConfigureAwait(false))
+            return null;
+        }
+
+        var sent = new List<string>();
+        if (media.Cover is not null)
+        {
+            sent.Add(Media.MediaKinds.Cover);
+        }
+
+        if (media.Manual is not null)
+        {
+            if (!await client.UploadManualAsync(romId, _library.MediaPath(media.Manual), cancellationToken).ConfigureAwait(false))
             {
                 return null;
             }
 
-            saved.Add(Media.MediaKinds.Cover);
+            sent.Add(Media.MediaKinds.Manual);
         }
 
-        if (manual is not null)
-        {
-            if (!await client.UploadManualAsync(romId, _library.MediaPath(manual), cancellationToken).ConfigureAwait(false))
-            {
-                return null;
-            }
-
-            saved.Add(Media.MediaKinds.Manual);
-        }
-
-        return saved;
+        _log.Write(LogLevel.Info, $"RomM: saved {game.Title}'s {string.Join(", ", saved.Concat(sent))} to ROM {romId}{(added ? ", which it added" : string.Empty)}.");
+        return new RommSaveOutcome(romId, added, saved, sent, left, media.Left);
     }
 
     /// <summary>

@@ -11,22 +11,20 @@ using Launcher.Core.Romm;
 
 namespace Launcher.App.Options;
 
-// "Save metadata to RomM" and "Save media to RomM" (2026-12-09, A5 RomM "Saving to RomM"): shown only while the RomM
-// server is online, they send what the launcher shows for the game to the ROM it is there, adding a game with no file
-// to its system's platform when the server doesn't have it.
+// "Save to RomM" (2026-12-09, one row from 2026-12-10, A5 RomM "Saving to RomM"): shown only while the RomM server is
+// online, it sends what the launcher shows for the game (its title, metadata, cover and manual) to the ROM it is there,
+// adding a game with no file to its system's platform when the server doesn't have it.
 public sealed partial class GameOptionsPanel
 {
     private Label _rommSection = null!;
-    private SettingRow _rommMetadata = null!;
-    private SettingRow _rommMedia = null!;
+    private SettingRow _rommSave = null!;
     private RommSaveTarget? _rommTarget;
     private bool _rommSaving;
 
     private void AddRommRows()
     {
         _rommSection = AddSection("RomM");
-        _rommMetadata = AddRow("Save metadata to RomM", activated: () => SaveToRomm(RommSaveKind.Metadata));
-        _rommMedia = AddRow("Save media to RomM", activated: () => SaveToRomm(RommSaveKind.Media));
+        _rommSave = AddRow("Save to RomM", activated: SaveToRomm);
         if (_options.Settings.Romm is { } romm)
         {
             romm.Changed += OnRommChanged;
@@ -71,7 +69,7 @@ public sealed partial class GameOptionsPanel
     private void ShowRomm()
     {
         var shown = RommOnline && _rommTarget is not null;
-        _rommSection.Visible = _rommMetadata.Visible = _rommMedia.Visible = shown;
+        _rommSection.Visible = _rommSave.Visible = shown;
         if (!shown)
         {
             return;
@@ -82,14 +80,12 @@ public sealed partial class GameOptionsPanel
             ?? (target.RomId is not null
                 ? target.RomName is { } name ? $"Onto '{name}' on your RomM server" : "Onto its game on your RomM server"
                 : $"Adds it to RomM's {target.Platform?.Name ?? target.Platform?.Slug} platform, with no file");
-        var colour = target.Problem is null ? UiStyle.Dim : UiStyle.Warning;
-        _rommMetadata.Detail = onto;
-        _rommMedia.Detail = target.Problem ?? $"{onto} · its cover and manual: RomM takes no other media from apps";
-        _rommMetadata.DetailColour = _rommMedia.DetailColour = colour;
-        _rommMetadata.Value = _rommMedia.Value = _rommSaving ? "Saving" : null;
+        _rommSave.Detail = target.Problem ?? $"{onto} · its details, cover and manual";
+        _rommSave.DetailColour = target.Problem is null ? UiStyle.Dim : UiStyle.Warning;
+        _rommSave.Value = _rommSaving ? "Saving" : null;
     }
 
-    private void SaveToRomm(RommSaveKind kind)
+    private void SaveToRomm()
     {
         if (_rommSaving || _options.Settings.Romm is not { Status.State: RommState.Online } romm)
         {
@@ -104,7 +100,7 @@ public sealed partial class GameOptionsPanel
 
         _rommSaving = true;
         ShowRomm();
-        ShowStatus(kind == RommSaveKind.Metadata ? "Saving its metadata to RomM…" : "Saving its media to RomM…", UiStyle.Dim);
+        ShowStatus("Saving it to RomM…", UiStyle.Dim);
         var (key, title, queue) = (_game.Key, _game.Title, _options.Ui.Queue);
         _ = Task.Run(async () =>
         {
@@ -112,8 +108,8 @@ public sealed partial class GameOptionsPanel
             var saved = false;
             try
             {
-                var outcome = await romm.Service.SaveAsync(key, kind, CancellationToken.None).ConfigureAwait(false);
-                message = Describe(outcome, kind);
+                var outcome = await romm.Service.SaveAsync(key, CancellationToken.None).ConfigureAwait(false);
+                message = Describe(outcome);
                 saved = true;
             }
             catch (Exception e)
@@ -142,12 +138,15 @@ public sealed partial class GameOptionsPanel
         });
     }
 
-    private static string Describe(RommSaveOutcome outcome, RommSaveKind kind)
+    private static string Describe(RommSaveOutcome outcome)
     {
-        var names = kind == RommSaveKind.Metadata ? (Func<string, string>)(f => f) : k => GameMediaPanel.SlotName(k).ToLowerInvariant();
-        var text = (outcome.Added ? "Added to RomM, with no file, and saved its " : "Saved its ") + List(outcome.Saved.Select(names)) + ".";
-        return outcome.Left.Count == 0 ? text : $"{text} RomM doesn't take its {List(outcome.Left.Select(names))} from apps: it gets those from its own scrapers.";
+        var saved = outcome.Fields.Concat(outcome.Media.Select(MediaName));
+        var left = outcome.FieldsLeft.Concat(outcome.MediaLeft.Select(MediaName)).ToList();
+        var text = (outcome.Added ? "Added to RomM, with no file, and saved its " : "Saved its ") + List(saved) + ".";
+        return left.Count == 0 ? text : $"{text} RomM doesn't take its {List(left)} from apps: it gets those from its own scrapers.";
     }
+
+    private static string MediaName(string kind) => GameMediaPanel.SlotName(kind).ToLowerInvariant();
 
     private static string List(IEnumerable<string> items)
     {
