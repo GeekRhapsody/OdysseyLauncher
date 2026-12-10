@@ -19,6 +19,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 ### Changed
 
 - RomM: a game's front cover from your RomM server is now always its box front, even where RomM's cover art is set to something else, such as a 3D box or a mix image. A game RomM has no box front for gets no cover from RomM, so you can spot it and fix it there. The next sync reads every game's details from the server again, once.
+- RomM: the syncs the launcher does by itself, at startup or when the network comes back, are quiet: no card unless one takes more than a second and a half, and none left on screen when nothing changed. "Sync now" in the settings still shows its card and how it ended.
+- RomM: syncing after a big change on the server is much quicker with a media folder on a network drive. A sync now looks for art only for the games it added or changed, not across every system that has RomM games.
 - RomM: once the "Syncing with your RomM server" card's bar is full, it says what's left: "Updating your library…", or "Waiting for the scan to finish…" while a scan has the library, instead of sitting at 100% with no word on why.
 - RomM can be the default scraping provider (Settings > Scraping > Default provider), so your server's details and art come first for the games it has, and its matches are listed first when you choose a game's match.
 - More of RomM's platforms find their system by themselves, without choosing one in Settings > Library > RomM server > Platforms: Windows, Windows 9x, Atari XEGS, Dragon 32/64, Thomson MO5 and MO/TO, Apple IIGS, ZX Spectrum Next, handheld LCD games and MSX2+ (as MSX2). RomM's names for them also work as ROM folder names, such as `win`.

@@ -10,8 +10,11 @@ public sealed record RommCheck(RommStatus Status, bool ShownChanged);
 /// <summary>What a sync did to the catalogue, then to the library, and how long each took.</summary>
 public sealed record RommSyncOutcome(RommSyncResult Catalogue, RommApplyResult Library, RommSyncTimes Times);
 
-/// <summary>A sync's stages: fetching from the server (into the catalogue), waiting for another library job, and updating the library.</summary>
-public sealed record RommSyncTimes(TimeSpan Server, TimeSpan Waited, TimeSpan Library);
+/// <summary>
+/// A sync's stages: fetching from the server (into the catalogue), waiting for another library job, updating the
+/// library, and indexing the media of the RomM games added or changed.
+/// </summary>
+public sealed record RommSyncTimes(TimeSpan Server, TimeSpan Waited, TimeSpan Library, TimeSpan Media);
 
 /// <summary>
 /// The launcher's RomM server (A5 RomM), for the app and <c>odyssey-scrape</c>: checks it, which shows its games while
@@ -103,7 +106,7 @@ public sealed partial class RommService : IDisposable
             }
 
             var applied = await _library.ApplyRommAsync(snapshot, progress, cancellationToken).ConfigureAwait(false);
-            var times = new RommSyncTimes(fetched, applied.Waited, _clock.GetElapsedTime(start) - fetched - applied.Waited);
+            var times = new RommSyncTimes(fetched, applied.Waited, _clock.GetElapsedTime(start) - fetched - applied.Waited - applied.Media, applied.Media);
             return new RommSyncOutcome(sync, applied, times);
         }
         finally

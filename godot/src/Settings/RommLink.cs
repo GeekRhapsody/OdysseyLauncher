@@ -27,6 +27,9 @@ public sealed class RommLink : IDisposable
     /// <summary>A sync's job (<see cref="BackgroundJobs"/>).</summary>
     public const string SyncKind = "romm";
 
+    /// <summary>How long a sync the user didn't ask for runs before its card shows: one with nothing new takes well under it.</summary>
+    private const double QuietSyncSeconds = 1.5;
+
     private readonly AppServices _services;
     private readonly BackgroundJobs _jobs;
     private readonly MainThreadQueue _queue;
@@ -185,10 +188,12 @@ public sealed class RommLink : IDisposable
         a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var system) && system == p.Value);
 
     /// <summary>
-    /// Main thread: brings the catalogue and the library up to date with the server, as a job with a progress card. False
-    /// when one is running, or the server isn't online.
+    /// Main thread: brings the catalogue and the library up to date with the server, as a job with a progress card. One
+    /// the user didn't ask for (at boot, a network change, after a save) is quiet: its card shows only once it has run
+    /// <see cref="QuietSyncSeconds"/>, and it goes at once when nothing changed (2026-12-10). False when one is running,
+    /// or the server isn't online.
     /// </summary>
-    public bool Sync()
+    public bool Sync(bool asked = false)
     {
         if (Syncing || Status.State != RommState.Online)
         {
@@ -196,7 +201,7 @@ public sealed class RommLink : IDisposable
         }
 
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-        var job = _jobs.Start(SyncKind, "Syncing with your RomM server", "games", cancel.Cancel);
+        var job = _jobs.Start(SyncKind, "Syncing with your RomM server", "games", cancel.Cancel, asked ? 0 : QuietSyncSeconds);
         var service = Service;
         _ = Task.Run(async () =>
         {
@@ -206,11 +211,12 @@ public sealed class RommLink : IDisposable
                 var library = outcome.Library.Library;
                 var times = outcome.Times;
                 GD.Print(string.Create(CultureInfo.InvariantCulture,
-                    $"RomM: synced {outcome.Catalogue.Roms} games on {outcome.Catalogue.Platforms} platforms ({outcome.Catalogue.Fetched} fetched, {outcome.Catalogue.Removed} removed); library: {library.Added} added, {library.Updated} updated, {library.Removed} removed, {library.Linked} linked. Took {times.Server.TotalSeconds:0.0} s on the server, {times.Waited.TotalSeconds:0.0} s waiting for another library job, {times.Library.TotalSeconds:0.0} s updating the library."));
+                    $"RomM: synced {outcome.Catalogue.Roms} games on {outcome.Catalogue.Platforms} platforms ({outcome.Catalogue.Fetched} fetched, {outcome.Catalogue.Removed} removed); library: {library.Added} added, {library.Updated} updated, {library.Removed} removed, {library.Linked} linked. Took {times.Server.TotalSeconds:0.0} s on the server, {times.Waited.TotalSeconds:0.0} s waiting for another library job, {times.Library.TotalSeconds:0.0} s updating the library, {times.Media.TotalSeconds:0.0} s indexing the media of {library.Written.Count} new or changed game(s)."));
                 _queue.Post(() =>
                 {
                     LastSync = (outcome, DateTime.Now);
-                    _jobs.End(job, JobState.Finished, Describe(outcome));
+                    var changed = library.Added + library.Updated + library.Removed > 0;
+                    _jobs.End(job, JobState.Finished, Describe(outcome), linger: asked || changed);
                     Changed?.Invoke();
                     if (library.Added + library.Updated + library.Removed + library.Linked > 0)
                     {

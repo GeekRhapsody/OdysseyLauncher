@@ -46,7 +46,10 @@ public sealed partial class JobsHud : CanvasLayer
 
         foreach (var job in _jobs.Jobs)
         {
-            _cards.AddChild(Card(job));
+            if (job.CardShown)
+            {
+                _cards.AddChild(Card(job));
+            }
         }
     }
 

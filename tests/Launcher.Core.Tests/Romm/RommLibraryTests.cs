@@ -217,6 +217,38 @@ public sealed class RommLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_remote_games_added_or_changed_have_their_media_indexed_again()
+    {
+        Rom("snes/F-Zero (USA).sfc");
+        await _library.RescanAsync(null, null, Ct);
+
+        var added = await Apply(File(2, "Pilotwings (USA).sfc"));
+        var linked = await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Pilotwings (USA).sfc"));
+        var changed = await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Pilotwings (USA).sfc", "2026-12-08T09:00:00+00:00"));
+
+        Assert.Equal([new GameKey("snes", "pilotwings (usa).sfc")], added.Library.Written);
+        Assert.Equal(1, linked.Library.Linked);
+        Assert.Empty(linked.Library.Written);
+        Assert.Equal([new GameKey("snes", "pilotwings (usa).sfc")], changed.Library.Written);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(17)]
+    public async Task A_syncs_remote_games_get_their_art_whether_looked_up_by_name_or_by_listing_the_folder(int games)
+    {
+        // Up to 16 of a system's games are looked up by name; more list its media folders.
+        _dir.File("data/media/snes/covers/Game 0 (USA).png");
+        System.IO.File.WriteAllBytes(_dir.Combine("data", "media", "snes", "covers", "Game 0 (USA).png"), TestImages.Png(64, 64));
+        _library.ShowRemote = true;
+
+        var result = await Apply([.. Enumerable.Range(0, games).Select(i => File(i + 1, $"Game {i} (USA).sfc"))]);
+
+        Assert.Equal(games, result.Library.Written.Count);
+        Assert.NotNull((await _library.GetGamesAsync("snes", Ct)).Games.Single(g => g.Title == "Game 0").CoverPath);
+    }
+
+    [Fact]
     public async Task Scrape_all_missing_leaves_remote_games_to_RomMs_art()
     {
         await Apply(File(1, "F-Zero (USA).sfc"));

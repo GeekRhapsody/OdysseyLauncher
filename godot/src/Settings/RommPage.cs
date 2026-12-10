@@ -369,7 +369,7 @@ public sealed partial class RommPage : ListPanel
 
     private void Sync()
     {
-        if (_romm.Sync())
+        if (_romm.Sync(asked: true))
         {
             ShowStatus("Syncing: the progress card shows how it's going.", UiStyle.Dim, 4);
             return;

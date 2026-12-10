@@ -54,7 +54,7 @@ internal static class RommCommands
         var sync = outcome.Catalogue;
         Console.WriteLine($"Catalogue: {sync.Roms} games on {sync.Platforms} platforms; {sync.Fetched} fetched, {sync.Removed} removed ({(DateTime.UtcNow - started).TotalSeconds:0.0} s).");
         var r = outcome.Library.Library;
-        Console.WriteLine($"Library: {r.Added} remote games added, {r.Updated} updated, {r.Removed} removed; {r.Linked} local games linked, in {r.Systems.Count} systems.");
+        Console.WriteLine($"Library: {r.Added} remote games added, {r.Updated} updated, {r.Removed} removed; {r.Linked} local games linked; media of {r.Written.Count} games indexed ({outcome.Times.Media.TotalSeconds:0.0} s).");
         foreach (var unmapped in outcome.Library.Unmapped)
         {
             Console.WriteLine($"  Not shown: {unmapped.Platform.Name} ({unmapped.Platform.Slug}, {unmapped.Platform.RomCount} games): {unmapped.Why}");

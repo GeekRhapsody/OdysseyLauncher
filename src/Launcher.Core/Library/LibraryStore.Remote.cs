@@ -23,7 +23,7 @@ internal static partial class LibraryStore
         var bySystem = games.GroupBy(g => g.SystemId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         int added = 0, updated = 0, removed = 0, linked = 0;
         var changed = new List<GameKey>();
-        var touched = new List<string>();
+        var written = new List<GameKey>();
         using var transaction = connection.BeginTransaction();
         foreach (var system in systems)
         {
@@ -34,18 +34,17 @@ internal static partial class LibraryStore
                 continue;
             }
 
-            touched.Add(system.Id);
-            var counts = ApplySystem(connection, transaction, system, wanted, rows, changed);
+            var counts = ApplySystem(connection, transaction, system, wanted, rows, changed, written);
             (added, updated, removed, linked) = (added + counts.Added, updated + counts.Updated, removed + counts.Removed, linked + counts.Linked);
         }
 
         transaction.Commit();
-        return new RemoteApplyResult(added, updated, removed, linked, changed, touched);
+        return new RemoteApplyResult(added, updated, removed, linked, changed, written);
     }
 
     private static (int Added, int Updated, int Removed, int Linked) ApplySystem(
         SqliteConnection connection, SqliteTransaction transaction, SystemConfig system, List<RemoteGame> wanted,
-        Dictionary<string, Row> rows, List<GameKey> changed)
+        Dictionary<string, Row> rows, List<GameKey> changed, List<GameKey> written)
     {
         Execute(connection, transaction, "INSERT INTO systems (system_id) VALUES ($system) ON CONFLICT DO NOTHING", ("$system", system.Id));
         var dir = TargetDir(connection, transaction, system);
@@ -73,6 +72,7 @@ internal static partial class LibraryStore
                 WriteRemote(connection, transaction, system.Id, dir, game, null);
                 added++;
                 changed.Add(new GameKey(system.Id, game.PathKey));
+                written.Add(new GameKey(system.Id, game.PathKey));
             }
             else if (row.RommId != game.RommId || row.MtimeMs != game.UpdatedMs || row.SizeBytes != game.SizeBytes
                 || row.DirId != dir || !string.Equals(row.RelPath, game.RelPath, StringComparison.Ordinal)
@@ -83,6 +83,7 @@ internal static partial class LibraryStore
                 WriteRemote(connection, transaction, system.Id, dir, game, row.GameId);
                 updated++;
                 changed.Add(new GameKey(system.Id, game.PathKey));
+                written.Add(new GameKey(system.Id, game.PathKey));
             }
         }
 

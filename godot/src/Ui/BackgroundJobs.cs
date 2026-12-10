@@ -65,6 +65,11 @@ public sealed class BackgroundJob
 
     public bool Cancelling { get; private set; }
 
+    /// <summary>Whether its card shows over the grid yet: a quiet job's waits until it has run a while (<see cref="BackgroundJobs.Start"/>).</summary>
+    public bool CardShown { get; internal set; } = true;
+
+    internal double ShowAt { get; set; }
+
     internal double EndedAt { get; set; }
 
     /// <summary>0 to 1; 0 while the total isn't known.</summary>
@@ -140,21 +145,41 @@ public sealed class BackgroundJobs(MainThreadQueue queue)
 
     public IReadOnlyList<BackgroundJob> Jobs => _jobs;
 
-    /// <summary>Main thread.</summary>
-    public BackgroundJob Start(string kind, string title, string unit, Action? cancel)
+    /// <summary>
+    /// Main thread. A job with <paramref name="cardAfterSeconds"/> shows no card over the grid until it has run that
+    /// long, so one that's over by then never shows one (an automatic RomM sync, 2026-12-10).
+    /// </summary>
+    public BackgroundJob Start(string kind, string title, string unit, Action? cancel, double cardAfterSeconds = 0)
     {
-        var job = new BackgroundJob(this, ++_nextId, kind, title, cancel) { Unit = unit };
+        var job = new BackgroundJob(this, ++_nextId, kind, title, cancel)
+        {
+            Unit = unit,
+            CardShown = cardAfterSeconds <= 0,
+            ShowAt = _clock + cardAfterSeconds,
+        };
         _jobs.Add(job);
         Changed?.Invoke();
         return job;
     }
 
-    /// <summary>Main thread.</summary>
-    public void End(BackgroundJob job, JobState state, string outcome)
+    /// <summary>
+    /// Main thread: the job ended. Its card shows its outcome for <see cref="KeepEndedSeconds"/>, or with
+    /// <paramref name="linger"/> false it goes at once, when there's nothing worth reading.
+    /// </summary>
+    public void End(BackgroundJob job, JobState state, string outcome, bool linger = true)
     {
         job.State = state;
         job.Outcome = outcome;
         job.EndedAt = _clock;
+        if (linger)
+        {
+            job.CardShown = true;
+        }
+        else
+        {
+            _jobs.Remove(job);
+        }
+
         Changed?.Invoke();
     }
 
@@ -171,13 +196,20 @@ public sealed class BackgroundJobs(MainThreadQueue queue)
         return null;
     }
 
-    /// <summary>Main thread, once a frame: forgets jobs that ended a while ago.</summary>
+    /// <summary>Main thread, once a frame: shows a quiet job's card once it's due, and forgets jobs that ended a while ago.</summary>
     public void Tick(double delta)
     {
         _clock += delta;
         for (var i = _jobs.Count - 1; i >= 0; i--)
         {
-            if (_jobs[i].State != JobState.Running && _clock - _jobs[i].EndedAt > KeepEndedSeconds)
+            var job = _jobs[i];
+            if (!job.CardShown && _clock >= job.ShowAt)
+            {
+                job.CardShown = true;
+                Changed?.Invoke();
+            }
+
+            if (job.State != JobState.Running && _clock - job.EndedAt > KeepEndedSeconds)
             {
                 _jobs.RemoveAt(i);
                 Changed?.Invoke();

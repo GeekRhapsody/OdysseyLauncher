@@ -658,23 +658,7 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
         await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var (games, cache) = await _readers.RunAsync(c =>
-            {
-                var sharing = LibraryStore.LoadGamesSharingMedia(c, game);
-                return (sharing, LibraryStore.LoadMediaOf(c, sharing, kind));
-            }, cancellationToken).ConfigureAwait(false);
-            if (games.Count == 0)
-            {
-                return [];
-            }
-
-            var files = await Task.Run(() => MediaScanner.Probe(MediaDir, game.SystemId, kind, games.Select(g => g.RelPath), cache), cancellationToken).ConfigureAwait(false);
-            var changed = await _writer.RunAsync(c =>
-            {
-                var keys = new List<GameKey>();
-                LibraryStore.ApplyGameMedia(c, game.SystemId, kind, games, files, keys);
-                return keys;
-            }, cancellationToken).ConfigureAwait(false);
+            var changed = await ProbeGameMediaAsync(game, kind, cancellationToken).ConfigureAwait(false);
             if (changed.Count > 0)
             {
                 RaiseMediaChanged(changed);
@@ -686,6 +670,28 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
         {
             _jobLock.Release();
         }
+    }
+
+    /// <summary>One game's files of one kind indexed again by their names (<see cref="RefreshGameMediaAsync"/>), under the job lock the caller holds.</summary>
+    private async Task<List<GameKey>> ProbeGameMediaAsync(GameKey game, string kind, CancellationToken cancellationToken)
+    {
+        var (games, cache) = await _readers.RunAsync(c =>
+        {
+            var sharing = LibraryStore.LoadGamesSharingMedia(c, game);
+            return (sharing, LibraryStore.LoadMediaOf(c, sharing, kind));
+        }, cancellationToken).ConfigureAwait(false);
+        if (games.Count == 0)
+        {
+            return [];
+        }
+
+        var files = await Task.Run(() => MediaScanner.Probe(MediaDir, game.SystemId, kind, games.Select(g => g.RelPath), cache), cancellationToken).ConfigureAwait(false);
+        return await _writer.RunAsync(c =>
+        {
+            var keys = new List<GameKey>();
+            LibraryStore.ApplyGameMedia(c, game.SystemId, kind, games, files, keys);
+            return keys;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<ScanSummary> RebuildAsync(IProgress<JobProgress>? progress, CancellationToken cancellationToken)

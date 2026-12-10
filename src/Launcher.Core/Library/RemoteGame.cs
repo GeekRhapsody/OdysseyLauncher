@@ -36,4 +36,8 @@ public sealed record RemoteMetadata(
 /// <summary>What applying the RomM catalogue to the library did.</summary>
 /// <param name="Linked">Local games found to be a server's ROM.</param>
 /// <param name="Changed">The games whose rows were added or changed, for the grids to read again.</param>
-public sealed record RemoteApplyResult(int Added, int Updated, int Removed, int Linked, IReadOnlyList<GameKey> Changed, IReadOnlyList<string> Systems);
+/// <param name="Written">
+/// The remote games added or changed, whose media is indexed again: only they can match other files now. A link doesn't
+/// change which files match, and a removed game's media rows go with it.
+/// </param>
+public sealed record RemoteApplyResult(int Added, int Updated, int Removed, int Linked, IReadOnlyList<GameKey> Changed, IReadOnlyList<GameKey> Written);

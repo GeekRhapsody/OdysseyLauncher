@@ -7,11 +7,18 @@ namespace Launcher.Core.Library;
 
 /// <summary>What applying the RomM catalogue did, with the platforms no system took.</summary>
 /// <param name="Waited">How long it waited for another library job (a scan, say) to finish first.</param>
-public sealed record RommApplyResult(RemoteApplyResult Library, IReadOnlyList<RommUnmapped> Unmapped, TimeSpan Waited);
+/// <param name="Media">How long indexing the media of <see cref="RemoteApplyResult.Written"/> took.</param>
+public sealed record RommApplyResult(RemoteApplyResult Library, IReadOnlyList<RommUnmapped> Unmapped, TimeSpan Waited, TimeSpan Media);
 
 // A RomM server's games in the library (2026-12-08, A5 RomM).
 public sealed partial class LibraryService
 {
+    /// <summary>
+    /// The most of a system's games a sync looks up by name (about 60 ms each on the owner's NAS, all 11 kinds) before
+    /// it lists the system's media folders instead (0.5 to 1 s), measured 2026-12-10 (A5 RomM, "The app").
+    /// </summary>
+    private const int MaxGamesProbed = 16;
+
     private volatile bool _showRemote;
 
     /// <summary>
@@ -26,9 +33,10 @@ public sealed partial class LibraryService
 
     /// <summary>
     /// Makes the library's remote games the catalogue's (<see cref="RommGames"/>, through <see cref="RommPlatformMap"/>),
-    /// and indexes their media; an empty snapshot removes them all (RomM turned off). Raises <see cref="MediaChanged"/>
-    /// for the games added, changed or removed. Reports "waiting" while another library job has the library, then
-    /// "library" once it's writing (A5 RomM, "The app"). Does I/O: never on the main thread.
+    /// and indexes the media of the remote games added or changed; an empty snapshot removes them all (RomM turned
+    /// off). Raises <see cref="MediaChanged"/> for the games added, changed or removed. Reports "waiting" while another
+    /// library job has the library, then "library" once it's writing (A5 RomM, "The app"). Does I/O: never on the main
+    /// thread.
     /// </summary>
     public async Task<RommApplyResult> ApplyRommAsync(RommSnapshot snapshot, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {
@@ -49,25 +57,51 @@ public sealed partial class LibraryService
             progress?.Report(new JobProgress("library", 0, 0));
             var result = await _writer.RunAsync(c => LibraryStore.ApplyRemote(c, config.Systems, games), cancellationToken).ConfigureAwait(false);
             var changed = new List<GameKey>(result.Changed);
+            var mediaStart = _clock.GetTimestamp();
             if (IndexMedia)
             {
-                foreach (var systemId in result.Systems)
+                foreach (var system in result.Written.GroupBy(g => g.SystemId, StringComparer.Ordinal))
                 {
-                    changed.AddRange(await IndexMediaAsync(systemId, cancellationToken).ConfigureAwait(false));
+                    changed.AddRange(await IndexRemoteMediaAsync(system.Key, [.. system], cancellationToken).ConfigureAwait(false));
                 }
             }
 
+            var media = _clock.GetElapsedTime(mediaStart);
             if (changed.Count > 0)
             {
                 RaiseMediaChanged(changed);
             }
 
-            return new RommApplyResult(result, mapping.Unmapped, waited);
+            return new RommApplyResult(result, mapping.Unmapped, waited, media);
         }
         finally
         {
             _jobLock.Release();
         }
+    }
+
+    /// <summary>
+    /// Indexes the media of a system's remote games added or changed by a sync, under the job lock the caller holds:
+    /// each game's files looked up by name, or past <see cref="MaxGamesProbed"/> of them, the system's media folders
+    /// listed. Returns the games whose rows changed.
+    /// </summary>
+    private async Task<List<GameKey>> IndexRemoteMediaAsync(string systemId, List<GameKey> games, CancellationToken cancellationToken)
+    {
+        if (games.Count > MaxGamesProbed)
+        {
+            return await IndexMediaAsync(systemId, cancellationToken).ConfigureAwait(false);
+        }
+
+        var changed = new List<GameKey>();
+        foreach (var game in games)
+        {
+            foreach (var kind in MediaKinds.All)
+            {
+                changed.AddRange(await ProbeGameMediaAsync(game, kind, cancellationToken).ConfigureAwait(false));
+            }
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -141,8 +175,9 @@ public sealed partial class LibraryService
             return;
         }
 
-        // The scan indexed the media of the games it found; the remote games' needs every game's keys again.
-        foreach (var systemId in result.Systems)
+        // The scan indexed the media of the games it found; the remote games' needs every game's keys again. In a rebuild
+        // every remote game is new, so their systems' folders are listed.
+        foreach (var systemId in result.Written.Select(g => g.SystemId).Distinct(StringComparer.Ordinal))
         {
             var scan = MediaScanner.Scan(MediaDir, systemId, null, LibraryStore.LoadGameKeys(connection, systemId), cancellationToken);
             LibraryStore.ApplyMediaOnly(connection, systemId, scan, []);
