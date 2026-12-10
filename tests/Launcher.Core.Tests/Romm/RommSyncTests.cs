@@ -124,6 +124,36 @@ public sealed class RommSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task A_catalogue_written_with_fewer_fields_keeps_its_ROMs_and_fetches_them_all_again()
+    {
+        Put(1, "Super Mario World (USA).sfc", "2026-12-01T10:00:00+00:00");
+        using var catalogue = Open();
+        await SyncAsync(catalogue);
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + RommCatalogue.PathIn(_dir.Path)))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM meta WHERE key = 'fields'";
+            command.ExecuteNonQuery();
+        }
+
+        var kept = catalogue.Read().Roms.Select(r => r.Id).ToList();
+        _handler.Requests.Clear();
+        await SyncAsync(catalogue);
+        var whole = Pages();
+        _handler.Requests.Clear();
+        await SyncAsync(catalogue);
+        var later = Pages();
+
+        Assert.Equal([1], kept);
+        Assert.All(whole, r => Assert.Null(r.Query("updated_after")));
+        Assert.All(later, r => Assert.NotNull(r.Query("updated_after")));
+    }
+
+    private List<RecordedRequest> Pages() =>
+        [.. _handler.Requests.Where(r => r.Uri.AbsolutePath == "/api/roms" && r.Query("with_rom_id_index") is null && r.Query("rom_ids") is null)];
+
+    [Fact]
     public async Task Another_servers_catalogue_starts_empty()
     {
         Put(1, "Super Mario World (USA).sfc", "2026-12-01T10:00:00+00:00");

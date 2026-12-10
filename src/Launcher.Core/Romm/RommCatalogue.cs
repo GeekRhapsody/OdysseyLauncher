@@ -23,6 +23,13 @@ public sealed class RommCatalogue : IDisposable
 {
     public const int SchemaVersion = 1;
 
+    /// <summary>
+    /// Which of RomM's fields its ROMs hold. A catalogue written with an older set isn't emptied (the library keeps its
+    /// remote games meanwhile): its next sync fetches every ROM again (<see cref="Newest"/>). 2: the box's front,
+    /// <c>box2d_path</c> (2026-12-10).
+    /// </summary>
+    public const int RomFields = 2;
+
     private readonly SqliteConnection _connection;
     private readonly ILog _log;
 
@@ -116,9 +123,17 @@ public sealed class RommCatalogue : IDisposable
         return ids;
     }
 
-    /// <summary>The newest <c>updated_at</c> of its ROMs (ISO 8601, which RomM writes in UTC, so they sort as text); null when it has none.</summary>
+    /// <summary>
+    /// The newest <c>updated_at</c> of its ROMs (ISO 8601, which RomM writes in UTC, so they sort as text); null when it
+    /// has none, or they were written with fewer fields than <see cref="RomFields"/>.
+    /// </summary>
     public string? Newest()
     {
+        if (Meta("fields") != RomFields.ToString(CultureInfo.InvariantCulture))
+        {
+            return null;
+        }
+
         using var command = _connection.CreateCommand();
         command.CommandText = "SELECT MAX(updated_at) FROM roms";
         return command.ExecuteScalar() as string;
@@ -181,6 +196,14 @@ public sealed class RommCatalogue : IDisposable
                 id.Value = gone;
                 delete.ExecuteNonQuery();
             }
+        }
+
+        using (var fields = _connection.CreateCommand())
+        {
+            fields.Transaction = transaction;
+            fields.CommandText = "INSERT OR REPLACE INTO meta (key, value) VALUES ('fields', $fields)";
+            fields.Parameters.AddWithValue("$fields", RomFields.ToString(CultureInfo.InvariantCulture));
+            fields.ExecuteNonQuery();
         }
 
         transaction.Commit();

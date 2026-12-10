@@ -64,7 +64,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
 
 | Our kind | RomM field | Owner's server, of 1,000 | Example size |
 |---|---|---|---|
-| cover | `path_cover_large` (`cover/big.png`, 517×680; `small.png` is 206×272, too small) | 982 | 600 KB PNG |
+| cover | `ss_metadata` or `launchbox_metadata` `.box2d_path` (the box's front); never `path_cover_large` (`cover/big.png`, 517×680), RomM's cover art, which its `cover_priority` may make a 3D box or a mix image | 955 (`box2d_path`; 982 had cover art) | 600 KB PNG |
 | screenshot | `merged_screenshots[0]` | 997 | |
 | back | `ss_metadata` or `launchbox_metadata` `.box2d_back_path` | 407 | 800 KB PNG |
 | spine | `.box2d_side_path` | 0 (not in the server's `scan.media`) | |

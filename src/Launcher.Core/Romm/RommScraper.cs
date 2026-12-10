@@ -216,7 +216,11 @@ public sealed class RommScraper : IScraper, IDisposable
             }
         }
 
-        Add(MediaKinds.Cover, rom.PathCoverLarge);
+        if (Cover(server, rom) is { } cover)
+        {
+            media.Add(new ScrapedMedia(MediaKinds.Cover, cover));
+        }
+
         Add(MediaKinds.Screenshot, rom.MergedScreenshots?.FirstOrDefault());
         Add(MediaKinds.Back, blob?.Box2dBackPath);
         Add(MediaKinds.Spine, blob?.Box2dSidePath);
@@ -273,7 +277,7 @@ public sealed class RommScraper : IScraper, IDisposable
     }
 
     /// <summary>
-    /// An asset's address on the server: <c>path_cover_large</c> and <c>merged_screenshots</c> come with the asset prefix
+    /// An asset's address on the server: <c>merged_screenshots</c> come with the asset prefix
     /// and a <c>?ts=</c> cache-buster with a space in it, the others without the prefix (docs/romm-api.md, "Art"). Below
     /// the server's address either way, which may have a path of its own.
     /// </summary>
@@ -292,6 +296,14 @@ public sealed class RommScraper : IScraper, IDisposable
 
         return Uri.TryCreate(server, relative, out var url) && url.AbsoluteUri.StartsWith(server.AbsoluteUri, StringComparison.Ordinal) ? url.AbsoluteUri : null;
     }
+
+    /// <summary>
+    /// The front cover's address: the box's front (<c>box2d_path</c>), ScreenScraper's else LaunchBox's. Never RomM's
+    /// cover art (<c>path_cover_large</c>), which is whatever its <c>cover_priority</c> chose: a ROM without a box front
+    /// has no cover here, so the user sees it and fixes it in RomM (the owner's choice, 2026-12-10).
+    /// </summary>
+    private static string? Cover(Uri server, RommRom rom) =>
+        Asset(server, rom.SsMetadata?.Box2dPath) ?? Asset(server, rom.LaunchboxMetadata?.Box2dPath);
 
     /// <summary>The ROM the game is: its link, else a ROM of its system's platforms with its file's name, else with its file's hash.</summary>
     private static (RommRom Rom, string Method)? Find(RommIndex index, ScrapeQuery query)
@@ -319,7 +331,7 @@ public sealed class RommScraper : IScraper, IDisposable
     private static ScrapeCandidate Candidate(RommIndex index, RommRom rom, string? method)
     {
         var year = rom.Metadatum?.FirstReleaseDate is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime.Year.ToString(CultureInfo.InvariantCulture) : null;
-        var cover = index.Server is { } server && Asset(server, rom.PathCoverLarge) is { } url ? new ScrapedMedia(MediaKinds.Cover, url) : null;
+        var cover = index.Server is { } server && Cover(server, rom) is { } url ? new ScrapedMedia(MediaKinds.Cover, url) : null;
         return new ScrapeCandidate(rom.Id.ToString(CultureInfo.InvariantCulture), rom.Name ?? rom.FsName ?? $"ROM {rom.Id}", year, method, cover);
     }
 

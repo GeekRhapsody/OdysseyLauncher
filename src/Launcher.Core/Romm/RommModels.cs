@@ -149,6 +149,10 @@ public sealed record RommMetadatum
 /// <summary>The art a provider's blob (<c>ss_metadata</c>, <c>launchbox_metadata</c>) has on the server, relative to <c>/assets/romm/resources/</c>.</summary>
 public sealed record RommMediaPaths
 {
+    /// <summary>The box's front, whatever RomM's cover art is (its <c>cover_priority</c> may make that a 3D box or a mix image).</summary>
+    [JsonPropertyName("box2d_path")]
+    public string? Box2dPath { get; init; }
+
     [JsonPropertyName("box2d_back_path")]
     public string? Box2dBackPath { get; init; }
 

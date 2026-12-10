@@ -30,7 +30,7 @@ public sealed class RommScrapingTests : IAsyncLifetime
         SsId = 1187, IgdbId = 1234,
         PathCoverLarge = "/assets/romm/resources/roms/1/2/cover/big.png?ts=2026-08-23 23:59:45",
         MergedScreenshots = ["/assets/romm/resources/roms/1/2/screenshots/0.png"],
-        SsMetadata = new RommMediaPaths { Box2dBackPath = "roms/1/2/box2d_back/back.png" },
+        SsMetadata = new RommMediaPaths { Box2dPath = "roms/1/2/box2d/box2d.png", Box2dBackPath = "roms/1/2/box2d_back/back.png" },
     };
 
     private ScrapeBed _bed = null!;
@@ -74,7 +74,8 @@ public sealed class RommScrapingTests : IAsyncLifetime
         Assert.Equal("romm", _bed.SuppliedBy(Streets, MediaKinds.Cover));
         Assert.Equal("romm", _bed.SuppliedBy(Streets, MediaKinds.Back));
         Assert.Equal("romm", _bed.SuppliedBy(Streets, MediaKinds.Screenshot));
-        Assert.Contains(_bed.Http.Requests, r => r.Uri.PathAndQuery == "/assets/romm/resources/roms/1/2/cover/big.png?ts=2026-08-23%2023:59:45");
+        Assert.Contains(_bed.Http.Requests, r => r.Uri.PathAndQuery == "/assets/romm/resources/roms/1/2/box2d/box2d.png");
+        Assert.DoesNotContain(_bed.Http.Requests, r => r.Uri.AbsolutePath.Contains("/cover/", StringComparison.Ordinal));
         Assert.False(Asked("screenscraper.fr"));
         var game = (await _bed.Library.GetGameAsync(Streets, Ct))!;
         Assert.Equal(("Streets of Rage II", "Mr. X is back."), (game.Title, game.Metadata?.Description));
@@ -132,6 +133,22 @@ public sealed class RommScrapingTests : IAsyncLifetime
         var hit = Assert.Single(romm.Candidates);
         Assert.Equal(("2", "Streets of Rage II"), (hit.ProviderGameId, hit.Name));
         Assert.NotNull(hit.Cover);
+    }
+
+    [Fact]
+    public void The_front_cover_is_the_boxs_front_whatever_RomMs_cover_art_is()
+    {
+        var server = new Uri("http://romm.test:8080/");
+        string? CoverOf(RommRom rom) => RommScraper.Parse(rom, server).Media!.SingleOrDefault(m => m.Kind == MediaKinds.Cover)?.Url;
+        var coverArtOnly = StreetsRom with { SsMetadata = null };  // RomM's cover art may be a 3D box or a mix image
+
+        var screenScraper = CoverOf(coverArtOnly with { SsMetadata = new RommMediaPaths { Box2dPath = "roms/1/2/box2d/box2d.png" } });
+        var launchBox = CoverOf(coverArtOnly with { SsMetadata = new RommMediaPaths(), LaunchboxMetadata = new RommMediaPaths { Box2dPath = "roms/1/2/box2d/lb.png" } });
+        var neither = CoverOf(coverArtOnly);
+
+        Assert.Equal("http://romm.test:8080/assets/romm/resources/roms/1/2/box2d/box2d.png", screenScraper);
+        Assert.Equal("http://romm.test:8080/assets/romm/resources/roms/1/2/box2d/lb.png", launchBox);
+        Assert.Null(neither);
     }
 
     [Fact]
