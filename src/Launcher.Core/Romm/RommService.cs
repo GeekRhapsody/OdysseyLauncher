@@ -7,8 +7,11 @@ namespace Launcher.Core.Romm;
 /// <summary>A check's outcome, and whether it showed or hid the server's games.</summary>
 public sealed record RommCheck(RommStatus Status, bool ShownChanged);
 
-/// <summary>What a sync did to the catalogue, then to the library.</summary>
-public sealed record RommSyncOutcome(RommSyncResult Catalogue, RommApplyResult Library);
+/// <summary>What a sync did to the catalogue, then to the library, and how long each took.</summary>
+public sealed record RommSyncOutcome(RommSyncResult Catalogue, RommApplyResult Library, RommSyncTimes Times);
+
+/// <summary>A sync's stages: fetching from the server (into the catalogue), waiting for another library job, and updating the library.</summary>
+public sealed record RommSyncTimes(TimeSpan Server, TimeSpan Waited, TimeSpan Library);
 
 /// <summary>
 /// The launcher's RomM server (A5 RomM), for the app and <c>odyssey-scrape</c>: checks it, which shows its games while
@@ -69,8 +72,9 @@ public sealed partial class RommService : IDisposable
 
     /// <summary>
     /// Brings the catalogue up to date with the server (<see cref="RommSync"/>), then makes the library's remote games
-    /// its ROMs (<see cref="LibraryService.ApplyRommAsync"/>). Throws <see cref="ProviderException"/> when the server
-    /// fails, and <see cref="InvalidOperationException"/> without an address or a token.
+    /// its ROMs (<see cref="LibraryService.ApplyRommAsync"/>), reporting "library" as soon as the server's part is done,
+    /// since what's left has no counts. Throws <see cref="ProviderException"/> when the server fails, and
+    /// <see cref="InvalidOperationException"/> without an address or a token.
     /// </summary>
     public async Task<RommSyncOutcome> SyncAsync(IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {
@@ -86,16 +90,21 @@ public sealed partial class RommService : IDisposable
         {
             using var http = _clients(settings.Certificate, static _ => { });
             var client = Client(server, token, http);
+            var start = _clock.GetTimestamp();
             RommSyncResult sync;
+            TimeSpan fetched;
             RommSnapshot snapshot;
             using (var catalogue = await Task.Run(() => RommCatalogue.Open(CataloguePath, server, _log), cancellationToken).ConfigureAwait(false))
             {
                 sync = await RommSync.RunAsync(client, catalogue, progress, cancellationToken).ConfigureAwait(false);
+                fetched = _clock.GetElapsedTime(start);
+                progress?.Report(new JobProgress("library", 0, 0));
                 snapshot = catalogue.Read();
             }
 
-            var applied = await _library.ApplyRommAsync(snapshot, cancellationToken).ConfigureAwait(false);
-            return new RommSyncOutcome(sync, applied);
+            var applied = await _library.ApplyRommAsync(snapshot, progress, cancellationToken).ConfigureAwait(false);
+            var times = new RommSyncTimes(fetched, applied.Waited, _clock.GetElapsedTime(start) - fetched - applied.Waited);
+            return new RommSyncOutcome(sync, applied, times);
         }
         finally
         {
@@ -132,7 +141,7 @@ public sealed partial class RommService : IDisposable
     /// Null without a server or a catalogue.
     /// </summary>
     public Task<RommApplyResult?> ApplyCatalogueAsync(CancellationToken cancellationToken) =>
-        WithCatalogueAsync(async snapshot => snapshot is null ? null : await _library.ApplyRommAsync(snapshot, cancellationToken).ConfigureAwait(false),
+        WithCatalogueAsync(async snapshot => snapshot is null ? null : await _library.ApplyRommAsync(snapshot, null, cancellationToken).ConfigureAwait(false),
             cancellationToken);
 
     /// <summary>
@@ -153,7 +162,7 @@ public sealed partial class RommService : IDisposable
                 }
             }
 
-            return await _library.ApplyRommAsync(RommSnapshot.Empty, cancellationToken).ConfigureAwait(false);
+            return await _library.ApplyRommAsync(RommSnapshot.Empty, null, cancellationToken).ConfigureAwait(false);
         }
         finally
         {

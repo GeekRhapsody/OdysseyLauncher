@@ -162,7 +162,11 @@ public interface IPlayHistory
     Task<PlayStats?> GetPlayStatsAsync(GameKey game, CancellationToken cancellationToken);
 }
 
-/// <param name="Phase">What is running: "scan" (a system finished), "scanning" (a system started), "swap", "copy", "bake".</param>
+/// <param name="Phase">
+/// What is running: "scan" (a system finished), "scanning" (a system started), "swap", "copy", "bake"; for a RomM sync,
+/// "romm" (games fetched from the server), "waiting" (for another library job to finish) and "library" (the library
+/// being updated), the last two with no counts.
+/// </param>
 /// <param name="Done">How many items have finished.</param>
 /// <param name="Total">How many items there are.</param>
 /// <param name="Current">The item just started, for a report that only names it (the "scanning" phase: a system's name); null otherwise.</param>

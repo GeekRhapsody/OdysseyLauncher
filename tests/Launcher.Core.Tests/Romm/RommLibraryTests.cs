@@ -60,7 +60,7 @@ public sealed class RommLibraryTests : IAsyncLifetime
         Files = [.. files.Select((f, i) => new RommFile { Id = (id * 10) + i, FileName = f, FullPath = $"roms/Nintendo SNES/{name}/{f}" })],
     };
 
-    private Task<RommApplyResult> Apply(params RommRom[] roms) => _library.ApplyRommAsync(new RommSnapshot([Snes], roms), Ct);
+    private Task<RommApplyResult> Apply(params RommRom[] roms) => _library.ApplyRommAsync(new RommSnapshot([Snes], roms), null, Ct);
 
     private async Task<string[]> Titles(string system = "snes") =>
         (await _library.GetGamesAsync(system, Ct)).Games.Select(g => g.Title).ToArray();
@@ -237,7 +237,7 @@ public sealed class RommLibraryTests : IAsyncLifetime
             catalogue.Write(snapshot.Platforms, snapshot.Roms, []);
         }
 
-        await _library.ApplyRommAsync(snapshot, Ct);
+        await _library.ApplyRommAsync(snapshot, null, Ct);
         var incremental = Dump();
 
         await _library.RebuildAsync(null, Ct);

@@ -936,12 +936,13 @@ This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "T
 8. **Offline at start.** Quit, unplug the network (or turn the server off), and start the launcher: only your own games show, and none appear and then go. RomM server says Offline. Plug it back in: within a few seconds the server's games appear without a restart (the network change checks again).
 9. **Offline while browsing.** In a system with server games, focus one and unplug the network: the server's games go, and the focus stays at the same place in the list.
 10. **Sync now.** Add a game on the server (or remove one) and scan it in RomM, then Sync now: the card says what changed, and the game appears (or goes).
-11. **Disconnect.** Disconnect, Yes: the server's games go, `settings.toml` has no `url` or `certificate`, `secrets.toml` no token, and `romm\catalogue.db` is gone from the user folder. Delete the token in RomM afterwards.
+11. **A sync behind a scan.** Press Shift+F5 (Rescan the library and media), then at once Settings > Library > RomM server > Sync now. Once its bar is full, the sync's card says "Waiting for the scan to finish…" until the scan's card says Done, then "Updating your library…", then Done. The log's `RomM: synced` line ends with how long it took on the server, waiting for another library job (about as long as the scan had left), and updating the library.
+12. **Disconnect.** Disconnect, Yes: the server's games go, `settings.toml` has no `url` or `certificate`, `secrets.toml` no token, and `romm\catalogue.db` is gone from the user folder. Delete the token in RomM afterwards.
 
 ### Send back
 
 - Any game shown twice, or not shown though RomM has it for a system the launcher has, with its RomM platform and file name.
-- Anything that needed a restart, any focus jump, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
+- Anything that needed a restart, any focus jump, a sync card left full for long with no note, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
 
 ## RomM: downloading and playing
 

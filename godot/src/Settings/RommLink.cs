@@ -202,10 +202,11 @@ public sealed class RommLink : IDisposable
         {
             try
             {
-                var outcome = await service.SyncAsync(new JobSink(job), cancel.Token).ConfigureAwait(false);
+                var outcome = await service.SyncAsync(new JobSink(this, job), cancel.Token).ConfigureAwait(false);
                 var library = outcome.Library.Library;
+                var times = outcome.Times;
                 GD.Print(string.Create(CultureInfo.InvariantCulture,
-                    $"RomM: synced {outcome.Catalogue.Roms} games on {outcome.Catalogue.Platforms} platforms ({outcome.Catalogue.Fetched} fetched, {outcome.Catalogue.Removed} removed); library: {library.Added} added, {library.Updated} updated, {library.Removed} removed, {library.Linked} linked."));
+                    $"RomM: synced {outcome.Catalogue.Roms} games on {outcome.Catalogue.Platforms} platforms ({outcome.Catalogue.Fetched} fetched, {outcome.Catalogue.Removed} removed); library: {library.Added} added, {library.Updated} updated, {library.Removed} removed, {library.Linked} linked. Took {times.Server.TotalSeconds:0.0} s on the server, {times.Waited.TotalSeconds:0.0} s waiting for another library job, {times.Library.TotalSeconds:0.0} s updating the library."));
                 _queue.Post(() =>
                 {
                     LastSync = (outcome, DateTime.Now);
@@ -341,9 +342,36 @@ public sealed class RommLink : IDisposable
     /// <summary>Stops checks and syncs (a sync keeps what it wrote; the next one carries on).</summary>
     public void Dispose() => _shutdown.Cancel();
 
-    private sealed class JobSink(BackgroundJob job) : IProgress<JobProgress>
+    /// <summary>
+    /// Main thread: what a sync waiting for the library waits for. Of the jobs with a card, a scan holds it for its whole
+    /// run and a gamelist import while it indexes the media folder; the rest (a media clean-up, a rebuild) have none.
+    /// </summary>
+    private string WaitingFor() =>
+        _jobs.Running(LibraryJobs.ScanKind) is not null ? "Waiting for the scan to finish…"
+        : _jobs.Running(LibraryJobs.ImportKind) is not null ? "Waiting for the gamelist import to finish…"
+        : "Waiting for the library's other work to finish…";
+
+    /// <summary>
+    /// The server's part counts games; after it, the bar stays full and the note says what's left. Notes go through the
+    /// main thread, in order, as the jobs list is read there.
+    /// </summary>
+    private sealed class JobSink(RommLink link, BackgroundJob job) : IProgress<JobProgress>
     {
-        public void Report(JobProgress value) => job.Report(value.Done, value.Total);
+        public void Report(JobProgress value)
+        {
+            switch (value.Phase)
+            {
+                case "waiting":
+                    link._queue.Post(() => job.SetNote(link.WaitingFor()));
+                    break;
+                case "library":
+                    link._queue.Post(() => job.SetNote("Updating your library…"));
+                    break;
+                default:
+                    job.Report(value.Done, value.Total);
+                    break;
+            }
+        }
     }
 
     /// <summary>RomM's log in Godot's output. Its messages never hold the token, which goes in a header.</summary>

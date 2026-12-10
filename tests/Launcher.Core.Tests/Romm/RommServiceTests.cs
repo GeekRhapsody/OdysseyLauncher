@@ -104,6 +104,38 @@ public sealed class RommServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_sync_says_when_the_servers_part_is_done_and_times_each_stage()
+    {
+        var phases = new Phases();
+
+        var outcome = await _romm.SyncAsync(phases, Ct);
+
+        Assert.Equal(["romm", "romm", "library", "library"], phases.Seen);
+        Assert.All([outcome.Times.Server, outcome.Times.Waited, outcome.Times.Library], t => Assert.True(t >= TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task A_sync_says_it_is_waiting_while_a_scan_has_the_library()
+    {
+        Directory.CreateDirectory(_dir.Combine("ROMs", "snes"));
+        using var release = new ManualResetEventSlim();
+        var scanning = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scan = _library.RescanAsync("snes", new BlockingProgress(scanning, release), Ct);
+        await scanning.Task.WaitAsync(Ct);
+        var phases = new Phases();
+
+        var sync = _romm.SyncAsync(phases, Ct);
+        await phases.Waiting.Task.WaitAsync(Ct);
+        release.Set();
+        await scan;
+        var outcome = await sync;
+
+        Assert.Equal(["romm", "romm", "library", "waiting", "library"], phases.Seen);
+        Assert.True(outcome.Times.Waited > TimeSpan.Zero);
+        Assert.Equal(1, outcome.Library.Library.Added);
+    }
+
+    [Fact]
     public async Task A_platform_given_no_system_takes_its_games_out_without_the_network()
     {
         await _romm.SyncAsync(null, Ct);
@@ -167,5 +199,47 @@ public sealed class RommServiceTests : IAsyncLifetime
         using var romm = new RommService(_library, () => null, (_, _) => new HttpClient(_handler, disposeHandler: false));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => romm.SyncAsync(null, Ct));
+    }
+
+    /// <summary>The phases a sync reports, in order, on the thread that reports them.</summary>
+    private sealed class Phases : IProgress<JobProgress>
+    {
+        private readonly List<string> _seen = [];
+
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string[] Seen
+        {
+            get
+            {
+                lock (_seen)
+                {
+                    return [.. _seen];
+                }
+            }
+        }
+
+        public void Report(JobProgress value)
+        {
+            lock (_seen)
+            {
+                _seen.Add(value.Phase);
+            }
+
+            if (value.Phase == "waiting")
+            {
+                Waiting.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>Holds a scan at its first report, which it makes with the library's job lock held, until released.</summary>
+    private sealed class BlockingProgress(TaskCompletionSource reached, ManualResetEventSlim release) : IProgress<JobProgress>
+    {
+        public void Report(JobProgress value)
+        {
+            reached.TrySetResult();
+            release.Wait(TestContext.Current.CancellationToken);
+        }
     }
 }

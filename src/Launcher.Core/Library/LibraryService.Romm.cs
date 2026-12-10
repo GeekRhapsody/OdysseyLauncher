@@ -6,7 +6,8 @@ using Microsoft.Data.Sqlite;
 namespace Launcher.Core.Library;
 
 /// <summary>What applying the RomM catalogue did, with the platforms no system took.</summary>
-public sealed record RommApplyResult(RemoteApplyResult Library, IReadOnlyList<RommUnmapped> Unmapped);
+/// <param name="Waited">How long it waited for another library job (a scan, say) to finish first.</param>
+public sealed record RommApplyResult(RemoteApplyResult Library, IReadOnlyList<RommUnmapped> Unmapped, TimeSpan Waited);
 
 // A RomM server's games in the library (2026-12-08, A5 RomM).
 public sealed partial class LibraryService
@@ -26,17 +27,26 @@ public sealed partial class LibraryService
     /// <summary>
     /// Makes the library's remote games the catalogue's (<see cref="RommGames"/>, through <see cref="RommPlatformMap"/>),
     /// and indexes their media; an empty snapshot removes them all (RomM turned off). Raises <see cref="MediaChanged"/>
-    /// for the games added, changed or removed. Does I/O: never on the main thread.
+    /// for the games added, changed or removed. Reports "waiting" while another library job has the library, then
+    /// "library" once it's writing (A5 RomM, "The app"). Does I/O: never on the main thread.
     /// </summary>
-    public async Task<RommApplyResult> ApplyRommAsync(RommSnapshot snapshot, CancellationToken cancellationToken)
+    public async Task<RommApplyResult> ApplyRommAsync(RommSnapshot snapshot, IProgress<JobProgress>? progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var config = Config;
         var mapping = RommPlatformMap.Map(snapshot.Platforms, config);
         var games = await Task.Run(() => RommGames.From(snapshot, mapping), cancellationToken).ConfigureAwait(false);
-        await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var waitStart = _clock.GetTimestamp();
+        if (!await _jobLock.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            progress?.Report(new JobProgress("waiting", 0, 0));
+            await _jobLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        var waited = _clock.GetElapsedTime(waitStart);
         try
         {
+            progress?.Report(new JobProgress("library", 0, 0));
             var result = await _writer.RunAsync(c => LibraryStore.ApplyRemote(c, config.Systems, games), cancellationToken).ConfigureAwait(false);
             var changed = new List<GameKey>(result.Changed);
             if (IndexMedia)
@@ -52,7 +62,7 @@ public sealed partial class LibraryService
                 RaiseMediaChanged(changed);
             }
 
-            return new RommApplyResult(result, mapping.Unmapped);
+            return new RommApplyResult(result, mapping.Unmapped, waited);
         }
         finally
         {
