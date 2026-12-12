@@ -144,8 +144,8 @@ var remote = Enumerable.Range(0, 10_000).Select(i =>
     };
 }).ToList();
 var snapshot = new RommSnapshot([server], remote);
-Print($"ApplyRommAsync, 10,000 remote games into an empty library's system: {await Time(() => big.ApplyRommAsync(snapshot, default)):F1}");
-Print($"ApplyRommAsync again, nothing changed: {await MedianAsync(5, async () => await Time(() => big.ApplyRommAsync(snapshot, default))):F1}");
+Print($"ApplyRommAsync, 10,000 remote games into an empty library's system: {await Time(() => big.ApplyRommAsync(snapshot, null, default)):F1}");
+Print($"ApplyRommAsync again, nothing changed: {await MedianAsync(5, async () => await Time(() => big.ApplyRommAsync(snapshot, null, default))):F1}");
 Print($"GetGamesAsync, 10,000 games, 10,000 remote hidden: {await MedianAsync(9, async () => await Time(() => big.GetGamesAsync("snes", default))):F2}");
 Print($"GetSystemsAsync, 10,000 remote hidden: {await MedianAsync(9, async () => await Time(() => big.GetSystemsAsync(default))):F2}");
 big.ShowRemote = true;
