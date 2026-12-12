@@ -22,6 +22,9 @@ public sealed class ConvertedModel
     /// <summary>The authored texture its <c>video</c> material samples, which a card's video replaces while it plays (A6 Card videos); -1 for none.</summary>
     public int VideoTexture { get; set; } = -1;
 
+    /// <summary>Whether any of its materials is see-through, so the grid draws it with the clear pass too (A7).</summary>
+    public bool HasClear { get; set; }
+
     public List<string> Warnings { get; } = [];
 
     /// <summary>The fitted rest pose's bounding box.</summary>
@@ -107,16 +110,20 @@ public sealed class ConvertedModel
 
 /// <summary>
 /// Remaps a model onto the item shader (A7). A material named after a media kind is a slot (<see cref="MediaSlots"/>);
-/// every other material is plain. Base colour (linear, times any vertex colour), roughness and the base colour
-/// texture are kept; anything else is ignored. Per vertex: COLOR = (base colour, roughness); UV2 = (face code, face
-/// aspect), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in either part
-/// (item.gdshader). Textures are decoded from the file here, with mipmaps (Godot's runtime glTF import makes none), so
-/// Godot's parser is told to discard its own.
+/// every other material is plain, and a plain one whose <c>alphaMode</c> is <c>BLEND</c> is see-through. Base colour
+/// (linear, times any vertex colour), roughness, the base colour texture and a see-through material's opacity are kept;
+/// anything else is ignored. Per vertex: COLOR = (base colour, roughness); UV2 = (face code, face aspect, or a
+/// see-through material's opacity), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in
+/// either part, plus <see cref="ClearCode"/> for a see-through material (item.gdshaderinc). Textures are decoded from
+/// the file here, with mipmaps (Godot's runtime glTF import makes none), so Godot's parser is told to discard its own.
 /// </summary>
 public static class ModelConverter
 {
     /// <summary>The name of the clip that returns a model to its rest pose (made here, from its clips' tracks).</summary>
     public const string RestClip = "_rest";
+
+    /// <summary>Added to a see-through material's face code (item.gdshaderinc's <c>CLEAR_CODE</c>).</summary>
+    private const int ClearCode = 128;
 
     private const float MaxLaunchSeconds = 2;
 
@@ -503,7 +510,14 @@ public static class ModelConverter
                 }
             }
 
-            var code = new Vector2((slot + 1) * 8 + tex + 1, aspect);
+            // glTF's BLEND, which Godot's import makes one of these, is see-through, its opacity the base colour's alpha
+            // (times its texture's). A slot shows its art opaque whatever its material says.
+            var clear = slot < 0 && material is BaseMaterial3D
+            {
+                Transparency: BaseMaterial3D.TransparencyEnum.Alpha or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass,
+            };
+            model.HasClear |= clear;
+            var code = clear ? new Vector2(ClearCode + tex + 1, colour.A) : new Vector2((slot + 1) * 8 + tex + 1, aspect);
             var first = data.Vertices.Count;
             for (var v = 0; v < positions.Length; v++)
             {

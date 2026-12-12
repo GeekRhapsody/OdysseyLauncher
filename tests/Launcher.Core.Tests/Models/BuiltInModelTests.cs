@@ -345,6 +345,23 @@ public sealed class BuiltInModelTests
         Assert.Equal(0.0613f, model.Aspects["spine"], 0.0001f);
     }
 
+    [Fact]
+    public void The_Famicom_Disk_System_case_shows_the_disk_cases_scans_whole_through_its_see_through_box()
+    {
+        // ScreenScraper's art of these games is the disk case's printing: a 635 x 640 insert, a 680 x 481 index card on
+        // its back and a 680 x 49 strip over its top (A7, "The Famicom Disk System case"). The box and the case are the
+        // template's one see-through material, drawn by the clear pass; nothing else is.
+        var theme = ThemeFixtures.Load(ThemeFixtures.BaseFolder);
+        var model = Load(ThemeFixtures.BaseFolder, theme.Templates["fds_case"].Model);
+
+        Assert.Equal("fds_case", theme.Systems["fds"].GameTemplate);
+        Assert.Equal(["cover", "back", "spine", "case", "plastic"], model.Materials);
+        Assert.Equal(["plastic"], model.Clear);
+        Assert.Equal(635f / 640f, model.Aspects["cover"], 0.0005f);
+        Assert.Equal(680f / 481f, model.Aspects["back"], 0.0005f);
+        Assert.Equal(680f / 49f, model.Aspects["spine"], 0.005f);
+    }
+
     private static void AssertShape(string id, Model model)
     {
         const float Tolerance = 0.001f;
@@ -354,7 +371,10 @@ public sealed class BuiltInModelTests
         Assert.InRange(model.Min[2] + model.Max[2], -Tolerance, Tolerance);
         var largest = Math.Max(model.Max[0] - model.Min[0], Math.Max(model.Max[1] - model.Min[1], model.Max[2] - model.Min[2]));
         Assert.InRange(largest, 1 - Tolerance, 1 + Tolerance);
-        Assert.All(model.Materials, name => Assert.True(Slots.Contains(name) || name == "case", $"{id}: unexpected material '{name}'"));
+        // Plain materials are "case"; a see-through one (alpha BLEND, A7) is "plastic". A slot is never see-through.
+        Assert.All(model.Materials, name => Assert.True(
+            Slots.Contains(name) || name == "case" || (name == "plastic" && model.Clear.Contains(name)), $"{id}: unexpected material '{name}'"));
+        Assert.DoesNotContain(model.Clear, Slots.Contains);
         foreach (var slot in model.SlotUvRanges)
         {
             Assert.True(slot.Value.Min >= 0 && slot.Value.Max <= 1, $"{id}: {slot.Key}'s UVs leave 0..1.");
@@ -370,6 +390,7 @@ public sealed class BuiltInModelTests
     /// <param name="Parts">Each named node's mesh's positions' bounds, as its mesh has them (a part of a model with clips).</param>
     /// <param name="PartOrder">The named nodes with meshes, in the file's node order: the order the grid draws them in.</param>
     /// <param name="Clips">Each animation's length in seconds: its samplers' last key.</param>
+    /// <param name="Clear">The see-through materials: those whose alphaMode is BLEND.</param>
     private sealed record Model(
         List<string> Materials,
         int Triangles,
@@ -381,7 +402,8 @@ public sealed class BuiltInModelTests
         Dictionary<string, (float[] Min, float[] Max)> Bounds,
         Dictionary<string, (float[] Min, float[] Max)> Parts,
         List<string> PartOrder,
-        Dictionary<string, float> Clips);
+        Dictionary<string, float> Clips,
+        List<string> Clear);
 
     /// <param name="whiteSlots">Slot materials are white, as art multiplies them (every model but one made to show logos only).</param>
     private static Model Load(string folder, string relative, bool whiteSlots = true)
@@ -396,11 +418,17 @@ public sealed class BuiltInModelTests
         var root = json.RootElement;
 
         var materials = new List<string>();
+        var clear = new List<string>();
         var aspects = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var material in root.GetProperty("materials").EnumerateArray())
         {
             var name = material.GetProperty("name").GetString()!;
             materials.Add(name);
+            if (material.TryGetProperty("alphaMode", out var mode) && mode.GetString() == "BLEND")
+            {
+                clear.Add(name);
+            }
+
             if (Slots.Contains(name))
             {
                 // extras.aspect is optional (a hand-made model may leave it out); when present it must be positive.
@@ -489,6 +517,6 @@ public sealed class BuiltInModelTests
             }
         }
 
-        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, parts, partOrder, clips);
+        return new Model(materials, triangles, root.GetProperty("scenes").GetArrayLength(), min, max, uvs, aspects, bounds, parts, partOrder, clips, clear);
     }
 }

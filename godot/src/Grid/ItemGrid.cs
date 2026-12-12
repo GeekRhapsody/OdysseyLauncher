@@ -129,6 +129,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
 
     private static readonly Transform3D Hidden = new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
     private static readonly Shader ItemShader = GD.Load<Shader>("res://shaders/item.gdshader");
+    private static readonly Shader ClearShader = GD.Load<Shader>("res://shaders/item_clear.gdshader");
     private static readonly StringName[] ClipNames = ["idle", "focused", "launch"];
     private static readonly StringName RestClip = ModelConverter.RestClip;
 
@@ -150,6 +151,10 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private readonly Color[] _cellData;
     private readonly List<MultiMeshInstance3D> _warmInstances = [];
     private readonly List<ShaderMaterial> _materials = [];
+
+    // Each material's clear pass (its next pass) for a template with see-through materials (A7), else null; the
+    // parameters every pass reads are set on both.
+    private readonly List<ShaderMaterial?> _clearPasses = [];
     private readonly List<ItemTemplate> _materialOwners = [];
     private readonly List<int> _templateMaterial = [];
     private readonly List<float> _fit = [];
@@ -529,9 +534,9 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             }
 
             _gridFade = value;
-            foreach (var material in _materials)
+            for (var m = 0; m < _materials.Count; m++)
             {
-                material.SetShaderParameter(ShaderParams.GridFade, value);
+                SetParameter(m, ShaderParams.GridFade, value);
             }
 
             Visible = value < 1;
@@ -625,12 +630,18 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             material.Dispose();
         }
 
+        foreach (var clear in _clearPasses)
+        {
+            clear?.Dispose();
+        }
+
         _templates.Clear();
         _multiMeshes.Clear();
         _instances.Clear();
         _instanceCell.Clear();
         _instancesUsed.Clear();
         _materials.Clear();
+        _clearPasses.Clear();
         _materialOwners.Clear();
         _templateMaterial.Clear();
         _fit.Clear();
@@ -744,43 +755,29 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         while (_materials.Count > 0 && !_templateMaterial.Contains(_materials.Count - 1))
         {
             _materials.RemoveAt(_materials.Count - 1);
+            _clearPasses.RemoveAt(_clearPasses.Count - 1);
             _materialOwners.RemoveAt(_materialOwners.Count - 1);
         }
     }
 
     /// <summary>
-    /// A material for the model: shared with any model whose authored textures and tint are the same (every built-in
-    /// box), since only those differ between them. Binding the texture arrays to one material instead of five kept the
-    /// working set as it was in M5.
+    /// A material for the model: shared with any model whose authored textures, tint and see-through materials are the
+    /// same (every built-in box), since only those differ between them. Binding the texture arrays to one material
+    /// instead of five kept the working set as it was in M5. A model with see-through materials (A7) gets the clear
+    /// pass as its material's next pass, which draws them blended over the first; no other model draws twice.
     /// </summary>
     private ShaderMaterial MaterialFor(ItemTemplate template)
     {
         for (var m = 0; m < _materials.Count; m++)
         {
             var owner = _materialOwners[m];
-            if (owner.Tint == template.Tint && SameTextures(owner, template))
+            if (owner.Tint == template.Tint && owner.HasClear == template.HasClear && SameTextures(owner, template))
             {
                 return _materials[m];
             }
         }
 
-        var material = new ShaderMaterial { Shader = ItemShader };
-        material.SetShaderParameter(ShaderParams.GridFade, _gridFade);
-        material.SetShaderParameter(ShaderParams.TintCase, _systemCards && template.Tint);
-        if (_shownBob != 1)
-        {
-            material.SetShaderParameter(ShaderParams.IdleBob, _shownBob);
-        }
-        material.SetShaderParameter(ShaderParams.SlotState, _stateTexture);
-        for (var i = 0; i < ItemTemplate.MaxAuthoredTextures; i++)
-        {
-            if (template.Authored[i] is { } texture)
-            {
-                material.SetShaderParameter(ShaderParams.Authored[i], texture);
-            }
-        }
-
-        _background.ApplyTo(material);
+        var material = NewMaterial(ItemShader, template);
         if (IsInsideTree())
         {
             _atlas.ApplyTo(material);
@@ -791,7 +788,10 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             SetArrays(material);
         }
 
+        var clear = template.HasClear ? NewMaterial(ClearShader, template) : null;
+        material.NextPass = clear;
         _materials.Add(material);
+        _clearPasses.Add(clear);
         _materialOwners.Add(template);
         return material;
 
@@ -807,6 +807,37 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
 
             return true;
         }
+    }
+
+    /// <summary>A material of one of the item shader's passes, with the parameters both read: the fade, tint, bob, slot state, textures and background.</summary>
+    private ShaderMaterial NewMaterial(Shader shader, ItemTemplate template)
+    {
+        var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter(ShaderParams.GridFade, _gridFade);
+        material.SetShaderParameter(ShaderParams.TintCase, _systemCards && template.Tint);
+        if (_shownBob != 1)
+        {
+            material.SetShaderParameter(ShaderParams.IdleBob, _shownBob);
+        }
+
+        material.SetShaderParameter(ShaderParams.SlotState, _stateTexture);
+        for (var i = 0; i < ItemTemplate.MaxAuthoredTextures; i++)
+        {
+            if (template.Authored[i] is { } texture)
+            {
+                material.SetShaderParameter(ShaderParams.Authored[i], texture);
+            }
+        }
+
+        _background.ApplyTo(material);
+        return material;
+    }
+
+    /// <summary>Sets a parameter both passes read on material <paramref name="m"/> and on its clear pass, if it has one.</summary>
+    private void SetParameter(int m, StringName name, Variant value)
+    {
+        _materials[m].SetShaderParameter(name, value);
+        _clearPasses[m]?.SetShaderParameter(name, value);
     }
 
     /// <summary>Main thread: the theme's sway and bob (A6 Motion), for the focused item and every material's shader.</summary>
@@ -827,9 +858,9 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         }
 
         _shownBob = bob;
-        foreach (var material in _materials)
+        for (var m = 0; m < _materials.Count; m++)
         {
-            material.SetShaderParameter(ShaderParams.IdleBob, _shownBob);
+            SetParameter(m, ShaderParams.IdleBob, _shownBob);
         }
     }
 
@@ -844,6 +875,14 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         foreach (var material in _materials)
         {
             background.ApplyTo(material, textures);
+        }
+
+        foreach (var clear in _clearPasses)
+        {
+            if (clear is not null)
+            {
+                background.ApplyTo(clear, textures);
+            }
         }
     }
 
@@ -1346,7 +1385,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         Visible = true;
         for (var t = 0; t < _templates.Count; t++)
         {
-            _materials[_templateMaterial[t]].SetShaderParameter(ShaderParams.GridFade, 1.0f);
+            SetParameter(_templateMaterial[t], ShaderParams.GridFade, 1.0f);
             if (_multiMeshes[t] is not null)
             {
                 var multiMesh = GridMultiMesh.Create(_templates[t].Mesh, 1);
@@ -1387,7 +1426,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         _warmInstances.Clear();
         for (var t = 0; t < _templates.Count; t++)
         {
-            _materials[_templateMaterial[t]].SetShaderParameter(ShaderParams.GridFade, _gridFade);
+            SetParameter(_templateMaterial[t], ShaderParams.GridFade, _gridFade);
         }
 
         _warmNode.Visible = false;

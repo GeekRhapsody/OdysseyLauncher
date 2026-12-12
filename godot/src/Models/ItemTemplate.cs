@@ -38,6 +38,7 @@ public sealed class ItemTemplate
         Size = model.Size;
         Triangles = model.Triangles;
         Authored = model.Authored;
+        HasClear = model.HasClear;
         _clips = model.Clips;
         _slotAspects = model.SlotAspects;
         _chains = new SlotChain?[MediaSlots.Count];
@@ -117,6 +118,12 @@ public sealed class ItemTemplate
 
     /// <summary>The textures its materials were authored with, by the index their faces carry.</summary>
     public Texture2D?[] Authored { get; }
+
+    /// <summary>
+    /// Whether it has see-through materials (A7), which the grid draws in a second pass, blended over everything opaque:
+    /// its material gets the clear pass as its next pass.
+    /// </summary>
+    public bool HasClear { get; }
 
     /// <summary>How long the launch clip plays before the emulator starts (at most 2 s); 0 without one.</summary>
     public float LaunchSeconds { get; }

@@ -5,8 +5,8 @@ namespace Launcher.App.Tools;
 
 /// <summary>
 /// Generates the built-in models procedurally and exports each with Godot's glTF exporter (A7): the built-in theme's
-/// box templates, its arcade cabinet (<see cref="ArcadeCabinetBuilder"/>), its television (<see cref="CrtTvBuilder"/>) and
-/// its jewel cases (<see cref="JewelCaseBuilder"/>) in
+/// box templates, its arcade cabinet (<see cref="ArcadeCabinetBuilder"/>), its television (<see cref="CrtTvBuilder"/>),
+/// its jewel cases (<see cref="JewelCaseBuilder"/>) and its Famicom Disk System case (<see cref="FdsCaseBuilder"/>) in
 /// <c>godot/themes/memory-card/models/templates/</c> and its generic system model in
 /// <c>godot/themes/memory-card/models/systems/</c>, the Slab theme's card in <c>godot/themes/slab/models/systems/</c>,
 /// the Classic View theme's flat card (<see cref="FlatBuilder"/>) in <c>godot/themes/classic-view/models/systems/</c>,
@@ -183,6 +183,9 @@ public partial class BoxTemplateGenerator : Node
         {
             ok &= ExportScene(JewelCaseBuilder.Build(spec, out var caseTriangles), caseTriangles, ProjectSettings.GlobalizePath($"{TemplatesDir}/{spec.Id}.glb"));
         }
+
+        // The Famicom Disk System's box, its plastic see-through (FdsCaseBuilder).
+        ok &= ExportScene(FdsCaseBuilder.Build(out var fdsTriangles), fdsTriangles, ProjectSettings.GlobalizePath($"{TemplatesDir}/fds_case.glb"));
 
         // Flat cards, chosen per game or system, each shaped by its art (the theme's shape = "media"): the cover (3:4
         // without one), and the screenshot (4:3 and dark without one).

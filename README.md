@@ -26,7 +26,7 @@ Odyssey Launcher runs on Windows and Linux, and performance is its headline feat
 ### A 3D library
 
 - Systems and games fly in and out of depth over a gradient or wallpaper as you go from one to the next.
-- Games come in their real boxes: Mega Drive clamshells, SNES and N64 boxes, jewel cases, PS2, PSP, DVD and Switch cases, and arcade cabinets, each wrapped in its front, back, spine and label.
+- Games come in their real boxes: Mega Drive clamshells, SNES and N64 boxes, jewel cases, PS2, PSP, DVD and Switch cases, Famicom Disk System cards in their see-through boxes, and arcade cabinets, each wrapped in its front, back, spine and label.
 - The focused item lifts and sways, and many of the Console theme's machines play a made-up game when focused.
 - Bring a game up close and turn it to read the back or the spine.
 - Choose from seven layouts: a grid, a grid with names, a carousel, one at a time, a list, a coverflow of spines, and a showcase of the focused game's art and details above a strip of boxes. Set one for everything, or per system.

@@ -100,6 +100,9 @@ model = "models/templates/snes_box_horizontal.glb"
 [templates.snes_box_vertical]      # Japanese SNES games (the Super Famicom's): a portrait cardboard box, its spine on both sides; 99.6 x 180 x 29.1 mm
 model = "models/templates/snes_box_vertical.glb"
 
+[templates.fds_case]               # Famicom Disk System: the shop's box of smoky see-through plastic, the disk card's clear case in it, its insert (the cover) over the yellow card's foot, and behind it the manual, its back cover the back: 91 x 101 x 15 mm
+model = "models/templates/fds_case.glb"            # built by FdsCaseBuilder
+
 [templates.generic_box_logo]       # Windows, Steam: the same box, with the game's logo along its spine
 model = "models/templates/generic_box.glb"
 shape = "media"
@@ -701,7 +704,7 @@ game_template = "arcade_cabinet"
 
 [systems.fds]                       # Famicom Disk System
 colour = "#9E5C5E"
-game_template = "generic_box_top_spine"
+game_template = "fds_case"
 
 [systems.flash]                       # Adobe Flash
 colour = "#945C9E"

@@ -43,11 +43,11 @@ public sealed record JewelCaseSpec(
     string? Band = null);
 
 /// <summary>
-/// A jewel case's colours (sRGB). Clear plastic isn't drawn (alpha isn't honoured, A7), so each part is the colour it
-/// shows: the plastic seen on edge (the chamfers round the case's front and back, the lid's walls, the rim round the
-/// tray); the clear plastic with the tray behind it (the base's walls, round the cover's and the back's art); the seam
-/// where the lid meets the base; the hinge side round the spine and in front of it; the tray and its hub; and the disc's
-/// data side and edge.
+/// A jewel case's colours (sRGB). Clear plastic isn't drawn (the cases have no see-through material, A7), so each part
+/// is the colour it shows: the plastic seen on edge (the chamfers round the case's front and back, the lid's walls, the
+/// rim round the tray); the clear plastic with the tray behind it (the base's walls, round the cover's and the back's
+/// art); the seam where the lid meets the base; the hinge side round the spine and in front of it; the tray and its
+/// hub; and the disc's data side and edge.
 /// </summary>
 public sealed record JewelCaseColours(
     Color Edge,

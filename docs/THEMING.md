@@ -63,7 +63,7 @@ neon-arcade/                      the folder name is the theme's id: lower-case 
 Every theme builds on Memory Card, so a theme can be as small as a single `name` line. Anything your theme leaves out comes from Memory Card:
 
 - **Look:** each of `[look.background]`, `[look.ambient]` and `[look.lights]` that you leave out or get wrong, and `look_transition_ms` (300). A system with no look of its own uses your theme's look.
-- **Templates:** `game_template` can name any of Memory Card's templates as well as your own: `dvd_case`, `jewel_case`, `psx_jewel_case`, `saturn_jewel_case`, `dreamcast_jewel_case`, `megacd_case`, `segacd_case`, `cartridge_box`, `gameboy_box`, `generic_box_spine`, `generic_box_top_spine`, `generic_box_logo`, `snes_box_horizontal`, `snes_box_vertical`, `clamshell`, `clamshell_white`, `clamshell_teal`, `clamshell_green`, `clamshell_red`, `megadrive_clamshell`, `ps2_clamshell`, `ps2_clamshell_blue`, `psp_clamshell`, `umd_case`, `switch_case`, `arcade_cabinet`, `crt_tv_90s`, `flat_cover` and `flat_screenshot`. A `[templates.<id>]` table that uses one of these ids **extends** that template: each key you leave out (`model`, `shape`, or a slot's chain or `fit`) keeps Memory Card's value. For example, this keeps Memory Card's DVD case and changes only what its back shows:
+- **Templates:** `game_template` can name any of Memory Card's templates as well as your own: `dvd_case`, `jewel_case`, `psx_jewel_case`, `saturn_jewel_case`, `dreamcast_jewel_case`, `megacd_case`, `segacd_case`, `cartridge_box`, `gameboy_box`, `generic_box_spine`, `generic_box_top_spine`, `generic_box_logo`, `snes_box_horizontal`, `snes_box_vertical`, `fds_case`, `clamshell`, `clamshell_white`, `clamshell_teal`, `clamshell_green`, `clamshell_red`, `megadrive_clamshell`, `ps2_clamshell`, `ps2_clamshell_blue`, `psp_clamshell`, `umd_case`, `switch_case`, `arcade_cabinet`, `crt_tv_90s`, `flat_cover` and `flat_screenshot`. A `[templates.<id>]` table that uses one of these ids **extends** that template: each key you leave out (`model`, `shape`, or a slot's chain or `fit`) keeps Memory Card's value. For example, this keeps Memory Card's DVD case and changes only what its back shows:
 
   ```toml
   [templates.dvd_case.slots]
@@ -321,13 +321,20 @@ In a grid, each row is as tall as its tallest model, and shorter models are cent
 | Units and axes | glTF's: metres, +Y up, the front facing +Z (towards the viewer). |
 | Origin | The bottom centre: the model stands on y = 0. |
 | Size | About 1 m on its largest side. The launcher fits every model to the grid, so this needn't be exact, but a model more than 10× off gets a "wrong units?" warning. |
-| Materials used | Base colour (factor and texture), roughness, vertex colours, slot names, and a system card's `video` material (section 4, "Card videos"). |
-| Materials ignored for now | Metallic, normal maps, emissive, unlit, alpha, texture transforms and double-sided. Support for them is planned. Until then, a model looks the same without them, only flatter. |
+| Materials used | Base colour (factor and texture), roughness, vertex colours, slot names, a system card's `video` material (section 4, "Card videos"), and see-through materials: alpha mode Blend (below). |
+| Materials ignored for now | Metallic, normal maps, emissive, unlit, alpha masks (alpha mode Mask, drawn opaque), texture transforms and double-sided. Support for them is planned. Until then, a model looks the same without them, only flatter. |
 | Textures | At most 4 base colour textures per model, mipmapped when loaded. Normal, metallic-roughness, occlusion and emissive maps are allowed, but aren't drawn yet and don't count towards the budget. |
 | Animation | Clips named `idle`, `focused` and `launch` (section 8), with node transforms, skinning and morph targets. |
 | Ignored | Cameras, lights (the theme's lights are the only lights), extra scenes and other clips. |
 
-Every model is drawn with the launcher's one shader, so a theme can't slow the renderer except through its triangles and textures.
+Every model is drawn with the launcher's one shader, so a theme can't slow the renderer except through its triangles, its textures and its see-through materials.
+
+**See-through materials** (clear plastic, glass, a smoky case) are drawn see-through when their alpha mode is **Blend**: how much each hides of what's behind it is its base colour's alpha times its texture's, so one texture can hold opaque stickers and clear plastic side by side. In Blender, give the material an alpha below 1 (or an image with alpha) and set its blending to Blended (Render Method in Blender 4.2 and later; Blend Mode, Alpha Blend, before it), and the exporter writes Blend. Memory Card's `fds_case` is an example: a smoky box with the disk card's clear case inside it.
+
+- **Slots are always opaque**: a slot material's alpha is ignored, so art never shows through.
+- They're drawn after everything opaque, blended over it, so the opaque parts behind them must be modelled: a see-through box with nothing in it shows the background.
+- **Back faces aren't drawn**, so you see through one layer of a closed shape, its near side. Faces of see-through materials are drawn in the order the file has them: put the inner ones first, and the outer ones (a box round them) last.
+- A template with see-through materials is drawn in two passes, so it costs a second draw call (still one for every game using it). Templates without them are drawn exactly as before. Only use them where you'd see the difference.
 
 ## 7. Budgets
 

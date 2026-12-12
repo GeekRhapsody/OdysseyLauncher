@@ -39,21 +39,21 @@ public sealed class ModelPart(float scale)
     /// A box's sides from <paramref name="min"/> to <paramref name="max"/>, chamfered round its front by
     /// <paramref name="front"/> and round its back by <paramref name="back"/>: its top, bottom and opening walls (and
     /// its hinge wall, with <paramref name="hinge"/>) and the chamfers. Its front and back faces, inside the chamfers,
-    /// are the caller's.
+    /// are the caller's. All of plain case, or of <paramref name="material"/>.
     /// </summary>
-    public void Slab(Vector3 min, Vector3 max, float front, float back, bool hinge, Vector2 wall, Vector2 frontChamfer, Vector2 backChamfer)
+    public void Slab(Vector3 min, Vector3 max, float front, float back, bool hinge, Vector2 wall, Vector2 frontChamfer, Vector2 backChamfer, string material = "case")
     {
         var (z0, z1) = (min.Z + back, max.Z - front);
-        Wall(new Vector2(max.X, min.Y), new Vector2(max.X, max.Y), z0, z1, Vector3.Right, wall);
-        Wall(new Vector2(max.X, max.Y), new Vector2(min.X, max.Y), z0, z1, Vector3.Up, wall);
-        Wall(new Vector2(min.X, min.Y), new Vector2(max.X, min.Y), z0, z1, Vector3.Down, wall);
+        Wall(new Vector2(max.X, min.Y), new Vector2(max.X, max.Y), z0, z1, Vector3.Right, wall, material);
+        Wall(new Vector2(max.X, max.Y), new Vector2(min.X, max.Y), z0, z1, Vector3.Up, wall, material);
+        Wall(new Vector2(min.X, min.Y), new Vector2(max.X, min.Y), z0, z1, Vector3.Down, wall, material);
         if (hinge)
         {
-            Wall(new Vector2(min.X, max.Y), new Vector2(min.X, min.Y), z0, z1, Vector3.Left, wall);
+            Wall(new Vector2(min.X, max.Y), new Vector2(min.X, min.Y), z0, z1, Vector3.Left, wall, material);
         }
 
-        Chamfers(min, max, max.Z, front, 1, frontChamfer);
-        Chamfers(min, max, min.Z, back, -1, backChamfer);
+        Chamfers(min, max, max.Z, front, 1, frontChamfer, material);
+        Chamfers(min, max, min.Z, back, -1, backChamfer, material);
     }
 
     /// <summary>
@@ -84,8 +84,8 @@ public sealed class ModelPart(float scale)
         Vector3 Point(float x, float y) => origin + across * x + new Vector3(0, y, 0);
     }
 
-    /// <summary>A flat quad of plain case, its corners in order round it.</summary>
-    public void Quad(ReadOnlySpan<Vector3> corners, Vector3 facing, Vector2 uv) => Quad("case", corners, facing, _ => uv);
+    /// <summary>A flat quad of plain case (or <paramref name="material"/>), its corners in order round it.</summary>
+    public void Quad(ReadOnlySpan<Vector3> corners, Vector3 facing, Vector2 uv, string material = "case") => Quad(material, corners, facing, _ => uv);
 
     /// <summary>A flat quad of a material, its corners in order round it, each corner's UV from its position.</summary>
     public void Quad(string material, ReadOnlySpan<Vector3> corners, Vector3 facing, Func<Vector3, Vector2> uv)
@@ -101,13 +101,13 @@ public sealed class ModelPart(float scale)
         Triangle(surface, first, first + 2, first + 3, facing);
     }
 
-    /// <summary>A flat rectangle of plain case at <paramref name="z"/>, from <paramref name="min"/> to <paramref name="max"/>.</summary>
-    public void Rectangle(Vector2 min, Vector2 max, float z, Vector3 facing, Vector2 uv) =>
-        Quad([At(min, z), At(new Vector2(max.X, min.Y), z), At(max, z), At(new Vector2(min.X, max.Y), z)], facing, uv);
+    /// <summary>A flat rectangle of plain case (or <paramref name="material"/>) at <paramref name="z"/>, from <paramref name="min"/> to <paramref name="max"/>.</summary>
+    public void Rectangle(Vector2 min, Vector2 max, float z, Vector3 facing, Vector2 uv, string material = "case") =>
+        Quad([At(min, z), At(new Vector2(max.X, min.Y), z), At(max, z), At(new Vector2(min.X, max.Y), z)], facing, uv, material);
 
-    /// <summary>An upright quad of plain case from <paramref name="a"/> to <paramref name="b"/>, between two depths.</summary>
-    public void Wall(Vector2 a, Vector2 b, float bottom, float top, Vector3 facing, Vector2 uv) =>
-        Quad([At(a, bottom), At(b, bottom), At(b, top), At(a, top)], facing, uv);
+    /// <summary>An upright quad of plain case (or <paramref name="material"/>) from <paramref name="a"/> to <paramref name="b"/>, between two depths.</summary>
+    public void Wall(Vector2 a, Vector2 b, float bottom, float top, Vector3 facing, Vector2 uv, string material = "case") =>
+        Quad([At(a, bottom), At(b, bottom), At(b, top), At(a, top)], facing, uv, material);
 
     /// <summary>A flat circle of plain case facing the front: a fan of <paramref name="segments"/> triangles.</summary>
     public void Circle(Vector2 centre, float radius, float z, int segments, Vector2 uv)
@@ -233,7 +233,7 @@ public sealed class ModelPart(float scale)
     /// <paramref name="size"/>, out to the walls, <paramref name="size"/> back from it; the face looks
     /// <paramref name="facing"/> (+1 the front, -1 the back).
     /// </summary>
-    private void Chamfers(Vector3 min, Vector3 max, float z, float size, float facing, Vector2 uv)
+    private void Chamfers(Vector3 min, Vector3 max, float z, float size, float facing, Vector2 uv, string material)
     {
         if (size <= 0)
         {
@@ -242,10 +242,10 @@ public sealed class ModelPart(float scale)
 
         var w = z - facing * size;
         var (i0, i1, j0, j1) = (min.X + size, max.X - size, min.Y + size, max.Y - size);
-        Quad([At(min.X, min.Y, w), At(max.X, min.Y, w), At(i1, j0, z), At(i0, j0, z)], new Vector3(0, -1, facing).Normalized(), uv);
-        Quad([At(max.X, min.Y, w), At(max.X, max.Y, w), At(i1, j1, z), At(i1, j0, z)], new Vector3(1, 0, facing).Normalized(), uv);
-        Quad([At(max.X, max.Y, w), At(min.X, max.Y, w), At(i0, j1, z), At(i1, j1, z)], new Vector3(0, 1, facing).Normalized(), uv);
-        Quad([At(min.X, max.Y, w), At(min.X, min.Y, w), At(i0, j0, z), At(i0, j1, z)], new Vector3(-1, 0, facing).Normalized(), uv);
+        Quad([At(min.X, min.Y, w), At(max.X, min.Y, w), At(i1, j0, z), At(i0, j0, z)], new Vector3(0, -1, facing).Normalized(), uv, material);
+        Quad([At(max.X, min.Y, w), At(max.X, max.Y, w), At(i1, j1, z), At(i1, j0, z)], new Vector3(1, 0, facing).Normalized(), uv, material);
+        Quad([At(max.X, max.Y, w), At(min.X, max.Y, w), At(i0, j1, z), At(i1, j1, z)], new Vector3(0, 1, facing).Normalized(), uv, material);
+        Quad([At(min.X, max.Y, w), At(min.X, min.Y, w), At(i0, j0, z), At(i0, j1, z)], new Vector3(-1, 0, facing).Normalized(), uv, material);
     }
 
     /// <summary>Where the ray from <paramref name="centre"/> at <paramref name="angle"/> leaves the rectangle.</summary>
