@@ -41,14 +41,21 @@ internal static partial class LibraryStore
     // The grid queries select only what a cell draws. Title order uses games_by_system when no title is
     // overridden; the COALESCE keeps overridden titles in their own place. Another order (A4 Grid queries) joins what
     // it sorts by, and sorts in a temporary B-tree, as All games always does.
+    // The cover: the media folder's, else RomM's art for a remote game (romm_art, joined only when there's no media row:
+    // A5 RomM, "Art on demand").
+    private const string CoverColumns =
+        "COALESCE(m.path, a.path), f.added_at IS NOT NULL, COALESCE(m.width, a.width), COALESCE(m.height, a.height), "
+        + "COALESCE(m.size_bytes, a.size_bytes), COALESCE(m.mtime_ms, a.mtime_ms)";
+
     private const string GamesColumns =
-        "g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name, g.region";
+        "g.game_id, COALESCE(o.title, g.title), " + CoverColumns + ", o.template, o.sort_name, g.region";
 
     private const string GamesFrom = """
         FROM games g
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
         LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
+        LEFT JOIN romm_art a ON a.game_id = g.game_id AND a.kind = 'cover' AND m.game_id IS NULL
         """;
 
     // A remote game (only on the RomM server, A5 RomM) shows only while the server is online ($remote).
@@ -114,13 +121,14 @@ internal static partial class LibraryStore
     }
 
     // Uses the partial index play_stats_recent.
-    private const string RecentSql = """
-        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), m.path, f.added_at IS NOT NULL, m.width, m.height, m.size_bytes, m.mtime_ms, o.template, o.sort_name, g.region
+    private const string RecentSql = $"""
+        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), {CoverColumns}, o.template, o.sort_name, g.region
         FROM user.play_stats p
         JOIN games g ON g.system_id = p.system_id AND g.path_key = p.path_key
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
         LEFT JOIN user.favourites f ON f.profile = $profile AND f.system_id = g.system_id AND f.path_key = g.path_key
         LEFT JOIN media m ON m.game_id = g.game_id AND m.kind = 'cover'
+        LEFT JOIN romm_art a ON a.game_id = g.game_id AND a.kind = 'cover' AND m.game_id IS NULL
         WHERE p.profile = $profile AND p.last_played_at IS NOT NULL AND COALESCE(o.hidden, 0) = 0 AND (g.remote = 0 OR $remote)
         ORDER BY p.last_played_at DESC
         LIMIT $limit
@@ -156,14 +164,24 @@ internal static partial class LibraryStore
 
     private const string GameMediaColumns = "m.game_id, m.kind, m.path, m.width, m.height, m.size_bytes, m.mtime_ms";
 
+    /// <summary>
+    /// The media rows <paramref name="where"/> picks from <paramref name="from"/> (<c>MEDIA m</c> in it standing for the
+    /// table), then RomM's art for remote games (<c>romm_art</c>) of the kinds a game has no media row of (A5 RomM, "Art
+    /// on demand"). Each half reads its table by its keys, so the second costs nothing when there's no RomM art.
+    /// </summary>
+    private static string MediaRows(string from, string where) => $"""
+        SELECT {GameMediaColumns} FROM {from.Replace("MEDIA", "media", StringComparison.Ordinal)} WHERE {where}
+        UNION ALL
+        SELECT {GameMediaColumns} FROM {from.Replace("MEDIA", "romm_art", StringComparison.Ordinal)} WHERE {where}
+          AND NOT EXISTS (SELECT 1 FROM media x WHERE x.game_id = m.game_id AND x.kind = m.kind)
+        """;
+
     /// <summary>Through <c>games_by_system</c>, then each game's <c>media</c> rows by primary key.</summary>
     public static List<GameMediaRow> GetGameMedia(SqliteConnection connection, string systemId, IReadOnlyList<string> kinds)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT {GameMediaColumns} FROM games g JOIN media m ON m.game_id = g.game_id
-            WHERE g.system_id = $system AND m.kind IN ({KindParameters(command, kinds)})
-            """;
+        command.CommandText = MediaRows("games g JOIN MEDIA m ON m.game_id = g.game_id",
+            $"g.system_id = $system AND m.kind IN ({KindParameters(command, kinds)})");
         command.Parameters.AddWithValue("$system", systemId);
         var rows = new List<GameMediaRow>();
         ReadGameMedia(command, rows);
@@ -174,10 +192,8 @@ internal static partial class LibraryStore
     public static List<GameMediaRow> GetGameMedia(SqliteConnection connection, IReadOnlyList<string> systemIds, IReadOnlyList<string> kinds)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = $"""
-            SELECT {GameMediaColumns} FROM games g JOIN media m ON m.game_id = g.game_id
-            WHERE g.system_id IN ({ParameterList(systemIds.Count)}) AND m.kind IN ({KindParameters(command, kinds)})
-            """;
+        command.CommandText = MediaRows("games g JOIN MEDIA m ON m.game_id = g.game_id",
+            $"g.system_id IN ({ParameterList(systemIds.Count)}) AND m.kind IN ({KindParameters(command, kinds)})");
         BindSystems(command, systemIds);
         var rows = new List<GameMediaRow>();
         ReadGameMedia(command, rows);
@@ -188,7 +204,7 @@ internal static partial class LibraryStore
     public static List<GameMediaRow> GetAllGameMedia(SqliteConnection connection, IReadOnlyList<string> kinds)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {GameMediaColumns} FROM media m WHERE m.kind IN ({KindParameters(command, kinds)})";
+        command.CommandText = MediaRows("MEDIA m", $"m.kind IN ({KindParameters(command, kinds)})");
         var rows = new List<GameMediaRow>();
         ReadGameMedia(command, rows);
         return rows;
@@ -208,21 +224,23 @@ internal static partial class LibraryStore
                 command.Parameters.AddWithValue(ids[i], gameIds[start + i]);
             }
 
-            command.CommandText = $"""
-                SELECT {GameMediaColumns} FROM media m
-                WHERE m.game_id IN ({string.Join(", ", ids)}) AND m.kind IN ({KindParameters(command, kinds)})
-                """;
+            command.CommandText = MediaRows("MEDIA m", $"m.game_id IN ({string.Join(", ", ids)}) AND m.kind IN ({KindParameters(command, kinds)})");
             ReadGameMedia(command, rows);
         }
 
         return rows;
     }
 
-    /// <summary>Every media row of one game (the game options panel).</summary>
-    public static List<GameMediaInfo> GetGameMediaInfo(SqliteConnection connection, long gameId)
+    /// <summary>
+    /// Every media row of one game (the game options panel); with <paramref name="rommArt"/>, then RomM's art of the
+    /// kinds it has none of, as the grid shows it (its details screen: A5 RomM, "Art on demand").
+    /// </summary>
+    public static List<GameMediaInfo> GetGameMediaInfo(SqliteConnection connection, long gameId, bool rommArt = false)
     {
         using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT {GameMediaColumns} FROM media m WHERE m.game_id = $id ORDER BY m.kind";
+        command.CommandText = rommArt
+            ? MediaRows("MEDIA m", "m.game_id = $id") + " ORDER BY 2"
+            : $"SELECT {GameMediaColumns} FROM media m WHERE m.game_id = $id ORDER BY m.kind";
         command.Parameters.AddWithValue("$id", gameId);
         var rows = new List<GameMediaInfo>();
         using var reader = command.ExecuteReader();

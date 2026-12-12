@@ -585,6 +585,13 @@ public sealed class ScrapeService : IDisposable
         return RunBatchAsync(RommKind, null, 2, c => ScrapeStore.RommGames(c, config), cancellationToken);
     }
 
+    /// <summary>
+    /// Gets one game's art and metadata from RomM alone (<see cref="RommKind"/>), ahead of any batch: a RomM game just
+    /// downloaded, whose art goes into the media folder only now (A5 RomM, "Art on demand").
+    /// </summary>
+    public Task<ScrapeBatchResult> ScrapeRommGameAsync(GameKey game, CancellationToken cancellationToken) =>
+        RunBatchAsync(RommKind, $"{game.SystemId}/{game.PathKey}", 0, _ => [game], cancellationToken);
+
     /// <summary>The unix ms from which a scrape counts as recent (<see cref="SystemScrapeFilter.NotRecent"/>).</summary>
     private long RecentSince() => (_clock.GetUtcNow() - RecentScrape).ToUnixTimeMilliseconds();
 

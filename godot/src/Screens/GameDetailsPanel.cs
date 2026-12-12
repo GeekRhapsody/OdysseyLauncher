@@ -9,8 +9,10 @@ using Launcher.App.Boot;
 using Launcher.App.Navigation;
 using Launcher.App.Options;
 using Launcher.App.Ui;
+using Launcher.Core.Config;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
+using Launcher.Core.Romm;
 using Launcher.Core.Theming;
 
 namespace Launcher.App.Screens;
@@ -27,6 +29,9 @@ public sealed partial class GameDetailsPanel : UiPanel
 {
     private const int ThumbSide = 168;
     private const float ScrollStep = 60;
+
+    /// <summary>The longest the details screen waits for a RomM game's art before it opens (A5 RomM, "Art on demand").</summary>
+    private static readonly TimeSpan RommArtWait = TimeSpan.FromSeconds(3);
 
     private static readonly Hint[] Hints =
     [
@@ -385,8 +390,30 @@ public sealed partial class GameDetailsPanel : UiPanel
         }
 
         var stats = await library.GetPlayStatsAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
-        var media = await library.GetGameMediaInfoAsync(gameId, CancellationToken.None).ConfigureAwait(false);
+        if (game.Remote && services.RommArt is { } art)
+        {
+            await FetchRommArtAsync(art, services.Config, gameId).ConfigureAwait(false);
+        }
+
+        var media = await library.GetShownMediaInfoAsync(gameId, CancellationToken.None).ConfigureAwait(false);
         return new Loaded(game, DetailsFormatter.GameFields(game, stats, services.Config, DateTimeOffset.Now), media);
+    }
+
+    /// <summary>
+    /// A game only on the RomM server (A5 RomM, "Art on demand"): its art of every kind Scraping > Media names, fetched
+    /// now. What hasn't come within <see cref="RommArtWait"/> carries on in the background and shows next time.
+    /// </summary>
+    private static async Task FetchRommArtAsync(RommArtCache art, AppConfig config, long gameId)
+    {
+        var fetch = art.FetchAsync(gameId, config.Settings.Scraping.Media, CancellationToken.None);
+        try
+        {
+            await fetch.WaitAsync(RommArtWait).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            GD.Print($"Details: RomM's art for game {gameId} is still coming; it shows next time.");
+        }
     }
 
     /// <summary>What the panel shows, read and formatted off the main thread.</summary>

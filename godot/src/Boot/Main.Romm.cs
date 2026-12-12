@@ -26,7 +26,7 @@ public partial class Main
         _settings!.Romm = romm;
         _settings.ConfigApplied += romm.OnConfigApplied;
         romm.LibraryChanged += navigator.OnRemoteChanged;
-        romm.Synced += _jobs.ScrapeRomm;
+        _services!.RommArt = romm.Art;
         navigator.RemoteGameChosen += game => OfferDownload(navigator, game);
     }
 
@@ -95,9 +95,13 @@ public partial class Main
             });
     }
 
-    /// <summary>The game is here: it's launched if it's still the one focused, which the download screen kept it.</summary>
+    /// <summary>
+    /// The game is here: its art goes into the media folder now (A5 RomM, "Art on demand"), and it's launched if it's
+    /// still the one focused, which the download screen kept it.
+    /// </summary>
     private void Downloaded(Navigator navigator, GameDetails game)
     {
+        _jobs!.SaveRommArt(game.Key, _romm!.Art);
         if (!navigator.LaunchDownloaded(game))
         {
             ConfirmDialog.Tell(_ui!, game.Title, "It's downloaded: press A on it to play.");

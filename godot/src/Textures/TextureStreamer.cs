@@ -73,6 +73,7 @@ public sealed class TextureStreamer : IDisposable
     private readonly object _gate = new();
     private string _cacheDir = string.Empty;
     private string _mediaDir = string.Empty;
+    private string _rommArtDir = string.Empty;
 
     // Per request unit: cell × Channels + channel.
     private readonly int[] _state;
@@ -129,15 +130,28 @@ public sealed class TextureStreamer : IDisposable
     }
 
     /// <summary>
-    /// Where derivatives and their sources (the media folder, which settings can move) are. Main thread, before any
-    /// request, and again when the media folder moves.
+    /// Where derivatives and their sources (the media folder, which settings can move, and RomM's art for its remote
+    /// games: A5 RomM, "Art on demand") are. Main thread, before any request, and again when the media folder moves.
     /// </summary>
-    public void SetFolders(string cacheDir, string mediaDir)
+    public void SetFolders(string cacheDir, string mediaDir, string rommArtDir)
     {
         lock (_gate)
         {
             _cacheDir = cacheDir;
             _mediaDir = mediaDir;
+            _rommArtDir = rommArtDir;
+        }
+    }
+
+    /// <summary>Where RomM's art for remote games is (<see cref="SetFolders"/>), its videos too.</summary>
+    public string RommArtDir
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _rommArtDir;
+            }
         }
     }
 
@@ -591,6 +605,7 @@ public sealed class TextureStreamer : IDisposable
             string relPath;
             string cacheDir;
             string mediaDir;
+            string rommArtDir;
             long size;
             long mtime;
             bool large;
@@ -612,6 +627,7 @@ public sealed class TextureStreamer : IDisposable
                 relPath = _relPath[unit]!;
                 cacheDir = _cacheDir;
                 mediaDir = _mediaDir;
+                rommArtDir = _rommArtDir;
                 size = _size[unit];
                 mtime = _mtime[unit];
                 large = _large[unit];
@@ -628,7 +644,7 @@ public sealed class TextureStreamer : IDisposable
                 if (_direct)
                 {
                     // POC: the source image itself, wherever the media folder is.
-                    path = MediaFolder.FullPath(mediaDir, relPath);
+                    path = MediaFolder.FullPath(mediaDir, rommArtDir, relPath);
                 }
                 else if (size > 0)
                 {

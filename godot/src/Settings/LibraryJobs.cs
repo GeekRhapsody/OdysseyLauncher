@@ -12,6 +12,7 @@ using Launcher.Core.Config;
 using Launcher.Core.Importing;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
+using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 
 namespace Launcher.App.Settings;
@@ -343,33 +344,31 @@ public sealed class LibraryJobs : IDisposable
     public bool ScrapeMissing() => RunBatch("missing", "Scraping missing metadata", (scraper, token) => scraper.ScrapeAllMissingAsync(token));
 
     /// <summary>
-    /// After a RomM sync (A5 RomM, "Scraping"): the server's art and metadata for its games RomM hasn't given them yet,
-    /// from RomM alone, as a batch with its card; nothing when no game needs it. Main thread. When another batch is
-    /// running, it waits for the next sync.
+    /// A RomM game just downloaded (A5 RomM, "Art on demand"): its art and metadata from RomM alone, into the media
+    /// folder, ahead of any batch; then the art fetched to show it goes, unless the scrape failed, so it still shows.
+    /// In the background without a card, as the game is launched meanwhile. Main thread.
     /// </summary>
-    public void ScrapeRomm()
+    public void SaveRommArt(GameKey game, RommArtCache art)
     {
-        if (Scraping)
-        {
-            return;
-        }
-
         var token = _shutdown.Token;
         _ = Task.Run(async () =>
         {
             try
             {
-                if (await Scraper().CountRommAsync(token).ConfigureAwait(false) > 0)
+                var result = await Scraper().ScrapeRommGameAsync(game, token).ConfigureAwait(false);
+                if (result.Done > 0 && result.Failed == 0)
                 {
-                    _queue.Post(() => RunBatch(ScrapeService.RommKind, "Getting art from your RomM server", (scraper, cancel) => scraper.ScrapeRommAsync(cancel)));
+                    await art.ForgetAsync(game, token).ConfigureAwait(false);
                 }
+
+                GD.Print($"RomM: {game.SystemId}/{game.PathKey} downloaded, its art saved to the media folder: {result.Done} done, {result.Failed} failed.");
             }
             catch (OperationCanceledException)
             {
             }
             catch (Exception e)
             {
-                GD.PushError($"RomM: its art couldn't be counted: {e}");
+                GD.PushError($"RomM: {game.SystemId}/{game.PathKey}'s art couldn't be saved to the media folder: {e}");
             }
         }, token);
     }

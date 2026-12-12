@@ -1,4 +1,5 @@
 using Launcher.Core.Config;
+using Launcher.Core.Diagnostics;
 using Launcher.Core.Media;
 using Launcher.Core.Romm;
 using Microsoft.Data.Sqlite;
@@ -56,6 +57,9 @@ public sealed partial class LibraryService
         {
             progress?.Report(new JobProgress("library", 0, 0));
             var result = await _writer.RunAsync(c => LibraryStore.ApplyRemote(c, config.Systems, games), cancellationToken).ConfigureAwait(false);
+
+            // A ROM the server changed may have new art: what was fetched of it goes, to be fetched again when shown (A5 RomM, "Art on demand").
+            DeleteRommArtFiles(await _writer.RunAsync(c => LibraryStore.DeleteRommArt(c, result.Written), cancellationToken).ConfigureAwait(false));
             var changed = new List<GameKey>(result.Changed);
             var mediaStart = _clock.GetTimestamp();
             if (IndexMedia)
@@ -132,6 +136,25 @@ public sealed partial class LibraryService
         finally
         {
             _jobLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Deletes RomM art files (<see cref="MediaFolder.RommArtName"/> paths, as stored) whose rows went; one that won't go
+    /// is logged and left. Does I/O: never on the main thread.
+    /// </summary>
+    internal void DeleteRommArtFiles(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            try
+            {
+                File.Delete(MediaPath(path));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _scanLog.Write(LogLevel.Warning, $"RomM art: {path} couldn't be deleted: {e.Message}");
+            }
         }
     }
 

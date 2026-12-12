@@ -362,7 +362,7 @@ public partial class Main : Node3D
 
     private void BuildScene(AppServices services)
     {
-        _streamer?.SetFolders(services.Paths.CacheDir, services.Library.MediaDir);
+        _streamer?.SetFolders(services.Paths.CacheDir, services.Library.MediaDir, services.Library.RommArtDir);
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var theme = _theme!;
@@ -383,7 +383,7 @@ public partial class Main : Node3D
         if (!_options.NoTextures)
         {
             _cardStreamer = new TextureStreamer(systemSlots, 1);
-            _cardStreamer.SetFolders(Launcher.Core.Media.ThemeLogos.CacheRoot(services.Paths.CacheDir), services.Library.MediaDir);
+            _cardStreamer.SetFolders(Launcher.Core.Media.ThemeLogos.CacheRoot(services.Paths.CacheDir), services.Library.MediaDir, services.Library.RommArtDir);
         }
 
         _systemsGrid = new ItemGrid(_cardStreamer, _look.Backdrop, systemSlots, blockSize: 192, spines: false, systemCards: true)
@@ -758,8 +758,8 @@ public partial class Main : Node3D
         // resolution, and a rescan indexes it (only a folder used as it is has different files, but a move can leave some).
         _settings.MediaFolderChanged += mediaDir =>
         {
-            _streamer?.SetFolders(services.Paths.CacheDir, mediaDir);
-            _cardStreamer?.SetFolders(Launcher.Core.Media.ThemeLogos.CacheRoot(services.Paths.CacheDir), mediaDir);
+            _streamer?.SetFolders(services.Paths.CacheDir, mediaDir, services.Library.RommArtDir);
+            _cardStreamer?.SetFolders(Launcher.Core.Media.ThemeLogos.CacheRoot(services.Paths.CacheDir), mediaDir, services.Library.RommArtDir);
             navigator.ReloadTheme();
             navigator.Rescan(null, RescanMedia.All);
         };

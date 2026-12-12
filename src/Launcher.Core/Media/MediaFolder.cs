@@ -42,6 +42,38 @@ public static class MediaFolder
         return Path.Combine(mediaDir, rest.Replace('\\', '/').Replace('/', Path.DirectorySeparatorChar));
     }
 
+    /// <summary>
+    /// The first part of the stored path of RomM's art for a remote game (<c>romm_art.path</c>, A5 RomM, "Art on
+    /// demand"), which stands for <c>DataDir/romm/art</c> (<see cref="RommArtDir"/>) as <see cref="Name"/> stands for the
+    /// media folder.
+    /// </summary>
+    public const string RommArtName = "romm-art";
+
+    /// <summary>Where RomM's art for remote games is kept: <c>DataDir/romm/art</c>, laid out as the media folder is.</summary>
+    public static string RommArtDir(string dataDir)
+    {
+        ArgumentNullException.ThrowIfNull(dataDir);
+        return Path.Combine(dataDir, "romm", "art");
+    }
+
+    /// <summary>
+    /// A stored path's file, <c>media/</c> in the media folder and <c>romm-art/</c> in <paramref name="rommArtDir"/>:
+    /// what the grid and the screens read, which show both.
+    /// </summary>
+    public static string FullPath(string mediaDir, string rommArtDir, string stored)
+    {
+        ArgumentNullException.ThrowIfNull(rommArtDir);
+        ArgumentNullException.ThrowIfNull(stored);
+        return IsRommArt(stored) ? FullPath(rommArtDir, stored[(RommArtName.Length + 1)..]) : FullPath(mediaDir, stored);
+    }
+
+    /// <summary>Whether a stored path is RomM's art for a remote game (<see cref="RommArtName"/>), not a file in the media folder.</summary>
+    public static bool IsRommArt(string stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        return stored.Length > RommArtName.Length && stored.StartsWith(RommArtName, StringComparison.Ordinal) && stored[RommArtName.Length] is '/' or '\\';
+    }
+
     /// <summary>Whether two folders are the same folder (ignoring case on Windows, and a trailing separator).</summary>
     public static bool Same(string a, string b) =>
         string.Equals(Normalise(a), Normalise(b), PathComparison);

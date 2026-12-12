@@ -65,7 +65,10 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
     public string MediaDir => MediaFolder.Of(Config.Settings, DataDir);
 
     /// <summary>A stored media path's file (<c>media/ps2/covers/Game.png</c>) in the current media folder.</summary>
-    public string MediaPath(string stored) => MediaFolder.FullPath(MediaDir, stored);
+    public string MediaPath(string stored) => MediaFolder.FullPath(MediaDir, RommArtDir, stored);
+
+    /// <summary>Where RomM's art for remote games is kept (<see cref="MediaFolder.RommArtDir"/>, A5 RomM, "Art on demand").</summary>
+    public string RommArtDir => MediaFolder.RommArtDir(DataDir);
 
     /// <summary>
     /// The scan log, <c>DataDir/logs/scan.log</c>: when a scan starts, each system that took a second or more (its
@@ -244,6 +247,10 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
     /// <summary>Every media row of a game (M7).</summary>
     public Task<IReadOnlyList<GameMediaInfo>> GetGameMediaInfoAsync(long gameId, CancellationToken cancellationToken) =>
         _readers.RunAsync<IReadOnlyList<GameMediaInfo>>(c => LibraryStore.GetGameMediaInfo(c, gameId), cancellationToken);
+
+    /// <summary>A game's media as its details screen shows it: its media rows, then RomM's art of the kinds it has none of (A5 RomM, "Art on demand").</summary>
+    public Task<IReadOnlyList<GameMediaInfo>> GetShownMediaInfoAsync(long gameId, CancellationToken cancellationToken) =>
+        _readers.RunAsync<IReadOnlyList<GameMediaInfo>>(c => LibraryStore.GetGameMediaInfo(c, gameId, rommArt: true), cancellationToken);
 
     /// <summary>A game's title and metadata with the scraped values and the user's apart, for editing (M7). Null if it isn't in the library.</summary>
     public Task<GameMetadataEdit?> GetMetadataEditAsync(GameKey game, CancellationToken cancellationToken) =>

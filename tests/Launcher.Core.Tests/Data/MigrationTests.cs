@@ -57,7 +57,7 @@ public sealed class MigrationTests : IDisposable
         Assert.Equal(MigrationRunner.Library[^1].Version, MigrationRunner.GetVersion(connection));
         Assert.Equal("wal", Scalar(connection, "PRAGMA journal_mode"));
         Assert.Equal(
-            ["games", "games_by_dir", "games_by_system", "media", "metadata", "playlists", "rom_dirs", "scrape_log", "scrape_state", "scraper_matches", "systems"],
+            ["games", "games_by_dir", "games_by_system", "media", "metadata", "playlists", "rom_dirs", "romm_art", "scrape_log", "scrape_state", "scraper_matches", "systems"],
             Tables(connection));
     }
 

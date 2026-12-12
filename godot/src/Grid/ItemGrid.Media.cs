@@ -159,7 +159,7 @@ public sealed partial class ItemGrid
                 return;
             }
 
-            _gameVideoPath = MediaFolder.FullPath(_streamer.MediaDir, media.Path);
+            _gameVideoPath = MediaFolder.FullPath(_streamer.MediaDir, _streamer.RommArtDir, media.Path);
             _gameVideo = new VideoPlayback(decoder, _gameVideoPath, _videoSound);
             _gameVideoFade = 0;
         }
@@ -320,7 +320,7 @@ public sealed partial class ItemGrid
             if (_wanted[i] && _media[i].Path is { } path)
             {
                 _inspectSlots[count] = slot;
-                _inspectPaths[count] = MediaFolder.FullPath(_streamer!.MediaDir, path);
+                _inspectPaths[count] = MediaFolder.FullPath(_streamer!.MediaDir, _streamer.RommArtDir, path);
                 count++;
             }
         }

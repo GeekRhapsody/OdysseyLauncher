@@ -80,6 +80,12 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public ThemePlan? Theme { get; set; }
 
+    /// <summary>
+    /// The RomM server's art for its games, fetched as they're shown (A5 RomM, "Art on demand"): the grid and the
+    /// details screen ask it. Set once the RomM link is built, after the warm-up; null before.
+    /// </summary>
+    public Launcher.Core.Romm.RommArtCache? RommArt { get; set; }
+
     /// <summary><c>--save-responses</c>: scraping saves each provider's response for this run, to debug it (A4).</summary>
     public bool SaveResponses { get; private init; }
 

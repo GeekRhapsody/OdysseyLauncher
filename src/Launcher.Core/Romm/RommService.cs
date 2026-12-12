@@ -149,7 +149,7 @@ public sealed partial class RommService : IDisposable
 
     /// <summary>
     /// Forgets the server, for a disconnect: its games are hidden, the catalogue's file goes, and the library's remote
-    /// games and links go with it.
+    /// games and links go with it, and their art.
     /// </summary>
     public async Task<RommApplyResult> ForgetAsync(CancellationToken cancellationToken)
     {
@@ -165,7 +165,15 @@ public sealed partial class RommService : IDisposable
                 }
             }
 
-            return await _library.ApplyRommAsync(RommSnapshot.Empty, null, cancellationToken).ConfigureAwait(false);
+            var result = await _library.ApplyRommAsync(RommSnapshot.Empty, null, cancellationToken).ConfigureAwait(false);
+
+            // The remote games' art went with their rows (A5 RomM, "Art on demand").
+            if (Directory.Exists(_library.RommArtDir))
+            {
+                Directory.Delete(_library.RommArtDir, recursive: true);
+            }
+
+            return result;
         }
         finally
         {

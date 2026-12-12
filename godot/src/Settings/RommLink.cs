@@ -50,9 +50,13 @@ public sealed class RommLink : IDisposable
         var configDir = services.Paths.ConfigDir;
         Service = new RommService(
             services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
+        Art = new RommArtCache(services.Library, RommLog.Instance);
     }
 
     public RommService Service { get; }
+
+    /// <summary>The server's art for its games, fetched as the grid and the details screen show them (A5 RomM, "Art on demand").</summary>
+    public RommArtCache Art { get; }
 
     /// <summary>The last check's outcome (Unknown before the first, Off without a server).</summary>
     public RommStatus Status => Service.Connection.Status;
@@ -70,8 +74,6 @@ public sealed class RommLink : IDisposable
     /// <summary>Main thread: the server's games came, went or changed, with the systems as they now are, for the navigator.</summary>
     public event Action<IReadOnlyList<SystemSummary>>? LibraryChanged;
 
-    /// <summary>Main thread: a sync finished, so the server's games may want its art (A5 RomM, "Scraping").</summary>
-    public event Action? Synced;
 
     /// <summary>
     /// Main thread: checks the server on the thread pool; a check that finds it online when it wasn't, or one asked to
@@ -223,7 +225,8 @@ public sealed class RommLink : IDisposable
                         RefreshLibrary();
                     }
 
-                    Synced?.Invoke();
+                    // The sync may have given ROMs art they had none of.
+                    Art.Reset();
                 });
             }
             catch (OperationCanceledException)
@@ -346,7 +349,11 @@ public sealed class RommLink : IDisposable
     }
 
     /// <summary>Stops checks and syncs (a sync keeps what it wrote; the next one carries on).</summary>
-    public void Dispose() => _shutdown.Cancel();
+    public void Dispose()
+    {
+        _shutdown.Cancel();
+        Art.Dispose();
+    }
 
     /// <summary>
     /// Main thread: what a sync waiting for the library waits for. Of the jobs with a card, a scan holds it for its whole
@@ -373,6 +380,10 @@ public sealed class RommLink : IDisposable
                 case "library":
                     link._queue.Post(() => job.SetNote("Updating your library…"));
                     break;
+                case "files":
+                    link._queue.Post(() => job.SetNote("Listing the files of games with several files…"));
+                    job.Report(value.Done, value.Total);
+                    break;
                 default:
                     job.Report(value.Done, value.Total);
                     break;
@@ -380,10 +391,6 @@ public sealed class RommLink : IDisposable
         }
     }
 
-                case "files":
-                    link._queue.Post(() => job.SetNote("Listing the files of games with several files…"));
-                    job.Report(value.Done, value.Total);
-                    break;
     /// <summary>RomM's log in Godot's output. Its messages never hold the token, which goes in a header.</summary>
     private sealed class RommLog : ILog
     {

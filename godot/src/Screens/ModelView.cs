@@ -214,7 +214,7 @@ public sealed partial class ModelView : Control
         var layout = new SlotLayout([model]);
         var (large, small) = layout.ChannelCount == 0 ? (null, null) : streamer.BuildArrays(layout, streamer.Large, streamer.Small);
         // A logo's size and time are known (ThemePlan read them), so its source folder is never needed.
-        streamer.SetFolders(ThemeLogos.CacheRoot(cacheDir), string.Empty);
+        streamer.SetFolders(ThemeLogos.CacheRoot(cacheDir), string.Empty, string.Empty);
         streamer.Install(layout, large, small);
         _grid.EnableTextures();
     }

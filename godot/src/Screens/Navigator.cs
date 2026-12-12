@@ -577,6 +577,7 @@ public sealed partial class Navigator : Node
             return;
         }
 
+        RequestRommArt();
         var library = _services.Library;
         var token = _shutdown.Token;
         var showcase = _overlay.Showcase.Visible;
