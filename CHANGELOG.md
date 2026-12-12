@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.5.2 (2026-12-12)
+
 ### New
 
 - RomM: press X on a game and choose "Save to RomM" to send its title, description, genre, developer, publisher, release date, cover and manual to your RomM server. A game the server doesn't have, such as a Windows or Steam shortcut, is added to its platform there, without a file. It shows only while the server is connected, and needs a RomM token with the `roms.write` scope.
