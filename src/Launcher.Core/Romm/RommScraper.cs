@@ -206,7 +206,6 @@ public sealed class RommScraper : IScraper, IDisposable
         ArgumentNullException.ThrowIfNull(rom);
         ArgumentNullException.ThrowIfNull(server);
         var metadatum = rom.Metadatum;
-        var blob = rom.SsMetadata ?? rom.LaunchboxMetadata;
         var media = new List<ScrapedMedia>();
         void Add(string kind, string? path)
         {
@@ -216,17 +215,22 @@ public sealed class RommScraper : IScraper, IDisposable
             }
         }
 
+        // Each kind is ScreenScraper's, else LaunchBox's, as the cover is: RomM sends both blobs, the one it didn't match
+        // on with every path null, so picking a blob would lose the other's art.
+        void AddBoxArt(string kind, Func<RommMediaPaths, string?> path) =>
+            Add(kind, (rom.SsMetadata is { } ss ? path(ss) : null) ?? (rom.LaunchboxMetadata is { } lb ? path(lb) : null));
+
         if (Cover(server, rom) is { } cover)
         {
             media.Add(new ScrapedMedia(MediaKinds.Cover, cover));
         }
 
         Add(MediaKinds.Screenshot, rom.MergedScreenshots?.FirstOrDefault());
-        Add(MediaKinds.Back, blob?.Box2dBackPath);
-        Add(MediaKinds.Spine, blob?.Box2dSidePath);
-        Add(MediaKinds.Label, blob?.PhysicalPath);
-        Add(MediaKinds.Logo, blob?.LogoPath);
-        Add(MediaKinds.Hero, blob?.FanartPath);
+        AddBoxArt(MediaKinds.Back, b => b.Box2dBackPath);
+        AddBoxArt(MediaKinds.Spine, b => b.Box2dSidePath);
+        AddBoxArt(MediaKinds.Label, b => b.PhysicalPath);
+        AddBoxArt(MediaKinds.Logo, b => b.LogoPath);
+        AddBoxArt(MediaKinds.Hero, b => b.FanartPath);
         Add(MediaKinds.Video, rom.PathVideo);
         Add(MediaKinds.Manual, rom.PathManual is { } manual && manual.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) ? manual : null);
 

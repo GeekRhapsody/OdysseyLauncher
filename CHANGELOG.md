@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Fixed
+
+- RomM: games RomM matched through LaunchBox now show their back cover, spine, label, logo and background art from the server, not just the front cover. This applies both to games shown from the server and to games you scrape from RomM.
+
 ## 1.5.2 (2026-12-12)
 
 ### New

@@ -152,6 +152,30 @@ public sealed class RommScrapingTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Each_kind_of_art_is_ScreenScrapers_else_LaunchBoxs()
+    {
+        // RomM sends both blobs, the provider it didn't match with every path null (Sonic on the owner's server).
+        var server = new Uri("http://romm.test:8080/");
+        var rom = StreetsRom with
+        {
+            SsMetadata = new RommMediaPaths { Box2dBackPath = "roms/1/2/ss_back.png" },
+            LaunchboxMetadata = new RommMediaPaths
+            {
+                Box2dBackPath = "roms/1/2/lb_back.png", Box2dSidePath = "roms/1/2/lb_side.png", PhysicalPath = "roms/1/2/lb_physical.png",
+                LogoPath = "roms/1/2/lb_logo.png", FanartPath = "roms/1/2/lb_fanart.png",
+            },
+        };
+
+        var media = RommScraper.Parse(rom, server).Media!.ToDictionary(m => m.Kind, m => m.Url[(server.AbsoluteUri.Length + "assets/romm/resources/".Length)..]);
+
+        Assert.Equal("roms/1/2/ss_back.png", media[MediaKinds.Back]);
+        Assert.Equal("roms/1/2/lb_side.png", media[MediaKinds.Spine]);
+        Assert.Equal("roms/1/2/lb_physical.png", media[MediaKinds.Label]);
+        Assert.Equal("roms/1/2/lb_logo.png", media[MediaKinds.Logo]);
+        Assert.Equal("roms/1/2/lb_fanart.png", media[MediaKinds.Hero]);
+    }
+
+    [Fact]
     public async Task A_systems_scrape_takes_its_games_on_the_server_only_while_they_are_shown()
     {
         using var service = _bed.Service();
