@@ -5,24 +5,26 @@ Windows has no hardware of its own, so its card is the PC a game is played on no
 measurements): a black mid-tower left of a 27-inch monitor, a full-size mechanical keyboard in front of it and a gaming
 mouse on the desk mat to its right.
 
-The tower is a shell open at its left side (its glass panel isn't drawn: the launcher draws no transparency), its front
-a frame round three 120 mm fans, on four feet. Inside, through the open side: the motherboard on the right panel, the
-power supply's shroud along the floor, the graphics card across the case, its long lit side to the glass and its
-backplate up, a tower cooler on the socket with its fan on the fins' front face, four lit memory sticks in front of it,
-the front fans' backs and the exhaust fan in the back wall. Each fan is a frame (its lit ring printed round its hole)
-and a rotor (its hub and lit blades printed on both faces) that spins. The monitor is a thin panel, its glass the
-`video` material, its housing behind, on a column and a flat base. The keyboard is a wedge, its 104 keys floating over
-the plate, each tapering to its top, the legends lit in a rainbow across the board and a glow round each switch on the
-plate. The mouse is lofted from its outline, its top printed. The mat is a thin slab, its top printed, its edge lit.
-The printing is three textures drawn by windows_pc_print.py: the tower's (`windows_case.png`), the desk's
-(`windows_desk.png`) and the glass's still (`windows_screen.png`).
+The tower is a shell open at its left side but for a frame, its front a frame round three 120 mm fans, on four feet. A
+pane of smoked tempered glass covers each, standing just proud of it: the `glass` material, see-through (glTF's
+alphaMode BLEND, which the launcher draws in its clear pass), its print the smoke, a sheen and the dark band round its
+edge, which hides the side's frame. Inside, through the glass: the motherboard on the right panel, the power supply's
+shroud along the floor, the graphics card across the case, its long lit side to the glass and its backplate up, a tower
+cooler on the socket with its fan on the fins' front face, four lit memory sticks in front of it, the front fans' backs
+and the exhaust fan in the back wall. Each fan is a frame (its lit ring printed round its hole) and a rotor (its hub and
+lit blades printed on both faces) that spins. The monitor is a thin panel, its glass the `video` material, its housing
+behind, on a column and a flat base. The keyboard is a wedge, its 104 keys floating over the plate, each tapering to its
+top, the legends lit in a rainbow across the board and a glow round each switch on the plate. The mouse is lofted from
+its outline, its top printed. The mat is a thin slab, its top printed, its edge lit. The printing is three textures
+drawn by windows_pc_print.py: the tower's (`windows_case.png`, which the glass panes share, the only part of it with
+alpha), the desk's (`windows_desk.png`) and the monitor's glass's still (`windows_screen.png`).
 
-The glass's material is `video`: while the card is focused, the launcher plays the theme's video for it there
+The monitor's glass's material is `video`: while the card is focused, the launcher plays the theme's video for it there
 (godot/themes/console/videos/windows.mp4, drawn by windows_pc_video.py), starting it again each time the clip loops
 (A6 Card videos); otherwise, and where there's no decoder, it shows its own texture, the desktop.
 
 A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the left side
-towards the viewer, so the tower's open side and its front both show; then the model spec's fit) holding the set; the
+towards the viewer, so the tower's glass side and its front both show; then the model spec's fit) holding the set; the
 set holding the five fans' rotors, the mouse and the keys the clip presses.
 
 The `focused` clip (12 s, looping; its timing is windows_pc_layout.py's, which the video follows frame for frame):
@@ -31,7 +33,7 @@ scaled down to the mat, along the mouse's own axes) and dips at each click: the 
 on its title, two spear thrusts, Quit to Desktop. W goes down and stays down while the hero runs, Shift while she
 sprints, A and D as she steps aside, E as she takes the spoils, Esc for the pause menu.
 
-Three materials (case, desk, video) and three textures, within the system model budget. Run from the repo root:
+Four materials (case, desk, video, glass) and three textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/windows_pc_print.py artifacts/made-up-games artifacts/windows-pc
     blender -b --factory-startup --python tools/console-models/windows_pc.py -- artifacts/windows-pc godot/themes/console/models/systems/windows.glb
@@ -56,7 +58,7 @@ from pointer_path import mouse_offset  # noqa: E402
 
 TILT_YAW = 22.0      # degrees about the vertical: the left side (the tower) comes towards the viewer
 TILT_PITCH = 15.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.45, desk=0.55, video=0.5)
+ROUGHNESS = dict(case=0.45, desk=0.55, video=0.5, glass=0.15)
 
 CASE = Atlas(L.CASE_ATLAS, L.CASE_REGIONS, L.CASE_SWATCH_AT)
 DESK = Atlas(L.DESK_ATLAS, L.DESK_REGIONS, L.DESK_SWATCH_AT)
@@ -115,8 +117,24 @@ def shell(m):
     return [body] + feet
 
 
+def panes(m):
+    """The glass on the left side and the front: each a slab standing just proud of the case, every face printed by
+    its region seen from outside (its edges take the pale line round the print)."""
+    p = L.PANES
+    out0, out1 = -p["gap"] - p["thick"], -p["gap"]
+    y0, y1, z0, z1 = p["inset"], TD - p["inset"], FEET + p["inset"], TOP - p["inset"]
+    side = box("glass_side", out0, out1, y0, y1, z0, z1, m["glass"])
+    side_uv = CASE.uv("glass_side", y1 - y0, z1 - z0)
+    paint(side, m["glass"], lambda co: side_uv(y1 - co.y, z1 - co.z), lambda c, n, kind: True)
+    x0, x1 = p["inset"], TW - p["inset"]
+    front = box("glass_front", x0, x1, out0, out1, z0, z1, m["glass"])
+    front_uv = CASE.uv("glass_front", x1 - x0, z1 - z0)
+    paint(front, m["glass"], lambda co: front_uv(co.x - x0, z1 - co.z), lambda c, n, kind: True)
+    return [side, front]
+
+
 def inside(m):
-    """The parts seen through the open side: the motherboard, the shroud, the graphics card, the cooler's fins, the
+    """The parts seen through the glass side: the motherboard, the shroud, the graphics card, the cooler's fins, the
     memory; each its face to the glass printed (and the card's backplate), the rest in its colour."""
     parts = []
     b = L.BOARD
@@ -437,11 +455,16 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
     load = lambda name: bpy.data.images.load(os.path.join(images, name))   # noqa: E731
-    m = materials(dict(case="#FFFFFF", desk="#FFFFFF", video="#FFFFFF"), ROUGHNESS,
-                  dict(case=load("windows_case.png"), desk=load("windows_desk.png"), video=load("windows_screen.png")))
+    case = load("windows_case.png")
+    m = materials(dict(case="#FFFFFF", desk="#FFFFFF", video="#FFFFFF", glass="#FFFFFF"), ROUGHNESS,
+                  dict(case=case, desk=load("windows_desk.png"), video=load("windows_screen.png"), glass=case))
+    # The glass's opacity is its print's alpha; Blended is what the glTF exporter writes as alphaMode BLEND.
+    nodes = m["glass"].node_tree.nodes
+    m["glass"].node_tree.links.new(nodes["Image Texture"].outputs["Alpha"], nodes["Principled BSDF"].inputs["Alpha"])
+    m["glass"].surface_render_method = "BLENDED"
 
     frame = tower_frame()
-    tower = shell(m) + inside(m)
+    tower = shell(m) + inside(m) + panes(m)
     spinners = {}
     for fan_frame_, spinner, middle, turns, facing in fans(m):
         tower.append(fan_frame_)

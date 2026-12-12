@@ -106,7 +106,7 @@ model = "models/systems/megadrive.glb"        # built by tools/console-models/me
 model = "models/systems/sega32x.glb"           # built by tools/console-models/sega32x.py: the Mega Drive 32X plugged into the first Mega Drive (mega_drive.py's); its focused clip hops it off and back on with a turn in the air, then drops a cartridge into its slot through the dust flaps, and later takes it out
 
 [systems.windows]
-model = "models/systems/windows.glb"          # built by tools/console-models/windows_pc.py: a gaming PC of the 2020s (a black mid-tower, its open side showing its lit insides, three lit fans in its front), a 27-inch monitor, an RGB keyboard and a mouse on a lit mat; its focused clip spins the fans and moves the mouse with the screen's pointer: it double-clicks the game, clicks Continue, looks round and thrusts twice, then clicks Quit to Desktop, the keys going down with the play
+model = "models/systems/windows.glb"          # built by tools/console-models/windows_pc.py: a gaming PC of the 2020s (a black mid-tower, its lit insides behind a smoked glass side, three lit fans behind its glass front), a 27-inch monitor, an RGB keyboard and a mouse on a lit mat; its focused clip spins the fans and moves the mouse with the screen's pointer: it double-clicks the game, clicks Continue, looks round and thrusts twice, then clicks Quit to Desktop, the keys going down with the play
 video = "videos/windows.mp4"                  # drawn by tools/console-models/windows_pc_video.py: the screen through the clip (the desktop, Wyrmspire's splash, title and loading screen, its play and its pause menu, the desktop again), played on the glass's video material
 
 [systems.desktop]

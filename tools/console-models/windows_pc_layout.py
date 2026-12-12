@@ -6,13 +6,14 @@ Windows has no hardware of its own: its card is a gaming PC of the 2020s, unbran
 middle (left to right), y back from the monitor's panel's front, z up from the desk.
 
 - The tower (TOWER): a black mid-tower the size of the popular cases of its time (the NZXT H5 Flow is 227 x 428 x 464
-  mm, the Corsair 4000D 230 x 453 x 466), on four feet, its glass side panel left open (the launcher draws no
-  transparency) and its front a frame round three 120 mm fans with lit rings. In its own frame: x across from its left
-  side (the open one) to its right, y back from its front, z up from its feet. Inside, through the open side: the
-  motherboard on the right panel's inside, the power supply's shroud along the floor, the graphics card across the
-  case, a tower cooler (its fan blowing towards the back) with four lit memory sticks beside it, the three front fans'
-  backs and the exhaust fan in the back wall. It stands left of the monitor, turned (TOWER["turn"]) so its open side
-  faces the viewer and its front faces in towards the monitor.
+  mm, the Corsair 4000D 230 x 453 x 466), on four feet, its front a frame round three 120 mm fans with lit rings. Its
+  left side is open but for a frame (TOWER["glass"] wide), and a pane of smoked tempered glass (PANES) covers it, and
+  another its front, as on the Corsair 4000X RGB. In its own frame: x across from its left side (the glass one) to its
+  right, y back from its front, z up from its feet. Inside, through the glass: the motherboard on the right panel's
+  inside, the power supply's shroud along the floor, the graphics card across the case, a tower cooler (its fan blowing
+  towards the back) with four lit memory sticks beside it, the three front fans' backs and the exhaust fan in the back
+  wall. It stands left of the monitor, turned (TOWER["turn"]) so its glass side faces the viewer and its front faces in
+  towards the monitor.
 - The monitor (MONITOR): a 27-inch 16:9 panel (its lit area 597 x 336 mm) with thin bezels and a deeper chin, on a
   column and a flat base, the glass the `video` material.
 - The keyboard (KEYBOARD): a full-size 104-key mechanical one, its black keys floating over a black plate, each key's
@@ -20,7 +21,8 @@ middle (left to right), y back from the monitor's panel's front, z up from the d
   from its left edge, in rows from the front (5, the space bar's) to the back (0, the function keys').
 - The mouse (MOUSE): a wireless gaming mouse on the desk mat (MAT), right of the keyboard, its lit stripe and wheel.
 
-The prints: `windows_case.png` (CASE_ATLAS square, CASE_REGIONS: the tower's faces and its parts) and
+The prints: `windows_case.png` (CASE_ATLAS square, CASE_REGIONS: the tower's faces and its parts, and the glass panes,
+whose alpha is how much of what's behind them they hide; everywhere else it's opaque) and
 `windows_desk.png` (DESK_ATLAS square, DESK_REGIONS: the keys' tops, the plate, the mouse's top, the mat, the monitor's
 faces), each with swatches; the glass's still is `windows_screen.png` (VIDEO_PX): the desktop, the video's first and
 last frame. A region is (x, y, width, height) in pixels.
@@ -47,6 +49,9 @@ COOLER = dict(x=(48.0, 196.0), y=(304.0, 356.0), z=(308.0, 432.0))   # the tower
 COOLER_FAN = dict(x=122.0, y=278.0, z=370.0)                 # its fan on the fins' front face, blowing to the back
 RAM = dict(x=(162.0, 198.0), y=(226.0, 262.0), z=(300.0, 434.0), sticks=4)   # four sticks, their light bars outward
 FAN_TURNS = dict(front=9, rear=9, cooler=12)                 # whole turns each fan makes in the clip, so it loops
+# The glass panes on the left side and the front: 4 mm thick, standing gap proud of the case, inset from its edges, each
+# with a dark band printed round its edge (the side's hiding the frame round the opening).
+PANES = dict(thick=4.0, gap=0.5, inset=1.5, band=dict(glass_side=14.0, glass_front=6.0))
 
 # ---- The monitor -----------------------------------------------------------------------------------------------------
 MONITOR = dict(width=614.0, height=368.0, thick=18.0, bottom=128.0, bezel=8.5, chin=23.5,
@@ -118,7 +123,7 @@ def key_rect(x, row, w, tall=1):
 
 
 # ---- The mouse and the mat -------------------------------------------------------------------------------------------
-MOUSE = dict(at=(296.0, -114.0), turn=-8.0, size=(64.0, 124.0, 39.0), split=52.0)   # w, length, h; buttons' length
+MOUSE = dict(at=(336.0, -114.0), turn=-8.0, size=(64.0, 124.0, 39.0), split=52.0)   # w, length, h; buttons' length
 MAT = dict(x=(-318.0, 420.0), y=(-238.0, 52.0), thick=3.0)
 
 # ---- The prints ------------------------------------------------------------------------------------------------------
@@ -127,7 +132,7 @@ CASE_REGIONS = dict(
     front=(0, 0, 256, 524),        # the front round the fans' opening, its width x height (a across, b down)
     top=(264, 0, 236, 462),        # the top, its front edge at the bottom: the dust filter, the buttons and ports
     back=(508, 0, 236, 482),       # the back: the exhaust fan's grille, the I/O, the slots, the power supply
-    board=(752, 0, 272, 218),      # the motherboard's face, seen through the open side (a from the back, b down)
+    board=(752, 0, 272, 218),      # the motherboard's face, seen through the glass side (a from the back, b down)
     gpu=(752, 226, 272, 46),       # the graphics card's long side, facing the glass (a from the back)
     gpu_top=(752, 280, 272, 110),  # its backplate from above (a from the back, b from the glass side)
     shroud=(752, 398, 272, 62),    # the shroud's side, facing the glass (a from the back)
@@ -135,6 +140,8 @@ CASE_REGIONS = dict(
     ram=(822, 468, 44, 160),       # a memory stick's side, its lit top along it (a from the back)
     fan=(0, 532, 240, 240),        # a fan's frame from its front: its lit ring round the hole
     blades=(248, 532, 240, 240),   # a fan's rotor from its front: its hub and its lit blades
+    glass_side=(500, 492, 236, 246),   # the side's pane from outside (a from the back, b down), with alpha
+    glass_front=(752, 636, 120, 246),  # the front's pane from in front (a from the left, b down), with alpha
 )
 CASE_SWATCHES = dict(case="#16171A", inside="#0E0F12", metal="#3A3D44", dark="#08090A", lit="#9FE8FF",
                      pcb="#14161B", fins="#5D6168", ram="#1E2026", shroud="#111215")

@@ -4,10 +4,12 @@ measurements, where each face is in its atlas, the screen's layout and the clip'
 
 Writes three images into a folder:
 - windows_case.png: the tower's printing. Its front round the fans' opening, two light bars down its sides; its top's
-  dust filter and the buttons and ports at its front; its back; and the inside seen through the open side: the
+  dust filter and the buttons and ports at its front; its back; and the inside seen through the glass side: the
   motherboard (its I/O cover and heatsinks, its slots, the chipset's lit cover), the graphics card's long side (its lit
   strip) and its backplate, the shroud's side with its lit window, the cooler's fins, a memory stick's light bar; a
-  fan's frame with its lit ring round the hole, and its rotor (the hub and the blades, lit); swatches.
+  fan's frame with its lit ring round the hole, and its rotor (the hub and the blades, lit); swatches; and the two
+  glass panes, the only parts with alpha (how much of what's behind them they hide): a light smoke, its sheen and the
+  dark band round each.
 - windows_desk.png: the keyboard from above (the keys' tops with their legends lit in a band of colour across it, the
   plate between them, a glow round each switch), the desk mat with its lit edge, the mouse's top, the monitor's chin
   and its housing's back; swatches.
@@ -405,11 +407,43 @@ def rotor_face(atlas):
     reg.paste(atlas)
 
 
+def glass_pane(atlas, name, w, h, smoke):
+    """A pane of tempered glass as seen from outside, its alpha how much of what's behind it it hides: a light smoke
+    (smoke: its alpha at the top and at the bottom), a little more of it and paler towards the top, where it catches the
+    room; the dark band printed on its inside round its edge, and a fine pale line along the edge itself; then two soft
+    streaks of sheen across the whole of it, on its outer face. Pasted with its alpha, so the opaque regions round it
+    keep theirs."""
+    band = L.PANES["band"][name]
+    rect = L.CASE_REGIONS[name]
+    size = (rect[2] * SS, rect[3] * SS)
+    sx, sy = size[0] / w, size[1] / h
+    img = gradient(size, [(0, (34, 38, 46)), (1, (14, 16, 20))])
+    img.putalpha(gradient(size, [(0, (smoke[0],) * 3), (1, (smoke[1],) * 3)]).getchannel("R"))
+    mask = Image.new("L", size, 255)
+    ImageDraw.Draw(mask).rounded_rectangle([band * sx, band * sy, (w - band) * sx, (h - band) * sy], radius=2.0 * sx,
+                                           fill=0)
+    img.paste(Image.new("RGBA", size, (6, 7, 9, 238)), (0, 0), mask)
+    ImageDraw.Draw(img).rectangle([0, 0, size[0] - 1, size[1] - 1], outline=(150, 158, 170, 170),
+                                  width=max(1, round(0.8 * sx)))
+    sheen = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(sheen)
+    for a0, a1, alpha in ((0.18, 0.42, 30), (0.50, 0.56, 40)):        # bottom-left to top-right, across the width
+        d.polygon([(a0 * w * sx, size[1]), (a1 * w * sx, size[1]), ((a1 + 0.5) * w * sx, 0), ((a0 + 0.5) * w * sx, 0)],
+                  fill=(196, 206, 222, alpha))
+    img.alpha_composite(sheen.filter(ImageFilter.GaussianBlur(0.03 * w * sx)))
+    # A box filter: Lanczos rings at the band's hard edge, leaving a clearer line inside it.
+    atlas.paste(img.resize(rect[2:], Image.BOX), rect[:2])
+
+
 def case_atlas(out):
-    atlas = Image.new("RGB", (L.CASE_ATLAS, L.CASE_ATLAS), "#101114")
+    atlas = Image.new("RGBA", (L.CASE_ATLAS, L.CASE_ATLAS), "#101114")
     for draw in (front, top, back, board, gpu, gpu_top, shroud, fins, ram, fan_face, rotor_face):
         draw(atlas)
     swatches(atlas, L.CASE_SWATCH_AT, L.CASE_SWATCHES)
+    inset = L.PANES["inset"]
+    glass_pane(atlas, "glass_side", TD - 2 * inset, TH - 2 * inset, (72, 52))
+    # The front's lighter, so the fans' rings, the brightest thing on the card, stay bright behind it.
+    glass_pane(atlas, "glass_front", TW - 2 * inset, TH - 2 * inset, (44, 32))
     atlas.save(out, optimize=True)
 
 
