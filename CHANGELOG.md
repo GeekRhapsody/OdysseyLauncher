@@ -17,6 +17,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- RomM: art for games you browse on your server is now kept only until the launcher next starts, so it no longer piles up on devices with little storage, such as a Steam Deck. It downloads again when shown. To have a system's art always show at once, keep that system's games on the device.
 - Console theme: the Windows card's PC now has its glass. Smoked glass panels cover its side and front, so you see its lit insides and fans through the glass instead of an open hole, and its mouse sits a little further from the keyboard.
 
 ### Fixed

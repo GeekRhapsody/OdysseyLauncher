@@ -16,6 +16,7 @@ namespace Launcher.Core.Romm;
 /// (a RomM scrape of it), after which <see cref="ForgetAsync"/> drops it here. Downloads go through a client of their
 /// own, as the scraper's do (the certificate the user trusted, no redirects), 4 at a time; the art needs no token.
 /// A kind the ROM has none of, or whose download failed, isn't asked again until <see cref="Reset"/> (after a sync).
+/// The art lasts one session: <see cref="ClearAsync"/> empties the cache at start-up (2026-12-12).
 /// Network and file I/O: never on the main thread.
 /// </summary>
 public sealed class RommArtCache : IDisposable
@@ -40,6 +41,7 @@ public sealed class RommArtCache : IDisposable
     private readonly HashSet<(long, string)> _tried = [];
     private readonly List<GameKey> _arrived = [];
     private (string? Certificate, HttpClient Client)? _http;
+    private Task _cleared = Task.CompletedTask;
     private int _running;
     private long _requests;
     private long _lastRaise;
@@ -111,6 +113,19 @@ public sealed class RommArtCache : IDisposable
         _library.DeleteRommArtFiles(paths);
     }
 
+    /// <summary>
+    /// Empties the cache, at start-up, so it never holds more than one session's browsing (A5 RomM, "Art on demand"):
+    /// every row goes and the folder is moved aside, and nothing is asked for until they have; then what was moved aside
+    /// is deleted, with anything an earlier start didn't finish deleting, while art comes. Returns once it's deleted.
+    /// </summary>
+    public async Task ClearAsync()
+    {
+        var cleared = Task.Run(MoveAsideAsync, _stopping);
+        Volatile.Write(ref _cleared, cleared);
+        await cleared.ConfigureAwait(false);
+        await Task.Run(DeleteMovedAside, _stopping).ConfigureAwait(false);
+    }
+
     /// <summary>Asks again for what a ROM had none of or failed to download (after a sync, which may have changed the server's art).</summary>
     public void Reset()
     {
@@ -141,6 +156,9 @@ public sealed class RommArtCache : IDisposable
         {
             return [];
         }
+
+        // The last session's art goes first (ClearAsync), so none of this session's is moved aside with it.
+        await Volatile.Read(ref _cleared).ConfigureAwait(false);
 
         // Only what Scraping > Media asks for, as a scrape would download.
         var asked = kinds.Where(settings.Scraping.Media.Contains).ToList();
@@ -263,6 +281,47 @@ public sealed class RommArtCache : IDisposable
             {
                 _busy.Remove((want.GameId, want.Kind));
             }
+        }
+    }
+
+    /// <summary>Where <see cref="ClearAsync"/> moves the last session's art, to delete it in the background.</summary>
+    private string MovedAsideDir => _library.RommArtDir + "-old";
+
+    /// <summary>Deletes every row, then moves the folder into <see cref="MovedAsideDir"/>, which is quick, under a name of its own.</summary>
+    private async Task MoveAsideAsync()
+    {
+        await _library.WriteAsync(LibraryStore.ClearRommArt, _stopping).ConfigureAwait(false);
+        var folder = _library.RommArtDir;
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(MovedAsideDir);
+            Directory.Move(folder, Path.Combine(MovedAsideDir, Guid.NewGuid().ToString("N")));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Its files are then used again as they're shown (Existing), as after a rebuild, and go at the next start.
+            _log.Write(LogLevel.Warning, $"RomM art: the last session's art couldn't be moved aside: {e.Message}");
+        }
+    }
+
+    private void DeleteMovedAside()
+    {
+        try
+        {
+            if (Directory.Exists(MovedAsideDir))
+            {
+                Directory.Delete(MovedAsideDir, recursive: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // What's left goes at the next start.
+            _log.Write(LogLevel.Warning, $"RomM art: the last session's art couldn't all be deleted: {e.Message}");
         }
     }
 

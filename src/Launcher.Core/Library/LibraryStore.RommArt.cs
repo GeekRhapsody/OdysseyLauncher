@@ -91,6 +91,14 @@ internal static partial class LibraryStore
         return command.ExecuteNonQuery() > 0;
     }
 
+    /// <summary>Deletes every <c>romm_art</c> row, at start-up (its folder goes too); returns how many went.</summary>
+    public static int ClearRommArt(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM romm_art";
+        return command.ExecuteNonQuery();
+    }
+
     /// <summary>Deletes the games' <c>romm_art</c> rows and returns their paths, as stored, for their files to go too.</summary>
     public static List<string> DeleteRommArt(SqliteConnection connection, IReadOnlyCollection<GameKey> games)
     {

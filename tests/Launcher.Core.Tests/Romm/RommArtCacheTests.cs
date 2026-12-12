@@ -151,4 +151,26 @@ public sealed class RommArtCacheTests : IAsyncLifetime
         Assert.Empty(await ShownMedia(Streets));
         Assert.False(File.Exists(file));
     }
+
+    [Fact]
+    public async Task Clearing_at_start_up_deletes_the_last_sessions_art_and_what_an_earlier_start_left_and_it_is_fetched_again()
+    {
+        var id = await IdOf(Streets);
+        await _art.FetchAsync(id, [MediaKinds.Cover], Ct);
+        var file = _bed.Library.MediaPath((await ShownMedia(Streets))[MediaKinds.Cover]);
+        var left = Path.Combine(_bed.Library.RommArtDir + "-old", "killed", "megadrive", "covers", "x.png");     // a start killed while deleting
+        Directory.CreateDirectory(Path.GetDirectoryName(left)!);
+        File.WriteAllBytes(left, ScrapeBed.Png("left"));
+
+        await _art.ClearAsync();
+
+        Assert.Empty(await ShownMedia(Streets));
+        Assert.False(File.Exists(file));
+        Assert.False(Directory.Exists(_bed.Library.RommArtDir));
+        Assert.False(Directory.Exists(_bed.Library.RommArtDir + "-old"));
+
+        await _art.FetchAsync(id, [MediaKinds.Cover], Ct);                                     // not the file again, as after a rebuild: it's gone
+        Assert.Equal(2, AssetRequests);
+        Assert.True(File.Exists(_bed.Library.MediaPath((await ShownMedia(Streets))[MediaKinds.Cover])));
+    }
 }

@@ -51,6 +51,24 @@ public sealed class RommLink : IDisposable
         Service = new RommService(
             services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
         Art = new RommArtCache(services.Library, RommLog.Instance);
+
+        // Each start begins without the last session's art, so the folder never grows past one session's browsing (A5 RomM,
+        // "Art on demand"). The server's games are hidden until the first check, which follows the warm-up.
+        var art = Art;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await art.ClearAsync().ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM art: the last session's art couldn't be cleared: {e.Message}");
+            }
+        });
     }
 
     public RommService Service { get; }
