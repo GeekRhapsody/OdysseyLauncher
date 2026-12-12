@@ -23,6 +23,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - RomM: syncing after a big change on the server is much quicker with a media folder on a network drive. A sync now looks for art only for the games it added or changed, not across every system that has RomM games.
 - RomM: once the "Syncing with your RomM server" card's bar is full, it says what's left: "Updating your library…", or "Waiting for the scan to finish…" while a scan has the library, instead of sitting at 100% with no word on why.
 - RomM can be the default scraping provider (Settings > Scraping > Default provider), so your server's details and art come first for the games it has, and its matches are listed first when you choose a game's match.
+- RomM: a sync no longer fails on a server that has many games made of several files, such as DOS or multi-disc games, after the bar stops moving (it timed out asking for their file lists). It now asks for them a few at a time and gives the server up to five minutes for each answer, and the card says "Listing the files of games with several files…" and counts them as it goes.
 - More of RomM's platforms find their system by themselves, without choosing one in Settings > Library > RomM server > Platforms: Windows, Windows 9x, Atari XEGS, Dragon 32/64, Thomson MO5 and MO/TO, Apple IIGS, ZX Spectrum Next, handheld LCD games and MSX2+ (as MSX2). RomM's names for them also work as ROM folder names, such as `win`.
 
 ## 1.5.0 (2026-12-09)

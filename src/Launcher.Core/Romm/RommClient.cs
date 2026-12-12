@@ -27,6 +27,13 @@ public sealed partial class RommClient
     /// <summary>The most ids RomM takes in one <c>rom_ids</c> query.</summary>
     public const int IdsPerRequest = 500;
 
+    /// <summary>
+    /// The most ids asked for with their files at once, each request with <see cref="ScraperHttp.LongTimeout"/>: a zip's
+    /// or a folder's file list can be megabytes of JSON, and 500, then 50, of the owner's 74 multi-file ROMs took RomM
+    /// longer than the default 30 s (2026-12-11). Ten at a time keeps a sync's bar moving.
+    /// </summary>
+    public const int FilesPerRequest = 10;
+
     private const string RefusedMessage = "RomM refused the token: pair again, or enter a new token (Settings > Library > RomM)";
 
     private readonly Uri _server;
@@ -92,7 +99,7 @@ public sealed partial class RommClient
     {
         ArgumentNullException.ThrowIfNull(romIds);
         var roms = new List<RommRom>(romIds.Count);
-        foreach (var chunk in romIds.Chunk(IdsPerRequest))
+        foreach (var chunk in romIds.Chunk(withFiles ? FilesPerRequest : IdsPerRequest))
         {
             var query = new StringBuilder(withFiles ? "api/roms?with_files=true" : "api/roms?with_files=false");
             query.Append("&with_provider_metadata=true");
@@ -101,7 +108,9 @@ public sealed partial class RommClient
                 query.Append(CultureInfo.InvariantCulture, $"&rom_ids={id}");
             }
 
-            var page = await GetAsync(query.ToString(), RommJsonContext.Default.RommRomPage, withFiles ? "ROM files" : "ROMs", authorised: true, cancellationToken)
+            var page = await GetAsync(
+                    query.ToString(), RommJsonContext.Default.RommRomPage, withFiles ? "ROM files" : "ROMs", authorised: true, cancellationToken,
+                    withFiles ? ScraperHttp.LongTimeout : null)
                 .ConfigureAwait(false);
             roms.AddRange(page.Items);
         }

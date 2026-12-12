@@ -12,7 +12,8 @@ public sealed record RommSyncResult(int Platforms, int Roms, int Fetched, int Re
 /// Brings the catalogue up to date with the server (A5 RomM): its platforms; every ROM's id (one small request,
 /// <c>rom_id_index</c>), which finds the ones deleted, since RomM keeps no record of them; the ROMs changed since the
 /// newest the catalogue has (all of them the first time), a page of 1,000 at a time; any id the catalogue still
-/// lacks, by id; and the files of the multi-file ROMs among them, which decide what a scan of them would find.
+/// lacks, by id; and the files of the multi-file ROMs among them, which decide what a scan of them would find
+/// (reported as "files", <see cref="RommClient.FilesPerRequest"/> at a time).
 /// </summary>
 public static class RommSync
 {
@@ -52,9 +53,14 @@ public static class RommSync
         }
 
         var multi = changed.Values.Where(r => r.HasMultipleFiles || r.HasNestedSingleFile).Select(r => r.Id).ToList();
-        foreach (var rom in await client.GetRomsByIdAsync(multi, withFiles: true, cancellationToken).ConfigureAwait(false))
+        for (var done = 0; done < multi.Count; done += RommClient.FilesPerRequest)
         {
-            changed[rom.Id] = rom;
+            progress?.Report(new JobProgress("files", done, multi.Count));
+            var chunk = multi.GetRange(done, Math.Min(RommClient.FilesPerRequest, multi.Count - done));
+            foreach (var rom in await client.GetRomsByIdAsync(chunk, withFiles: true, cancellationToken).ConfigureAwait(false))
+            {
+                changed[rom.Id] = rom;
+            }
         }
 
         var removed = stored.Where(id => !ids.Contains(id) && !changed.ContainsKey(id)).ToList();

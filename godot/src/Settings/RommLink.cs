@@ -380,6 +380,10 @@ public sealed class RommLink : IDisposable
         }
     }
 
+                case "files":
+                    link._queue.Post(() => job.SetNote("Listing the files of games with several files…"));
+                    job.Report(value.Done, value.Total);
+                    break;
     /// <summary>RomM's log in Godot's output. Its messages never hold the token, which goes in a header.</summary>
     private sealed class RommLog : ILog
     {

@@ -33,7 +33,7 @@ Working notes for the RomM integration (decided 2026-12-08: remote games beside 
   - 1,000 ROMs `with_files=true`: 17.7 MB, 7.5 s.
   - `with_files=false`: 3.9 MB, 2.0 s.
   - `with_files=false&with_provider_metadata=true`, gzip: 2.3 MB, 2.5 s.
-  - So the sync lists every page `with_files=false&with_provider_metadata=true` (gzip), then asks for `files` only for `has_multiple_files` ROMs (`rom_ids=…&with_files=true`): 26 of 1,000 here.
+  - So the sync lists every page `with_files=false&with_provider_metadata=true` (gzip), then asks for `files` only for `has_multiple_files` ROMs (`rom_ids=…&with_files=true`): 26 of 1,000 here. It asks for 10 at a time (`RommClient.FilesPerRequest`), each request allowed 5 minutes: 500 at once, then 50, of the owner's 74 multi-file ROMs took their server (RomM 5.5.2, 19,651 games) longer than the default 30 s, five times running (2026-12-11).
 - **Deletions:** `rom_id_index` lists every id the query matches, so one listing finds the deleted ones. There are no tombstones.
 - **Paths:**
   - `full_path`: `roms/<platform folder>/<rel path>`, where `rel path` is the predicted `rel_path`. The owner's library is laid out as `roms/<platform>/`.

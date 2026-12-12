@@ -130,6 +130,18 @@ public class RommClientTests
     }
 
     [Fact]
+    public async Task Ids_are_asked_for_with_their_files_at_most_10_at_a_time()
+    {
+        // 500, then 50, at once took a real server longer than a request may (2026-12-11).
+        var (client, handler) = Create();
+        handler.On("GET", At("/api/roms"), _ => FakeHttpHandler.Json("""{"items": []}"""));
+
+        await client.GetRomsByIdAsync([.. Enumerable.Range(1, 21)], withFiles: true, CancellationToken.None);
+
+        Assert.Equal([10, 10, 1], handler.Requests.Select(r => r.Uri.Query.Split("rom_ids=").Length - 1));
+    }
+
+    [Fact]
     public async Task What_is_read_never_holds_the_ScreenScraper_credentials_RomM_puts_in_its_urls()
     {
         // RomM's url_cover, url_manual and the blobs' *_url carry RomM's ScreenScraper developer id and password in

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Launcher.Core.Library;
 using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 using Launcher.Core.Tests.Scraping;
@@ -31,11 +32,11 @@ public sealed class RommSyncTests : IDisposable
 
     private RommCatalogue Open() => RommCatalogue.Open(RommCatalogue.PathIn(_dir.Path), Server);
 
-    private Task<RommSyncResult> SyncAsync(RommCatalogue catalogue)
+    private Task<RommSyncResult> SyncAsync(RommCatalogue catalogue, IProgress<JobProgress>? progress = null)
     {
         var http = new ScraperHttp(new HttpClient(_handler), TimeProvider.System, (_, _) => Task.CompletedTask, RetryPolicy.Default, new ListLog());
         var gate = new ProviderGate(RommClient.Provider, 2, null, null, TimeProvider.System, (_, _) => Task.CompletedTask);
-        return RommSync.RunAsync(new RommClient(Server, "rmm_test", http, gate), catalogue, null, Ct);
+        return RommSync.RunAsync(new RommClient(Server, "rmm_test", http, gate), catalogue, progress, Ct);
     }
 
     private void Put(int id, string name, string updatedAt, bool multi = false) =>
@@ -89,6 +90,23 @@ public sealed class RommSyncTests : IDisposable
         Assert.Equal(["Super Mario World (USA).sfc", "Chrono Trigger (USA)"], snapshot.Roms.OrderBy(r => r.Id).Select(r => r.FsName));
         Assert.Equal("Game.m3u", Assert.Single(snapshot.Roms.Single(r => r.Id == 2).Files!).FileName);
         Assert.Equal("Nintendo SNES", Assert.Single(snapshot.Platforms).FsSlug);
+    }
+
+    [Fact]
+    public async Task Folders_files_are_fetched_10_at_a_time_and_counted_as_they_come()
+    {
+        for (var id = 1; id <= 25; id++)
+        {
+            Put(id, $"Game {id} (USA)", "2026-12-01T10:00:00+00:00", multi: true);
+        }
+
+        using var catalogue = Open();
+        var reports = new Reports();
+
+        await SyncAsync(catalogue, reports);
+
+        Assert.Equal([(0, 25), (10, 25), (20, 25)], reports.Seen.Where(r => r.Phase == "files").Select(r => (r.Done, r.Total)));
+        Assert.All(catalogue.Read().Roms, r => Assert.Equal("Game.m3u", Assert.Single(r.Files!).FileName));
     }
 
     [Fact]
@@ -166,5 +184,13 @@ public sealed class RommSyncTests : IDisposable
         using var other = RommCatalogue.Open(RommCatalogue.PathIn(_dir.Path), new Uri("http://another:8080/"));
 
         Assert.Empty(other.Read().Roms);
+    }
+
+    /// <summary>Every report, as made (Progress&lt;T&gt; would post them to the thread pool).</summary>
+    private sealed class Reports : IProgress<JobProgress>
+    {
+        public List<JobProgress> Seen { get; } = [];
+
+        public void Report(JobProgress value) => Seen.Add(value);
     }
 }
