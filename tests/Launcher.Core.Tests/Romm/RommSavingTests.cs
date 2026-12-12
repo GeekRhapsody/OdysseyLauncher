@@ -15,7 +15,9 @@ namespace Launcher.Core.Tests.Romm;
 public sealed class RommSavingTests : IAsyncLifetime
 {
     private static readonly Uri Server = new("http://romm.test:8080/");
-    private static readonly GameKey HalfLife = new("windows", "half-life.lnk");
+    // The Windows system's extensions are each OS's own (systems.linux.toml): a shortcut on Windows, a script on Linux.
+    private static readonly string HalfLifeFile = OperatingSystem.IsWindows() ? "Half-Life.lnk" : "Half-Life.sh";
+    private static readonly GameKey HalfLife = new("windows", HalfLifeFile.ToLowerInvariant());
 
     private readonly TempDir _dir = new();
     private readonly FakeHttpHandler _handler = new();
@@ -42,7 +44,7 @@ public sealed class RommSavingTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        _dir.File("ROMs/windows/Half-Life.lnk", "shortcut");
+        _dir.File($"ROMs/windows/{HalfLifeFile}", "shortcut");
         _library = await LibraryService.OpenAsync(LoadConfig(), _dir.Combine("data"), null, Ct);
         _library.IndexMedia = true;
         await _library.RescanAsync(null, null, Ct);

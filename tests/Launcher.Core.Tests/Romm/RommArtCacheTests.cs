@@ -77,19 +77,24 @@ public sealed class RommArtCacheTests : IAsyncLifetime
     [Fact]
     public async Task A_shown_games_art_is_fetched_apart_from_the_media_folder_and_the_grid_shows_it()
     {
-        var arrived = new TaskCompletionSource();
+        using var arrived = new SemaphoreSlim(0);
         _bed.Library.MediaChanged += (_, e) =>
         {
             if (e.Games?.Contains(Streets) == true)
             {
-                arrived.TrySetResult();
+                arrived.Release();
             }
         };
 
         await _art.RequestAsync([await IdOf(Sonic), await IdOf(Streets)], [MediaKinds.Cover, MediaKinds.Back], Ct);
-        await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
-        var shown = await ShownMedia(Streets);
+        // The two kinds download side by side, and the first to arrive raises MediaChanged before the second is in.
+        Dictionary<string, string> shown;
+        while ((shown = await ShownMedia(Streets)).Count < 2)
+        {
+            Assert.True(await arrived.WaitAsync(TimeSpan.FromSeconds(10), Ct), "the art never arrived");
+        }
+
         Assert.Equal([MediaKinds.Back, MediaKinds.Cover], shown.Keys.Order());               // what was asked for, not the screenshot
         Assert.All(shown.Values, path => Assert.StartsWith("romm-art/megadrive/", path, StringComparison.Ordinal));
         Assert.All(shown.Values, path => Assert.True(File.Exists(_bed.Library.MediaPath(path))));
