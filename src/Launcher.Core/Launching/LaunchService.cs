@@ -87,6 +87,9 @@ public sealed class LaunchRunningEventArgs(GameDetails game, LaunchPlan plan, in
 
     /// <summary>The process the runner started, for <see cref="IWindowFocus.BeforeLaunch"/>.</summary>
     public int ProcessId { get; } = processId;
+
+    /// <summary>From <see cref="LaunchService.LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, CancellationToken)"/> to the process started: the launcher's own part of a launch's time to the emulator.</summary>
+    public TimeSpan Prepared { get; init; }
 }
 
 public sealed class LaunchExitedEventArgs(GameDetails game, LaunchOutcome outcome) : EventArgs
@@ -225,6 +228,8 @@ public sealed class LaunchService
             throw new InvalidOperationException("A game is already running.");
         }
 
+        var asked = _clock.GetTimestamp();
+
         // File checks and process creation block, so none of it runs on the caller's thread, and neither do the events.
         return await Task.Run(
             async () =>
@@ -232,7 +237,7 @@ public sealed class LaunchService
                 LaunchOutcome outcome;
                 try
                 {
-                    outcome = await RunAsync(game, emulatorOverride, gamepads, cancellationToken).ConfigureAwait(false);
+                    outcome = await RunAsync(game, emulatorOverride, gamepads, asked, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -254,8 +259,9 @@ public sealed class LaunchService
             CancellationToken.None).ConfigureAwait(false);
     }
 
+    /// <param name="asked">When the launch was asked for (<see cref="TimeProvider.GetTimestamp"/>).</param>
     private async Task<LaunchOutcome> RunAsync(
-        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, CancellationToken cancellationToken)
+        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, long asked, CancellationToken cancellationToken)
     {
         if (game.Remote)
         {
@@ -386,7 +392,7 @@ public sealed class LaunchService
         string? savesProblem = null;
         try
         {
-            outcome = await StartAsync(game, plan, steamApp, cancellationToken).ConfigureAwait(false);
+            outcome = await StartAsync(game, plan, steamApp, asked, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -405,7 +411,7 @@ public sealed class LaunchService
     }
 
     /// <summary>Starts the planned process and follows it until the game has ended, recording the play session.</summary>
-    private async Task<LaunchOutcome> StartAsync(GameDetails game, LaunchPlan plan, uint? steamApp, CancellationToken cancellationToken)
+    private async Task<LaunchOutcome> StartAsync(GameDetails game, LaunchPlan plan, uint? steamApp, long asked, CancellationToken cancellationToken)
     {
         var startedAt = _clock.GetUtcNow();
         var startTimestamp = _clock.GetTimestamp();
@@ -432,7 +438,7 @@ public sealed class LaunchService
 
         using (process)
         {
-            Running?.Invoke(this, new LaunchRunningEventArgs(game, plan, process.ProcessId));
+            Running?.Invoke(this, new LaunchRunningEventArgs(game, plan, process.ProcessId) { Prepared = _clock.GetElapsedTime(asked) });
 
             string? historyError = null;
             long? sessionId = null;

@@ -367,7 +367,11 @@ public partial class LaunchController : Node
                 GD.Print($"Launch: {e.Game.Title} with {e.Plan.EmulatorName}: {CommandLine(e.Plan)}");
                 CallDeferred(MethodName.OnStarting, e.Game.Title);
             };
-            service.Running += (_, e) => CallDeferred(MethodName.OnRunning, e.ProcessId);
+            service.Running += (_, e) =>
+            {
+                GD.Print(string.Create(CultureInfo.InvariantCulture, $"Launch: {e.Plan.EmulatorName} started, {e.Prepared.TotalMilliseconds:0} ms to prepare."));
+                CallDeferred(MethodName.OnRunning, e.ProcessId);
+            };
             service.Exited += (_, e) => CallDeferred(
                 MethodName.OnLaunchEnded,
                 false,
