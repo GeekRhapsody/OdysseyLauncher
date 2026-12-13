@@ -59,6 +59,13 @@ public sealed class FirmwareList
     /// <summary>A standalone emulator's firmware, by profile id; null when it needs none (or isn't listed yet).</summary>
     public EmulatorFirmware? ForEmulator(string id) => _emulators.GetValueOrDefault(id);
 
+    /// <summary>Whether the list knows any file <paramref name="emulator"/> needs: its core's (by stem), else its own (by id). No I/O.</summary>
+    public bool Knows(EmulatorConfig emulator)
+    {
+        ArgumentNullException.ThrowIfNull(emulator);
+        return !emulator.RunFile && (emulator.Core is { } core && FirmwareCheck.CoreStem(core) is { } stem ? _cores.ContainsKey(stem) : _emulators.ContainsKey(emulator.Id));
+    }
+
     /// <summary>Reads the two files. They're the app's own, so anything wrong in them throws (a test reads the built-in ones).</summary>
     public static FirmwareList Parse(ConfigFile retroArch, ConfigFile standalone)
     {

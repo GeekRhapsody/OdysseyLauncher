@@ -123,6 +123,13 @@ public sealed partial class SystemPage : GamesViewPanel
 
         AddControllersRow(config, system);
 
+        // Only for an emulator the firmware list knows (F1): read on a worker after the warm-up, so this is a lookup.
+        if (profile is not null && Launcher.Core.Firmware.FirmwareList.BuiltIn.Knows(profile))
+        {
+            AddRow("Firmware", "The BIOS and firmware files its emulator uses, and getting them from your RomM server", "Open",
+                () => Layer.Push(new FirmwarePage(_settings, system.Id)));
+        }
+
         // With profiles (A5 Profiles), an emulator the launcher can't point at a profile's folder shares its saves.
         if (config.Settings.Profiles.Current is not null && profile is { Saves: null })
         {

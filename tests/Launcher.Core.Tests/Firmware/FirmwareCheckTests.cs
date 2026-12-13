@@ -178,6 +178,33 @@ public sealed class FirmwareCheckTests : IDisposable
         Assert.Equal(1, later.Hashed);
     }
 
+    [Fact]
+    public void A_system_is_checked_with_its_emulator_found_as_a_launch_finds_it()
+    {
+        Config(string.Empty);
+        File.WriteAllText(Path.Combine(RetroArch, "retroarch.exe"), string.Empty);
+        Directory.CreateDirectory(Path.Combine(RetroArch, "cores"));
+        File.WriteAllText(Path.Combine(RetroArch, "cores", "testcore_libretro.dll"), string.Empty);
+        var ra = RetroArch.Replace('\\', '/');
+        var config = new ConfigLoader().Load(new ConfigSources
+        {
+            HomeDir = _dir.Path,
+            ConfigDir = _dir.Combine("config"),
+            Emulators = new ConfigFile("emulators.toml", $"[emulators.retroarch-testcore]\nname = \"Test\"\nexecutable = \"{ra}/retroarch.exe\"\ncore = \"{ra}/cores/testcore_libretro.dll\"\nargs = [\"{{rom}}\"]\n"),
+            Systems = new ConfigFile("systems.toml", "[systems.snes]\nemulator = \"retroarch-testcore\"\n"),
+            FileExists = null,
+        }).Config;
+        var check = Check(List());
+
+        var report = check.CheckSystem(config, "snes")!;
+
+        Assert.Equal(("retroarch-testcore", Path.Combine(RetroArch, "system")), (report.Target.EmulatorId, report.Target.Folder));
+        Assert.Equal(2, report.MissingRequired.Count);
+        Assert.Null(check.CheckSystem(config, "no-such-system"));
+        File.Delete(Path.Combine(RetroArch, "retroarch.exe"));
+        Assert.Null(check.CheckSystem(config, "snes"));
+    }
+
     [Theory]
     [InlineData("cores/swanstation_libretro.dll", "swanstation")]
     [InlineData("/usr/lib/libretro/mesen-s_libretro.so", "mesen-s")]

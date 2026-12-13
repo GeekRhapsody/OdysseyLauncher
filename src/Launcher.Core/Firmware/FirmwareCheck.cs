@@ -1,5 +1,7 @@
 using Launcher.Core.Config;
+using Launcher.Core.Launching;
 using Launcher.Core.Launching.Saves;
+using Launcher.Core.Library;
 
 namespace Launcher.Core.Firmware;
 
@@ -57,6 +59,30 @@ public sealed class FirmwareCheck(FirmwareList list, FirmwareHashes hashes, stri
 
         var context = new SaveContext(string.Empty, emulator.Executable, string.Empty, applicationData, homeDir) { LocalApplicationData = localApplicationData };
         return FirmwareFolders.Of(kind, context) is { } folder ? new FirmwareTarget(emulator.Id, emulator.Name, folder, files) : null;
+    }
+
+    /// <summary>
+    /// The firmware of the emulator <paramref name="game"/> launches with (its own, else its system's), found as a
+    /// launch finds it; null when it expects nothing the list knows, or its program isn't there (the launch says so).
+    /// </summary>
+    public FirmwareReport? CheckGame(AppConfig config, GameDetails game)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        ArgumentNullException.ThrowIfNull(game);
+        return LaunchPlanner.Resolve(config, game).Emulator is { } emulator ? CheckEmulator(emulator) : null;
+    }
+
+    /// <summary>The firmware of <paramref name="systemId"/>'s emulator, as <see cref="CheckGame"/> does a game's.</summary>
+    public FirmwareReport? CheckSystem(AppConfig config, string systemId)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        return config.FindSystem(systemId) is { } system && config.Emulators.TryGetValue(system.Emulator, out var emulator) ? CheckEmulator(emulator) : null;
+    }
+
+    private FirmwareReport? CheckEmulator(EmulatorConfig emulator)
+    {
+        var (found, programFound, _) = ProgramSearch.System.Resolve(emulator);
+        return programFound && TargetOf(found) is { } target ? Check(target) : null;
     }
 
     /// <summary>Each of the target's files, as it is now.</summary>

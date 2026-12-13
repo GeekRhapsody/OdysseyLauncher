@@ -683,6 +683,7 @@ public partial class Main : Node3D
             _navigator.BakeLogos();
             _ = services.CheckInstallsAsync();
             _romm?.Check();
+            ReadFirmwareList();
             if (services.Config.Settings.Scanning.ScanAtLaunch)
             {
                 _navigator.Rescan(null, RescanMedia.SystemsWithNewGames);
@@ -1245,6 +1246,7 @@ public partial class Main : Node3D
             _launch.GameModeEntered += navigator.OnGameModeEntered;
             _launch.GameModeLeft += navigator.OnGameModeLeft;
             _launch.LaunchEnded += navigator.FinishLaunch;
+            _launch.FirmwareMissing += AskFirmware;
         }
 
         // After the navigator's handlers, so "running" is sampled once the textures are evicted.

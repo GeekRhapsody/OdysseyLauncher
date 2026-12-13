@@ -55,6 +55,12 @@ public sealed class AppServices : IDisposable
             Manifest = _saveManifest.Value,
         }, LazyThreadSafetyMode.ExecutionAndPublication);
         MemoryCards = new Launcher.Core.Launching.Saves.MemoryCards(library);
+        _firmware = new(() => new Launcher.Core.Firmware.FirmwareCheck(
+            Launcher.Core.Firmware.FirmwareList.BuiltIn,
+            new Launcher.Core.Firmware.FirmwareHashes(System.IO.Path.Combine(paths.CacheDir, Launcher.Core.Firmware.FirmwareHashes.FileName)),
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
+            System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+            paths.HomeDir), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public PlatformPaths Paths { get; }
@@ -122,6 +128,13 @@ public sealed class AppServices : IDisposable
     /// <summary>The memory cards PS2 games use with profiles: each game's own choice. Its members use the library: thread pool only.</summary>
     public Launcher.Core.Launching.Saves.MemoryCards MemoryCards { get; }
 
+    /// <summary>
+    /// Emulators' firmware (F1, A5 "Firmware"), made on first use (the built-in list is read then: never at boot). Its
+    /// members read and hash files: thread pool only.
+    /// </summary>
+    public Launcher.Core.Firmware.FirmwareCheck Firmware => _firmware.Value;
+
+    private readonly Lazy<Launcher.Core.Firmware.FirmwareCheck> _firmware;
     private readonly Lazy<Launcher.Core.Launching.Saves.SaveManifest> _saveManifest;
     private readonly Lazy<Launcher.Core.Launching.Saves.PcSaves> _pcSaves;
 

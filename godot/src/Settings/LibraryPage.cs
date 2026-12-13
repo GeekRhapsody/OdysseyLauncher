@@ -39,6 +39,10 @@ public sealed partial class LibraryPage : ListPanel
         AddSection("RomM");
         _romm = AddRow("RomM server", activated: () => Layer.Push(new RommPage(_settings)));
 
+        AddSection("Firmware");
+        AddRow("Firmware", "Each system's BIOS and firmware files: what's there, what's missing, and getting them from your RomM server",
+            activated: () => Layer.Push(new FirmwareOverviewPage(_settings)));
+
         AddSection("Scanning");
         _rescan = AddRow("Rescan the library", "Look for new, moved and removed games in every ROM folder, and for media only where there are new games",
             activated: () => Rescan(RescanMedia.SystemsWithNewGames));

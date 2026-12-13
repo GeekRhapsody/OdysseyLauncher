@@ -38,6 +38,19 @@ public sealed partial class FirmwareListTests
     }
 
     [Fact]
+    public void The_list_knows_an_emulator_by_its_core_or_else_its_id()
+    {
+        var list = FirmwareList.BuiltIn;
+        EmulatorConfig Emulator(string id, string? core = null, bool runFile = false) => new(id, id, "x.exe", [], ".", core, runFile);
+
+        Assert.True(list.Knows(Emulator("retroarch-swanstation", "cores/swanstation_libretro.dll")));
+        Assert.False(list.Knows(Emulator("pcsx2", "cores/no-such-core_libretro.dll")));
+        Assert.True(list.Knows(Emulator("pcsx2")));
+        Assert.False(list.Knows(Emulator("snes9x")));
+        Assert.False(list.Knows(Emulator("pcsx2", runFile: true)));
+    }
+
+    [Fact]
     public void Every_core_listed_is_one_a_built_in_profile_uses()
     {
         var used = EmulatorFiles.SelectMany(f => CoreLine().Matches(BuiltInDefaults.Read(f).Text).Select(m => m.Groups[1].Value)).ToHashSet(StringComparer.Ordinal);

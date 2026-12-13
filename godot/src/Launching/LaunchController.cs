@@ -292,6 +292,12 @@ public partial class LaunchController : Node
     {
         try
         {
+            if (!await FirmwareReadyAsync(game, cancellationToken).ConfigureAwait(false))
+            {
+                CallDeferred(MethodName.OnLaunchEnded, false, $"{game.Title} wasn't started: its emulator's firmware is missing.");
+                return;
+            }
+
             var outcome = await Service().LaunchAsync(game, null, pads, player, cancellationToken).ConfigureAwait(false);
             if (outcome.HistoryError is { } historyError)
             {
