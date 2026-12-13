@@ -428,30 +428,38 @@ The owner's request and decisions (2026-12-13):
 
 ## P2: Admin and User profiles
 
-Planned (2026-12-13), not started; after P1. A profile has a role: an **Admin** can change everything; a **User** can play and browse, but not change the configuration, edit metadata or delete ROMs. (A **Child** is P3.)
+Planned (2026-12-13), not started; after P1 (done). A profile has a role: an **Admin** can change everything; a **User** can play and browse, but changes nothing that's everyone's. (A **Child** is P3.)
 
 The owner's decisions (2026-12-13):
-- **Without profiles** the launcher is as it is now: whoever uses it is an Admin.
+- **Without profiles** the launcher is as it is now: whoever uses it is an Admin. Command-line and debug paths (`odyssey-scrape`, `--launch`, `--open` and the rest) ignore roles.
 - **The first profile** made is an Admin and must set a PIN.
-- **Adding profiles:** Admins and Users can both add profiles. An Admin can add Admins and Users; a User can add only Users.
-- **Removing profiles:** only an Admin can remove one. The last Admin removing itself puts the launcher back to no profiles, where everyone is an Admin.
+- **Adding profiles:** Admins and Users can both add profiles. An Admin can add Admins and Users; a User can add only Users. An Admin's PIN is set as its profile is made.
+- **Removing profiles:** only an Admin can remove one. **The last Admin can't remove itself while other profiles remain**: it removes them first, and removing itself then, the last profile, puts the launcher back to no profiles, where everyone is an Admin.
+- **What a User keeps:** playing and browsing; its own favourites and play history; **downloading RomM games, and their metadata and art from the server** (as a download brings them); **renaming itself and changing its own avatar** (not another profile's); the power menu's **restart, shut down and quit**; adding Users.
+- **What a User loses:** every setting that's stored for everyone (Settings' pages: library, systems, emulators, scraping, appearance, interface, graphics, RomM's settings, installing an update, the theme downloader); every option that changes how an emulator runs (a game's or a system's emulator, its memory card, its controllers, PC games' save folders and "Use it" on a found one); **any scraping** (a game, a system, missing art, manual matching, the art chooser); metadata and art edits; deleting a ROM; rescans; other profiles' names, avatars and removal. One rule in Core answers them all.
+- **What a User can't do is hidden entirely**, not shown disabled: a row, an option, a hint or a key that does nothing for a User isn't there. So there's never a refused action, and never a PIN asked for one.
+- **The PIN is asked** when an Admin's profile is made (set) and when switching to an Admin's profile (in the picker), never for anything else. It's stored as a salted hash, never the PIN itself.
+- **At start-up**, when the last profile used was an Admin, the launcher opens on the profile picker, so the PIN is asked before an Admin's launcher is reached.
+- **Upgrading** a config that has profiles but no roles: the first profile listed becomes the Admin and is prompted to set its PIN; the others are Users.
 
-**To settle in phase 1**
-- Every action a User loses, listed screen by screen (Settings' pages, the X options panels, metadata and art edits, deleting a ROM, scraping, rescans, the theme downloader, RomM's settings, installing an update), and what a User keeps (favourites, its own name and avatar, the power menu, downloading a RomM game?). One rule in Core answers them all.
-- Where the PIN is asked: switching to an Admin in the picker, playing a game as an Admin from the picker before a launch, changing the PIN; and what to do about a forgotten one. Stored as a salted hash, never the PIN itself.
-- The last Admin removing itself while Users remain: the reading here is that every profile goes, keeping its saves and its lists as removing a profile does now, and the Admin's favourites and history become the no-profile ones. To confirm.
-- Existing profiles on upgrade: the first listed becomes the Admin and is asked for a PIN, the others Users? A config with profiles but no Admin (edited by hand) is a warning, and the first is the Admin.
+**Still to settle (phase 1)**
+- The PIN's form: digits only, and how many (4 to 8, on a pad-friendly number grid?); whether wrong tries lock it for a while.
+- A forgotten PIN: the config is plain text, so P2 is a deterrent for whoever's at the screen, not security against someone with the files. Where the hash lives (settings.toml or secrets.toml), and the documented way back in (removing it by hand, then setting a new one).
+- Playing one game as an Admin from the picker before a launch (P1): is the PIN asked there too, as switching to it is?
+- Back on the start-up picker: nothing (a profile must be chosen), or the last User's launcher?
+- A config edited by hand to have profiles but no Admin (not an upgrade): the same as an upgrade (the first is made Admin, prompted for a PIN), with a warning?
 
 **Scope, in phases**
 1. The points above, settled with the owner.
-2. Core: a profile's role and PIN hash; the rules (who adds which role, who removes, the last Admin, the check for each action) in one place, with tests; the config's checks.
-3. The app: every Admin-only action checks the rule, the same way everywhere (hidden or disabled with its reason: to settle); PIN entry that works with a pad; the picker asking for it.
-4. Docs: ARCHITECTURE.md A5 Profiles, the decisions log, `CHANGELOG.md`.
+2. Core: a profile's role and PIN hash, the upgrade, and the rules (who adds which role, who removes, the last Admin, who edits which profile, and each action a User has or hasn't) in one place, with tests; the config's checks.
+3. The app: every Admin-only row, option, hint and key hidden for a User through the rule, the same way everywhere; the PIN set and entered with a pad; the picker asking it when switching to an Admin; the start-up picker; the upgrade's prompt.
+4. Docs: ARCHITECTURE.md A5 Profiles, the decisions log, `CHANGELOG.md`, `docs/manual-tests.md`.
 
 **Acceptance**
-- The tests pass on Windows and on Linux: every role adding and removing every role, the last Admin with and without Users left, a right and a wrong PIN, an upgraded config.
-- As a User, a nav-script run tries each Admin-only action and is refused; captures of a settings page, an options panel and a details screen as a User.
-- The owner's manual test: setting and entering the PIN with a real pad, and every screen walked as a User.
+- The tests pass on Windows and on Linux: every role adding and removing every role; the last Admin refused while others remain, then allowed alone; a User editing itself and refused another; a right and a wrong PIN; an upgraded config; each action's rule.
+- As a User, a nav-script walk through Settings, a game's and a system's options and the details screen finds none of the Admin-only actions; captures of those screens as a User and as an Admin, and of PIN entry, at each UI size.
+- `app_startup_ms` and the scroll bench, before and after.
+- The owner's manual test: setting and entering the PIN with a real pad, the start-up picker, and every screen walked as a User.
 
 ## F1: Firmware
 
