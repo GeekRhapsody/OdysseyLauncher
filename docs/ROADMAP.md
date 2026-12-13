@@ -405,14 +405,85 @@ The owner's request (2026-12-08), with the owner's decisions: while a RomM serve
 - The grid queries' time with 10,000 local and 10,000 remote games, and the scroll bench, before and after (core-bench and `bench-export.ps1`).
 - On the owner's server: pairing, a self-signed certificate trusted once, a sync without duplicates, an offline start with only local games, downloads (a cartridge, a multi-disc game, a large ISO; cancelled and resumed) launched in a real emulator, and a favourite and art kept across the download (the owner's manual test: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing), and [downloads](manual-tests.md#romm-downloading-and-playing)).
 
+## P1: The profile picker
+
+Done (2026-12-13); the owner's manual test passed the same day. The first of five milestones in the owner's order of that day: **P1** (the picker), **P2** (Admin and User profiles), **F1** (firmware), **R2** (RomM save sync, with a profile's RomM user), **P3** (Child profiles). The picker comes first because P2's Admin PIN is asked there; roles come before firmware and save sync so those are built with their permission checks, not given them afterwards; R2 needs P1's launch as another profile; P3 needs age ratings the library doesn't store yet, and nothing waits on it.
+
+The owner's request and decisions (2026-12-13):
+- The power menu's row for each other profile becomes one row, **Profile picker**, which opens a picker in the Nintendo Switch's style: "Select a user." over a row of square avatar tiles, each profile's name under its tile, the focused tile outlined, and a + tile last, which adds a profile.
+- Each profile has an **avatar**: one of a built-in set, or an image file from disk.
+- A system's option **"Always show the profile picker before starting a game"** (off by default). The profile chosen there plays that one game: its saves and play history are that profile's. When the game ends, the launcher is still on the profile it was on before.
+
+**Scope, in phases**
+1. Core: a profile's avatar (a built-in avatar's id, or an image from disk copied into DataDir and made small off the main thread, so the original can move: to settle), the system's option, and a launch as a profile other than the current one: the save redirection (`LaunchService.RedirectSaves`, the storages, PCSX2's cards), PC games' save swap and play history all take the launch's profile; the current profile, favourites and lists stay as they were, whatever way the launch ends.
+2. The built-in avatars: art the repository can ship (MIT): drawn from primitives by a tool of its own, as `tools/wallpaper/`'s icons are, or CC0. No characters from games.
+3. The app: the picker (pad, keyboard and mouse; Back closes it), the power menu's row, an avatar chooser (the built-in set, then "Choose an image…" through the image picker), the avatar in the status indicators and on the Profiles page, the system page's option, and the picker before a launch (Back cancels the launch).
+4. Docs: ARCHITECTURE.md A5 Profiles, the decisions log, `CHANGELOG.md`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux. A launch as another profile puts its saves in that profile's folders (RetroArch, a storage kind, PCSX2's cards, a PC game) and its play in that profile's history, and the current profile is unchanged afterwards, also when the launch fails or is cancelled.
+- Captures of the picker with 1, 3 and 8 profiles at each UI size, and of the avatar chooser.
+- A launch's time to the emulator with the option off, before and after; nothing new per frame while browsing.
+- The owner's manual test: the picker with a real pad, and a game played as another profile in a real emulator, then back on the first.
+
+## P2: Admin and User profiles
+
+Planned (2026-12-13), not started; after P1. A profile has a role: an **Admin** can change everything; a **User** can play and browse, but not change the configuration, edit metadata or delete ROMs. (A **Child** is P3.)
+
+The owner's decisions (2026-12-13):
+- **Without profiles** the launcher is as it is now: whoever uses it is an Admin.
+- **The first profile** made is an Admin and must set a PIN.
+- **Adding profiles:** Admins and Users can both add profiles. An Admin can add Admins and Users; a User can add only Users.
+- **Removing profiles:** only an Admin can remove one. The last Admin removing itself puts the launcher back to no profiles, where everyone is an Admin.
+
+**To settle in phase 1**
+- Every action a User loses, listed screen by screen (Settings' pages, the X options panels, metadata and art edits, deleting a ROM, scraping, rescans, the theme downloader, RomM's settings, installing an update), and what a User keeps (favourites, its own name and avatar, the power menu, downloading a RomM game?). One rule in Core answers them all.
+- Where the PIN is asked: switching to an Admin in the picker, playing a game as an Admin from the picker before a launch, changing the PIN; and what to do about a forgotten one. Stored as a salted hash, never the PIN itself.
+- The last Admin removing itself while Users remain: the reading here is that every profile goes, keeping its saves and its lists as removing a profile does now, and the Admin's favourites and history become the no-profile ones. To confirm.
+- Existing profiles on upgrade: the first listed becomes the Admin and is asked for a PIN, the others Users? A config with profiles but no Admin (edited by hand) is a warning, and the first is the Admin.
+
+**Scope, in phases**
+1. The points above, settled with the owner.
+2. Core: a profile's role and PIN hash; the rules (who adds which role, who removes, the last Admin, the check for each action) in one place, with tests; the config's checks.
+3. The app: every Admin-only action checks the rule, the same way everywhere (hidden or disabled with its reason: to settle); PIN entry that works with a pad; the picker asking for it.
+4. Docs: ARCHITECTURE.md A5 Profiles, the decisions log, `CHANGELOG.md`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux: every role adding and removing every role, the last Admin with and without Users left, a right and a wrong PIN, an upgraded config.
+- As a User, a nav-script run tries each Admin-only action and is refused; captures of a settings page, an options panel and a details screen as a User.
+- The owner's manual test: setting and entering the PIN with a real pad, and every screen walked as a User.
+
+## F1: Firmware
+
+Planned (2026-12-13), not started; after P2. As Batocera and RetroBat do, the launcher knows the firmware and BIOS files each emulator expects, with their hashes. An emulator missing one is reported, and the launcher offers to download it from the RomM server when the server has it.
+
+**To settle in phase 1**
+- Where the list comes from, and its licence: Batocera's and RetroBat's lists, libretro's core info files and its `System.dat`. This repository is MIT: from a GPL source, ideas only, as with NeoStation.
+- Who may download: only an Admin, or anyone at a launch (it only adds a missing file)?
+- A file that's there with another hash (another version): a warning, never replaced unasked.
+- Where a file goes: the emulator's folder, and also each profile's storage for the emulators whose storage profiles copy (Eden's keys and firmware, RPCS3's, Vita3K's). A file put in the emulator's own folder after a profile's first launch never reaches that profile's copy.
+
+**Scope, in phases**
+1. RomM's firmware routes checked against the owner's server and recorded as fixtures; the points above settled.
+2. The list: for each built-in emulator profile its files (name, MD5, size, required or optional, where it looks on Windows and on Linux), in Core's defaults, plain TOML.
+3. Core: the check (hashing only files changed since the last check, by size and time; never on the main thread, never at start-up before `interactive`), each system's result, the download from RomM through the `romm` gate, checked against the list's hash and never replacing a file; `odyssey-scrape firmware`.
+4. The app: a system's page and the Emulators page saying what's missing or wrong; a launch whose emulator lacks a required file saying so before it starts, with the download offered when RomM has it; a page listing every system with games and its firmware.
+5. Docs: ARCHITECTURE.md (a firmware section, the decisions log), `CHANGELOG.md`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux, on RomM answers recorded from a real server: the list loads and every emulator it names exists in both OSes' files; a file right, missing, with another hash, and in a profile's storage; a download checked and never replacing a file.
+- `app_startup_ms` and a launch's time to the emulator, before and after.
+- The owner's manual test: on the owner's server, a missing PlayStation 2 BIOS found, downloaded and its game launched.
+
 ## R2: RomM save sync
 
-Planned (2026-12-13), not started: the owner has other features first. A profile's saves sync both ways with the RomM server, so a game carries on from another computer, or from RomM's web player. The research, the questions to settle first and a sketch are in [romm-save-sync.md](romm-save-sync.md): RomM 5.5's own sync (devices, negotiation, slots, snapshots), and what Romora and NeoStation learnt doing it. Android is out of scope ([android-notes.md](android-notes.md)), but nothing here should assume a game's end is a process exit.
+Planned (2026-12-13), not started; after F1. The owner's decision (2026-12-13): **a profile can be linked to a RomM user**, so its saves are that user's on the server and each player's are kept apart there. A profile's saves sync both ways with the RomM server, so a game carries on from another computer, or from RomM's web player. The research, the questions to settle first and a sketch are in [romm-save-sync.md](romm-save-sync.md): RomM 5.5's own sync (devices, negotiation, slots, snapshots), and what Romora and NeoStation learnt doing it. Android is out of scope ([android-notes.md](android-notes.md)), but nothing here should assume a game's end is a process exit.
 
 **Scope, in phases (to confirm with the owner's answers)**
+0. A profile's RomM user: each profile can sign in to RomM as its own user (a pairing code or token, as in R1), its token kept in secrets.toml under the profile; the device's own connection stays for the library, downloads and firmware. A profile with no RomM user doesn't sync. Who may link a profile (P2's rules) is to settle.
 1. RomM 5.5's sync routes checked against the owner's server and recorded as fixtures: device registration, negotiation, uploads with a slot, downloads, a session's completion, a conflict made by two devices.
 2. Core: the device, the records of what each save was at the last sync (a `userdata.db` migration), each save kind's rules (which files are a game's, which are shared, which go zipped), negotiation and transfers through the `romm` gate, a kept copy before anything is replaced; `odyssey-scrape romm saves`.
-3. When it runs: a pull before a launch, never holding it up long; a push after the game; a pass after start-up's warm-up. Never on the main thread, never in a bench.
+3. When it runs: a pull before a launch, for the profile the game is played as (P1's picker before a game), never holding it up long; a push after the game; a pass after start-up's warm-up. Never on the main thread, never in a bench.
 4. The app: a game's save status on its details, its kept copies and restore on its Saves page, Settings > Library > RomM's save sync and conflict choice, and a card for a sync with problems.
 5. Play sessions sent to RomM (queued while offline) and time played elsewhere shown.
 
@@ -420,6 +491,26 @@ Planned (2026-12-13), not started: the owner has other features first. A profile
 - The tests pass on Windows and on Linux, on RomM answers recorded from a real server; no test touches the network. Every way a save can go (only here, only there, the same, one side changed, both changed, deleted) has a test, and nothing is replaced without a kept copy.
 - A launch's time to the emulator, online, offline and with a slow server, before and after.
 - On the owner's server, with two computers or two user folders: a RetroArch save, a folder save (PSP), a shared memory card and a conflict, played on one and carried on on the other (the owner's manual test).
+
+## P3: Child profiles
+
+Planned (2026-12-13), not started; after R2. A **Child** profile sees only games that are rated, and rated as suitable for it. The owner's decision (2026-12-13): **unrated games are hidden for a Child.**
+
+**To settle in phase 1**
+- The rating systems (ESRB, PEGI, CERO, USK, ACB and others) and a Child's limit: an age, which each rating maps to? A game with several ratings: the strictest, or its region's?
+- What a Child can do beyond seeing fewer games: a User's limits, and adding profiles or not.
+- RomM's games: their rating from RomM's metadata, if it has one.
+
+**Scope, in phases**
+1. Ratings stored: the library's `rating` is a score (0 to 1), not an age rating, so a new field, filled by every scraper that has one (ScreenScraper's classifications, IGDB's age ratings, LaunchBox's ESRB, RomM's if it has any), with a migration. Games already scraped need their ratings fetched. This phase can come any time before P3, so the library gathers ratings as it's scraped.
+2. Core: the Child role and its limit; every list filtered for a Child (each system's games, All games, Recently played, favourites, search, the game counts and the systems hidden when empty); a launch of a game it can't see refused, by `--launch` as well.
+3. The app: the role and limit on the Profiles page (an Admin's); the picker before a game listing a Child only for a game it may see.
+4. Docs: ARCHITECTURE.md A5 Profiles, the decisions log, `CHANGELOG.md`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux: every list filtered, unrated games hidden, each rating system's mapping.
+- The grid queries' time with 10,000 games (core-bench) and the scroll bench (`bench-export.ps1`), before and after, as an Admin and as a Child.
+- The owner's manual test: a Child profile on the owner's library.
 
 ## Progress
 
@@ -441,6 +532,7 @@ Update this at the end of every milestone: the status, the date, and the evidenc
 | L3b Steam and Vita3K on Linux | Done (the VM checks are the owner's manual test: [manual-tests.md](manual-tests.md#linux-steam-and-vita3k)) | 2026-11-04 | on Windows 1,444 tests (1,433 pass, 11 skipped), on Linux 1,441 without the benchmarks (1,382 pass, 59 skipped); the AppImage's checks pass; see the log below |
 | L4 Videos and manuals on Linux | Done (the VM checks are the owner's manual test: [manual-tests.md](manual-tests.md#linux-videos-and-manuals)) | 2026-11-04 | [captures](perf/linux-l4/captures.jpg) (the AppImage in WSLg on software Vulkan: a 4:4:4 video playing, a manual); on Windows 1,452 tests (1,433 pass, 19 skipped), on Linux 1,449 without the benchmarks (1,403 pass, 46 skipped); the AppImage's checks pass; see the log below |
 | L5 The Linux release | Done, but for the workflow's first run on GitHub and the VM checks (the owner's: [manual-tests.md](manual-tests.md#linux-the-release)) | 2026-11-05 | on Windows 1,457 tests (1,434 pass, 23 skipped), on Linux 1,457 without the benchmarks (1,411 pass, 46 skipped); the AppImage's checks pass, its AppStream metadata validates, and 0.22.1 updated itself to 0.22.2 in WSLg; see the log below |
+| P1 The profile picker | Done (the owner's manual test, the picker with a real pad and a game played as another profile in a real emulator, passed on 2026-12-13: [manual-tests.md](manual-tests.md#profiles-the-picker-and-playing-as-someone-else)) | 2026-12-13 | [captures](perf/p1/captures.jpg); launch bench and scroll bench below; on Windows 1,834 tests (1,812 pass, 22 skipped), on Linux 1,831 without the benchmarks (1,769 pass, 62 skipped) |
 | R1 RomM | Done (pairing, a certificate, downloads launched in a real emulator, and RomM's art are the owner's manual tests: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing)); all 6 phases (the API checked against the owner's RomM 5.5.2; Core's client, config and online state; the catalogue, the platform mapping and remote games in the library; the app: checks, syncs, the grids following the server, Settings > Library > RomM server; downloading and launching a remote game; RomM as a scraping provider, and its art for the server's games after each sync, fetched as it's shown from 2026-12-11) | 2026-12-09 | [perf/romm.md](perf/romm.md): a library without RomM unchanged (the grid query 16.9–17.0 ms for 10,000 games, 16.8–17.3 before; scrolling the same, 96 B allocated); 10,000 remote games hidden add 6 ms (22.6–22.9), shown 20,000 take 38–40 ms, All games 50–53. Phase 6: 1,712 tests pass (6 new for RomM's scraping), and on Linux 1,733 without the benchmarks (1,678 pass, 55 skipped); live from the owner's server (2026-12-09): `odyssey-scrape romm art` gave 97 of 97 Atari 5200 games RomM's covers and screenshots in 2 min 20 s and asked no other provider, a second run found nothing to do, and RomM's ids became 354 matches at the other four providers; in the app, the covers on the remote games and the "Getting art from your RomM server" card after a sync added 25 games; the owner's checks: [manual-tests.md](manual-tests.md#romm-art-and-scraping). Phase 5: 71 RomM tests (10 new for the download: resume, a changed file, a bad hash, an archive, never over a file, a path out of the folder, a folder ROM, a cancel, a refused token, and the game local with its favourite); live from the owner's server (2026-12-09) with `odyssey-scrape romm download`: a 3 KB Atari 5200 zip, and a 530 MB three-file 3DO game stopped after 4 s and resumed; in the app, the question, the download screen, Stop, a stop by quitting resumed, and the launch that follows (into a folder with no emulator); the owner's checks: [manual-tests.md](manual-tests.md#romm-downloading-and-playing). Phases 1–4: 59 RomM tests (sync, mapping, remote rows through scans and a rebuild, the service's checks, syncs and disconnect) on answers recorded from the owner's server; `odyssey-scrape romm sync` live: 2,618 ROMs in 13.4 s, then 0.3 s, 2,420 remote games in 18 systems; grid queries unchanged in core-bench (16.2–16.6 ms for 10,000 games, before and after); the app against the owner's server (2026-12-09): online after the warm-up, 3,734 games on 22 platforms, remote-only systems' cards, the overlay's "On RomM · 65.5 MB", the settings and platforms pages captured; the owner's checks: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing) |
 
 ### Log
@@ -1310,3 +1402,7 @@ Update this at the end of every milestone: the status, the date, and the evidenc
   - **What changed:** `RegionCodes` (names, codes and GoodTools' letters as ScreenScraper's codes, LaunchBox's map moved into it), `RegionTemplates.Pick`, the region levels in `ModelResolver` (A7, before each theme's system level), `ThemePlan.Regions` and their candidate lists, `GameRow.Regions` from the grid queries, `GamesSource.BindTemplates` picking by region, RomM's `regions` stored for an untagged remote game. memory-card's tables reproduce the variants' boxes (and a US Mega-CD game gets the Sega CD's long box). `dreamcastnajp`, `megacdjp`, `sfc` and `saturnjp` are gone, their ids aliases again; `segacd` is ungrouped; no system is grouped by default; Settings > Appearance > Group regional variants is Group systems.
   - **Verification:** `tools/verify.ps1` passes: 1,772 tests, 1,750 pass and 22 skip; on Linux (`test.sh`), 1,769 without the benchmarks: 1,714 pass and 55 skip (new: region codes, the pick rule, the theme table, the resolution order, RomM's regions in the grid rows, a user's own `saturnjp`). Captures of Saturn, Dreamcast, Mega-CD and SNES games of each region in Memory Card, Console and Classic View. [perf/regions.md](perf/regions.md): the grid queries take about 2.5 ms more per 10,000 games; scrolling is the same.
   - **Not done (the owner's choices):** the variants' favourites, play history and media aren't carried across; a game's folder doesn't give its region; an alias folder beside the system's own isn't scanned, so a `saturnjp` folder's games must be moved into `saturn`.
+- **2026-12-13: P1, the profile picker** (the owner's request and design: ARCHITECTURE.md A5 Profiles, "The picker", "Avatars", "A game played as another profile"). The power menu's one Profile picker row opens a Switch-style row of avatars with a + tile; each profile has an avatar, built-in or an image; a system's `profile_picker` asks who's playing before its games, and that profile plays that one game.
+  - **What changed:** phase 0, a launch's own time logged (`LaunchRunningEventArgs.Prepared`, "ms to prepare") and `launch-smoke.ps1 -Runs -Profiles`; phase 1, `LaunchService.LaunchAsync`'s player (the profiles read once a launch; saves, PC games' swap and found folders, and the play session all its own; `current` never written), `IPlayHistory.BeginSessionAsync`'s profile, `profile_picker`, `avatar`, `Core/Profiles` (`Avatars`, `AvatarImages`); phase 2, `tools/avatars/` and `godot/avatars/` (24, BC7 with mipmaps); phase 3, `ProfilePicker`, `AvatarChooser`, `AvatarTile`, `AvatarTextures`, `AvatarLoader`, `shaders/rounded_image.gdshader`, the power menu's row, the status indicators' avatar, the Profiles page's avatars and "Change their avatar", the system page's option, the picker before a launch (`Navigator.PlayerWanted`), `--open=profile-picker|avatars`.
+  - **Verification:** `tools/verify.ps1` passes; `LaunchAsProfileTests` (a game as another profile through MAME's options, DuckStation's written config, PPSSPP's storage, PCSX2's cards and a PC game's swap; nothing of the current profile's changed after a failed, quick-exit or cancelled launch), `AvatarImagesTests`, `AvatarsTests` and the config's. Launch bench (`launch-smoke.ps1 -Runs 11` on the export, median ms to prepare, the first run's scan left out): profiles off 18 before, 18 after phase 1, 18 after phase 3; profiles on 19, 20, 19. Scroll bench (`bench-export.ps1`, synthetic library, before and after phase 3): p99 16.97 and 16.97 ms, main-thread allocation 96 B in every run of both, textures 288.8 MB in both. Captures of the picker with 1, 3 and 8 profiles at each UI size, the avatar chooser at each, the picker before a launch, the power menu and the Profiles page; a nav-script run played a game as Ana from the picker with the fake emulator (saves in `saves/ana/`, the session Ana's, `current` still Claudio), Back cancelled one, a click switched profile, and the chooser changed an avatar.
+  - **Not done:** no capture of adding a profile from the + tile (the keyboard's Done isn't a nav-script step; the owner's manual test covers it); the risk of a profile removed between the picker and the launch isn't guarded (its folder would be made under the gone id), pending the owner's answer.

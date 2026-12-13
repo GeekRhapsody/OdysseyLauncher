@@ -76,7 +76,7 @@ A sketch, to decide in R2:
 
 ## Questions for the owner
 
-- **Profiles and RomM users:** one RomM user (a token) a profile, or one user with a slot or device a profile, or only one profile synced?
+- ~~**Profiles and RomM users**~~: settled on 2026-12-13: a profile can be linked to a RomM user of its own (R2's phase 0 in [ROADMAP.md](ROADMAP.md#r2-romm-save-sync)).
 - **States:** synced or not, and if so only RetroArch's (whose core can be read)?
 - **Conflicts:** ask, or the newest wins with a kept copy (NeoStation's after a game)?
 - **Shared cards** (PCSX2's folder cards, Dolphin's GCI folders): one zip a system, or RomM's memory cards?
