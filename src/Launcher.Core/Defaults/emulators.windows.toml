@@ -3090,3 +3090,17 @@ name = "MAME · GamePark GP32"
 executable = "{emulators}/mame/mame.exe"
 args = ["-rompath", "{rom_dir};{rom_root}/gp32", "gp32", "-memc", "{rom}"]
 saves = "mame"
+
+# Commodore PET (2026-12-13; not an ES-DE system). The Sega Pico (segapico, the same day) needs no profile of its own:
+# RetroArch's PicoDrive and BlastEm cores play it.
+[emulators.retroarch-vice-xpet]
+name = "RetroArch: VICE xpet"
+executable = "{retroarch}/retroarch.exe"
+core = "{retroarch}/cores/vice_xpet_libretro.dll"
+args = ["-L", "{core}", "--fullscreen", "{rom}"]
+saves = "retroarch"
+
+[emulators.vice-xpet]
+name = "VICE xpet"
+executable = "{emulators}/VICE/xpet.exe"
+args = ["{rom}"]

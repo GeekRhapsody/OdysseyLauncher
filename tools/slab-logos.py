@@ -26,7 +26,7 @@ SOURCE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--sourc
 TARGET = 'godot/themes/slab/logos'
 RENAMES = {'auto-favorites': 'favourites', 'auto-lastplayed': 'recently_played', 'auto-allgames': 'all_games'}
 COPIES = {'dreamcastnajp': 'dreamcast'}   # a regional variant's image, and the system whose image it is
-HAND_MADE = {'gp32', 'ps5', 'switch2'}     # made by hand in the set's layout (CLAUDE.md, the godot/themes/slab/ row)
+HAND_MADE = {'gp32', 'pet', 'ps5', 'segapico', 'switch2'}  # made by hand in the set's layout (CLAUDE.md, the godot/themes/slab/ row)
 MAX_SIDE = 512
 MARGIN = 0.02          # of the cropped picture's longer side, so soft edges and shadows aren't cut
 ALPHA_THRESHOLD = 4    # alpha at or below this counts as empty

@@ -1269,6 +1269,18 @@ screenscraper_id = 72
 igdb_platforms = [274]
 launchbox_platforms = ["NEC PC-FX"]
 
+[systems.pet]
+name = "Commodore PET"
+manufacturer = "Commodore"
+year = 1977
+description = "The Commodore PET (Personal Electronic Transactor) is a line of personal computers made by Commodore from 1977. The first model, the PET 2001, was one of the first personal computers sold ready to use: an all-in-one machine with a MOS Technology 6502 processor, a built-in monochrome monitor and keyboard and, on the first model, a built-in cassette deck. It sold well in schools in North America and in the United Kingdom, and the line went on through the 3000, 4000 and 8000 series and the SuperPET before Commodore's home computers, the VIC-20 and the Commodore 64, took its place."
+extensions = [".bin", ".cmd", ".crt", ".d2m", ".d4m", ".d64", ".d6z", ".d71", ".d7z", ".d80", ".d81", ".d82", ".d8z", ".g41", ".g4z", ".g64", ".g6z", ".gz", ".m3u", ".nbz", ".nib", ".p00", ".prg", ".t64", ".tap", ".vfl", ".vsf", ".x64", ".x6z", ".7z", ".zip"]
+emulator = "retroarch-vice-xpet"
+alt_emulators = ["vice-xpet"]
+screenscraper_id = 240
+igdb_platforms = [90]
+launchbox_platforms = ["Commodore PET"]
+
 [systems.pico8]
 name = "PICO-8 Fantasy Console"
 manufacturer = "Lexaloffle"
@@ -1482,6 +1494,18 @@ alt_emulators = ["retroarch-blastem", "blastem-sega32x", "ares-sega32x"]
 screenscraper_id = 19
 igdb_platforms = [30]
 launchbox_platforms = ["Sega 32X"]
+
+[systems.segapico]
+name = "Sega Pico"
+manufacturer = "Sega"
+year = 1993
+description = "The Sega Pico, sold in Japan as the Kids Computer Pico, is an educational video game console released by Sega in Japan in 1993 and in North America and Europe in 1994, for children from three to seven. Shaped like a laptop, it opens to show a drawing pad with a pen, the Magic Pen, beside a slot for its cartridges, Storyware, each a picture book whose pages change the game on the screen as they are turned. It is built on the Mega Drive's hardware. Sega stopped selling it in the West in 1998 and in Japan in 2005, where the Advanced Pico Beena followed it."
+extensions = [".bin", ".md", ".pco", ".7z", ".zip"]
+emulator = "retroarch-picodrive"
+alt_emulators = ["retroarch-blastem"]
+screenscraper_id = 250
+igdb_platforms = [339]
+launchbox_platforms = ["Sega Pico"]
 
 [systems.sg-1000]
 name = "SG-1000"

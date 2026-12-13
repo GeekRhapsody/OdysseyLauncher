@@ -106,6 +106,15 @@ public class RommGamesTests
         Assert.Equal(system, SystemOf(Platform(1, slug, "Some Folder", igdb, ss)));
     }
 
+    [Fact]
+    public void RomMs_Sega_Pico_and_PET_are_ours_and_its_pico_slug_stays_PICO_8()
+    {
+        // RomM's ids for them (2026-12-13). Its slug "pico" is PICO-8, which is why the Sega Pico's id isn't Batocera's "pico".
+        Assert.Equal("segapico", SystemOf(Platform(1, "sega-pico", "Sega Pico", igdb: 339, ss: 250)));
+        Assert.Equal("pet", SystemOf(Platform(2, "cpet", "Commodore PET", igdb: 90, ss: 240)));
+        Assert.Equal("pico8", SystemOf(Platform(3, "pico", "PICO-8", ss: 234)));
+    }
+
     // ---- ROMs as games -----------------------------------------------------------------------------
 
     private static (RommPlatform Platform, SystemConfig System, GlobPattern[] Excludes) Dreamcast(AppConfig? config = null)

@@ -105,6 +105,9 @@ model = "models/systems/megadrive.glb"        # built by tools/console-models/me
 [systems.sega32x]
 model = "models/systems/sega32x.glb"           # built by tools/console-models/sega32x.py: the Mega Drive 32X plugged into the first Mega Drive (mega_drive.py's); its focused clip hops it off and back on with a turn in the air, then drops a cartridge into its slot through the dust flaps, and later takes it out
 
+[systems.segapico]
+model = "models/systems/segapico.glb"          # built by tools/console-models/segapico.py: Sega's Pico, the Western one, open, a Storyware book (a made-up game) in its lid and the Magic Pen on its pad; its focused clip taps the book's page with the pen and turns it, draws a loop on the pad, presses the red button and the direction buttons, then turns the page back
+
 [systems.windows]
 model = "models/systems/windows.glb"          # built by tools/console-models/windows_pc.py: a gaming PC of the 2020s (a black mid-tower, its lit insides behind a smoked glass side, three lit fans behind its glass front), a 27-inch monitor, an RGB keyboard and a mouse on a lit mat; its focused clip spins the fans and moves the mouse with the screen's pointer: it double-clicks the game, clicks Continue, looks round and thrusts twice, then clicks Quit to Desktop, the keys going down with the play
 video = "videos/windows.mp4"                  # drawn by tools/console-models/windows_pc_video.py: the screen through the clip (the desktop, Wyrmspire's splash, title and loading screen, its play and its pause menu, the desktop again), played on the glass's video material
@@ -284,6 +287,9 @@ model = "models/systems/symbian.glb"           # built by tools/console-models/s
 
 [systems.plus4]
 model = "models/systems/plus4.glb"             # built by tools/console-models/plus4.py: a Commodore Plus/4 and its 1531 Datassette in front of the ZX Spectrum's television; its focused clip puts a cassette in the Datassette, types LOAD, presses PLAY, finds and loads the game and plays it on the cursor keys, then takes the cassette out
+
+[systems.pet]
+model = "models/systems/pet.glb"               # built by tools/console-models/pet.py: the Commodore PET 2001, its cassette deck, keyboard and monitor in one case; its focused clip puts a cassette (a made-up game) in, types LOAD, plays the tape through SEARCHING and LOADING, types RUN and plays the game in quarter-block graphics, then stops the tape and takes the cassette out
 
 [systems.c64]
 model = "models/systems/c64.glb"              # built by tools/console-models/commodore_64.py: a C64 with a 1541 drive and a 1702 monitor; its focused clip loads a game from disk: the floppy in, LOAD"*",8,1, the game played, the floppy out and the power cycled

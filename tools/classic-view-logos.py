@@ -48,6 +48,7 @@ NAMES = {
     'n3ds': ['3ds'],
     'megacdjp': ['jp/megacd'],
     'naomigd': ['naomi'],
+    'segapico': ['pico'],
     'type-x': ['typex'],
 }
 # Cards whose logo is another card's with its coloured parts (not its white lettering) turned to another colour, as

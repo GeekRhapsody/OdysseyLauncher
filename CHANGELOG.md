@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Sega Pico and Commodore PET: two new systems (ROM folders `segapico` and `pet`), played with RetroArch's PicoDrive and VICE xpet cores by default. Every theme has their art: in Console, a Pico with a picture book in its lid and its pen, which taps and turns a page when you focus it, and a PET 2001 that loads a game from its cassette deck.
 - Famicom Disk System games now come in their own case: the shop's smoky see-through plastic box with the disk card's clear case inside it, the cover over the yellow disk card's NINTENDO foot. Turn a game round (R3, then the right stick) to see its index card through the back and its title strip on the top, from your scraped back and spine art.
 - Themes: a model's materials set to alpha blending in Blender (glTF's Blend) are now drawn see-through, for clear plastic, glass or smoky cases. Art never shows through: a cover, back or other art slot is always drawn solid. See "Creating themes" on the wiki.
 

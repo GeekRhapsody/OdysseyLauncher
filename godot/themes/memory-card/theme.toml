@@ -886,6 +886,9 @@ game_template = "jewel_case"
 colour = "#9E865C"
 game_template = "jewel_case"
 
+[systems.pet]                          # Commodore PET
+colour = "#6F9E5C"
+
 [systems.pico8]                       # PICO-8 Fantasy Console
 colour = "#5C9E65"
 
@@ -948,6 +951,9 @@ us = "segacd_case"
 [systems.segacd]                       # Sega CD: the long box
 colour = "#5C7D9E"
 game_template = "segacd_case"
+
+[systems.segapico]                     # Sega Pico
+colour = "#9E5C84"
 
 [systems.sg-1000]                       # SG-1000
 colour = "#5C7A9E"
