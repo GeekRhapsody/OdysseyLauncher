@@ -1,4 +1,5 @@
 using Launcher.Core.Config;
+using Launcher.Core.Profiles;
 using Launcher.Core.Tests.TestSupport;
 
 namespace Launcher.Core.Tests.Config;
@@ -128,5 +129,92 @@ public sealed class ProfilesConfigTests : IDisposable
         Assert.True(removed.Saved, removed.Problem);
         Assert.Equal(["claudio"], removed.Config!.Config.Settings.Profiles.List.Select(p => p.Id));
         Assert.DoesNotContain("anna", File.ReadAllText(writer.PathOf(ConfigFileKind.Settings)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_profile_s_avatar_is_a_built_in_or_an_image_s_name_and_anything_else_is_a_warning()
+    {
+        var result = Load("""
+            [profiles.claudio]
+            name = "Claudio"
+            avatar = "fox"
+
+            [profiles.anna]
+            name = "Anna"
+            avatar = "anna-1a2b3c4d.png"
+
+            [profiles.ben]
+            name = "Ben"
+            avatar = "foxx"
+
+            [profiles.cara]
+            name = "Cara"
+            avatar = "../secret.png"
+
+            [profiles.dan]
+            name = "Dan"
+            """);
+
+        Assert.Equal(["fox", "anna-1a2b3c4d.png", null, null, null], result.Config.Settings.Profiles.List.Select(p => p.Avatar));
+        Assert.Contains(result.Diagnostics, d => d.Severity == Severity.Warning && d.Key == "profiles.ben.avatar"
+            && d.Message.Contains("no built-in avatar 'foxx' (did you mean 'fox'?)", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, d => d.Severity == Severity.Warning && d.Key == "profiles.cara.avatar");
+        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == Severity.Error);
+    }
+
+    [Fact]
+    public void A_profile_without_an_avatar_has_the_same_built_in_every_time_and_a_new_one_gets_one_nobody_has()
+    {
+        var dan = new Profile("dan", "Dan");
+
+        Assert.Contains(Avatars.Of(dan), Avatars.BuiltIn);
+        Assert.Equal(Avatars.DefaultFor("dan"), Avatars.Of(dan));
+        Assert.Equal(Avatars.DefaultFor("dan"), Avatars.DefaultFor("dan"));
+        Assert.Equal("fox", Avatars.Of(dan with { Avatar = "fox" }));
+        Assert.Equal(Avatars.BuiltIn.Count, Avatars.BuiltIn.Select(Avatars.DefaultFor).Concat(Avatars.BuiltIn).Distinct().Count());
+
+        var profiles = new ProfileSettings([new Profile("claudio", "Claudio", "fox"), new Profile("anna", "Anna", "cat")], null, null);
+        Assert.Equal("owl", Avatars.NextFree(profiles, "ben"));
+        var everyone = new ProfileSettings([.. Avatars.BuiltIn.Select((a, i) => new Profile($"p{i}", "P", a))], null, null);
+        Assert.Equal(Avatars.DefaultFor("ben"), Avatars.NextFree(everyone, "ben"));
+    }
+
+    [Fact]
+    public void An_avatar_is_written_and_a_profile_removed_with_it_is_gone()
+    {
+        var writer = Writer();
+        var added = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "claudio", "name"], "Claudio"),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "name"], "Anna"),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "avatar"], "anna-1a2b3c4d.png"),
+        ]);
+        Assert.True(added.Saved, added.Problem);
+        Assert.Equal("anna-1a2b3c4d.png", added.Config!.Config.Settings.Profiles.List[1].Avatar);
+
+        var removed = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "name"], null),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "avatar"], null),
+        ]);
+
+        Assert.True(removed.Saved, removed.Problem);
+        Assert.Equal(["claudio"], removed.Config!.Config.Settings.Profiles.List.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void A_system_shows_the_profile_picker_before_its_games_only_when_it_says_so()
+    {
+        var result = new ConfigLoader().Load(new ConfigSources
+        {
+            HomeDir = _dir.Path,
+            ConfigDir = _dir.Combine("config"),
+            Systems = new ConfigFile("user/systems.toml", "[systems.snes]\nprofile_picker = true\n"),
+            FileExists = null,
+        });
+
+        Assert.DoesNotContain(result.Diagnostics, d => d.Key?.Contains("profile_picker", StringComparison.Ordinal) == true);
+        Assert.True(result.Config.FindSystem("snes")!.ProfilePicker);
+        Assert.False(result.Config.FindSystem("megadrive")!.ProfilePicker);
     }
 }

@@ -121,13 +121,13 @@ public sealed class LaunchServiceTests : IAsyncLifetime
         Gamepad[] pads = [new(0, "Steam Deck", "0300f617de2800000512000000026800")];
 
         // The system's emulator has no controller setup, and no pads were given: nothing is written.
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), null, pads, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), null, pads, null, Ct)).Status);
         Assert.Null(starting!.Controllers);
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", null, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", null, null, Ct)).Status);
         Assert.False(File.Exists(portable));
 
         // Eden's way, with Eden's portable folder beside the program: the file is written there before the start.
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, Ct)).Status);
         Assert.Equal(portable, starting!.Controllers!.ConfigFile);
         Assert.Null(starting.ControllerError);
         Assert.Contains("player_0_connected=true", File.ReadAllText(portable), StringComparison.Ordinal);
@@ -135,7 +135,7 @@ public sealed class LaunchServiceTests : IAsyncLifetime
         // The system turned it off.
         File.Delete(portable);
         _launcher.Config = LoadConfig(LogArg);
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, Ct)).Status);
         Assert.False(File.Exists(portable));
     }
 
@@ -542,7 +542,7 @@ public sealed class LaunchServiceTests : IAsyncLifetime
     public async Task A_session_left_open_by_a_crash_is_closed_on_the_next_start_as_a_play_with_no_time()
     {
         var started = _clock.Now;
-        await _library.BeginSessionAsync(_key, "fake", started, Ct);
+        await _library.BeginSessionAsync(_key, "fake", string.Empty, started, Ct);
         _library.Dispose();
         _clock.Advance(TimeSpan.FromHours(2));
 

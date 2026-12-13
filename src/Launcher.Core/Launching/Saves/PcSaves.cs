@@ -23,12 +23,13 @@ public sealed class PcSaveException(string message, Exception? inner = null) : E
 
 /// <summary>
 /// A PC game's saves for profiles (A5 Profiles, "PC games"). A PC game saves in its own folders, so before a launch
-/// the folders get the current profile's saves, and after it they're copied into the profile's copy:
+/// the folders get the playing profile's saves (the current one, or another chosen for the game: A5 Profiles), and
+/// after it they're copied into that profile's copy:
 /// <list type="number">
 /// <item>whose saves are in the folders is recorded (<c>pc_save_owner</c>; none: the first profile's);</item>
 /// <item>when it's another profile, their files are copied into their copy, checked, and only then removed from the
-/// folders; the current profile's copy goes in (none: the game starts fresh), and the folders are theirs;</item>
-/// <item>after the game, the folders' files are copied into the current profile's copy.</item>
+/// folders; the playing profile's copy goes in (none: the game starts fresh), and the folders are theirs;</item>
+/// <item>after the game, the folders' files are copied into the playing profile's copy.</item>
 /// </list>
 /// A copy is replaced whole (written beside it, then moved), its last version kept as <c>&lt;name&gt;.previous</c>.
 /// Every member does file I/O: not on the main thread.
@@ -150,18 +151,16 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
     }
 
     /// <summary>
-    /// Before a launch: puts the current profile's saves in the game's folders. Returns the swap to finish after the
-    /// game (null when the saves are shared), and the game's rule (null without profiles).
+    /// Before a launch: puts <paramref name="player"/>'s saves in the game's folders (the profile playing: the current
+    /// one, or another chosen for this game). Returns the swap to finish after the game (null when the saves are
+    /// shared), and the game's rule.
     /// </summary>
     /// <exception cref="PcSaveException">The saves couldn't be put in place; the launch should stop. Nothing was lost.</exception>
-    public async Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, ProfileSettings profiles, string saveRoot, CancellationToken cancellationToken)
+    public async Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, ProfileSettings profiles, Profile player, string saveRoot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(profiles);
-        if (profiles.Current is not { } current)
-        {
-            return (null, null);
-        }
+        ArgumentNullException.ThrowIfNull(player);
 
         await UpdateManifestAsync(cancellationToken).ConfigureAwait(false);
         var rule = await RuleAsync(game, cancellationToken).ConfigureAwait(false);
@@ -173,17 +172,17 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
         var name = SafeName(rule.Entry ?? Path.GetFileNameWithoutExtension(game.RomPath));
         string CopyOf(string profile) => Path.Combine(ProfileSaves.Folder(saveRoot, profile, game.Key.SystemId), name);
         var owner = await library.ReadAsync(c => PcSaveStore.Owner(c, game.Key), cancellationToken).ConfigureAwait(false) ?? profiles.List[0].Id;
-        if (owner != current.Id)
+        if (owner != player.Id)
         {
-            Swap(rule.Locations, CopyOf(owner), CopyOf(current.Id));
+            Swap(rule.Locations, CopyOf(owner), CopyOf(player.Id));
             await library.WriteAsync(c =>
             {
-                PcSaveStore.SetOwner(c, game.Key, current.Id);
+                PcSaveStore.SetOwner(c, game.Key, player.Id);
                 return true;
             }, CancellationToken.None).ConfigureAwait(false);
         }
 
-        return (new PcSwap(game.Key, CopyOf(current.Id), rule.Locations), rule);
+        return (new PcSwap(game.Key, CopyOf(player.Id), rule.Locations), rule);
     }
 
     /// <summary>After the game: its folders' saves into the profile's copy. Returns what couldn't be done, or null.</summary>

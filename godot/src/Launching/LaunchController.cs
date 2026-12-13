@@ -291,7 +291,7 @@ public partial class LaunchController : Node
     {
         try
         {
-            var outcome = await Service().LaunchAsync(game, null, pads, cancellationToken).ConfigureAwait(false);
+            var outcome = await Service().LaunchAsync(game, null, pads, null, cancellationToken).ConfigureAwait(false);
             if (outcome.HistoryError is { } historyError)
             {
                 GD.PrintErr($"Launch: {historyError}");
@@ -364,7 +364,7 @@ public partial class LaunchController : Node
                     GD.PrintErr($"Launch: {controllerError}");
                 }
 
-                GD.Print($"Launch: {e.Game.Title} with {e.Plan.EmulatorName}: {CommandLine(e.Plan)}");
+                GD.Print($"Launch: {e.Game.Title} with {e.Plan.EmulatorName}{(e.Player is { } player ? $", as {player}" : null)}: {CommandLine(e.Plan)}");
                 CallDeferred(MethodName.OnStarting, e.Game.Title);
             };
             service.Running += (_, e) =>

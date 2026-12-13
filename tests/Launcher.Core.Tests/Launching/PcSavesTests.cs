@@ -56,14 +56,17 @@ public sealed class PcSavesTests : IAsyncLifetime
         return result.Config;
     }
 
-    private static ProfileSettings Profiles(string? current) => current is null
-        ? ProfileSettings.None
-        : new ProfileSettings([new Profile("claudio", "Claudio"), new Profile("anna", "Anna")], new Profile(current, current == "anna" ? "Anna" : "Claudio"), null);
+    private static ProfileSettings Profiles(string current) =>
+        new([new Profile("claudio", "Claudio"), new Profile("anna", "Anna")], new Profile(current, current == "anna" ? "Anna" : "Claudio"), null);
 
-    private async Task<PcSwap?> Begin(string? profile)
+    /// <summary>Puts <paramref name="profile"/>'s saves in place, as the current profile.</summary>
+    private Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, string profile) =>
+        _saves.BeginAsync(game, Profiles(profile), Profiles(profile).Current!, SaveRoot, Ct);
+
+    private async Task<PcSwap?> Begin(string profile)
     {
         var game = (await _library.GetGameAsync(_key, Ct))!;
-        var (swap, rule) = await _saves.BeginAsync(game, Profiles(profile), SaveRoot, Ct);
+        var (swap, rule) = await BeginAsync(game, profile);
         Assert.Null(rule?.Shared);
         return swap;
     }
@@ -184,7 +187,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Single((await _saves.SettingsAsync(_key, Ct)).OwnPaths);
 
         // Claudio plays next: what's there is Anna's, so it goes into her copy and he starts fresh.
-        var (swap, _) = await _saves.BeginAsync(game, Profiles("claudio"), SaveRoot, Ct);
+        var (swap, _) = await BeginAsync(game, "claudio");
         Assert.NotNull(swap);
         Assert.False(File.Exists(Path.Combine(folder, "slot.sav")));
         Assert.Equal("Anna's first save", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "Lighthouse", "slot.sav")));
@@ -208,7 +211,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Equal([SavePaths.Placeholderise(save, folder: false, _roots)], (await _saves.SettingsAsync(_key, Ct)).OwnPaths);
 
         // Claudio plays next: the file is Anna's, so it goes into her copy and he starts fresh.
-        var (swap, _) = await _saves.BeginAsync(game, Profiles("claudio"), SaveRoot, Ct);
+        var (swap, _) = await BeginAsync(game, "claudio");
         Assert.NotNull(swap);
         Assert.False(File.Exists(save));
         Assert.Equal("Anna's first save", File.ReadAllText(Path.Combine(SaveRoot, "anna", "windows", "Lighthouse", "SaveData_0.dat")));
@@ -226,17 +229,6 @@ public sealed class PcSavesTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Without_profiles_nothing_is_swapped()
-    {
-        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "everyone's");
-
-        Assert.Null(await Begin(null));
-
-        Assert.Equal(["slot1.sav"], LiveFiles());
-        Assert.False(Directory.Exists(SaveRoot));
-    }
-
-    [Fact]
     public async Task A_save_that_can_t_be_copied_stops_the_swap_and_nothing_is_deleted()
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to read a file another program has open.");
@@ -245,11 +237,11 @@ public sealed class PcSavesTests : IAsyncLifetime
 
         using (new FileStream(save, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            await Assert.ThrowsAsync<PcSaveException>(() => _saves.BeginAsync(game, Profiles("anna"), SaveRoot, Ct));
+            await Assert.ThrowsAsync<PcSaveException>(() => BeginAsync(game, "anna"));
         }
 
         Assert.Equal("Claudio's", File.ReadAllText(save));
-        var (swap, _) = await _saves.BeginAsync(game, Profiles("anna"), SaveRoot, Ct);
+        var (swap, _) = await BeginAsync(game, "anna");
         Assert.NotNull(swap);
         Assert.Empty(LiveFiles());
     }
@@ -260,7 +252,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         await _saves.SetSettingsAsync(_key, GameSaveSettings.None, Ct);
         var game = (await _library.GetGameAsync(_key, Ct))!;
 
-        var (swap, rule) = await _saves.BeginAsync(game, Profiles("anna"), SaveRoot, Ct);
+        var (swap, rule) = await BeginAsync(game, "anna");
 
         Assert.Null(swap);
         Assert.Contains("isn't downloaded", rule!.Shared, StringComparison.Ordinal);

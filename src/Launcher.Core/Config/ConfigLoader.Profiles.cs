@@ -1,3 +1,5 @@
+using Launcher.Core.Profiles;
+
 namespace Launcher.Core.Config;
 
 public sealed partial class ConfigLoader
@@ -71,7 +73,26 @@ public sealed partial class ConfigLoader
 
             WarnUnknownKeys(entry, prefix, ProfileKeys);
             var name = entry.TryGet("name", out var nameNode) ? StringValue(nameNode, prefix + ".name") : null;
-            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim());
+            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry, prefix));
+        }
+
+        /// <summary>A profile's <c>avatar</c>: a built-in's id or an image's file name; anything else warns, and the default is used.</summary>
+        private string? ReadAvatar(TomlTableNode entry, string prefix)
+        {
+            if (!entry.TryGet("avatar", out var node) || StringValue(node, prefix + ".avatar") is not { } avatar)
+            {
+                return null;
+            }
+
+            if (Avatars.IsImage(avatar) ? Avatars.IsImageName(avatar) : Avatars.BuiltIn.Contains(avatar))
+            {
+                return avatar;
+            }
+
+            Warning(node, prefix + ".avatar", Avatars.IsImage(avatar)
+                ? $"'{avatar}' isn't a file name in the data folder's {Avatars.FolderName} folder, so the profile has its default avatar"
+                : $"there's no built-in avatar '{avatar}'{Suggest(avatar, Avatars.BuiltIn)}, so the profile has its default avatar");
+            return null;
         }
 
         private string? StringValue(TomlNode node, string key)

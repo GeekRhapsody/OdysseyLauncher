@@ -399,7 +399,10 @@ internal static partial class LibraryStore
     }
 
     /// <summary>The current profile's id, or '' with no profiles: what the user data's <c>profile</c> columns hold (A5 Profiles).</summary>
-    internal static string ProfileOf(AppConfig config) => config.Settings.Profiles.Current?.Id ?? string.Empty;
+    internal static string ProfileOf(AppConfig config) => ProfileOf(config.Settings.Profiles.Current);
+
+    /// <summary>A profile's id in the user data: '' with no profiles (A5 Profiles).</summary>
+    internal static string ProfileOf(Profile? profile) => profile?.Id ?? string.Empty;
 
     /// <summary>User data stored under an alias (e.g. imported as 'genesis') moves to the canonical id (A4).</summary>
     public static void RekeyAliases(SqliteConnection connection, AppConfig config)

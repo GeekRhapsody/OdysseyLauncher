@@ -153,7 +153,8 @@ public sealed record PlaySessionEnd(long SessionId, GameKey Game, DateTimeOffset
 public interface IPlayHistory
 {
     /// <summary>Records a session as started (<c>ended_at</c> NULL until it ends). Returns its id.</summary>
-    Task<long> BeginSessionAsync(GameKey game, string emulatorId, DateTimeOffset startedAt, CancellationToken cancellationToken);
+    /// <param name="profile">Whose play it is, in the user data ('' with no profiles, A5 Profiles): not always the current profile's.</param>
+    Task<long> BeginSessionAsync(GameKey game, string emulatorId, string profile, DateTimeOffset startedAt, CancellationToken cancellationToken);
 
     /// <summary>Closes the session and, unless it's a failed launch, adds it to the game's statistics, in one transaction.</summary>
     Task EndSessionAsync(PlaySessionEnd end, CancellationToken cancellationToken);

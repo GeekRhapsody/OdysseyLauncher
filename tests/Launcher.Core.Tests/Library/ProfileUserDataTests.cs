@@ -58,7 +58,7 @@ public sealed class ProfileUserDataTests : IAsyncLifetime
     private async Task Play(GameKey game, TimeSpan duration)
     {
         var started = _clock.GetUtcNow();
-        var id = await _library.BeginSessionAsync(game, "fake", started, Ct);
+        var id = await _library.BeginSessionAsync(game, "fake", _library.Config.Settings.Profiles.Current?.Id ?? string.Empty, started, Ct);
         await _library.EndSessionAsync(new PlaySessionEnd(id, game, started, duration, 0, true), Ct);
     }
 
@@ -92,18 +92,19 @@ public sealed class ProfileUserDataTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_game_s_play_counts_for_the_profile_it_started_in()
+    public async Task A_game_s_play_counts_for_the_profile_it_was_played_as_not_the_current_one()
     {
-        _library.Config = Config("claudio");
-        var started = _clock.GetUtcNow();
-        var id = await _library.BeginSessionAsync(_alpha, "fake", started, Ct);
-
+        // P1: a game played as another profile (the picker before a launch) while Anna is current.
         _library.Config = Config("anna");
+        var started = _clock.GetUtcNow();
+        var id = await _library.BeginSessionAsync(_alpha, "fake", "claudio", started, Ct);
         await _library.EndSessionAsync(new PlaySessionEnd(id, _alpha, started, TimeSpan.FromMinutes(1), 0, true), Ct);
 
         Assert.Empty(await Recent());
+        Assert.Null(await _library.GetPlayStatsAsync(_alpha, Ct));
         _library.Config = Config("claudio");
         Assert.Equal(["Alpha"], await Recent());
+        Assert.Equal(1, (await _library.GetPlayStatsAsync(_alpha, Ct))!.PlayCount);
     }
 
     [Fact]

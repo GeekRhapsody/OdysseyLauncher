@@ -100,7 +100,11 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
 }
 
 /// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>
-public sealed record Profile(string Id, string Name);
+/// <param name="Avatar">
+/// <c>avatar</c> (P1): a built-in avatar's id, or an image's file name in <c>DataDir/avatars/</c>
+/// (<see cref="Profiles.Avatars"/>); null: the built-in its id gives.
+/// </param>
+public sealed record Profile(string Id, string Name, string? Avatar = null);
 
 /// <summary>
 /// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). With none, nothing changes: saves stay in each emulator's
@@ -696,6 +700,10 @@ public enum RomDirSource
 /// <c>show_remote</c> (2026-12-09): its games on the RomM server show beside its own while the server is online (and
 /// <c>[romm] show_remote</c> is on). False leaves them out of the library, for this system only (A5 RomM).
 /// </param>
+/// <param name="ProfilePicker">
+/// <c>profile_picker</c> (2026-12-13, P1): with two profiles or more, A on one of its games asks who's playing first, and
+/// that profile plays that one game, its saves and play history its own (A5 Profiles). Off by default.
+/// </param>
 public sealed record SystemConfig(
     string Id,
     string Name,
@@ -724,7 +732,8 @@ public sealed record SystemConfig(
     IReadOnlyList<string>? LaunchBoxPlatforms = null,
     string? Group = null,
     MemoryCardMode MemoryCard = MemoryCardMode.Folder,
-    bool ShowRemote = true)
+    bool ShowRemote = true,
+    bool ProfilePicker = false)
 {
     /// <summary>Its own games view and order (<c>games_layout</c> and the rest), for <see cref="DisplaySettings.GamesLayoutFor"/> and the others.</summary>
     public GamesView View => new(GamesLayout, GamesColumns, GamesRows, GamesSort, GamesSortOrder);

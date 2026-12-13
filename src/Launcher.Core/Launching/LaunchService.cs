@@ -68,6 +68,9 @@ public sealed class LaunchStartingEventArgs(
     /// <summary>Why a PC game's saves are shared between profiles this launch, for the log; null when they aren't, or there are no profiles.</summary>
     public string? SavesShared { get; init; }
 
+    /// <summary>The name of the profile playing (A5 Profiles), for the log; null with no profiles.</summary>
+    public string? Player { get; init; }
+
     public GameDetails Game { get; } = game;
 
     public LaunchPlan Plan { get; } = plan;
@@ -88,7 +91,7 @@ public sealed class LaunchRunningEventArgs(GameDetails game, LaunchPlan plan, in
     /// <summary>The process the runner started, for <see cref="IWindowFocus.BeforeLaunch"/>.</summary>
     public int ProcessId { get; } = processId;
 
-    /// <summary>From <see cref="LaunchService.LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, CancellationToken)"/> to the process started: the launcher's own part of a launch's time to the emulator.</summary>
+    /// <summary>From <see cref="LaunchService.LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, CancellationToken)"/> to the process started: the launcher's own part of a launch's time to the emulator.</summary>
     public TimeSpan Prepared { get; init; }
 }
 
@@ -203,9 +206,9 @@ public sealed class LaunchService
     /// <summary>The user's local application data; on Linux <c>$XDG_DATA_HOME</c>, where Vita3K keeps its games.</summary>
     public string LocalApplicationData { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-    /// <inheritdoc cref="LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, CancellationToken)"/>
+    /// <inheritdoc cref="LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, CancellationToken)"/>
     public Task<LaunchOutcome> LaunchAsync(GameDetails game, string? emulatorOverride, CancellationToken cancellationToken) =>
-        LaunchAsync(game, emulatorOverride, null, cancellationToken);
+        LaunchAsync(game, emulatorOverride, null, null, cancellationToken);
 
     /// <summary>
     /// Launches <paramref name="game"/> and completes when it has ended (after <see cref="Exited"/> or
@@ -217,9 +220,13 @@ public sealed class LaunchService
     /// The pads connected now, the one the game was launched with first, for a system with
     /// <c>auto_configure_controllers</c> whose emulator's profile says how to set them up; null leaves its config alone.
     /// </param>
+    /// <param name="player">
+    /// The profile playing (A5 Profiles): the game's saves and play session are its own. Null is the current profile.
+    /// Nothing else changes: the current profile, and the favourites and lists, stay as they were.
+    /// </param>
     /// <exception cref="InvalidOperationException">A game is already running.</exception>
     public async Task<LaunchOutcome> LaunchAsync(
-        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, CancellationToken cancellationToken)
+        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
         cancellationToken.ThrowIfCancellationRequested();
@@ -237,7 +244,7 @@ public sealed class LaunchService
                 LaunchOutcome outcome;
                 try
                 {
-                    outcome = await RunAsync(game, emulatorOverride, gamepads, asked, cancellationToken).ConfigureAwait(false);
+                    outcome = await RunAsync(game, emulatorOverride, gamepads, player, asked, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -261,8 +268,11 @@ public sealed class LaunchService
 
     /// <param name="asked">When the launch was asked for (<see cref="TimeProvider.GetTimestamp"/>).</param>
     private async Task<LaunchOutcome> RunAsync(
-        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, long asked, CancellationToken cancellationToken)
+        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, long asked, CancellationToken cancellationToken)
     {
+        // One reading of the profiles for the whole launch, so its saves and its play session are the same profile's.
+        var profiles = Config.Settings.Profiles;
+        player ??= profiles.Current;
         if (game.Remote)
         {
             return Fail(game, null, LaunchFailure.MissingFile, $"{game.Title} isn't downloaded: it's on your RomM server.");
@@ -307,7 +317,7 @@ public sealed class LaunchService
 
             titleId = TitleId.Read(target);
             if (emulator.Installs == Vita3KGames.Kind
-                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(game, emulator), titleId)))
+                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(game, emulator, profiles, player), titleId)))
             {
                 if (NotInstallable(emulator, target, titleId) is { } notInstalled)
                 {
@@ -345,14 +355,14 @@ public sealed class LaunchService
         MemoryCardChoice? card;
         try
         {
-            card = await ChooseMemoryCardAsync(game, plan, cancellationToken).ConfigureAwait(false);
+            card = await ChooseMemoryCardAsync(game, plan, player, cancellationToken).ConfigureAwait(false);
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {
             return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
         }
 
-        var (saves, savesError) = RedirectSaves(game, plan, card);
+        var (saves, savesError) = RedirectSaves(game, plan, card, profiles, player);
         if (savesError is not null)
         {
             return Fail(game, plan, LaunchFailure.MissingFile, savesError);
@@ -365,19 +375,18 @@ public sealed class LaunchService
 
         PcSwap? swap = null;
         SaveRule? rule = null;
-        string? player = null;
         IReadOnlyList<string> notTheGames = [];
-        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && Config.Settings.Profiles is { Current: not null } profiles)
+        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && player is not null)
         {
-            if (MissingSaveRoot(profiles, dataDir) is { } noRoot)
+            if (MissingSaveRoot(profiles, player, dataDir) is { } noRoot)
             {
                 return Fail(game, plan, LaunchFailure.Saves, noRoot);
             }
 
             try
             {
-                (swap, rule) = await pcSaves.BeginAsync(game, profiles, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
-                (player, notTheGames) = (profiles.Current!.Id, [dataDir, profiles.SaveRootOf(dataDir)]);
+                (swap, rule) = await pcSaves.BeginAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                notTheGames = [dataDir, profiles.SaveRootOf(dataDir)];
             }
             catch (PcSaveException e)
             {
@@ -386,13 +395,13 @@ public sealed class LaunchService
         }
 
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
-        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = rule?.Shared });
+        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = rule?.Shared, Player = player?.Name });
         var startedAt = _clock.GetUtcNow();
         LaunchOutcome outcome;
         string? savesProblem = null;
         try
         {
-            outcome = await StartAsync(game, plan, steamApp, asked, cancellationToken).ConfigureAwait(false);
+            outcome = await StartAsync(game, plan, steamApp, LibraryStore.ProfileOf(player), asked, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -404,14 +413,14 @@ public sealed class LaunchService
         // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.
         if (rule is { Unknown: true } && outcome.Status == LaunchStatus.Exited && PcSaves is { } finder && player is not null)
         {
-            finder.FindAfter(game, player, startedAt, notTheGames);
+            finder.FindAfter(game, player.Id, startedAt, notTheGames);
         }
 
         return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };
     }
 
-    /// <summary>Starts the planned process and follows it until the game has ended, recording the play session.</summary>
-    private async Task<LaunchOutcome> StartAsync(GameDetails game, LaunchPlan plan, uint? steamApp, long asked, CancellationToken cancellationToken)
+    /// <summary>Starts the planned process and follows it until the game has ended, recording the play session as <paramref name="profile"/>'s ('' with no profiles).</summary>
+    private async Task<LaunchOutcome> StartAsync(GameDetails game, LaunchPlan plan, uint? steamApp, string profile, long asked, CancellationToken cancellationToken)
     {
         var startedAt = _clock.GetUtcNow();
         var startTimestamp = _clock.GetTimestamp();
@@ -444,7 +453,7 @@ public sealed class LaunchService
             long? sessionId = null;
             try
             {
-                sessionId = await _history.BeginSessionAsync(game.Key, plan.EmulatorId, startedAt, CancellationToken.None).ConfigureAwait(false);
+                sessionId = await _history.BeginSessionAsync(game.Key, plan.EmulatorId, profile, startedAt, CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -493,21 +502,20 @@ public sealed class LaunchService
     }
 
     /// <summary>
-    /// With a current profile (A5 Profiles), points the emulator's saves at its folder for the game's system, when the
-    /// emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops the
-    /// launch, so a game never saves where the player wouldn't find it; the default root is made.
+    /// With profiles (A5 Profiles), points the emulator's saves at the playing profile's folder for the game's system,
+    /// when the emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops
+    /// the launch, so a game never saves where the player wouldn't find it; the default root is made.
     /// </summary>
-    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card)
+    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card, ProfileSettings profiles, Profile? player)
     {
         var config = Config;
-        var profiles = config.Settings.Profiles;
-        if (profiles.Current is not { } profile || plan.RunFile || DataDir is not { } dataDir
+        if (player is not { } profile || plan.RunFile || DataDir is not { } dataDir
             || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves is not { } kind)
         {
             return (null, null);
         }
 
-        if (MissingSaveRoot(profiles, dataDir) is { } missing)
+        if (MissingSaveRoot(profiles, profile, dataDir) is { } missing)
         {
             return (null, missing);
         }
@@ -531,13 +539,13 @@ public sealed class LaunchService
     }
 
     /// <summary>
-    /// With a current profile, the memory cards a PS2 game launched with PCSX2 uses: its own choice, else its system's
+    /// With profiles, the memory cards a PS2 game launched with PCSX2 uses: its own choice, else its system's
     /// <c>memory_card</c>. Null for every other launch, which leaves the emulator's slots alone.
     /// </summary>
-    private async Task<MemoryCardChoice?> ChooseMemoryCardAsync(GameDetails game, LaunchPlan plan, CancellationToken cancellationToken)
+    private async Task<MemoryCardChoice?> ChooseMemoryCardAsync(GameDetails game, LaunchPlan plan, Profile? player, CancellationToken cancellationToken)
     {
         var config = Config;
-        if (MemoryCards is not { } cards || config.Settings.Profiles.Current is null || plan.RunFile
+        if (MemoryCards is not { } cards || player is null || plan.RunFile
             || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves != ProfileSaves.Pcsx2)
         {
             return null;
@@ -548,11 +556,11 @@ public sealed class LaunchService
     }
 
     /// <summary>A save root that isn't there (a drive not connected), for the user; null when it is, or it's the default (made).</summary>
-    private static string? MissingSaveRoot(ProfileSettings profiles, string dataDir)
+    private static string? MissingSaveRoot(ProfileSettings profiles, Profile player, string dataDir)
     {
         var root = profiles.SaveRootOf(dataDir);
-        return profiles.SaveRoot is not null && !Directory.Exists(root) && profiles.Current is { } profile
-            ? $"The save folder {root} isn't there (is its drive connected?), so {profile.Name}'s saves can't be used. Connect it, or choose another in Settings > Library > Profiles."
+        return profiles.SaveRoot is not null && !Directory.Exists(root)
+            ? $"The save folder {root} isn't there (is its drive connected?), so {player.Name}'s saves can't be used. Connect it, or choose another in Settings > Library > Profiles."
             : null;
     }
 
@@ -582,13 +590,12 @@ public sealed class LaunchService
     }
 
     /// <summary>
-    /// Where Vita3K keeps its games, by its rules for this OS (A5 Vita3K's games), or the current profile's memory card
+    /// Where Vita3K keeps its games, by its rules for this OS (A5 Vita3K's games), or the playing profile's memory card
     /// once it has its own (A5 Profiles: a profile's first launch copies the games into it).
     /// </summary>
-    private string Vita3KStorage(GameDetails game, EmulatorConfig emulator)
+    private string Vita3KStorage(GameDetails game, EmulatorConfig emulator, ProfileSettings profiles, Profile? player)
     {
-        var profiles = Config.Settings.Profiles;
-        if (emulator.Saves == ProfileSaves.Vita3K && profiles.Current is { } profile && DataDir is { } dataDir)
+        if (emulator.Saves == ProfileSaves.Vita3K && player is { } profile && DataDir is { } dataDir)
         {
             var folder = ProfileSaves.Folder(profiles.SaveRootOf(dataDir), profile.Id, game.Key.SystemId);
             if (File.Exists(Path.Combine(folder, ProfileSaves.SeededMarker)))

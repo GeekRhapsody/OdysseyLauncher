@@ -279,11 +279,11 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
     public Task<IReadOnlyList<string>> GetChosenGameTemplatesAsync(CancellationToken cancellationToken) =>
         _readers.RunAsync<IReadOnlyList<string>>(LibraryStore.GetChosenTemplates, cancellationToken);
 
-    public Task<long> BeginSessionAsync(GameKey game, string emulatorId, DateTimeOffset startedAt, CancellationToken cancellationToken)
+    public Task<long> BeginSessionAsync(GameKey game, string emulatorId, string profile, DateTimeOffset startedAt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(emulatorId);
+        ArgumentNullException.ThrowIfNull(profile);
         var started = startedAt.ToUnixTimeMilliseconds();
-        var profile = Profile;
         return _writer.RunAsync(c => LibraryStore.BeginSession(c, game, emulatorId, profile, started), cancellationToken);
     }
 
