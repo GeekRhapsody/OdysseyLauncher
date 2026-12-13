@@ -937,6 +937,22 @@ This checks the profile picker, avatars and a game played as another profile (AR
 - Step 3: the image you used, if its square or colours looked wrong.
 - Step 4: for each emulator, whether the game was Player 2's and the launcher was back on Player 1, with the log's `Launch` lines if not.
 
+## Profiles: Admins, Users and the PIN
+
+This checks roles, the PIN and the start-up picker (ARCHITECTURE.md A5 Profiles, "Roles", "The PIN" and "The start-up picker"; ROADMAP.md P2) with a real pad, on a copy of your user folder that has profiles from before P2 (about 25 minutes).
+
+1. **The upgrade** (about 5 minutes). Start the launcher on the copy. If the last profile used was the first one listed, it opens on "Select a user." with no + tile; B and Menu do nothing, View opens the power menu without its Profile picker row. Choose the first profile: "Set <name>'s PIN." Type 4 digits with the D-pad and A, OK; type them again, OK. The launcher opens on that profile, and settings.toml has `role = "admin"` for it, secrets.toml a `[profiles.<id>] pin` line that isn't your PIN. (If the last profile used was another, choose the first from the power menu's picker instead.)
+2. **Entering the PIN with a pad.** Quit and start again: the start-up picker; the Admin's tile asks its PIN. Type a wrong one: "That's not the PIN." Four more wrong ones: it's locked for 30 seconds. Then the right one: the launcher opens. On the pad: X and B delete a digit, B with none typed goes back to the tiles, Menu is OK. With the keyboard: digits, Backspace and Enter.
+3. **Every screen as a User** (about 10 minutes). Switch to a User from the power menu's picker (no PIN). On the systems and games screens: no Options hint, and X does nothing; F5, Shift+F5 and T do nothing; Menu in a system's games opens Settings, which has only Profiles and About (no Check for updates). Profiles: your own row changes your avatar and renames you; others' rows do nothing; Add a profile adds a User (no Admin or User question). The picker: X (and its hint) only on your own tile. Y on a game with no art: "None yet." A RomM game still downloads and plays.
+4. **Back to the Admin.** The picker: the Admin's tile asks its PIN; B on the PIN goes back to the tiles. On a system with "Always show the profile picker before starting a game", as the User, choose the Admin to play one game: its PIN is asked.
+5. **Roles and removing.** As the Admin, add an Admin (its PIN typed twice), make a User an Admin and back, and "Set a new PIN" for the other Admin. Try to remove yourself while others remain: there's no Remove. Remove the other Admin: its `pin` line is gone from secrets.toml.
+
+### Send back
+
+- How the number pad felt with your pad, and anything the keyboard or mouse got wrong on it.
+- Step 3: any action you found as a User that changes something everyone shares.
+- The log's `Profiles:` lines, if anything was off.
+
 ## RomM: connecting and browsing
 
 This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "The app") with your own RomM 5 server, from a copy of your user folder (`--user-dir`), about 30 minutes. Downloading is the next section.
