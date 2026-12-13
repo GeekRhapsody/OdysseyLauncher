@@ -405,6 +405,22 @@ The owner's request (2026-12-08), with the owner's decisions: while a RomM serve
 - The grid queries' time with 10,000 local and 10,000 remote games, and the scroll bench, before and after (core-bench and `bench-export.ps1`).
 - On the owner's server: pairing, a self-signed certificate trusted once, a sync without duplicates, an offline start with only local games, downloads (a cartridge, a multi-disc game, a large ISO; cancelled and resumed) launched in a real emulator, and a favourite and art kept across the download (the owner's manual test: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing), and [downloads](manual-tests.md#romm-downloading-and-playing)).
 
+## R2: RomM save sync
+
+Planned (2026-12-13), not started: the owner has other features first. A profile's saves sync both ways with the RomM server, so a game carries on from another computer, or from RomM's web player. The research, the questions to settle first and a sketch are in [romm-save-sync.md](romm-save-sync.md): RomM 5.5's own sync (devices, negotiation, slots, snapshots), and what Romora and NeoStation learnt doing it. Android is out of scope ([android-notes.md](android-notes.md)), but nothing here should assume a game's end is a process exit.
+
+**Scope, in phases (to confirm with the owner's answers)**
+1. RomM 5.5's sync routes checked against the owner's server and recorded as fixtures: device registration, negotiation, uploads with a slot, downloads, a session's completion, a conflict made by two devices.
+2. Core: the device, the records of what each save was at the last sync (a `userdata.db` migration), each save kind's rules (which files are a game's, which are shared, which go zipped), negotiation and transfers through the `romm` gate, a kept copy before anything is replaced; `odyssey-scrape romm saves`.
+3. When it runs: a pull before a launch, never holding it up long; a push after the game; a pass after start-up's warm-up. Never on the main thread, never in a bench.
+4. The app: a game's save status on its details, its kept copies and restore on its Saves page, Settings > Library > RomM's save sync and conflict choice, and a card for a sync with problems.
+5. Play sessions sent to RomM (queued while offline) and time played elsewhere shown.
+
+**Acceptance**
+- The tests pass on Windows and on Linux, on RomM answers recorded from a real server; no test touches the network. Every way a save can go (only here, only there, the same, one side changed, both changed, deleted) has a test, and nothing is replaced without a kept copy.
+- A launch's time to the emulator, online, offline and with a slow server, before and after.
+- On the owner's server, with two computers or two user folders: a RetroArch save, a folder save (PSP), a shared memory card and a conflict, played on one and carried on on the other (the owner's manual test).
+
 ## Progress
 
 Update this at the end of every milestone: the status, the date, and the evidence (commit, bench JSON and captures).
