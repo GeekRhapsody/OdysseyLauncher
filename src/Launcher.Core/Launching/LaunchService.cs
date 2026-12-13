@@ -272,6 +272,14 @@ public sealed class LaunchService
     {
         // One reading of the profiles for the whole launch, so its saves and its play session are the same profile's.
         var profiles = Config.Settings.Profiles;
+
+        // A profile chosen for this game that's gone since (removed after the picker showed it) would get a save folder
+        // under an id nobody has: nothing starts.
+        if (player is not null && !profiles.List.Any(p => p.Id == player.Id))
+        {
+            return Fail(game, null, LaunchFailure.Config, $"{player.Name} isn't a profile any more, so {game.Title} wasn't started. Choose who's playing again.");
+        }
+
         player ??= profiles.Current;
         if (game.Remote)
         {

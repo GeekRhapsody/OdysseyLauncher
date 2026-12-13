@@ -272,6 +272,25 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_profile_removed_since_it_was_chosen_starts_nothing()
+    {
+        // Anna was chosen in the picker, then removed (from another screen) before the launch.
+        var anna = Anna;
+        var config = LoadConfig("mame");
+        var profiles = config.Settings.Profiles;
+        Use(config with { Settings = config.Settings with { Profiles = profiles with { List = [.. profiles.List.Where(p => p.Id != "anna")] } } });
+
+        var outcome = await _launcher.LaunchAsync((await _library.GetGameAsync(_key, Ct))!, null, null, anna, Ct);
+
+        Assert.Equal(LaunchFailure.Config, outcome.Failure);
+        Assert.Contains("Anna isn't a profile any more", outcome.Reason, StringComparison.Ordinal);
+        Assert.False(File.Exists(Log));
+        Assert.False(Directory.Exists(FolderOf("anna")));
+        Assert.Equal(0, SessionsOf("anna"));
+        await AssertClaudioUntouched();
+    }
+
+    [Fact]
     public async Task A_launch_that_fails_before_the_start_leaves_everything_as_it_was()
     {
         File.Delete(_dir.Combine("ROMs", "megadrive", "Sonic.md"));
