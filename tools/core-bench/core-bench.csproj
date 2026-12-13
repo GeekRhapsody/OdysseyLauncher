@@ -4,7 +4,7 @@
     Times Launcher.Core's config, scan and query paths on the runtime the export ships: self-contained
     .NET 10, optimised (ExportRelease). Not part of the solution. See docs/perf/m2-core.md.
       dotnet publish tools/core-bench -c ExportRelease -o artifacts/core-bench
-      artifacts/core-bench/core-bench.exe <absolute work folder>
+      artifacts/core-bench/core-bench.exe <absolute work folder> (and the launch-pull option: see Program.cs)
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

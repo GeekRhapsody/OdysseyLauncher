@@ -59,6 +59,9 @@ public sealed class RommLink : IDisposable
         var connection = Service.Connection;
         services.SaveSync.ServerState = () => connection.Status.State;
 
+        // A sync that couldn't reach it checks it again, so the next launch knows it's offline without waiting (R2).
+        services.SaveSync.ServerUnreachable += () => _queue.Post(() => Check());
+
         // Each start begins without the last session's art, so the folder never grows past one session's browsing (A5 RomM,
         // "Art on demand"). The server's games are hidden until the first check, which follows the warm-up.
         var art = Art;

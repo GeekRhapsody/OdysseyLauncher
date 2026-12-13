@@ -1042,3 +1042,25 @@ This checks "Save to RomM" (ARCHITECTURE.md A5 RomM, "Saving to RomM") with your
 
 - Any field or image RomM didn't take, with RomM's version.
 - Any game added twice in RomM, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^RomM'`.
+
+## RomM save sync
+
+This checks R2 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R2) on your RomM server, with two user folders standing for two computers (about 45 minutes). Use your real emulators, and games that are on RomM: a SNES (or any RetroArch) game, a PS1 game with DuckStation's cards of each game's own, or a PS2 game with a card of its own (X, Memory card, Its own), and a PSP game in PPSSPP. Your server has no real saves yet, so nothing can be lost; the launcher keeps a copy of every save it replaces anyway.
+
+1. **Two computers** (about 10 minutes). Make two portable user folders, A and B, each a copy of your config folder (settings.toml, systems.toml, emulators.toml) with the same `[romm] url`, and the same profile in both (say Ana; an Admin). Start the export with `--user-dir=<A>`, let it sync with the server, and quit; the same with B. In RomM, make a RomM user for Ana (or use yours) if you like.
+2. **Link Ana** (about 5 minutes). In A: Settings > Library > Profiles > Ana > RomM account > Sign in with a username and password: type the RomM username, then the password (hidden). "Linked to <user>" shows; `secrets.toml` in A has `[profiles.ana] romm_token`, and no password. In B: the same, but Pair with a code: in RomM, signed in as that user, make a client API token with `me.read`, `assets.read`, `assets.write`, `devices.read`, `devices.write`, `roms.user.read` and `roms.user.write`, choose Pair, and type the code. Try linking Ben to the same RomM user in B: it's refused ("already Ana's"). The settings' RomM page shows Sync saves: Yes.
+3. **A RetroArch save** (about 5 minutes). In A, play the SNES game, save in it, and quit. The log has `Saves: … sent to RomM`; in RomM, the game's saves list `<game> [<time>].srm` in slot autosave, emulator retroarch. In B, open the game's details (Y): Saves says it's newer on RomM; A on it: the log has `brought from RomM` before the emulator starts, and the game carries on from A's save. Save again in B and quit; in A, launch it: B's progress is there.
+4. **A per-game card** (about 5 minutes). The same with the PS1 game in DuckStation (or the PS2 game in PCSX2 with its own card). DuckStation names a card after the game's title in its database: the first session learns it (after it, the log's push sends `<title>_1.mcd`).
+5. **A PSP save** (about 5 minutes). The same with the PSP game: in RomM, the save is `<id>.zip` (emulator ppsspp); in B, its `PSP/SAVEDATA/<id>…` folders appear before the game starts.
+6. **A conflict** (about 5 minutes). Save the SNES game in A and quit, with B closed. In B, unplug the network (or stop the server), play and save, quit, then plug it back and quit B. Now change it in A again (play, save, quit), so both changed. Start B with the server back: once its pass has run, A on the game asks "Which save?". Choose Keep the server's save: A's is played, and B's own is under the game's options, Saves, as This computer's save. Put it back (A on it): the next launch's push sends it. Try Don't play now on another conflict: nothing starts.
+7. **Played offline, synced once the server is back** (about 5 minutes). Stop the server (or unplug the network). In A, play the SNES game, save, quit: the launch isn't held up (the log has no wait over 2 s; the first launch may wait up to 2 s if the server went away since the last check), and the game's details say Changed here. Start the server again: within a minute (the network change, or the next start), a pass sends the save (`Saves: a pass sent 1`), and B gets it before its next launch.
+8. **Play time** (about 2 minutes). In B, the game's details show Played elsewhere: A's sessions' time. In RomM, the game's play sessions list both computers.
+9. **Off** (about 3 minutes). Settings > Systems > SNES > Sync saves with RomM: No; the details say so, and a launch sends nothing. Settings > Library > RomM server > Sync saves: No; nothing syncs anywhere. Turn both back on. Unlink Ana in A (RomM account > Unlink): in RomM, its token is gone from Client API Tokens; the saves stay on both sides.
+
+### Send back
+
+- Step 2: whether signing in with a username and password worked (RomM 5.5.2's source says it should), and the log's `RomM:` lines if not.
+- Steps 3 to 5: anything not carried over, with the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Saves|^Launch saves'` (in a portable folder, its `logs\godot.log`).
+- Step 6: the conflict's answer, and whether the kept copy was the right one.
+- Step 7: the log's `ms to prepare` with the server stopped, and how long until the pass sent the save.
+- RomM's web player: if you play a synced game there, whether its saves come back (the launcher doesn't ask for them yet: say what RomM shows as the save's emulator).

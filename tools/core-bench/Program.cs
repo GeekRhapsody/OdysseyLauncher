@@ -7,11 +7,11 @@ using Launcher.Core.Romm;
 using Launcher.Core.Scanning;
 using Launcher.Core.Tests.Benchmarks;
 
-// core-bench <absolute work folder>: times in ms, medians over runs, warm file cache.
-// The work folder is deleted and recreated.
-if (args.Length != 1 || !Path.IsPathRooted(args[0]))
+// core-bench <absolute work folder> [--launch-pull <FakeEmulator.exe>]: times in ms, medians over runs, warm file cache.
+// The work folder is deleted and recreated. With --launch-pull, only a launch's time with R2's pull (LaunchPullBench).
+if (args.Length is not (1 or 3) || !Path.IsPathRooted(args[0]) || (args.Length == 3 && args[1] != "--launch-pull"))
 {
-    Console.Error.WriteLine("usage: core-bench <absolute work folder>");
+    Console.Error.WriteLine("usage: core-bench <absolute work folder> [--launch-pull <FakeEmulator.exe>]");
     return 2;
 }
 
@@ -22,6 +22,11 @@ if (Directory.Exists(work))
 }
 
 Directory.CreateDirectory(work);
+if (args.Length == 3)
+{
+    return await LaunchPullBench.RunAsync(work, Path.GetFullPath(args[2]));
+}
+
 var romRoot = Path.Combine(work, "ROMs");
 var optimised = !typeof(ConfigLoader).Assembly.GetCustomAttributes(typeof(DebuggableAttribute), false)
     .OfType<DebuggableAttribute>().Any(a => a.IsJITOptimizerDisabled);

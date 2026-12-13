@@ -317,6 +317,21 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_server_that_can_t_be_reached_is_said_so_the_app_checks_it_again()
+    {
+        var unreachable = 0;
+        _a.Sync.ServerUnreachable += () => Interlocked.Increment(ref unreachable);
+        _handler.Offline = true;
+
+        await _a.BeforeLaunchAsync();
+        _handler.Offline = false;
+        _server.Delay = TimeSpan.FromSeconds(5);
+        await _a.BeforeLaunchAsync();
+
+        Assert.Equal(2, unreachable);
+    }
+
+    [Fact]
     public async Task A_server_known_to_be_offline_isn_t_asked()
     {
         using var sync = _a.NewSync(() => RommState.Offline);

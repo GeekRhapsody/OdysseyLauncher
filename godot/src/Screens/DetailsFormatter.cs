@@ -52,7 +52,7 @@ public static class DetailsFormatter
         }
 
         Add(rows, "Played elsewhere", elsewhere is { } away && away >= TimeSpan.FromMinutes(1) ? Duration(away) + " · on other devices, by RomM" : null);
-        Add(rows, "Saves", saves is null ? null : Saves(saves, now));
+        Add(rows, "Saves", saves is null ? null : Saves(saves, now, brief: true));
         Add(rows, "Favourite", game.IsFavourite ? "Yes" : "No");
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var emulator) ? emulator.Name : id;
         Add(rows, "Emulator", game.EmulatorOverride is { } own
@@ -78,7 +78,8 @@ public static class DetailsFormatter
     }
 
     /// <summary>A game's saves with RomM (R2), in a line: where they stand, and why when they don't sync.</summary>
-    public static string Saves(Launcher.Core.Romm.GameSaveStatus saves, DateTimeOffset now)
+    /// <param name="brief">For the details' column: why it doesn't sync in a few words, not the whole sentence.</param>
+    public static string Saves(Launcher.Core.Romm.GameSaveStatus saves, DateTimeOffset now, bool brief = false)
     {
         ArgumentNullException.ThrowIfNull(saves);
         DateTimeOffset? synced = null;
@@ -95,7 +96,11 @@ public static class DetailsFormatter
             Launcher.Core.Romm.SaveSyncState.ToSend => $"Changed here · they go to RomM{user} at the next sync",
             Launcher.Core.Romm.SaveSyncState.ToFetch => $"Newer on RomM{user} · they come before the next launch",
             Launcher.Core.Romm.SaveSyncState.Conflict => "Changed here and on RomM · you'll be asked which to keep before the next launch",
-            _ => "Not synced · " + (saves.Why ?? "they stay on this computer"),
+            _ when !brief => "Not synced · " + (saves.Why ?? "they stay on this computer"),
+            Launcher.Core.Romm.SaveSyncState.NotLinked => "Not synced · not linked to RomM",
+            Launcher.Core.Romm.SaveSyncState.NotOnRomm => "Not synced · not on your RomM server",
+            Launcher.Core.Romm.SaveSyncState.NotSynced => "Not synced · its emulator's saves don't sync yet",
+            _ => "Not synced · sync is off",
         };
     }
 

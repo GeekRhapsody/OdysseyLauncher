@@ -387,7 +387,8 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
         }
 
-        if (!plan.RunFile && player is not null && SaveSync is { } sync && await PullSavesAsync(sync, game, player, cancellationToken).ConfigureAwait(false) is { } refused)
+        if (!plan.RunFile && player is not null && SaveSync is { } sync && sync.Applies(game, player)
+            && await PullSavesAsync(sync, game, player, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return Fail(game, plan, LaunchFailure.Saves, refused);
         }
@@ -441,7 +442,7 @@ public sealed class LaunchService
         }
 
         // The player's saves go to RomM once the emulator's config is back as it was; the launch doesn't wait for it.
-        if (!plan.RunFile && player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited)
+        if (!plan.RunFile && player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited && push.Applies(game, player))
         {
             LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, outcome.Duration, CancellationToken.None), CancellationToken.None);
         }

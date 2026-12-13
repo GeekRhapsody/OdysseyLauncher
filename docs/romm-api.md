@@ -143,4 +143,6 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's token throug
 
 ## Still to check
 
+- Signing in with a username and password to make a profile's client token (R2), on the owner's server: the owner's run of `odyssey-scrape romm link --username=<name>` (manual-tests.md, "RomM save sync"). Not tried here: it needs the owner's password.
+- The `emulator` RomM's web player gives the saves it uploads, so a negotiation can ask for its saves too.
 - Pairing end to end (needs the owner in RomM's UI). The owner paired on 2026-12-09; a server that redirects http:// to https:// made it look refused (A5 RomM, "Moved").

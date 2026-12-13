@@ -75,6 +75,16 @@ public sealed partial class RommSaveSync
         return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, folder, backups, link.RomId, saves, records), SaveSyncState.UpToDate, null);
     }
 
+    /// <summary>
+    /// Whether the game's saves may sync for <paramref name="player"/> at all (profiles, a server, the settings), read
+    /// from config alone: a launch with nothing to sync skips the sync without a moment's work.
+    /// </summary>
+    public bool Applies(GameDetails game, Profile? player)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return OffBecause(game, player, _library.Config.FindSystem(game.Key.SystemId)) is null;
+    }
+
     /// <summary>Why the game's saves don't sync for anyone, or null: profiles, a server and the settings come first.</summary>
     private string? OffBecause(GameDetails game, Profile? profile, SystemConfig? system)
     {

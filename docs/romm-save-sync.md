@@ -1,6 +1,6 @@
 # Save sync with RomM: research notes
 
-Working notes for syncing saves with a RomM server (milestone R2, [ROADMAP.md](ROADMAP.md#r2-romm-save-sync); not started). Written on 2026-12-13 from reading three sources, nothing run:
+Working notes for syncing saves with a RomM server (milestone R2, [ROADMAP.md](ROADMAP.md#r2-romm-save-sync); built on 2026-12-13: the design as built is ARCHITECTURE.md A5 RomM, "Save sync", and RomM's answers as recorded are [romm-api.md](romm-api.md), "Save sync"). Written on 2026-12-13 from reading three sources, nothing run:
 
 - **RomM 5.5.2**, the owner's server's version: its source at tag `5.5.2` (`backend/endpoints/saves.py`, `sync/`, `device/`, `memory_cards.py`, `play_sessions.py`) and the 5.5.0 release notes (6 December 2026). AGPL-3.0.
 - **Romora** (github.com/ensapra/romora, commit `e3fc03c`, 11 December 2026): a Tauri launcher (Rust, Svelte, Kotlin) for Windows, Linux, macOS and Android, with two-way save sync with RomM. MIT: ideas and code can be reused, with its notice.

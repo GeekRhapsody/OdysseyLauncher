@@ -109,6 +109,12 @@ public sealed partial class RommSaveSync : IDisposable
     public Func<RommState>? ServerState { get; set; }
 
     /// <summary>
+    /// Raised, on the sync's thread, when a sync couldn't reach the server or it answered too late: the app checks the
+    /// server again, so the next launch knows at once that it's offline instead of waiting for it (2 s each time).
+    /// </summary>
+    public event Action? ServerUnreachable;
+
+    /// <summary>
     /// Before a launch: brings what the server has that's strictly newer, within <see cref="PullLimit"/>, and returns
     /// the conflicts to ask about (<see cref="ResolveAsync"/>). Never throws but for cancellation; a failure is a problem.
     /// </summary>
@@ -219,6 +225,7 @@ public sealed partial class RommSaveSync : IDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _log.Write(LogLevel.Info, $"Saves: the server took over {limit.TotalSeconds:0} s, so the game starts with the saves here.");
+            ServerUnreachable?.Invoke();
             return SaveSyncReport.None with { TimedOut = true };
         }
     }
@@ -233,6 +240,11 @@ public sealed partial class RommSaveSync : IDisposable
         catch (Exception e) when (e is ProviderException or IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
         {
             _log.Write(LogLevel.Warning, $"Saves: the sync with RomM failed ({e.Message}); nothing was lost, and the next sync tries again.");
+            if (e is ProviderException { Failure: ProviderFailure.Transient })
+            {
+                ServerUnreachable?.Invoke();
+            }
+
             return SaveSyncReport.None with { Problems = [e.Message] };
         }
     }
