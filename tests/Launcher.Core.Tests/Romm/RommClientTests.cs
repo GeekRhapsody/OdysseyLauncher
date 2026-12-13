@@ -54,6 +54,22 @@ public class RommClientTests
     }
 
     [Fact]
+    public async Task Firmware_is_listed_with_its_platform_hashes_and_RomM_s_check()
+    {
+        var (client, handler) = Create();
+        handler.On("GET", At("/api/firmware"), _ => FakeHttpHandler.Json(Fixture("firmware.json")));
+
+        var firmware = (await client.GetFirmwareAsync(12, CancellationToken.None)).ToDictionary(f => f.FileName);
+
+        var bios = firmware["scph39001.bin"];
+        Assert.Equal((12, 4194304L, "d5ce2c7d119f563ce04bc04dbc3a323e", true, false), (bios.PlatformId, bios.FileSizeBytes, bios.Md5Hash, bios.IsVerified, bios.MissingFromFs));
+        Assert.False(firmware["SCPH30004R.bin"].IsVerified);
+        Assert.Equal(16, firmware.Count);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(("12", "Bearer " + Token), (request.Query("platform_id"), request.Authorization));
+    }
+
+    [Fact]
     public async Task A_page_of_ROMs_has_their_paths_metadata_and_art()
     {
         var (client, handler) = Create();

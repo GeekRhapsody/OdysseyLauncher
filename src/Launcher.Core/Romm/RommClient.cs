@@ -73,6 +73,13 @@ public sealed partial class RommClient
         await GetAsync("api/platforms", RommJsonContext.Default.ListRommPlatform, "platforms", authorised: true, cancellationToken, timeout)
             .ConfigureAwait(false);
 
+    /// <summary>The firmware on the server (F1, scope <c>firmware.read</c>), every platform's, or <paramref name="platformId"/>'s: one list, unpaged.</summary>
+    public async Task<IReadOnlyList<RommFirmware>> GetFirmwareAsync(int? platformId, CancellationToken cancellationToken)
+    {
+        var path = platformId is { } id ? string.Create(CultureInfo.InvariantCulture, $"api/firmware?platform_id={id}") : "api/firmware";
+        return await GetAsync(path, RommJsonContext.Default.ListRommFirmware, "firmware", authorised: true, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>The id of every ROM on the server (<c>rom_id_index</c>), in one small request: what a sync compares to find the ones deleted.</summary>
     public async Task<IReadOnlyList<int>> GetRomIdsAsync(CancellationToken cancellationToken)
     {

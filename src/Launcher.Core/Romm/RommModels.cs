@@ -220,6 +220,31 @@ public sealed record RommRomEdit
 
 internal sealed record RommPhysicalRequest(int PlatformId, string Name);
 
+/// <summary>
+/// A firmware file on the server (<c>GET /api/firmware</c>, F1; docs/romm-api.md, "Firmware"): RomM's hashes are of the
+/// file as stored, a zip's of the zip. <see cref="IsVerified"/> is RomM's own check, against its own list.
+/// </summary>
+public sealed record RommFirmware
+{
+    public int Id { get; init; }
+
+    public int PlatformId { get; init; }
+
+    public string FileName { get; init; } = string.Empty;
+
+    public long FileSizeBytes { get; init; }
+
+    public string? Md5Hash { get; init; }
+
+    public string? Sha1Hash { get; init; }
+
+    public string? CrcHash { get; init; }
+
+    public bool IsVerified { get; init; }
+
+    public bool MissingFromFs { get; init; }
+}
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
 [JsonSerializable(typeof(RommHeartbeat))]
 [JsonSerializable(typeof(RommPlatform))]
@@ -231,4 +256,5 @@ internal sealed record RommPhysicalRequest(int PlatformId, string Name);
 [JsonSerializable(typeof(RommRomEdit))]
 [JsonSerializable(typeof(RommPhysicalRequest))]
 [JsonSerializable(typeof(JsonObject))]
+[JsonSerializable(typeof(List<RommFirmware>))]
 internal sealed partial class RommJsonContext : JsonSerializerContext;

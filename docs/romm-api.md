@@ -110,6 +110,17 @@ Every write needs the token's `roms.write` scope; a token without it gets 403.
 - **Logos, spines, videos and the other media types** (`MetadataMediaType`: bezel, box2d, box2d_back, box2d_side, box3d, miximage, physical, screenshot, title_screen, marquee, logo, fanart, video, manual) are stored only by RomM itself, downloaded from its scrapers' URLs into `resources/roms/<platform id>/<rom id>/<type>/`. `PUT /api/roms/{id}`'s `raw_<provider>_metadata` can't add one: `confine_provider_media` drops a path outside those folders and any media URL the stored provider data doesn't already hold. A user's gallery screenshot (`POST /api/screenshots?rom_id=`, scope `assets.write`) is private to that user, not the game's. Checked against 5.5.2 and `master` (8 commits on, no endpoint changed), 2026-12-09.
 - **Uploading a ROM** (`/api/roms/upload/start`, chunks, `/complete`) puts a file in the platform's folder; it's a game only after a scan. Not used: saving never uploads a game's file.
 
+## Firmware (checked 2026-12-13, F1)
+
+Read from rommapp/romm's `master` (`backend/endpoints/firmware.py`, `endpoints/responses/firmware.py`, `models/firmware.py`, `handler/filesystem/firmware_handler.py`) and checked against the owner's server (RomM 5.5.2, 60 firmware files on 9 platforms: Amiga, Dreamcast, Game Boy, Game Boy Color, GBA, PlayStation, PlayStation 2, Saturn, Mega-CD) with `odyssey-scrape romm firmware` (read-only; the raw answers in `artifacts/romm/firmware/`, gitignored; a trimmed copy is the tests' `Romm/Fixtures/firmware.json`).
+
+- **`GET /api/firmware`** (scope `firmware.read`; `platform_id` and `missing` optional): one plain array, unpaged. Firmware of platforms hidden from the caller is left out. `GET /api/firmware/{id}` is one; `/api/firmware/identifiers` the ids.
+- **An item:** `id`, `platform_id`, `file_name`, `file_name_no_tags`, `file_name_no_ext`, `file_extension`, `file_path` (relative to the library: `bios/Sega Saturn`, RomM's default layout `bios/{platform}`), `file_size_bytes`, `full_path`, `is_verified`, `crc_hash`, `md5_hash`, `sha1_hash`, `missing_from_fs`, `created_at`, `updated_at`; none null. The hashes are of the whole file as stored, a zip's of the zip (unlike a ROM's).
+- **`is_verified`** is RomM's own check: the file's name and size and a hash against its `known_bios_files.json` (377 entries on 53 platforms, AGPL-3.0, no stated source), or its size and MD5 or SHA-1 against any entry. It misses real dumps: the owner's `SCPH30004R.bin` (a PS2 BIOS) and several Kickstarts are unverified. So the launcher matches RomM's files against its own list, and uses this only where its list has no hash.
+- **A platform** (`GET /api/platforms`) carries `firmware` (its items) and `firmware_count`.
+- **Downloads:** `GET /api/firmware/{id}/content/{file_name}` (HEAD too; the name in the path changes nothing), streamed by FastAPI (Starlette's `FileResponse`), not nginx. Checked on a 256-byte file: HEAD gives `Content-Length`, `Accept-Ranges: bytes`, a quoted `ETag` and `Last-Modified`; `Range: bytes=0-99` answers 206 with `Content-Range: bytes 0-99/256`; `Range: bytes=100-` with `If-Range: <ETag>` answers 206 with the other 156 bytes. A range past the end answers 416. So a download resumes as a ROM's does.
+- **Not used:** `POST /api/firmware` (an upload, `firmware.write`) and `POST /api/firmware/delete`.
+
 ## Still to check
 
 - Pairing end to end (needs the owner in RomM's UI). The owner paired on 2026-12-09; a server that redirects http:// to https:// made it look refused (A5 RomM, "Moved").

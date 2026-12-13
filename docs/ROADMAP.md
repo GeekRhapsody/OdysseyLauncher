@@ -464,13 +464,16 @@ The owner's decisions (2026-12-13):
 
 ## F1: Firmware
 
-Planned (2026-12-13), not started; after P2. As Batocera and RetroBat do, the launcher knows the firmware and BIOS files each emulator expects, with their hashes. An emulator missing one is reported, and the launcher offers to download it from the RomM server when the server has it.
+In progress (2026-12-13): phase 1 done; after P2 (done). As Batocera and RetroBat do, the launcher knows the firmware and BIOS files each emulator expects, with their hashes. An emulator missing one is reported, and the launcher offers to download it from the RomM server when the server has it.
 
-**To settle in phase 1**
-- Where the list comes from, and its licence: Batocera's and RetroBat's lists, libretro's core info files and its `System.dat`. This repository is MIT: from a GPL source, ideas only, as with NeoStation.
-- Who may download: only an Admin, or anyone at a launch (it only adds a missing file)?
-- A file that's there with another hash (another version): a warning, never replaced unasked.
-- Where a file goes: the emulator's folder, and also each profile's storage for the emulators whose storage profiles copy (Eden's keys and firmware, RPCS3's, Vita3K's). A file put in the emulator's own folder after a profile's first launch never reaches that profile's copy.
+**Settled (phase 1, the owner's answers, 2026-12-13)**
+- **The list's source:** copied only from MIT sources: libretro's core info files and libretro's docs (their notice kept), for the RetroArch cores. The rest the owner sources by hand later. Batocera's, RetroBat's (LGPL, RetroBat's also non-commercial), RomM's (AGPL), EmuDeck's and RetroDECK's (GPL) and libretro's `System.dat` (CC BY-SA) only to cross-check, never copied. A standalone emulator's rule written from its docs (PCSX2 takes any 4 to 8 MB BIOS in its `bios` folder) where no hash is copied.
+- **Which emulators:** every RetroArch core a built-in system uses, and the standalones (PCSX2, DuckStation, Dolphin, Flycast, Redream, xemu, Mednafen, melonDS, Cemu). Only plain files: firmware an emulator installs itself, and the Switch's, the 3DS's, the Vita's and the PS3's, are another time.
+- **Who may download:** anyone, at a launch (it only adds a missing file); the firmware page is an Admin's.
+- **A file with another hash:** "another version" on the page; a launch isn't stopped by it; only an Admin replaces it, from the page, the old one kept as `.odyssey-backup`; never at a launch.
+- **A missing required file** is named before the game starts: download it from RomM (when the server has it), play anyway, or cancel. A missing optional one is only on the page.
+- **Where a file goes:** the emulator's own firmware folder, by its own rules (RetroArch's `system_directory`, PCSX2's `bios`).
+- **RomM's files** are matched by MD5 (RomM hashes a file as stored), then by name on the system's platform, flagged as another version; a file not in the list is never offered.
 
 **Scope, in phases**
 1. RomM's firmware routes checked against the owner's server and recorded as fixtures; the points above settled.
