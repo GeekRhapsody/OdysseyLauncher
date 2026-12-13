@@ -61,6 +61,8 @@ public class TomlFastTests
     [InlineData(BuiltInDefaults.LinuxEmulatorsFileName)]
     [InlineData(BuiltInDefaults.LinuxSettingsFileName)]
     [InlineData(BuiltInDefaults.LinuxSystemsFileName)]
+    [InlineData(Launcher.Core.Firmware.FirmwareList.RetroArchFileName)]
+    [InlineData(Launcher.Core.Firmware.FirmwareList.StandaloneFileName)]
     public void The_built_in_defaults_parse_to_the_same_tree_as_Tomlyn(string file) =>
         AssertSameTree(BuiltInDefaults.Read(file).Text, "built-in/" + file);
 

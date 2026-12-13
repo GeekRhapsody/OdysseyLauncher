@@ -1,0 +1,3064 @@
+# The firmware each RetroArch core a built-in emulator profile uses expects (F1; docs/ARCHITECTURE.md A5,
+# "Firmware"), by the core's file's stem: its path in RetroArch's system folder, whether it's required, and the
+# MD5s libretro gives (none: any file of that name counts). Written by tools/firmware-list/make_firmware_list.py
+# from libretro's core info files and docs, whose licences follow; don't edit it by hand: run the tool. The
+# standalone emulators' firmware is in firmware.toml.
+#
+# libretro-core-info eac3a2784d428444aa2bd472039b5c5540141af1:
+# MIT License
+#
+# Copyright (c) 2019 The RetroArch team
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+#
+# libretro/docs b08968c2074d62c2ac49edacd891083beab02cfe:
+# MIT License
+#
+# Copyright (c) 2017 libretro
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+[[cores.a5200.files]]
+path = "5200.rom"
+desc = "5200.rom (5200 BIOS)"
+required = false
+md5 = ["281f20ea4320404ec820fb7ec0693b38"]
+
+[[cores.amiberry.files]]
+path = "kick34005.A500"
+desc = "A500 Kickstart v1.3 r34.5"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick37350.A600"
+desc = "A600 Kickstart v2.05 r37.350"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick40068.A1200"
+desc = "A1200 Kickstart v3.1 r40.68"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick33180.A500"
+desc = "A500 Kickstart v1.2 r33.180"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick40068.A4000"
+desc = "A4000 Kickstart v3.1 r40.68"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick40060.CD32"
+desc = "CD32 Kickstart v3.1 r40.60"
+required = false
+
+[[cores.amiberry.files]]
+path = "kick40060.CD32.ext"
+desc = "CD32 Extended-ROM r40.60"
+required = false
+
+[[cores.atari800.files]]
+path = "5200.rom"
+desc = "5200.rom (Atari 5200 BIOS)"
+required = false
+md5 = ["281f20ea4320404ec820fb7ec0693b38"]
+
+[[cores.atari800.files]]
+path = "ATARIBAS.ROM"
+desc = "ATARIBAS.ROM (Atari BASIC)"
+required = false
+md5 = ["0bac0c6a50104045d902df4503a4c30b"]
+
+[[cores.atari800.files]]
+path = "ATARIOSA.ROM"
+desc = "ATARIOSA.ROM (Atari 400/800 OS A)"
+required = false
+md5 = ["eb1f32f5d9f382db1bbfb8d7f9cb343a"]
+
+[[cores.atari800.files]]
+path = "ATARIOSB.ROM"
+desc = "ATARIOSB.ROM (Atari 400/800 OS B)"
+required = false
+md5 = ["4177f386a3bac989a981d3fe3388cb6c", "a3e8d617c95d08031fe1b20d541434b2"]
+
+[[cores.atari800.files]]
+path = "ATARIXL.ROM"
+desc = "ATARIXL.ROM (Atari XL/XE OS)"
+required = false
+md5 = ["06daac977823773a3eea3422fd26a703"]
+
+[[cores.atari800.files]]
+path = "BB01R4_OS.ROM"
+desc = "BB01R4_OS.ROM (Atari XL/XE/XEGS OS v4)"
+required = false
+md5 = ["b7a2a04677d34f069eeb643d5238bf86"]
+
+[[cores.atari800.files]]
+path = "XEGAME.ROM"
+desc = "XEGAME.ROM (Atari XEGS Missile Command)"
+required = false
+md5 = ["d7eb37aec6960cba36bc500e0e5d00bc"]
+
+[[cores.blastem.files]]
+path = "rom.db"
+desc = "rom.db (ROM feature database)"
+required = false
+
+[[cores.blastem.files]]
+path = "bios_CD_U.bin"
+desc = "bios_CD_U.bin (Sega CD US BIOS, required for Sega CD games)"
+required = false
+md5 = ["2efd74e3232ff260e371b99f84024f7f"]
+
+[[cores.blastem.files]]
+path = "bios_CD_E.bin"
+desc = "bios_CD_E.bin (Mega-CD EU BIOS, required for Sega CD games)"
+required = false
+md5 = ["e66fa1dc5820d254611fdcdba0662372"]
+
+[[cores.blastem.files]]
+path = "bios_CD_J.bin"
+desc = "bios_CD_J.bin (Mega-CD JP BIOS, required for Sega CD games)"
+required = false
+md5 = ["278a9397d192149e84e820ac621a8edd"]
+
+[[cores.blastem.files]]
+path = "32X_M_BIOS.bin"
+desc = "32X_M_BIOS.bin (32X Master SH2 BIOS, required for 32X games)"
+required = false
+
+[[cores.blastem.files]]
+path = "32X_S_BIOS.bin"
+desc = "32X_S_BIOS.bin (32X Slave SH2 BIOS, required for 32X games)"
+required = false
+
+[[cores.blastem.files]]
+path = "32X_G_BIOS.bin"
+desc = "32X_G_BIOS.bin (32X 68000 BIOS)"
+required = false
+
+[[cores.blastem.files]]
+path = "bios_MD.bin"
+desc = "bios_MD.bin (Mega Drive TMSS ROM, also read as tmss.md)"
+required = false
+
+[[cores.blastem.files]]
+path = "colecovision.rom"
+desc = "colecovision.rom (ColecoVision BIOS)"
+required = false
+md5 = ["2c66f5911e5b42b8ebe113403548eee7"]
+
+[[cores.blastem.files]]
+path = "laseractive_dyw_1322a.bin"
+desc = "laseractive_dyw_1322a.bin (LaserActive uPD ROM)"
+required = false
+
+[[cores.bluemsx.files]]
+path = "Databases/msxromdb.xml"
+desc = "'Databases' folder"
+required = true
+
+[[cores.bluemsx.files]]
+path = "Machines/Shared Roms/MSX.rom"
+desc = "'Machines' folder"
+required = true
+
+[[cores.bsnes.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+md5 = ["3d81b45fa0c2aa8b852dfb1ece7c0971"]
+
+[[cores.bsnes.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+md5 = ["ae209fbe789fbf11a48aea5ab1197321"]
+
+[[cores.bsnes.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+md5 = ["1e3f568634a7d8284020dddc0ae905bc"]
+
+[[cores.bsnes.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+md5 = ["d10f446888e097cbf500f3f663cf4f6d"]
+
+[[cores.bsnes.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+md5 = ["e9417e29223b139c3c4b635a2a3b8744"]
+
+[[cores.bsnes.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+md5 = ["aa6e5922a3ed5ded54f24247c11143c5"]
+
+[[cores.bsnes.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+md5 = ["0a81210c0a940b997dd9843281008ee6"]
+
+[[cores.bsnes.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+md5 = ["d99ca4562818d49cee1f242705bba6f8"]
+
+[[cores.bsnes.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+md5 = ["ee4990879eb68e3cbca239c5bc20303d"]
+
+[[cores.bsnes.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+md5 = ["a151023b948b90ffc23a5b594bb6fef2"]
+
+[[cores.bsnes.files]]
+path = "cx4.data.rom"
+desc = "cx4.data.rom"
+required = false
+md5 = ["037ac4296b6b6a5c47c440188d3c72e3"]
+
+[[cores.bsnes.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+md5 = ["254d70762b6f59f99c27c395aba7d07d"]
+
+[[cores.bsnes.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+md5 = ["1d70019179a59a566a0bb5d3f2845544"]
+
+[[cores.bsnes.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+md5 = ["10bd3f4aa949737ab9836512c35bcc29"]
+
+[[cores.bsnes.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+md5 = ["95222ebf1c0c2990bcf25db43743f032"]
+
+[[cores.bsnes.files]]
+path = "st018.data.rom"
+desc = "st018.data.rom"
+required = false
+md5 = ["49c898b60d0f15e90d0ba780dd12f366"]
+
+[[cores.bsnes.files]]
+path = "st018.program.rom"
+desc = "st018.program.rom"
+required = false
+md5 = ["dda40ccd57390c96e49d30a041f9a9e7"]
+
+[[cores.bsnes.files]]
+path = "SGB1.sfc"
+desc = "SGB1.sfc (SGB Boot Image)"
+required = false
+md5 = ["b15ddb15721c657d82c5bab6db982ee9"]
+
+[[cores.bsnes.files]]
+path = "SGB2.sfc"
+desc = "SGB2.sfc (SGB Boot Image)"
+required = false
+md5 = ["8ecd73eb4edf7ed7e81aef1be80031d5"]
+
+[[cores.bsnes.files]]
+path = "BS-X.bin"
+desc = "BS-X.bin (BS-X - Sore wa Namae o Nusumareta Machi no Monogatari (Japan) (Rev 1))"
+required = false
+md5 = ["fed4d8242cfbed61343d53d48432aced"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+md5 = ["3d81b45fa0c2aa8b852dfb1ece7c0971"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+md5 = ["ae209fbe789fbf11a48aea5ab1197321"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+md5 = ["1e3f568634a7d8284020dddc0ae905bc"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+md5 = ["d10f446888e097cbf500f3f663cf4f6d"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+md5 = ["e9417e29223b139c3c4b635a2a3b8744"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+md5 = ["aa6e5922a3ed5ded54f24247c11143c5"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+md5 = ["0a81210c0a940b997dd9843281008ee6"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+md5 = ["d99ca4562818d49cee1f242705bba6f8"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+md5 = ["ee4990879eb68e3cbca239c5bc20303d"]
+
+[[cores.bsnes-jg.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+md5 = ["a151023b948b90ffc23a5b594bb6fef2"]
+
+[[cores.bsnes-jg.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+md5 = ["254d70762b6f59f99c27c395aba7d07d"]
+
+[[cores.bsnes-jg.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+md5 = ["1d70019179a59a566a0bb5d3f2845544"]
+
+[[cores.bsnes-jg.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+md5 = ["10bd3f4aa949737ab9836512c35bcc29"]
+
+[[cores.bsnes-jg.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+md5 = ["95222ebf1c0c2990bcf25db43743f032"]
+
+[[cores.bsnes-jg.files]]
+path = "st018.data.rom"
+desc = "st018.data.rom"
+required = false
+md5 = ["49c898b60d0f15e90d0ba780dd12f366"]
+
+[[cores.bsnes-jg.files]]
+path = "st018.program.rom"
+desc = "st018.program.rom"
+required = false
+md5 = ["dda40ccd57390c96e49d30a041f9a9e7"]
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "cx4.data.rom"
+desc = "cx4.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st018.data.rom"
+desc = "st018.data.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "st018.program.rom"
+desc = "st018.program.rom"
+required = false
+
+[[cores.bsnes_hd_beta.files]]
+path = "SGB1.sfc"
+desc = "SGB1.sfc (SGB Boot Image)"
+required = false
+md5 = ["b15ddb15721c657d82c5bab6db982ee9"]
+
+[[cores.bsnes_hd_beta.files]]
+path = "SGB2.sfc"
+desc = "SGB2.sfc (SGB Boot Image)"
+required = false
+md5 = ["8ecd73eb4edf7ed7e81aef1be80031d5"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+md5 = ["3d81b45fa0c2aa8b852dfb1ece7c0971"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+md5 = ["ae209fbe789fbf11a48aea5ab1197321"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+md5 = ["1e3f568634a7d8284020dddc0ae905bc"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+md5 = ["d10f446888e097cbf500f3f663cf4f6d"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+md5 = ["e9417e29223b139c3c4b635a2a3b8744"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+md5 = ["aa6e5922a3ed5ded54f24247c11143c5"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+md5 = ["0a81210c0a940b997dd9843281008ee6"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+md5 = ["d99ca4562818d49cee1f242705bba6f8"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+md5 = ["ee4990879eb68e3cbca239c5bc20303d"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+md5 = ["a151023b948b90ffc23a5b594bb6fef2"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "cx4.data.rom"
+desc = "cx4.data.rom"
+required = false
+md5 = ["037ac4296b6b6a5c47c440188d3c72e3"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+md5 = ["254d70762b6f59f99c27c395aba7d07d"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+md5 = ["1d70019179a59a566a0bb5d3f2845544"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+md5 = ["10bd3f4aa949737ab9836512c35bcc29"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+md5 = ["95222ebf1c0c2990bcf25db43743f032"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st018.data.rom"
+desc = "st018.data.rom"
+required = false
+md5 = ["49c898b60d0f15e90d0ba780dd12f366"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "st018.program.rom"
+desc = "st018.program.rom"
+required = false
+md5 = ["dda40ccd57390c96e49d30a041f9a9e7"]
+
+[[cores.bsnes_mercury_accuracy.files]]
+path = "sgb.boot.rom"
+desc = "sgb.boot.rom (SGB Boot Image)"
+required = false
+
+[[cores.cdi2015.files]]
+path = "cdimono1.zip"
+desc = "cdimono1.zip"
+required = true
+
+[[cores.desmume.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS Firmware)"
+required = false
+
+[[cores.desmume.files]]
+path = "bios7.bin"
+desc = "bios7.bin (ARM7 BIOS)"
+required = false
+md5 = ["df692a80a5b1bc90728bc3dfc76cd948"]
+
+[[cores.desmume.files]]
+path = "bios9.bin"
+desc = "bios9.bin (ARM9 BIOS)"
+required = false
+md5 = ["a392174eb3e572fed6447e956bde4b25"]
+
+[[cores.desmume2015.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS Firmware)"
+required = false
+
+[[cores.desmume2015.files]]
+path = "bios7.bin"
+desc = "bios7.bin (ARM7 BIOS)"
+required = false
+md5 = ["df692a80a5b1bc90728bc3dfc76cd948"]
+
+[[cores.desmume2015.files]]
+path = "bios9.bin"
+desc = "bios9.bin (ARM9 BIOS)"
+required = false
+md5 = ["a392174eb3e572fed6447e956bde4b25"]
+
+[[cores.dolphin.files]]
+path = "dolphin-emu/Sys/codehandler.bin"
+desc = "Dolphin 'Sys' folder with dolphin-emu/Sys/codehandler.bin"
+required = true
+
+[[cores.dolphin.files]]
+path = "dolphin-emu/Sys/GC/JAP/IPL.bin"
+desc = "dolphin-emu/Sys/GC/JAP/IPL.bin (GameCube JP BIOS)"
+required = false
+
+[[cores.dolphin.files]]
+path = "dolphin-emu/Sys/GC/USA/IPL.bin"
+desc = "dolphin-emu/Sys/GC/USA/IPL.bin (GameCube US BIOS)"
+required = false
+
+[[cores.dolphin.files]]
+path = "dolphin-emu/Sys/GC/EUR/IPL.bin"
+desc = "dolphin-emu/Sys/GC/EUR/IPL.bin (GameCube EU BIOS)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "MT32_CONTROL.ROM"
+desc = "MT32_CONTROL.ROM (MT-32 Control ROM v1.07)"
+required = false
+md5 = ["5626206284b22c2734f3e9efefcd2675"]
+
+[[cores.dosbox_core.files]]
+path = "MT32_PCM.ROM"
+desc = "MT32_PCM.ROM (MT-32 PCM ROM)"
+required = false
+md5 = ["89e42e386e82e0cacb4a2704a03706ca"]
+
+[[cores.dosbox_core.files]]
+path = "CM32L_CONTROL.ROM"
+desc = "CM32L_CONTROL.ROM (CM-32L/LAPC-I Control ROM v1.02)"
+required = false
+md5 = ["bfff32b6144c1d706109accb6e6b1113"]
+
+[[cores.dosbox_core.files]]
+path = "CM32L_PCM.ROM"
+desc = "CM32L_PCM.ROM (CM-32L/CM-64/LAPC-I PCM ROM)"
+required = false
+md5 = ["08cdcfa0ed93e9cb16afa76e6ac5f0a4"]
+
+[[cores.dosbox_core.files]]
+path = "libbass.so"
+desc = "libbass.so (BASS Linux library)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "libbassmidi.so"
+desc = "libbassmidi.so (BASSMIDI Linux library)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "bass.dll"
+desc = "bass.dll (BASS Windows library)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "bassmidi.dll"
+desc = "bassmidi.dll (BASSMIDI Windows library)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "libbass.dylib"
+desc = "libbass.dylib (BASS macOS library)"
+required = false
+
+[[cores.dosbox_core.files]]
+path = "libbassmidi.dylib"
+desc = "libbassmidi.dylib (BASSMIDI macOS library)"
+required = false
+
+[[cores.ecwolf.files]]
+path = "ecwolf.pk3"
+desc = "ecwolf.pk3 (ECWolf System File)"
+required = false
+md5 = ["c011b428819eea4a80b455c245a5a04d"]
+
+[[cores.fbneo.files]]
+path = "fbneo/neogeo.zip"
+desc = "fbneo/neogeo.zip (Neo Geo BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/neocdz.zip"
+desc = "fbneo/neocdz.zip (Neo Geo CDZ System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/decocass.zip"
+desc = "fbneo/decocass.zip (DECO Cassette System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/isgsm.zip"
+desc = "fbneo/isgsm.zip (ISG Selection Master Type 2006 System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/midssio.zip"
+desc = "fbneo/midssio.zip (Midway SSIO Sound Board Internal ROM)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/nmk004.zip"
+desc = "fbneo/nmk004.zip (NMK004 Internal ROM)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/pgm.zip"
+desc = "fbneo/pgm.zip (PGM System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/skns.zip"
+desc = "fbneo/skns.zip (Super Kaneko Nova System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/ym2608.zip"
+desc = "fbneo/ym2608.zip (YM2608 Internal ROM)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/cchip.zip"
+desc = "fbneo/cchip.zip (C-Chip Internal ROM)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/bubsys.zip"
+desc = "fbneo/bubsys.zip (Bubble System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/namcoc69.zip"
+desc = "fbneo/namcoc69.zip (Namco C69 BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/namcoc70.zip"
+desc = "fbneo/namcoc70.zip (Namco C70 BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/namcoc75.zip"
+desc = "fbneo/namcoc75.zip (Namco C75 BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/coleco.zip"
+desc = "fbneo/coleco.zip (ColecoVision System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/fdsbios.zip"
+desc = "fbneo/fdsbios.zip (FDS System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/msx.zip"
+desc = "fbneo/msx.zip (MSX1 System BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/ngp.zip"
+desc = "fbneo/ngp.zip (NeoGeo Pocket BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/spectrum.zip"
+desc = "fbneo/spectrum.zip (ZX Spectrum BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/spec128.zip"
+desc = "fbneo/spec128.zip (ZX Spectrum 128 BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/spec1282a.zip"
+desc = "fbneo/spec1282a.zip (ZX Spectrum 128 +2a BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/channelf.zip"
+desc = "fbneo/channelf.zip (Fairchild Channel F BIOS)"
+required = false
+
+[[cores.fbneo.files]]
+path = "fbneo/hiscore.dat"
+desc = "fbneo/hiscore.dat (High Score support database)"
+required = false
+
+[[cores.fceumm.files]]
+path = "disksys.rom"
+desc = "disksys.rom (Family Computer Disk System BIOS)"
+required = false
+md5 = ["ca30b50f880eb660a320674ed365ef7a"]
+
+[[cores.fceumm.files]]
+path = "nes.pal"
+desc = "nes.pal (custom NES Palette)"
+required = false
+
+[[cores.fceumm.files]]
+path = "gamegenie.nes"
+desc = "gamegenie.nes (Game Genie add-on cartridge)"
+required = false
+md5 = ["7f98d77d7a094ad7d069b74bd553ec98"]
+
+[[cores.flycast.files]]
+path = "dc/dc_boot.bin"
+desc = "dc/dc_boot.bin (Dreamcast BIOS)"
+required = false
+md5 = ["e10c53c2f8b90bab96ead2d368858623"]
+
+[[cores.flycast.files]]
+path = "dc/naomi.zip"
+desc = "dc/naomi.zip (Naomi Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/naomi2.zip"
+desc = "dc/naomi2.zip (Naomi2 Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/hod2bios.zip"
+desc = "dc/hod2bios.zip (Naomi The House of the Dead 2 Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/f355dlx.zip"
+desc = "dc/f355dlx.zip (Naomi Ferrari F355 Challenge deluxe Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/f355bios.zip"
+desc = "dc/f355bios.zip (Naomi Ferrari F355 Challenge twin/deluxe Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/airlbios.zip"
+desc = "dc/airlbios.zip (Naomi Airline Pilots deluxe Bios from MAME)"
+required = false
+
+[[cores.flycast.files]]
+path = "dc/awbios.zip"
+desc = "dc/awbios.zip (Atomiswave BIOS from MAME)"
+required = false
+
+[[cores.fmsx.files]]
+path = "MSX.ROM"
+desc = "MSX.ROM (MSX BIOS)"
+required = true
+md5 = ["364a1a579fe5cb8dba54519bcfcdac0d"]
+
+[[cores.fmsx.files]]
+path = "MSX2.ROM"
+desc = "MSX2.ROM (MSX2 BIOS)"
+required = true
+md5 = ["ec3a01c91f24fbddcbcab0ad301bc9ef"]
+
+[[cores.fmsx.files]]
+path = "MSX2EXT.ROM"
+desc = "MSX2EXT.ROM (MSX2 ExtROM)"
+required = true
+md5 = ["2183c2aff17cf4297bdb496de78c2e8a"]
+
+[[cores.fmsx.files]]
+path = "MSX2P.ROM"
+desc = "MSX2P.ROM (MSX2+ BIOS)"
+required = true
+md5 = ["847cc025ffae665487940ff2639540e5"]
+
+[[cores.fmsx.files]]
+path = "MSX2PEXT.ROM"
+desc = "MSX2PEXT.ROM (MSX2+ ExtROM)"
+required = true
+md5 = ["7c8243c71d8f143b2531f01afa6a05dc"]
+
+[[cores.fmsx.files]]
+path = "DISK.ROM"
+desc = "DISK.ROM (DiskROM/BDOS)"
+required = false
+md5 = ["80dcd1ad1a4cf65d64b7ba10504e8190"]
+
+[[cores.fmsx.files]]
+path = "FMPAC.ROM"
+desc = "FMPAC.ROM (FMPAC BIOS)"
+required = false
+md5 = ["6f69cc8b5ed761b03afd78000dfb0e19"]
+
+[[cores.fmsx.files]]
+path = "MSXDOS2.ROM"
+desc = "MSXDOS2.ROM (MSX-DOS 2)"
+required = false
+md5 = ["6418d091cd6907bbcf940324339e43bb"]
+
+[[cores.fmsx.files]]
+path = "PAINTER.ROM"
+desc = "PAINTER.ROM (Yamaha Painter)"
+required = false
+md5 = ["403cdea1cbd2bb24fae506941f8f655e"]
+
+[[cores.fmsx.files]]
+path = "KANJI.ROM"
+desc = "KANJI.ROM (Kanji Font)"
+required = false
+md5 = ["febe8782b466d7c3b16de6d104826b34"]
+
+[[cores.freechaf.files]]
+path = "sl31253.bin"
+desc = "sl31253.bin"
+required = true
+md5 = ["ac9804d4c0e9d07e33472e3726ed15c3"]
+
+[[cores.freechaf.files]]
+path = "sl31254.bin"
+desc = "sl31254.bin"
+required = true
+md5 = ["da98f4bb3242ab80d76629021bb27585"]
+
+[[cores.freechaf.files]]
+path = "sl90025.bin"
+desc = "sl90025.bin"
+required = true
+md5 = ["95d339631d867c8f1d15a5f2ec26069d"]
+
+[[cores.freeintv.files]]
+path = "exec.bin"
+desc = "exec.bin"
+required = true
+md5 = ["62e761035cb657903761800f4437b8af"]
+
+[[cores.freeintv.files]]
+path = "grom.bin"
+desc = "grom.bin"
+required = true
+md5 = ["0cd5946c6473e42e8e4c2137785e427f"]
+
+[[cores.fuse.files]]
+path = "fuse/128p-0.rom"
+desc = "128p-0.rom (Pentagon machines)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/128p-1.rom"
+desc = "128p-1.rom (Pentagon machines)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/trdos.rom"
+desc = "trdos.rom (Pentagon machines)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/gluck.rom"
+desc = "gluck.rom (Pentagon 512K / 1024)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/256s-0.rom"
+desc = "256s-0.rom (Scorpion 256K)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/256s-1.rom"
+desc = "256s-1.rom (Scorpion 256K)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/256s-2.rom"
+desc = "256s-2.rom (Scorpion 256K)"
+required = false
+
+[[cores.fuse.files]]
+path = "fuse/256s-3.rom"
+desc = "256s-3.rom (Scorpion 256K)"
+required = false
+
+[[cores.gambatte.files]]
+path = "gb_bios.bin"
+desc = "gb_bios.bin (Game Boy BIOS)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.gambatte.files]]
+path = "gbc_bios.bin"
+desc = "gbc_bios.bin (Game Boy Color BIOS)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.gearboy.files]]
+path = "dmg_boot.bin"
+desc = "dmg_boot.bin (Game Boy boot ROM)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.gearboy.files]]
+path = "cgb_boot.bin"
+desc = "cgb_boot.bin (Game Boy Color boot ROM)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.gearcoleco.files]]
+path = "colecovision.rom"
+desc = "colecovision.rom (ColecoVision / ADAM OS-7 BIOS)"
+required = true
+md5 = ["2c66f5911e5b42b8ebe113403548eee7"]
+
+[[cores.gearcoleco.files]]
+path = "eos.rom"
+desc = "eos.rom (required for ADAM)"
+required = false
+md5 = ["01df3140909f09aa9aac4f88890f676c"]
+
+[[cores.gearcoleco.files]]
+path = "writer.rom"
+desc = "writer.rom (required for ADAM)"
+required = false
+md5 = ["4fe4f6800076ea3d897d4285653447bd"]
+
+[[cores.geargrafx.files]]
+path = "syscard3.pce"
+desc = "syscard3.pce (Super CD-ROM2 System V3.xx)"
+required = false
+md5 = ["38179df8f4ac870017db21ebcbf53114"]
+
+[[cores.geargrafx.files]]
+path = "syscard2.pce"
+desc = "syscard2.pce (CD-ROM System V2.xx)"
+required = false
+md5 = ["3a456f0eccff039eb5ff045f56ec1c3b"]
+
+[[cores.geargrafx.files]]
+path = "syscard1.pce"
+desc = "syscard1.pce (CD-ROM System V1.xx)"
+required = false
+md5 = ["2b7ccb3d86baa18f6402c176f3065082"]
+
+[[cores.geargrafx.files]]
+path = "gexpress.pce"
+desc = "gexpress.pce (Game Express CD Card)"
+required = false
+md5 = ["6d2cb14fc3e1f65ceb135633d1694122"]
+
+[[cores.geargrafx.files]]
+path = "pac-n1.bin"
+desc = "pac-n1.bin (LaserActive PAC-N1, Japan)"
+required = false
+md5 = ["f69f173b251d8bf7649b10a9167a10bf"]
+
+[[cores.geargrafx.files]]
+path = "pce-lp1.bin"
+desc = "pce-lp1.bin (LaserActive PCE-LP1, Japan)"
+required = false
+md5 = ["761fea207d0eafd4cfd78da7c44cac88"]
+
+[[cores.geargrafx.files]]
+path = "pac-n10.bin"
+desc = "pac-n10.bin (LaserActive PAC-N10, USA)"
+required = false
+md5 = ["f0fb8a4605ac7eefbafd4f2d5a793cc8"]
+
+[[cores.gearlynx.files]]
+path = "lynxboot.img"
+desc = "lynxboot.img (Lynx Boot Image)"
+required = true
+md5 = ["fcd403db69f54290b51035d82f835e7b"]
+
+[[cores.gearsystem.files]]
+path = "bios.sms"
+desc = "bios.sms (Master System BIOS)"
+required = false
+md5 = ["840481177270d5642a14ca71ee72844c"]
+
+[[cores.gearsystem.files]]
+path = "bios.gg"
+desc = "bios.gg (Game Gear BIOS)"
+required = false
+md5 = ["672e104c3be3a238301aceffc3b23fd6"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_MD.bin"
+desc = "bios_MD.bin (Mega Drive startup ROM)"
+required = false
+md5 = ["45e298905a08f9cfb38fd504cd6dbc84"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_CD_E.bin"
+desc = "bios_CD_E.bin (MegaCD EU BIOS)"
+required = false
+md5 = ["e66fa1dc5820d254611fdcdba0662372"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_CD_U.bin"
+desc = "bios_CD_U.bin (SegaCD US BIOS)"
+required = false
+md5 = ["854b9150240a198070150e4566ae1290"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_CD_J.bin"
+desc = "bios_CD_J.bin (MegaCD JP BIOS)"
+required = false
+md5 = ["278a9397d192149e84e820ac621a8edd"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_E.sms"
+desc = "bios_E.sms (MasterSystem EU BIOS)"
+required = false
+md5 = ["840481177270d5642a14ca71ee72844c"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_U.sms"
+desc = "bios_U.sms (MasterSystem US BIOS)"
+required = false
+md5 = ["840481177270d5642a14ca71ee72844c"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios_J.sms"
+desc = "bios_J.sms (MasterSystem JP BIOS)"
+required = false
+md5 = ["24a519c53f67b00640d0048ef7089105"]
+
+[[cores.genesis_plus_gx.files]]
+path = "bios.gg"
+desc = "bios.gg (GameGear BIOS)"
+required = false
+md5 = ["672e104c3be3a238301aceffc3b23fd6"]
+
+[[cores.genesis_plus_gx.files]]
+path = "sk.bin"
+desc = "sk.bin (Sonic & Knuckles ROM)"
+required = false
+md5 = ["4ea493ea4e9f6c9ebfccbdb15110367e"]
+
+[[cores.genesis_plus_gx.files]]
+path = "sk2chip.bin"
+desc = "sk2chip.bin (Sonic & Knuckles UPMEM ROM)"
+required = false
+md5 = ["b4e76e416b887f4e7413ba76fa735f16"]
+
+[[cores.genesis_plus_gx.files]]
+path = "areplay.bin"
+desc = "areplay.bin (Action Replay ROM)"
+required = false
+md5 = ["a0028b3043f9d59ceeb03da5b073b30d"]
+
+[[cores.genesis_plus_gx.files]]
+path = "ggenie.bin"
+desc = "ggenie.bin (Game Genie ROM)"
+required = false
+md5 = ["e8af7fe115a75c849f6aab3701e7799b"]
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_MD.bin"
+desc = "bios_MD.bin (Mega Drive startup ROM)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_CD_E.bin"
+desc = "bios_CD_E.bin (MegaCD EU BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_CD_U.bin"
+desc = "bios_CD_U.bin (SegaCD US BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_CD_J.bin"
+desc = "bios_CD_J.bin (MegaCD JP BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_E.sms"
+desc = "bios_E.sms (MasterSystem EU BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_U.sms"
+desc = "bios_U.sms (MasterSystem US BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios_J.sms"
+desc = "bios_J.sms (MasterSystem JP BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "bios.gg"
+desc = "bios.gg (GameGear BIOS)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "sk.bin"
+desc = "sk.bin (Sonic & Knuckles ROM)"
+required = false
+md5 = ["4ea493ea4e9f6c9ebfccbdb15110367e"]
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "sk2chip.bin"
+desc = "sk2chip.bin (Sonic & Knuckles UPMEM ROM)"
+required = false
+md5 = ["b4e76e416b887f4e7413ba76fa735f16"]
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "areplay.bin"
+desc = "areplay.bin (Action Replay ROM)"
+required = false
+
+[[cores.genesis_plus_gx_wide.files]]
+path = "ggenie.bin"
+desc = "ggenie.bin (Game Genie ROM)"
+required = false
+
+[[cores.geolith.files]]
+path = "aes.zip"
+desc = "aes.zip (Neo Geo AES System ROM)"
+required = true
+
+[[cores.geolith.files]]
+path = "neogeo.zip"
+desc = "neogeo.zip (Neo Geo MVS System ROM)"
+required = true
+
+[[cores.geolith.files]]
+path = "neocd.zip"
+desc = "neocd.zip (Neo Geo CD System ROM)"
+required = true
+
+[[cores.geolith.files]]
+path = "neocdz.zip"
+desc = "neocdz.zip (Neo Geo CDZ System ROM)"
+required = true
+
+[[cores.geolith.files]]
+path = "irrmaze.zip"
+desc = "irrmaze.zip (The Irritating Maze)"
+required = false
+
+[[cores.gpsp.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = true
+md5 = ["a860e8c0b6d573d191e4ec7db1b1e4f6"]
+
+[[cores.handy.files]]
+path = "lynxboot.img"
+desc = "lynxboot.img (Lynx Boot Image)"
+required = false
+md5 = ["fcd403db69f54290b51035d82f835e7b"]
+
+[[cores.hatari.files]]
+path = "tos.img"
+desc = "tos.img (TOS 1.02 US aka Mega TOS)"
+required = true
+md5 = ["c1c57ce48e8ee4135885cee9e63a68a2"]
+
+[[cores.hatari2014.files]]
+path = "tos.img"
+desc = "tos.img (TOS 1.02 US aka Mega TOS)"
+required = true
+md5 = ["c1c57ce48e8ee4135885cee9e63a68a2"]
+
+[[cores.holani.files]]
+path = "lynxboot.img"
+desc = "lynxboot.img (Lynx Boot Image)"
+required = false
+md5 = ["fcd403db69f54290b51035d82f835e7b"]
+
+[[cores.irogb.files]]
+path = "dmg_boot.bin"
+desc = "dmg_boot.bin (DMG-BIOS)"
+required = false
+
+[[cores.irogb.files]]
+path = "cgb_bios.bin"
+desc = "cgb_bios.bin (CGB-BIOS)"
+required = false
+
+[[cores.jollycv.files]]
+path = "coleco.rom"
+desc = "coleco.rom (ColecoVision BIOS)"
+required = false
+md5 = ["2c66f5911e5b42b8ebe113403548eee7"]
+
+[[cores.jollycv.files]]
+path = "bioscv.rom"
+desc = "bioscv.rom (CreatiVision BIOS)"
+required = false
+md5 = ["3b1ef759d8e3fb4071582efd33dd05f9"]
+
+[[cores.kronos.files]]
+path = "kronos/saturn_bios.bin"
+desc = "kronos/saturn_bios.bin (Saturn BIOS)"
+required = true
+md5 = ["af5828fdff51384f99b3c4926be27762"]
+
+[[cores.kronos.files]]
+path = "kronos/stvbios.zip"
+desc = "kronos/stvbios.zip (ST-V BIOS from MAME)"
+required = true
+
+[[cores.kronos.files]]
+path = "mpr-18811-mx.ic1"
+desc = "mpr-18811-mx.ic1 (The King of Fighters '95 ROM Cartridge)"
+required = false
+md5 = ["255113ba943c92a54facd25a10fd780c"]
+
+[[cores.kronos.files]]
+path = "mpr-19367-mx.ic1"
+desc = "mpr-19367-mx.ic1 (Ultraman: Hikari no Kyojin Densetsu ROM Cartridge)"
+required = false
+md5 = ["1cd19988d1d72a3e7caa0b73234c96b4"]
+
+[[cores.mednafen_lynx.files]]
+path = "lynxboot.img"
+desc = "lynxboot.img (Lynx Boot Image)"
+required = true
+md5 = ["fcd403db69f54290b51035d82f835e7b"]
+
+[[cores.mednafen_pce.files]]
+path = "syscard3.pce"
+desc = "syscard3.pce (Super CD-ROM2 System V3.xx)"
+required = false
+md5 = ["38179df8f4ac870017db21ebcbf53114"]
+
+[[cores.mednafen_pce.files]]
+path = "syscard2.pce"
+desc = "syscard2.pce (CD-ROM System V2.xx)"
+required = false
+
+[[cores.mednafen_pce.files]]
+path = "syscard1.pce"
+desc = "syscard1.pce (CD-ROM System V1.xx)"
+required = false
+
+[[cores.mednafen_pce.files]]
+path = "gexpress.pce"
+desc = "gexpress.pce (Game Express CD Card)"
+required = false
+
+[[cores.mednafen_pce_fast.files]]
+path = "syscard3.pce"
+desc = "syscard3.pce (PCE-CD BIOS)"
+required = false
+md5 = ["38179df8f4ac870017db21ebcbf53114"]
+
+[[cores.mednafen_pce_fast.files]]
+path = "syscard2.pce"
+desc = "syscard2.pce (PCE-CD BIOS)"
+required = false
+
+[[cores.mednafen_pce_fast.files]]
+path = "syscard1.pce"
+desc = "syscard1.pce (PCE-CD BIOS)"
+required = false
+
+[[cores.mednafen_pce_fast.files]]
+path = "gexpress.pce"
+desc = "gexpress.pce (PCE-CD BIOS)"
+required = false
+
+[[cores.mednafen_pcfx.files]]
+path = "pcfx.rom"
+desc = "pcfx.rom (PC-FX BIOS v1.00 - 2 Sep 1994)"
+required = true
+md5 = ["08e36edbea28a017f79f8d4f7ff9b6d7"]
+
+[[cores.mednafen_psx.files]]
+path = "scph5500.bin"
+desc = "scph5500.bin (PS1 JP BIOS)"
+required = true
+md5 = ["8dd7d5296a650fac7319bce665a6a53c"]
+
+[[cores.mednafen_psx.files]]
+path = "scph5501.bin"
+desc = "scph5501.bin (PS1 US BIOS)"
+required = true
+md5 = ["490f666e1afb15b7362b406ed1cea246"]
+
+[[cores.mednafen_psx.files]]
+path = "scph5502.bin"
+desc = "scph5502.bin (PS1 EU BIOS)"
+required = true
+md5 = ["32736f17079d0b2b7024407c39bd3050"]
+
+[[cores.mednafen_psx.files]]
+path = "psxonpsp660.bin"
+desc = "psxonpsp660.bin (PSP PS1 BIOS)"
+required = false
+md5 = ["c53ca5908936d412331790f4426c6c33"]
+
+[[cores.mednafen_psx.files]]
+path = "ps1_rom.bin"
+desc = "ps1_rom.bin (PS3 PS1 BIOS)"
+required = false
+md5 = ["81bbe60ba7a3d1cea1d48c14cbcc647b"]
+
+[[cores.mednafen_psx_hw.files]]
+path = "scph5500.bin"
+desc = "scph5500.bin (PS1 JP BIOS)"
+required = true
+md5 = ["8dd7d5296a650fac7319bce665a6a53c"]
+
+[[cores.mednafen_psx_hw.files]]
+path = "scph5501.bin"
+desc = "scph5501.bin (PS1 US BIOS)"
+required = true
+md5 = ["490f666e1afb15b7362b406ed1cea246"]
+
+[[cores.mednafen_psx_hw.files]]
+path = "scph5502.bin"
+desc = "scph5502.bin (PS1 EU BIOS)"
+required = true
+md5 = ["32736f17079d0b2b7024407c39bd3050"]
+
+[[cores.mednafen_psx_hw.files]]
+path = "psxonpsp660.bin"
+desc = "psxonpsp660.bin (PSP PS1 BIOS)"
+required = false
+md5 = ["c53ca5908936d412331790f4426c6c33"]
+
+[[cores.mednafen_psx_hw.files]]
+path = "ps1_rom.bin"
+desc = "ps1_rom.bin (PS3 PS1 BIOS)"
+required = false
+md5 = ["81bbe60ba7a3d1cea1d48c14cbcc647b"]
+
+[[cores.mednafen_saturn.files]]
+path = "sega_101.bin"
+desc = "sega_101.bin (Saturn JP BIOS)"
+required = true
+md5 = ["85ec9ca47d8f6807718151cbcca8b964"]
+
+[[cores.mednafen_saturn.files]]
+path = "mpr-17933.bin"
+desc = "mpr-17933.bin (Saturn US/EU BIOS)"
+required = true
+md5 = ["3240872c70984b6cbfda1586cab68dbe"]
+
+[[cores.mednafen_saturn.files]]
+path = "mpr-18811-mx.ic1"
+desc = "mpr-18811-mx.ic1 (The King of Fighters '95 ROM Cartridge)"
+required = false
+md5 = ["255113ba943c92a54facd25a10fd780c"]
+
+[[cores.mednafen_saturn.files]]
+path = "mpr-19367-mx.ic1"
+desc = "mpr-19367-mx.ic1 (Ultraman: Hikari no Kyojin Densetsu ROM Cartridge)"
+required = false
+md5 = ["1cd19988d1d72a3e7caa0b73234c96b4"]
+
+[[cores.mednafen_supergrafx.files]]
+path = "syscard3.pce"
+desc = "syscard3.pce (Super CD-ROM2 System V3.xx)"
+required = false
+md5 = ["38179df8f4ac870017db21ebcbf53114"]
+
+[[cores.mednafen_supergrafx.files]]
+path = "syscard2.pce"
+desc = "syscard2.pce (CD-ROM System V2.xx)"
+required = false
+
+[[cores.mednafen_supergrafx.files]]
+path = "syscard1.pce"
+desc = "syscard1.pce (CD-ROM System V1.xx)"
+required = false
+
+[[cores.mednafen_supergrafx.files]]
+path = "gexpress.pce"
+desc = "gexpress.pce (Game Express CD Card)"
+required = false
+
+[[cores.melonds.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS Firmware)"
+required = false
+
+[[cores.melonds.files]]
+path = "bios7.bin"
+desc = "bios7.bin (ARM7 BIOS)"
+required = false
+md5 = ["df692a80a5b1bc90728bc3dfc76cd948"]
+
+[[cores.melonds.files]]
+path = "bios9.bin"
+desc = "bios9.bin (ARM9 BIOS)"
+required = false
+md5 = ["a392174eb3e572fed6447e956bde4b25"]
+
+[[cores.melonds.files]]
+path = "dsi_firmware.bin"
+desc = "dsi_firmware.bin (DSi Firmware)"
+required = false
+
+[[cores.melonds.files]]
+path = "dsi_bios7.bin"
+desc = "dsi_bios7.bin (DSi ARM7 BIOS)"
+required = false
+
+[[cores.melonds.files]]
+path = "dsi_bios9.bin"
+desc = "dsi_bios9.bin (DSi ARM9 BIOS)"
+required = false
+
+[[cores.melonds.files]]
+path = "dsi_nand.bin"
+desc = "dsi_nand.bin (DSi NAND)"
+required = false
+
+[[cores.melonds.files]]
+path = "dsi_sd_card.bin"
+desc = "dsi_sd_card.bin (DSi SD card)"
+required = false
+
+[[cores.melondsds.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS Firmware)"
+required = false
+
+[[cores.melondsds.files]]
+path = "bios7.bin"
+desc = "bios7.bin (ARM7 BIOS)"
+required = false
+md5 = ["df692a80a5b1bc90728bc3dfc76cd948"]
+
+[[cores.melondsds.files]]
+path = "bios9.bin"
+desc = "bios9.bin (ARM9 BIOS)"
+required = false
+md5 = ["a392174eb3e572fed6447e956bde4b25"]
+
+[[cores.melondsds.files]]
+path = "dsi_firmware.bin"
+desc = "dsi_firmware.bin (DSi Firmware)"
+required = false
+
+[[cores.melondsds.files]]
+path = "dsi_bios7.bin"
+desc = "dsi_bios7.bin (DSi ARM7 BIOS)"
+required = false
+
+[[cores.melondsds.files]]
+path = "dsi_bios9.bin"
+desc = "dsi_bios9.bin (DSi ARM9 BIOS)"
+required = false
+
+[[cores.melondsds.files]]
+path = "dsi_nand.bin"
+desc = "dsi_nand.bin (DSi NAND)"
+required = false
+
+[[cores.mesen.files]]
+path = "disksys.rom"
+desc = "disksys.rom (Family Computer Disk System BIOS)"
+required = false
+md5 = ["ca30b50f880eb660a320674ed365ef7a"]
+
+[[cores.mesen-s.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+md5 = ["3d81b45fa0c2aa8b852dfb1ece7c0971"]
+
+[[cores.mesen-s.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+md5 = ["ae209fbe789fbf11a48aea5ab1197321"]
+
+[[cores.mesen-s.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+md5 = ["1e3f568634a7d8284020dddc0ae905bc"]
+
+[[cores.mesen-s.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+md5 = ["d10f446888e097cbf500f3f663cf4f6d"]
+
+[[cores.mesen-s.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+md5 = ["e9417e29223b139c3c4b635a2a3b8744"]
+
+[[cores.mesen-s.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+md5 = ["aa6e5922a3ed5ded54f24247c11143c5"]
+
+[[cores.mesen-s.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+md5 = ["0a81210c0a940b997dd9843281008ee6"]
+
+[[cores.mesen-s.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+md5 = ["d99ca4562818d49cee1f242705bba6f8"]
+
+[[cores.mesen-s.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+md5 = ["ee4990879eb68e3cbca239c5bc20303d"]
+
+[[cores.mesen-s.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+md5 = ["a151023b948b90ffc23a5b594bb6fef2"]
+
+[[cores.mesen-s.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+md5 = ["254d70762b6f59f99c27c395aba7d07d"]
+
+[[cores.mesen-s.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+md5 = ["1d70019179a59a566a0bb5d3f2845544"]
+
+[[cores.mesen-s.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+md5 = ["10bd3f4aa949737ab9836512c35bcc29"]
+
+[[cores.mesen-s.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+md5 = ["95222ebf1c0c2990bcf25db43743f032"]
+
+[[cores.mesen-s.files]]
+path = "dmg_boot.bin"
+desc = "dmg_boot.bin (GB Boot Image)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.mesen-s.files]]
+path = "cgb_boot.bin"
+desc = "cgb_boot.bin (GBC Boot Image)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.mesen-s.files]]
+path = "sgb_boot.bin"
+desc = "sgb_boot.bin (SGB Boot Image)"
+required = false
+md5 = ["d574d4f9c12f305074798f54c091a8b4"]
+
+[[cores.mesen-s.files]]
+path = "sgb2_boot.bin"
+desc = "sgb2_boot.bin (SGB2 Boot Image)"
+required = false
+md5 = ["e0430bca9925fb9882148fd2dc2418c1"]
+
+[[cores.mesen-s.files]]
+path = "SGB1.sfc"
+desc = "SGB1.sfc (SGB ROM)"
+required = false
+md5 = ["b15ddb15721c657d82c5bab6db982ee9"]
+
+[[cores.mesen-s.files]]
+path = "SGB2.sfc"
+desc = "SGB2.sfc (SGB2 ROM)"
+required = false
+md5 = ["8ecd73eb4edf7ed7e81aef1be80031d5"]
+
+[[cores.mesen-s.files]]
+path = "BS-X.bin"
+desc = "BS-X.bin (Satellaview Boot ROM)"
+required = false
+md5 = ["fed4d8242cfbed61343d53d48432aced"]
+
+[[cores.mesen2.files]]
+path = "dsp1.data.rom"
+desc = "dsp1.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp1.program.rom"
+desc = "dsp1.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp1b.data.rom"
+desc = "dsp1b.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp1b.program.rom"
+desc = "dsp1b.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp2.data.rom"
+desc = "dsp2.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp2.program.rom"
+desc = "dsp2.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp3.data.rom"
+desc = "dsp3.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp3.program.rom"
+desc = "dsp3.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp4.data.rom"
+desc = "dsp4.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dsp4.program.rom"
+desc = "dsp4.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "st010.data.rom"
+desc = "st010.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "st010.program.rom"
+desc = "st010.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "st011.data.rom"
+desc = "st011.data.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "st011.program.rom"
+desc = "st011.program.rom"
+required = false
+
+[[cores.mesen2.files]]
+path = "dmg_boot.bin"
+desc = "dmg_boot.bin (GB Boot Image)"
+required = false
+
+[[cores.mesen2.files]]
+path = "cgb_boot.bin"
+desc = "cgb_boot.bin (GBC Boot Image)"
+required = false
+
+[[cores.mesen2.files]]
+path = "syscard3.pce"
+desc = "syscard3.pce (Super CD-ROM2 System V3.xx)"
+required = false
+
+[[cores.mesen2.files]]
+path = "syscard2.pce"
+desc = "syscard2.pce (CD-ROM System V2.xx)"
+required = false
+
+[[cores.mesen2.files]]
+path = "syscard1.pce"
+desc = "syscard1.pce (CD-ROM System V1.xx)"
+required = false
+
+[[cores.mesen2.files]]
+path = "gexpress.pce"
+desc = "gexpress.pce (Game Express CD Card)"
+required = false
+
+[[cores.mesen2.files]]
+path = "bios.sms"
+desc = "bios.sms (Master System BIOS)"
+required = false
+
+[[cores.mesen2.files]]
+path = "bios.gg"
+desc = "bios.gg (Game Gear BIOS)"
+required = false
+
+[[cores.mesen2.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = false
+
+[[cores.mesen2.files]]
+path = "gb_bios.bin"
+desc = "gb_bios.bin (Game Boy BIOS)"
+required = false
+
+[[cores.mesen2.files]]
+path = "gbc_bios.bin"
+desc = "gbc_bios.bin (Game Boy Color BIOS)"
+required = false
+
+[[cores.mesen2.files]]
+path = "sgb_bios.bin"
+desc = "sgb_bios.bin (Super Game Boy BIOS)"
+required = false
+
+[[cores.mgba.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = false
+md5 = ["a860e8c0b6d573d191e4ec7db1b1e4f6"]
+
+[[cores.mgba.files]]
+path = "gb_bios.bin"
+desc = "gb_bios.bin (Game Boy BIOS)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.mgba.files]]
+path = "gbc_bios.bin"
+desc = "gbc_bios.bin (Game Boy Color BIOS)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.mgba.files]]
+path = "sgb_bios.bin"
+desc = "sgb_bios.bin (Super Game Boy BIOS)"
+required = false
+md5 = ["d574d4f9c12f305074798f54c091a8b4"]
+
+[[cores.minivmac.files]]
+path = "MacII.ROM"
+desc = "MacII.ROM"
+required = true
+md5 = ["66223be1497460f1e60885eeb35e03cc"]
+
+[[cores.mu.files]]
+path = "palmos40-en-m500.rom"
+desc = "palmos40-en-m500.rom (Palm OS 4.0)"
+required = false
+md5 = ["f50e4d5e4d98dc831f2c34a9107651eb"]
+
+[[cores.mu.files]]
+path = "palmos41-en-m515.rom"
+desc = "palmos41-en-m515.rom (Palm OS 4.1)"
+required = true
+md5 = ["83cb1d1c76e568b916dc2e7c0bf669f6"]
+
+[[cores.mu.files]]
+path = "palmos52-en-t3.rom"
+desc = "palmos52-en-t3.rom (Palm OS 5.2.1)"
+required = false
+md5 = ["de46ec84d9aabf655eabdf9b00a3845d"]
+
+[[cores.mu.files]]
+path = "palmos60-en-t3.rom"
+desc = "palmos60-en-t3.rom (Palm OS 6.0)"
+required = false
+
+[[cores.mu.files]]
+path = "bootloader-dbvz.rom"
+desc = "bootloader-dbvz.rom (MC68VZ328 UART Bootloader)"
+required = false
+md5 = ["9da101cd2317830649a31f8fa46debec"]
+
+[[cores.mupen64plus_next.files]]
+path = "Mupen64plus/IPL.n64"
+desc = "Mupen64plus/IPL.n64 (64DD BIOS)"
+required = false
+md5 = ["8d3d9f294b6e174bc7b1d2fd1c727530"]
+
+[[cores.neocd.files]]
+path = "neocd/neocd_f.rom"
+desc = "neocd/neocd_f.rom (Front Loader BIOS)"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd_sf.rom"
+desc = "neocd/neocd_sf.rom (Front Loader BIOS (SMKDAN))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/front-sp1.bin"
+desc = "neocd/front-sp1.bin (Front Loader BIOS (MAME))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd_t.rom"
+desc = "neocd/neocd_t.rom (Top Loader BIOS))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd_st.rom"
+desc = "neocd/neocd_st.rom (Top Loader BIOS (SMKDAN))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/top-sp1.bin"
+desc = "neocd/top-sp1.bin (Top Loader BIOS (MAME))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd_z.rom"
+desc = "neocd/neocd_z.rom (CDZ BIOS)"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd_sz.rom"
+desc = "neocd/neocd_sz.rom (CDZ BIOS (SMKDAN))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/neocd.bin"
+desc = "neocd/neocd.bin (CDZ BIOS (MAME))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/ng-lo.rom"
+desc = "neocd/ng-lo.rom (Y-ZOOM ROM)"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/000-lo.lo"
+desc = "neocd/000-lo.lo (Y-ZOOM ROM (MAME))"
+required = false
+
+[[cores.neocd.files]]
+path = "neocd/uni-bioscd.rom"
+desc = "neocd/uni-bioscd.rom (Universe BIOS 3.2)"
+required = false
+
+[[cores.nestopia.files]]
+path = "disksys.rom"
+desc = "disksys.rom (Family Computer Disk System BIOS)"
+required = false
+md5 = ["ca30b50f880eb660a320674ed365ef7a"]
+
+[[cores.noods.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS Firmware)"
+required = false
+
+[[cores.noods.files]]
+path = "bios7.bin"
+desc = "bios7.bin (ARM7 BIOS)"
+required = false
+md5 = ["df692a80a5b1bc90728bc3dfc76cd948"]
+
+[[cores.noods.files]]
+path = "bios9.bin"
+desc = "bios9.bin (ARM9 BIOS)"
+required = false
+md5 = ["a392174eb3e572fed6447e956bde4b25"]
+
+[[cores.noods.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = false
+md5 = ["a860e8c0b6d573d191e4ec7db1b1e4f6"]
+
+[[cores.noods.files]]
+path = "nds_sd_card.bin"
+desc = "nds_sd_card.bin (NDS SD card)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/font.bmp"
+desc = "np2kai/font.bmp (needed to display text)"
+required = false
+md5 = ["7da1e5b7c482d4108d22a5b09631d967"]
+
+[[cores.np2kai.files]]
+path = "np2kai/FONT.ROM"
+desc = "np2kai/FONT.ROM (alt font file)"
+required = false
+md5 = ["2af6179d7de4893ea0b705c00e9a98d6"]
+
+[[cores.np2kai.files]]
+path = "np2kai/bios.rom"
+desc = "np2kai/bios.rom"
+required = false
+md5 = ["e246140dec5124c5e404869a84caefce"]
+
+[[cores.np2kai.files]]
+path = "np2kai/itf.rom"
+desc = "np2kai/itf.rom"
+required = false
+md5 = ["e9fc3890963b12cf15d0a2eea5815b72"]
+
+[[cores.np2kai.files]]
+path = "np2kai/sound.rom"
+desc = "np2kai/sound.rom"
+required = false
+md5 = ["caf90f22197aed6f14c471c21e64658d"]
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_BD.WAV"
+desc = "np2kai/2608_BD.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_SD.WAV"
+desc = "np2kai/2608_SD.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_TOP.WAV"
+desc = "np2kai/2608_TOP.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_HH.WAV"
+desc = "np2kai/2608_HH.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_TOM.WAV"
+desc = "np2kai/2608_TOM.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.np2kai.files]]
+path = "np2kai/2608_RIM.WAV"
+desc = "np2kai/2608_RIM.WAV (YM2608 rhythm sample)"
+required = false
+
+[[cores.o2em.files]]
+path = "o2rom.bin"
+desc = "o2rom.bin (Odyssey2 BIOS - G7000 model)"
+required = true
+md5 = ["562d5ebf9e030a40d6fabfc2f33139fd"]
+
+[[cores.o2em.files]]
+path = "c52.bin"
+desc = "c52.bin (Videopac French BIOS - G7000 model)"
+required = true
+md5 = ["f1071cdb0b6b10dde94d3bc8a6146387"]
+
+[[cores.o2em.files]]
+path = "g7400.bin"
+desc = "g7400.bin (Videopac+ European BIOS - G7400 model)"
+required = true
+md5 = ["c500ff71236068e0dc0d0603d265ae76"]
+
+[[cores.o2em.files]]
+path = "jopac.bin"
+desc = "jopac.bin (Videopac+ French BIOS - G7400 model)"
+required = true
+md5 = ["279008e4a0db2dc5f1c048853b033828"]
+
+[[cores.opera.files]]
+path = "panafz1.bin"
+desc = "panafz1.bin (Panasonic FZ-1 BIOS)"
+required = false
+md5 = ["f47264dd47fe30f73ab3c010015c155b"]
+
+[[cores.opera.files]]
+path = "panafz10.bin"
+desc = "panafz10.bin (Panasonic FZ-10 BIOS)"
+required = false
+md5 = ["51f2f43ae2f3508a14d9f56597e2d3ce"]
+
+[[cores.opera.files]]
+path = "panafz10-norsa.bin"
+desc = "panafz10-norsa.bin (Panasonic FZ-10 BIOS [Encryption Check Disabled])"
+required = false
+md5 = ["1477bda80dc33731a65468c1f5bcbee9"]
+
+[[cores.opera.files]]
+path = "panafz10e-anvil.bin"
+desc = "panafz10e-anvil.bin (Panasonic FZ-10E ANVIL BIOS)"
+required = false
+md5 = ["a48e6746bd7edec0f40cff078f0bb19f"]
+
+[[cores.opera.files]]
+path = "panafz10e-anvil-norsa.bin"
+desc = "panafz10e-anvil-norsa.bin (Panasonic FZ-10E ANVIL BIOS [Encryption Check Disabled])"
+required = false
+md5 = ["cf11bbb5a16d7af9875cca9de9a15e09"]
+
+[[cores.opera.files]]
+path = "goldstar.bin"
+desc = "goldstar.bin (Goldstar GDO-101M BIOS)"
+required = false
+md5 = ["8639fd5e549bd6238cfee79e3e749114"]
+
+[[cores.opera.files]]
+path = "sanyotry.bin"
+desc = "sanyotry.bin (Sanyo Try IMP-21J BIOS)"
+required = false
+md5 = ["35fa1a1ebaaeea286dc5cd15487c13ea"]
+
+[[cores.opera.files]]
+path = "3do_arcade_saot.bin"
+desc = "3do_arcade_saot.bin (Shootout At Old Tucson BIOS)"
+required = false
+md5 = ["8970fc987ab89a7f64da9f8a8c4333ff"]
+
+[[cores.opera.files]]
+path = "panafz1-kanji.bin"
+desc = "panafz1-kanji.bin (Panasonic FZ-1 Kanji Font ROM)"
+required = false
+md5 = ["b8dc97f778a6245c58e064b0312e8281"]
+
+[[cores.opera.files]]
+path = "panafz10ja-anvil-kanji.bin"
+desc = "panafz10ja-anvil-kanji.bin (Panasonic FZ-10JA Kanji Font ROM)"
+required = false
+md5 = ["428577250f43edc902ea239c50d2240d"]
+
+[[cores.opera.files]]
+path = "panafz1j.bin"
+desc = "panafz1j.bin (Panasonic FZ-1J BIOS)"
+required = false
+md5 = ["a496cfdded3da562759be3561317b605"]
+
+[[cores.opera.files]]
+path = "panafz1j-norsa.bin"
+desc = "panafz1j-norsa.bin (Panasonic FZ-1J BIOS [Encryption Check Disabled])"
+required = false
+md5 = ["f6c71de7470d16abe4f71b1444883dc8"]
+
+[[cores.opera.files]]
+path = "panafz1j-kanji.bin"
+desc = "panafz1j-kanji.bin (Panasonic FZ-1J Kanji Font ROM)"
+required = false
+md5 = ["c23fb5d5e6bb1c240d02cf968972be37"]
+
+[[cores.parallel_n64.files]]
+path = "64DD_IPL.bin"
+desc = "64DD_IPL.bin (64DD IPL ROM)"
+required = false
+md5 = ["8d3d9f294b6e174bc7b1d2fd1c727530"]
+
+[[cores.pcee2.files]]
+path = "pcsx2/bios"
+desc = "'pcsx2/bios' folder (any valid PS2 BIOS dump, e.g. scph39001.bin)"
+required = true
+folder = true
+
+[[cores.pcee2.files]]
+path = "pcsx2/resources"
+desc = "'pcsx2/resources' folder (shaders, GameIndex.yaml, fonts)"
+required = true
+folder = true
+
+[[cores.pcsx2.files]]
+path = "pcsx2/bios"
+desc = "'pcsx2/bios' folder"
+required = true
+folder = true
+
+[[cores.pcsx2.files]]
+path = "pcsx2/resources/GameIndex.yaml"
+desc = "pcsx2/resources/GameIndex.yaml (Game Database)"
+required = false
+
+[[cores.pcsx_rearmed.files]]
+path = "scph5500.bin"
+desc = "scph5500.bin (PS1 JP BIOS)"
+required = false
+md5 = ["8dd7d5296a650fac7319bce665a6a53c"]
+
+[[cores.pcsx_rearmed.files]]
+path = "scph5501.bin"
+desc = "scph5501.bin (PS1 US BIOS)"
+required = false
+md5 = ["490f666e1afb15b7362b406ed1cea246"]
+
+[[cores.pcsx_rearmed.files]]
+path = "scph5502.bin"
+desc = "scph5502.bin (PS1 EU BIOS)"
+required = false
+md5 = ["32736f17079d0b2b7024407c39bd3050"]
+
+[[cores.pcsx_rearmed.files]]
+path = "psxonpsp660.bin"
+desc = "psxonpsp660.bin (PSP PSX Emu BIOS)"
+required = false
+md5 = ["c53ca5908936d412331790f4426c6c33"]
+
+[[cores.picodrive.files]]
+path = "bios_CD_E.bin"
+desc = "bios_CD_E.bin (MegaCD EU BIOS)"
+required = false
+md5 = ["e66fa1dc5820d254611fdcdba0662372"]
+
+[[cores.picodrive.files]]
+path = "bios_CD_U.bin"
+desc = "bios_CD_U.bin (SegaCD US BIOS)"
+required = false
+md5 = ["2efd74e3232ff260e371b99f84024f7f"]
+
+[[cores.picodrive.files]]
+path = "bios_CD_J.bin"
+desc = "bios_CD_J.bin (MegaCD JP BIOS)"
+required = false
+md5 = ["278a9397d192149e84e820ac621a8edd"]
+
+[[cores.pokemini.files]]
+path = "bios.min"
+desc = "bios.min (Pokemon Mini BIOS)"
+required = false
+md5 = ["1e4fb124a3a886865acb574f388c803d"]
+
+[[cores.ppsspp.files]]
+path = "PPSSPP/ppge_atlas.zim"
+desc = "ppge_atlas.zim (PPSSPP Data ROM)"
+required = true
+md5 = ["866855cc330b9b95cc69135fb7b41d38"]
+
+[[cores.prosystem.files]]
+path = "7800 BIOS (U).rom"
+desc = "7800 BIOS (U).rom (7800 BIOS)"
+required = false
+md5 = ["0763f1ffb006ddbe32e52d497ee848ae"]
+
+[[cores.puae.files]]
+path = "kick33180.A500"
+desc = "kick33180.A500 | amiga-os-120.rom (A500-A2000 KS v1.2 rev 33.180)"
+required = false
+md5 = ["85ad74194e87c08904327de1a9443b7a"]
+
+[[cores.puae.files]]
+path = "kick34005.A500"
+desc = "kick34005.A500 | amiga-os-130.rom (A500-A2000-CDTV KS v1.3 rev 34.005)"
+required = true
+md5 = ["82a21c1890cae844b3df741f2762d48d"]
+
+[[cores.puae.files]]
+path = "kick37175.A500"
+desc = "kick37175.A500 | amiga-os-204.rom (A500+ KS v2.04 rev 37.175)"
+required = false
+md5 = ["dc10d7bdd1b6f450773dfb558477c230"]
+
+[[cores.puae.files]]
+path = "kick37350.A600"
+desc = "kick37350.A600 | amiga-os-205-a600.rom (A600 KS v2.05 rev 37.350)"
+required = false
+md5 = ["465646c9b6729f77eea5314d1f057951"]
+
+[[cores.puae.files]]
+path = "kick40063.A600"
+desc = "kick40063.A600 | amiga-os-310-a600.rom (A600-A2000 KS v3.1 rev 40.063)"
+required = false
+md5 = ["e40a5dfb3d017ba8779faba30cbd1c8e"]
+
+[[cores.puae.files]]
+path = "kick39106.A1200"
+desc = "kick39106.A1200 | amiga-os-300-a1200.rom (A1200 KS v3.0 rev 39.106)"
+required = false
+md5 = ["b7cc148386aa631136f510cd29e42fc3"]
+
+[[cores.puae.files]]
+path = "kick40068.A1200"
+desc = "kick40068.A1200 | amiga-os-310-a1200.rom (A1200 KS v3.1 rev 40.068)"
+required = true
+md5 = ["646773759326fbac3b2311fd8c8793ee"]
+
+[[cores.puae.files]]
+path = "kick39106.A4000"
+desc = "kick39106.A4000 | amiga-os-300-a4000.rom (A4000 KS v3.0 rev 39.106)"
+required = false
+md5 = ["9b8bdd5a3fd32c2a5a6f5b1aefc799a5"]
+
+[[cores.puae.files]]
+path = "kick40068.A4000"
+desc = "kick40068.A4000 | amiga-os-310-a4000.rom (A4000 KS v3.1 rev 40.068)"
+required = false
+md5 = ["9bdedde6a4f33555b4a270c8ca53297d"]
+
+[[cores.puae.files]]
+path = "kick34005.CDTV"
+desc = "kick34005.CDTV | amiga-os-130-cdtv-ext.rom (CDTV extended ROM v1.0)"
+required = false
+md5 = ["89da1838a24460e4b93f4f0c5d92d48d"]
+
+[[cores.puae.files]]
+path = "kick40060.CD32"
+desc = "kick40060.CD32 | amiga-os-310-cd32.rom (CD32 KS v3.1 rev 40.060)"
+required = true
+md5 = ["5f8924d013dd57a89cf349f4cdedc6b1"]
+
+[[cores.puae.files]]
+path = "kick40060.CD32.ext"
+desc = "kick40060.CD32.ext | amiga-os-310-cd32-ext.rom (CD32 extended ROM rev 40.060)"
+required = true
+md5 = ["bb72565701b1b6faece07d68ea5da639"]
+
+[[cores.puae2021.files]]
+path = "kick33180.A500"
+desc = "kick33180.A500 | amiga-os-120.rom (A500-A2000 KS v1.2 rev 33.180)"
+required = false
+md5 = ["85ad74194e87c08904327de1a9443b7a"]
+
+[[cores.puae2021.files]]
+path = "kick34005.A500"
+desc = "kick34005.A500 | amiga-os-130.rom (A500-A2000-CDTV KS v1.3 rev 34.005)"
+required = true
+md5 = ["82a21c1890cae844b3df741f2762d48d"]
+
+[[cores.puae2021.files]]
+path = "kick37175.A500"
+desc = "kick37175.A500 | amiga-os-204.rom (A500+ KS v2.04 rev 37.175)"
+required = false
+md5 = ["dc10d7bdd1b6f450773dfb558477c230"]
+
+[[cores.puae2021.files]]
+path = "kick37350.A600"
+desc = "kick37350.A600 | amiga-os-205-a600.rom (A600 KS v2.05 rev 37.350)"
+required = false
+md5 = ["465646c9b6729f77eea5314d1f057951"]
+
+[[cores.puae2021.files]]
+path = "kick40063.A600"
+desc = "kick40063.A600 | amiga-os-310-a600.rom (A600-A2000 KS v3.1 rev 40.063)"
+required = false
+md5 = ["e40a5dfb3d017ba8779faba30cbd1c8e"]
+
+[[cores.puae2021.files]]
+path = "kick39106.A1200"
+desc = "kick39106.A1200 | amiga-os-300-a1200.rom (A1200 KS v3.0 rev 39.106)"
+required = false
+md5 = ["b7cc148386aa631136f510cd29e42fc3"]
+
+[[cores.puae2021.files]]
+path = "kick40068.A1200"
+desc = "kick40068.A1200 | amiga-os-310-a1200.rom (A1200 KS v3.1 rev 40.068)"
+required = true
+md5 = ["646773759326fbac3b2311fd8c8793ee"]
+
+[[cores.puae2021.files]]
+path = "kick39106.A4000"
+desc = "kick39106.A4000 | amiga-os-300-a4000.rom (A4000 KS v3.0 rev 39.106)"
+required = false
+md5 = ["9b8bdd5a3fd32c2a5a6f5b1aefc799a5"]
+
+[[cores.puae2021.files]]
+path = "kick40068.A4000"
+desc = "kick40068.A4000 | amiga-os-310-a4000.rom (A4000 KS v3.1 rev 40.068)"
+required = false
+md5 = ["9bdedde6a4f33555b4a270c8ca53297d"]
+
+[[cores.puae2021.files]]
+path = "kick34005.CDTV"
+desc = "kick34005.CDTV | amiga-os-130-cdtv-ext.rom (CDTV extended ROM v1.0)"
+required = false
+md5 = ["89da1838a24460e4b93f4f0c5d92d48d"]
+
+[[cores.puae2021.files]]
+path = "kick40060.CD32"
+desc = "kick40060.CD32 | amiga-os-310-cd32.rom (CD32 KS v3.1 rev 40.060)"
+required = true
+md5 = ["5f8924d013dd57a89cf349f4cdedc6b1"]
+
+[[cores.puae2021.files]]
+path = "kick40060.CD32.ext"
+desc = "kick40060.CD32.ext | amiga-os-310-cd32-ext.rom (CD32 extended ROM rev 40.060)"
+required = true
+md5 = ["bb72565701b1b6faece07d68ea5da639"]
+
+[[cores.px68k.files]]
+path = "keropi/iplrom.dat"
+desc = "iplrom.dat (X68000 BIOS)"
+required = true
+md5 = ["7fd4caabac1d9169e289f0f7bbf71d8e"]
+
+[[cores.px68k.files]]
+path = "keropi/cgrom.dat"
+desc = "cgrom.dat (X68000 BIOS 2)"
+required = true
+md5 = ["cb0a5cfcf7247a7eab74bb2716260269"]
+
+[[cores.px68k.files]]
+path = "keropi/iplrom30.dat"
+desc = "iplrom30.dat (X68000 BIOS 3)"
+required = false
+
+[[cores.quasi88.files]]
+path = "quasi88/n88.rom"
+desc = "n88.rom (Main BIOS)"
+required = true
+md5 = ["4f984e04a99d56c4cfe36115415d6eb8"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88_0.rom"
+desc = "n88_0.rom (Extension BIOS 1)"
+required = true
+md5 = ["d675a2ca186c6efcd6277b835de4c7e5"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88_1.rom"
+desc = "n88_1.rom (Extension BIOS 2)"
+required = false
+md5 = ["e844534dfe5744b381444dbe61ef1b66"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88_2.rom"
+desc = "n88_2.rom (Extension BIOS 3)"
+required = false
+md5 = ["6548fa45061274dee1ea8ae1e9e93910"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88_3.rom"
+desc = "n88_3.rom (Extension BIOS 4)"
+required = false
+md5 = ["fc4b76a402ba501e6ba6de4b3e8b4273"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88n.rom"
+desc = "n88n.rom (N Basic BIOS)"
+required = false
+md5 = ["2ff07b8769367321128e03924af668a0"]
+
+[[cores.quasi88.files]]
+path = "quasi88/disk.rom"
+desc = "disk.rom (Sub BIOS)"
+required = false
+md5 = ["793f86784e5608352a5d7f03f03e0858"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88knj1.rom"
+desc = "n88knj1.rom (Kanji Font 1)"
+required = false
+md5 = ["d81c6d5d7ad1a4bbbd6ae22a01257603"]
+
+[[cores.quasi88.files]]
+path = "quasi88/n88knj2.rom"
+desc = "n88knj2.rom (Kanji Font 2)"
+required = false
+
+[[cores.quasi88.files]]
+path = "quasi88/n88jisho.rom"
+desc = "n88jisho.rom (Jisho)"
+required = false
+
+[[cores.rustynes.files]]
+path = "disksys.rom"
+desc = "disksys.rom (Family Computer Disk System BIOS)"
+required = false
+md5 = ["ca30b50f880eb660a320674ed365ef7a"]
+
+[[cores.same_cdi.files]]
+path = "same_cdi/bios/cdimono1.zip"
+desc = "same_cdi/bios/cdimono1.zip"
+required = true
+
+[[cores.same_cdi.files]]
+path = "same_cdi/bios/cdimono2.zip"
+desc = "same_cdi/bios/cdimono2.zip"
+required = false
+
+[[cores.same_cdi.files]]
+path = "same_cdi/bios/cdibios.zip"
+desc = "same_cdi/bios/cdibios.zip"
+required = false
+
+[[cores.sameboy.files]]
+path = "dmg_boot.bin"
+desc = "dmg_boot.bin (Game Boy boot ROM)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.sameboy.files]]
+path = "cgb_boot.bin"
+desc = "cgb_boot.bin (Game Boy Color boot ROM)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/scummclassic.zip"
+desc = "scummclassic.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/scummmodern.zip"
+desc = "scummmodern.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/scummremastered.zip"
+desc = "scummremastered.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/residualvm.zip"
+desc = "residualvm.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/gui-icons.dat"
+desc = "gui-icons.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/shaders.dat"
+desc = "shaders.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/theme/translations.dat"
+desc = "translations.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/achievements.dat"
+desc = "achievements.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/encoding.dat"
+desc = "encoding.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/freescape.dat"
+desc = "freescape.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/grim-patch.lab"
+desc = "grim-patch.lab"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/monkey4-patch.m4b"
+desc = "monkey4-patch.m4b"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/myst3.dat"
+desc = "myst3.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/fonts.dat"
+desc = "fonts.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/macgui.dat"
+desc = "macgui.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/access.dat"
+desc = "access.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/cryo.dat"
+desc = "cryo.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/cryomni3d.dat"
+desc = "cryomni3d.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/drascula.dat"
+desc = "drascula.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/hadesch_translations.dat"
+desc = "hadesch_translations.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/hugo.dat"
+desc = "hugo.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/kyra.dat"
+desc = "kyra.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/lure.dat"
+desc = "lure.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/macventure.dat"
+desc = "macventure.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/mort.dat"
+desc = "mort.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/nancy.dat"
+desc = "nancy.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/neverhood.dat"
+desc = "neverhood.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/queen.tbl"
+desc = "queen.tbl"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/sky.cpt"
+desc = "sky.cpt"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/supernova.dat"
+desc = "supernova.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/teenagent.dat"
+desc = "teenagent.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/titanic.dat"
+desc = "titanic.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/tony.dat"
+desc = "tony.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/toon.dat"
+desc = "toon.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/ultima.dat"
+desc = "ultima.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/wintermute.zip"
+desc = "wintermute.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/mm.dat"
+desc = "mm.dat"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/vkeybd_default.zip"
+desc = "vkeybd_default.zip"
+required = false
+
+[[cores.scummvm.files]]
+path = "scummvm/extra/Roland_SC-55.sf2"
+desc = "Roland_SC-55.sf2"
+required = false
+
+[[cores.skyemu.files]]
+path = "cgb_boot.bin"
+desc = "cgb_boot.bin (GBC BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "gbc_bios.bin"
+desc = "gbc_bios.bin (GBC BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "cgb0_boot.bin"
+desc = "cgb0_boot.bin (GBC BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "cgb_agb_boot.bin"
+desc = "cgb_agb_boot.bin (GBC BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "dmg_rom.bin"
+desc = "dmg_rom.bin (DMG BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "dmg0_rom.bin"
+desc = "dmg0_rom.bin (DMG BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (GBA BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "nds7.bin"
+desc = "nds7.bin (NDS ARM7 BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "nds9.bin"
+desc = "nds9.bin (NDS ARM9 BIOS)"
+required = false
+
+[[cores.skyemu.files]]
+path = "firmware.bin"
+desc = "firmware.bin (NDS FIRMWARE)"
+required = false
+
+[[cores.smsplus.files]]
+path = "bios.sms"
+desc = "bios.sms (Master System BIOS)"
+required = false
+md5 = ["840481177270d5642a14ca71ee72844c"]
+
+[[cores.smsplus.files]]
+path = "BIOS.col"
+desc = "BIOS.col (Colecovision BIOS)"
+required = false
+md5 = ["2c66f5911e5b42b8ebe113403548eee7"]
+
+[[cores.snes9x.files]]
+path = "BS-X.bin"
+desc = "BS-X.bin (BS-X - Sore wa Namae o Nusumareta Machi no Monogatari (Japan) (Rev 1))"
+required = false
+md5 = ["fed4d8242cfbed61343d53d48432aced"]
+
+[[cores.snes9x.files]]
+path = "STBIOS.bin"
+desc = "STBIOS.bin (Sufami Turbo (Japan))"
+required = false
+md5 = ["d3a44ba7d42a74d3ac58cb9c14c6a5ca"]
+
+[[cores.squirreljme.files]]
+path = "squirreljme-0.3.0-fast.jar"
+desc = "squirreljme-0.3.0-fast.jar (SquirrelJME Class Library, Versioned, Optimized and stripped)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-0.3.0.jar"
+desc = "squirreljme-0.3.0.jar (SquirrelJME Class Library, Versioned)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-0.3.0-test.jar"
+desc = "squirreljme-0.3.0-test.jar (SquirrelJME Class Library, Versioned, Optimized and stripped with Tests)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-0.3.0-slow.jar"
+desc = "squirreljme-0.3.0-slow.jar (SquirrelJME Class Library, Versioned, Unoptimized with full debugging)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-0.3.0-slow-test.jar"
+desc = "squirreljme-0.3.0-slow-test.jar (SquirrelJME Class Library, Versioned, Unoptimized with full debugging with tests)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-fast.jar"
+desc = "squirreljme-fast.jar (SquirrelJME Class Library, Optimized and stripped)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme.jar"
+desc = "squirreljme.jar (SquirrelJME Class Library)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-test.jar"
+desc = "squirreljme-test.jar (SquirrelJME Class Library, Optimized and stripped with Tests)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-slow.jar"
+desc = "squirreljme-slow.jar (SquirrelJME Class Library, Unoptimized with full debugging)"
+required = false
+
+[[cores.squirreljme.files]]
+path = "squirreljme-slow-test.jar"
+desc = "squirreljme-slow-test.jar (SquirrelJME Class Library, Unoptimized with full debugging with tests)"
+required = false
+
+[[cores.swanstation.files]]
+path = "psxonpsp660.bin"
+desc = "psxonpsp660.bin (PSP PS1 BIOS)"
+required = false
+md5 = ["c53ca5908936d412331790f4426c6c33"]
+
+[[cores.swanstation.files]]
+path = "scph5500.bin"
+desc = "scph5500.bin (PS1 JP BIOS)"
+required = false
+md5 = ["8dd7d5296a650fac7319bce665a6a53c"]
+
+[[cores.swanstation.files]]
+path = "scph5501.bin"
+desc = "scph5501.bin (PS1 US BIOS)"
+required = false
+md5 = ["490f666e1afb15b7362b406ed1cea246"]
+
+[[cores.swanstation.files]]
+path = "scph5502.bin"
+desc = "scph5502.bin (PS1 EU BIOS)"
+required = false
+md5 = ["32736f17079d0b2b7024407c39bd3050"]
+
+[[cores.swanstation.files]]
+path = "ps1_rom.bin"
+desc = "ps1_rom.bin (PS3 PS1 BIOS)"
+required = false
+md5 = ["81bbe60ba7a3d1cea1d48c14cbcc647b"]
+
+[[cores.vba_next.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = false
+md5 = ["a860e8c0b6d573d191e4ec7db1b1e4f6"]
+
+[[cores.vbam.files]]
+path = "gba_bios.bin"
+desc = "gba_bios.bin (Game Boy Advance BIOS)"
+required = false
+md5 = ["a860e8c0b6d573d191e4ec7db1b1e4f6"]
+
+[[cores.vbam.files]]
+path = "gb_bios.bin"
+desc = "gb_bios.bin (Game Boy BIOS)"
+required = false
+md5 = ["32fbbd84168d3482956eb3c5051637f5"]
+
+[[cores.vbam.files]]
+path = "gbc_bios.bin"
+desc = "gbc_bios.bin (Game Boy Color BIOS)"
+required = false
+md5 = ["dbfce9db9deaa2567f6a84fde55f9680"]
+
+[[cores.vice_x128.files]]
+path = "vice/JiffyDOS_C128.bin"
+desc = "vice/JiffyDOS_C128.bin (JiffyDOS C128 Kernal)"
+required = false
+md5 = ["cbbd1bbcb5e4fd8046b6030ab71fc021"]
+
+[[cores.vice_x128.files]]
+path = "vice/JiffyDOS_C64.bin"
+desc = "vice/JiffyDOS_C64.bin (JiffyDOS C64 Kernal)"
+required = false
+md5 = ["be09394f0576cf81fa8bacf634daf9a2"]
+
+[[cores.vice_x128.files]]
+path = "vice/JiffyDOS_1541-II.bin"
+desc = "vice/JiffyDOS_1541-II.bin (JiffyDOS 1541 drive BIOS)"
+required = false
+md5 = ["1b1e985ea5325a1f46eb7fd9681707bf"]
+
+[[cores.vice_x128.files]]
+path = "vice/JiffyDOS_1571_repl310654.bin"
+desc = "vice/JiffyDOS_1571_repl310654.bin (JiffyDOS 1571 drive BIOS)"
+required = false
+md5 = ["41c6cc528e9515ffd0ed9b180f8467c0"]
+
+[[cores.vice_x128.files]]
+path = "vice/JiffyDOS_1581.bin"
+desc = "vice/JiffyDOS_1581.bin (JiffyDOS 1581 drive BIOS)"
+required = false
+md5 = ["20b6885c6dc2d42c38754a365b043d71"]
+
+[[cores.vice_x64.files]]
+path = "vice/JiffyDOS_C64.bin"
+desc = "vice/JiffyDOS_C64.bin (JiffyDOS C64 Kernal)"
+required = false
+md5 = ["be09394f0576cf81fa8bacf634daf9a2"]
+
+[[cores.vice_x64.files]]
+path = "vice/JiffyDOS_1541-II.bin"
+desc = "vice/JiffyDOS_1541-II.bin (JiffyDOS 1541 drive BIOS)"
+required = false
+md5 = ["1b1e985ea5325a1f46eb7fd9681707bf"]
+
+[[cores.vice_x64.files]]
+path = "vice/JiffyDOS_1571_repl310654.bin"
+desc = "vice/JiffyDOS_1571_repl310654.bin (JiffyDOS 1571 drive BIOS)"
+required = false
+md5 = ["41c6cc528e9515ffd0ed9b180f8467c0"]
+
+[[cores.vice_x64.files]]
+path = "vice/JiffyDOS_1581.bin"
+desc = "vice/JiffyDOS_1581.bin (JiffyDOS 1581 drive BIOS)"
+required = false
+md5 = ["20b6885c6dc2d42c38754a365b043d71"]
+
+[[cores.vice_x64sc.files]]
+path = "vice/JiffyDOS_C64.bin"
+desc = "vice/JiffyDOS_C64.bin (JiffyDOS C64 Kernal)"
+required = false
+md5 = ["be09394f0576cf81fa8bacf634daf9a2"]
+
+[[cores.vice_x64sc.files]]
+path = "vice/JiffyDOS_1541-II.bin"
+desc = "vice/JiffyDOS_1541-II.bin (JiffyDOS 1541 drive BIOS)"
+required = false
+md5 = ["1b1e985ea5325a1f46eb7fd9681707bf"]
+
+[[cores.vice_x64sc.files]]
+path = "vice/JiffyDOS_1571_repl310654.bin"
+desc = "vice/JiffyDOS_1571_repl310654.bin (JiffyDOS 1571 drive BIOS)"
+required = false
+md5 = ["41c6cc528e9515ffd0ed9b180f8467c0"]
+
+[[cores.vice_x64sc.files]]
+path = "vice/JiffyDOS_1581.bin"
+desc = "vice/JiffyDOS_1581.bin (JiffyDOS 1581 drive BIOS)"
+required = false
+md5 = ["20b6885c6dc2d42c38754a365b043d71"]
+
+[[cores.vice_xscpu64.files]]
+path = "vice/JiffyDOS_C64.bin"
+desc = "vice/JiffyDOS_C64.bin (JiffyDOS C64 Kernal)"
+required = false
+md5 = ["be09394f0576cf81fa8bacf634daf9a2"]
+
+[[cores.vice_xscpu64.files]]
+path = "vice/JiffyDOS_1541-II.bin"
+desc = "vice/JiffyDOS_1541-II.bin (JiffyDOS 1541 drive BIOS)"
+required = false
+md5 = ["1b1e985ea5325a1f46eb7fd9681707bf"]
+
+[[cores.vice_xscpu64.files]]
+path = "vice/JiffyDOS_1571_repl310654.bin"
+desc = "vice/JiffyDOS_1571_repl310654.bin (JiffyDOS 1571 drive BIOS)"
+required = false
+md5 = ["41c6cc528e9515ffd0ed9b180f8467c0"]
+
+[[cores.vice_xscpu64.files]]
+path = "vice/JiffyDOS_1581.bin"
+desc = "vice/JiffyDOS_1581.bin (JiffyDOS 1581 drive BIOS)"
+required = false
+md5 = ["20b6885c6dc2d42c38754a365b043d71"]
+
+[[cores.vircon32.files]]
+path = "Vircon32Bios.v32"
+desc = "Vircon32Bios.v32 (alternative BIOS file)"
+required = false
+
+[[cores.virtualjaguar.files]]
+path = "[BIOS] Atari Jaguar CD (World).j64"
+desc = "[BIOS] Atari Jaguar CD (World).j64 (Jaguar CD BIOS, retail - optional override)"
+required = false
+md5 = ["77cd95c7ad06a39f4c59995094aa10f9"]
+
+[[cores.virtualjaguar.files]]
+path = "[BIOS] Atari Jaguar Developer CD (World).j64"
+desc = "[BIOS] Atari Jaguar Developer CD (World).j64 (Jaguar CD BIOS, developer - optional override)"
+required = false
+md5 = ["578de34498cb9a40c5368b6f5ca80484"]
+
+[[cores.virtualjaguar.files]]
+path = "jagboot_m.rom"
+desc = "jagboot_m.rom (Jaguar cart boot ROM, Model M - optional override)"
+required = false
+
+[[cores.virtualjaguar.files]]
+path = "jagboot.rom"
+desc = "jagboot.rom (Jaguar cart boot ROM, any revision - optional, used when Cart BIOS Type is Custom)"
+required = false
+
+[[cores.x1.files]]
+path = "xmil/IPLROM.X1"
+desc = "xmil/IPLROM.X1 (Sharp X1 IPL ROM)"
+required = false
+md5 = ["eeeea1cd29c6e0e8b094790ae969bfa7"]
+
+[[cores.x1.files]]
+path = "xmil/IPLROM.X1T"
+desc = "xmil/IPLROM.X1T (Sharp X1 8x8 Font ROM)"
+required = false
+md5 = ["851e4a5936f17d13f8c39a980cf00d77"]
+
+[[cores.yabasanshiro.files]]
+path = "saturn_bios.bin"
+desc = "saturn_bios.bin (Saturn BIOS)"
+required = true
+md5 = ["af5828fdff51384f99b3c4926be27762"]
+
+[[cores.yabause.files]]
+path = "saturn_bios.bin"
+desc = "saturn_bios.bin (Saturn BIOS)"
+required = false
+md5 = ["af5828fdff51384f99b3c4926be27762"]

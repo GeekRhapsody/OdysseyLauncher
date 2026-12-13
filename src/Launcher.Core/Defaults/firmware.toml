@@ -1,0 +1,32 @@
+# The standalone emulators' firmware (F1; docs/ARCHITECTURE.md A5, "Firmware"), by emulator profile id, the same on
+# Windows and Linux. Written by hand from each emulator's own documentation, in our words: no list under another
+# licence is copied (the owner's decision, 2026-12-13). RetroArch's cores are in firmware.retroarch.toml.
+#
+# folder: where the emulator looks, a rule of the launcher's (Firmware/FirmwareFolders):
+#   "pcsx2"        PCSX2's BIOS folder: [Folders] Bios in its PCSX2.ini, by default "bios" in its data folder
+#   "duckstation"  DuckStation's: [BIOS] SearchDirectory in its settings.ini, by default "bios" in its data folder
+# Each file: path (relative to that folder; "." is the folder itself), desc, required, and either md5 (the dumps it
+# takes) or, for a folder the emulator searches whatever the names (folder = true), the sizes a dump can be
+# (min_size, max_size, in bytes): any file there of such a size counts.
+
+[emulators.pcsx2]
+folder = "pcsx2"
+
+[[emulators.pcsx2.files]]
+path = "."
+desc = "A PlayStation 2 BIOS: PCSX2 lists every dump in its BIOS folder, whatever its name"
+required = true
+folder = true
+min_size = 4194304
+max_size = 8388608
+
+[emulators.duckstation]
+folder = "duckstation"
+
+[[emulators.duckstation.files]]
+path = "."
+desc = "A PlayStation BIOS: DuckStation lists every dump in its BIOS folder, whatever its name"
+required = true
+folder = true
+min_size = 524288
+max_size = 4194304
