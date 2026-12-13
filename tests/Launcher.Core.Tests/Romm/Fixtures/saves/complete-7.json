@@ -1,0 +1,17 @@
+{
+  "session": {
+    "id": 7,
+    "device_id": "11111111-1111-4111-8111-111111111111",
+    "user_id": 1,
+    "status": "COMPLETED",
+    "initiated_at": "2026-12-13T22:08:08+00:00",
+    "completed_at": "2026-12-13T22:08:15+00:00",
+    "operations_planned": 1,
+    "operations_completed": 1,
+    "operations_failed": 0,
+    "error_message": null,
+    "created_at": "2026-12-13T22:08:08+00:00",
+    "updated_at": "2026-12-13T22:08:15+00:00"
+  },
+  "play_session_ingest": null
+}

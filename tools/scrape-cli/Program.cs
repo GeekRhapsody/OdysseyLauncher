@@ -75,6 +75,10 @@ const string Usage = """
                                   (resuming a stopped download, checking RomM's hash), and makes it a local game
       romm art                    Gets the RomM server's art and metadata for its games RomM hasn't given them yet,
                                   from RomM alone, as the launcher does after a sync
+      romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]
+                 [--out=<file>] [--no-token]
+                                  One request to the server as it is, with the token (masked), printing the status,
+                                  headers and body: for recording RomM's answers. It can write and delete: test data only
 
     Themes (2026-10-16; A6 Downloading themes):
       inspect-theme [--json] <folder>

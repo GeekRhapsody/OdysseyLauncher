@@ -12,9 +12,9 @@ internal static class RommCommands
     public static async Task<int> RunAsync(RommSettings settings, ProviderAccounts accounts, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var command = arguments.Count > 0 ? arguments[0] : "status";
-        if (command is not ("status" or "platforms" or "firmware"))
+        if (command is not ("status" or "platforms" or "firmware" or "probe"))
         {
-            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms, firmware, sync, download or art.");
+            Console.Error.WriteLine($"Unknown romm command '{command}': use status, platforms, firmware, probe, sync, download or art.");
             return 2;
         }
 
@@ -22,6 +22,11 @@ internal static class RommCommands
         {
             Console.Error.WriteLine("RomM is off: set [romm] url in settings.toml (\"http://<server>:<port>\").");
             return 1;
+        }
+
+        if (command == "probe")
+        {
+            return await ProbeAsync(settings, accounts, [.. arguments.Skip(1)], cancellationToken);
         }
 
         var status = await new RommConnection().CheckAsync(settings, accounts.RommToken, cancellationToken);
@@ -193,6 +198,84 @@ internal static class RommCommands
         {
             await File.WriteAllTextAsync(Path.Combine(save, "content-headers.txt"), report.ToString(), cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// <c>romm probe &lt;METHOD&gt; &lt;path&gt; [--json=&lt;text&gt;|--json=@&lt;file&gt;] [--form=&lt;k&gt;=&lt;v&gt;]... [--file=&lt;field&gt;=&lt;path&gt;]
+    /// [--out=&lt;file&gt;] [--no-token]</c> (R2 phase 1): one request to the server as it is, with the token from
+    /// secrets.toml (never shown), printing the status, the headers that matter and the body, every credential masked.
+    /// <c>--form</c> fields go url-encoded, or with <c>--file</c> as a multipart form. For recording RomM's answers as
+    /// fixtures and checking a route by hand; it can write and delete on the server, so it's for test data only.
+    /// </summary>
+    private static async Task<int> ProbeAsync(RommSettings settings, ProviderAccounts accounts, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        if (arguments.Count < 2)
+        {
+            Console.Error.WriteLine("romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>] [--out=<file>] [--no-token]");
+            return 2;
+        }
+
+        string? Option(string name) => arguments.LastOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        var json = Option("--json=") is { } j ? (j.StartsWith('@') ? await File.ReadAllTextAsync(j[1..], cancellationToken) : j) : null;
+        var forms = arguments.Where(a => a.StartsWith("--form=", StringComparison.Ordinal)).Select(a => a["--form=".Length..].Split('=', 2)).ToList();
+        var file = Option("--file=")?.Split('=', 2);
+        var redactor = new Launcher.Core.Diagnostics.Redactor(accounts.Values);
+        using var http = RommClient.CreateHttpClient(settings.Certificate);
+        using var request = new HttpRequestMessage(new HttpMethod(arguments[0].ToUpperInvariant()), new Uri(settings.Url!, arguments[1].TrimStart('/')));
+        if (!arguments.Contains("--no-token") && accounts.RommToken is { } token)
+        {
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        }
+
+        if (json is not null)
+        {
+            request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        }
+        else if (file is [var field, var path])
+        {
+            var form = new MultipartFormDataContent();
+            foreach (var pair in forms)
+            {
+                form.Add(new StringContent(pair.Length > 1 ? pair[1] : string.Empty), pair[0]);
+            }
+
+            form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(path, cancellationToken)), field, Path.GetFileName(path));
+            request.Content = form;
+        }
+        else if (forms.Count > 0)
+        {
+            request.Content = new FormUrlEncodedContent(forms.Select(p => new KeyValuePair<string, string>(p[0], p.Length > 1 ? p[1] : string.Empty)));
+        }
+
+        using var reply = await http.SendAsync(request, cancellationToken);
+        var body = await reply.Content.ReadAsByteArrayAsync(cancellationToken);
+        Console.WriteLine($"{request.Method} {redactor.Redact(request.RequestUri!.PathAndQuery)}: {(int)reply.StatusCode} {reply.ReasonPhrase}, {body.Length} bytes");
+        foreach (var header in reply.Headers.Concat(reply.Content.Headers))
+        {
+            if (header.Key is "Content-Type" or "Content-Disposition" or "Content-Length" or "ETag" or "Last-Modified" or "Location" or "X-Save-Path")
+            {
+                Console.WriteLine($"  {header.Key}: {redactor.Redact(string.Join(", ", header.Value))}");
+            }
+        }
+
+        var text = reply.Content.Headers.ContentType?.MediaType is { } type && (type.Contains("json", StringComparison.Ordinal) || type.StartsWith("text/", StringComparison.Ordinal))
+            ? redactor.Redact(System.Text.Encoding.UTF8.GetString(body))
+            : null;
+        if (Option("--out=") is { } outFile)
+        {
+            // A credential never reaches the file: text is saved masked, and bytes only when they aren't text.
+            if (text is not null)
+            {
+                await File.WriteAllTextAsync(outFile, text, cancellationToken);
+            }
+            else
+            {
+                await File.WriteAllBytesAsync(outFile, body, cancellationToken);
+            }
+        }
+
+        Console.WriteLine(text is null ? $"  (binary body, MD5 {Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(body))})" : text.Length > 6000 ? text[..6000] + " …" : text);
+        return reply.IsSuccessStatusCode ? 0 : 1;
     }
 
     /// <summary>A GET's body as the server sent it, for fixtures.</summary>

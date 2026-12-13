@@ -1,0 +1,30 @@
+{
+  "id": 7,
+  "username": "player",
+  "enabled": true,
+  "role": "viewer",
+  "oauth_scopes": [
+    "me.read",
+    "roms.read",
+    "platforms.read",
+    "assets.read",
+    "devices.read",
+    "firmware.read",
+    "roms.user.read",
+    "collections.read",
+    "playlists.read",
+    "me.write",
+    "assets.write",
+    "devices.write",
+    "roms.user.write",
+    "collections.write",
+    "playlists.write",
+    "roms.write",
+    "platforms.write",
+    "firmware.write",
+    "users.read",
+    "users.write",
+    "tasks.run",
+    "logs.read"
+  ]
+}
