@@ -84,7 +84,10 @@ public static partial class TitleId
     /// The <c>TITLE_ID</c> of a <c>param.sfo</c> (Sony's "system file object": a header, an index of keys, the keys,
     /// then their values), or null when it has none or isn't one.
     /// </summary>
-    public static string? FromParamSfo(ReadOnlySpan<byte> sfo)
+    public static string? FromParamSfo(ReadOnlySpan<byte> sfo) => SfoValue(sfo, "TITLE_ID\0"u8);
+
+    /// <summary>The value of <paramref name="key"/> (with its terminating NUL) in a <c>param.sfo</c>, when it's a title id.</summary>
+    private static string? SfoValue(ReadOnlySpan<byte> sfo, ReadOnlySpan<byte> key)
     {
         // The header: "\0PSF", the version, where the keys and the values start, and how many entries there are.
         if (sfo.Length < 20 || !sfo[..4].SequenceEqual("\0PSF"u8))
@@ -109,7 +112,7 @@ public static partial class TitleId
             var keyAt = keys + (long)BinaryPrimitives.ReadUInt16LittleEndian(entry);
             var length = BinaryPrimitives.ReadUInt32LittleEndian(entry[4..]);
             var valueAt = values + (long)BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
-            if (keyAt >= sfo.Length || !sfo[(int)keyAt..].StartsWith("TITLE_ID\0"u8))
+            if (keyAt >= sfo.Length || !sfo[(int)keyAt..].StartsWith(key))
             {
                 continue;
             }

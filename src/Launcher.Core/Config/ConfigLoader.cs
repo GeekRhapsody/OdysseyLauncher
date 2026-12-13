@@ -53,14 +53,14 @@ public sealed partial class ConfigLoader : IConfigLoader
     private static readonly string[] ScrapingKeys = ["provider", "fallback", "regions", "languages", "media", "hash_limit_mb", "min_match"];
     private static readonly string[] ScanningKeys = ["exclude", "scan_at_launch"];
     private static readonly string[] ProfileKeys = ["name", "avatar", "role"];
-    private static readonly string[] RommKeys = ["url", "certificate", "show_remote", "platforms"];
+    private static readonly string[] RommKeys = ["url", "certificate", "show_remote", "sync_saves", "platforms"];
 
     private static readonly string[] SystemKeys =
     [
         "enabled", "name", "manufacturer", "year", "description", "aliases", "extensions", "emulator", "alt_emulators",
         "game_model", "screenscraper_id", "igdb_platforms", "launchbox_platforms", "steam_store", "rom_dirs", "recursive", "exclude",
         "games_layout", "games_columns", "games_rows", "games_sort", "games_sort_order", "auto_configure_controllers", "swap_ab_xy",
-        "group", "memory_card", "show_remote", "profile_picker",
+        "group", "memory_card", "show_remote", "profile_picker", "romm_sync",
     ];
 
     private static readonly string[] SystemRequiredKeys = ["name", "extensions", "emulator"];

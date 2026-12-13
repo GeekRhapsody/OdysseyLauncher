@@ -146,10 +146,14 @@ public sealed partial class RommClient
         return reply.Status == 409 ? null : Parse(reply, RommJsonContext.Default.RommSave, "uploading a save");
     }
 
-    /// <summary>A save's bytes (<c>GET /api/saves/{id}/content</c>), recorded as downloaded to the device. Null when RomM no longer has it.</summary>
-    public async Task<byte[]?> DownloadSaveAsync(int saveId, string deviceId, int sessionId, CancellationToken cancellationToken)
+    /// <summary>
+    /// A save's bytes (<c>GET /api/saves/{id}/content</c>), recorded as downloaded to the device unless only
+    /// <paramref name="keeping"/> a copy of it (<c>optimistic=false</c>). Null when RomM no longer has it.
+    /// </summary>
+    public async Task<byte[]?> DownloadSaveAsync(int saveId, string deviceId, int sessionId, CancellationToken cancellationToken, bool keeping = false)
     {
-        var path = string.Create(CultureInfo.InvariantCulture, $"api/saves/{saveId}/content?device_id={Uri.EscapeDataString(deviceId)}&session_id={sessionId}");
+        var path = string.Create(CultureInfo.InvariantCulture,
+            $"api/saves/{saveId}/content?device_id={Uri.EscapeDataString(deviceId)}&session_id={sessionId}{(keeping ? "&optimistic=false" : string.Empty)}");
         var reply = await SendAsync(HttpMethod.Get, path, null, "downloading a save", cancellationToken, SaveTimeout).ConfigureAwait(false);
         return reply?.Body;
     }

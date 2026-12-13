@@ -1,0 +1,222 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Launcher.Core.Launching.Saves;
+
+/// <summary>A save that can't travel: a zipped save past the limits, or a zip from the server that would write outside its place.</summary>
+public sealed class SaveFileException(string message) : IOException(message);
+
+/// <summary>
+/// A save's bytes and hash (R2), as RomM hashes it (docs/romm-api.md, "Save sync"): a file's MD5; a zipped save's MD5
+/// of its files' <c>"&lt;name&gt;:&lt;md5&gt;"</c> lines sorted by name, which is the hash of the zip it travels as. Writes go
+/// beside the file, then replace it; a zip from the server writes its files and never deletes one. Does file I/O.
+/// </summary>
+public static class SaveFiles
+{
+    /// <summary>A zipped save's limits (Romora's): the most files, the largest file, and all of it.</summary>
+    public const int MaxFiles = 4000;
+
+    public const long MaxFileBytes = 64L * 1024 * 1024;
+
+    public const long MaxTotalBytes = 512L * 1024 * 1024;
+
+    private const string Part = ".odyssey-part";
+
+    /// <summary>The save's hash here, or null when it isn't here (no file; a zipped save with no file in its folders).</summary>
+    /// <exception cref="SaveFileException">A zipped save is past the limits.</exception>
+    public static string? Hash(string folder, SyncedSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (!save.Zipped)
+        {
+            var path = Path.Combine(folder, save.Paths[0]);
+            return File.Exists(path) ? Md5(File.ReadAllBytes(path)) : null;
+        }
+
+        var files = ZippedFiles(folder, save);
+        return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, Md5(File.ReadAllBytes(f.Path)))));
+    }
+
+    /// <summary>The save's size here (a zipped save's files together) and when it was last written, for a negotiation.</summary>
+    public static (long Size, DateTimeOffset Written) Stat(string folder, SyncedSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (!save.Zipped)
+        {
+            var file = new FileInfo(Path.Combine(folder, save.Paths[0]));
+            return file.Exists ? (file.Length, file.LastWriteTimeUtc) : (0, DateTimeOffset.UnixEpoch);
+        }
+
+        var files = ZippedFiles(folder, save).Select(f => new FileInfo(f.Path)).ToList();
+        return files.Count == 0
+            ? (0, DateTimeOffset.UnixEpoch)
+            : (files.Sum(f => f.Length), files.Max(f => f.LastWriteTimeUtc));
+    }
+
+    /// <summary>The save as it travels: a file's bytes, or a zip of a zipped save's files (with their times); null when it isn't here.</summary>
+    public static byte[]? Read(string folder, SyncedSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (!save.Zipped)
+        {
+            var path = Path.Combine(folder, save.Paths[0]);
+            return File.Exists(path) ? File.ReadAllBytes(path) : null;
+        }
+
+        var files = ZippedFiles(folder, save);
+        if (files.Count == 0)
+        {
+            return null;
+        }
+
+        using var bytes = new MemoryStream();
+        using (var zip = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, path) in files)
+            {
+                var entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+                entry.LastWriteTime = File.GetLastWriteTime(path);
+                using var to = entry.Open();
+                using var from = File.OpenRead(path);
+                from.CopyTo(to);
+            }
+        }
+
+        return bytes.ToArray();
+    }
+
+    /// <summary>The hash of a save's bytes as they travel (a zip's of its files), as RomM gives it.</summary>
+    /// <exception cref="SaveFileException">A zip past the limits.</exception>
+    /// <exception cref="InvalidDataException">A zipped save's bytes aren't a zip.</exception>
+    public static string HashOf(byte[] bytes, bool zipped)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (!zipped)
+        {
+            return Md5(bytes);
+        }
+
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        return CombinedHash(Entries(zip).Select(e => (e.FullName, Md5(ReadEntry(e)))));
+    }
+
+    /// <summary>
+    /// Puts the save's bytes in place: a file beside its place, then moved over it; a zip's files each so, every one
+    /// under <see cref="SyncedSaves.PspSaveData"/>, none deleted. The caller keeps a copy of what's replaced first.
+    /// </summary>
+    /// <exception cref="SaveFileException">A zip with a file outside its place, or past the limits; nothing is written.</exception>
+    public static void Write(string folder, SyncedSave save, byte[] bytes)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        ArgumentNullException.ThrowIfNull(bytes);
+        if (!save.Zipped)
+        {
+            Replace(Path.Combine(folder, save.Paths[0]), bytes, null);
+            return;
+        }
+
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        var entries = Entries(zip);
+        var root = Path.GetFullPath(Path.Combine(folder, SyncedSaves.PspSaveData)) + Path.DirectorySeparatorChar;
+        var targets = new List<(ZipArchiveEntry Entry, string Path)>();
+        foreach (var entry in entries)
+        {
+            var target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
+            {
+                throw new SaveFileException($"The server's {save.Name} has a file outside {SyncedSaves.PspSaveData} ({entry.FullName}), so it wasn't used.");
+            }
+
+            targets.Add((entry, target));
+        }
+
+        foreach (var (entry, target) in targets)
+        {
+            Replace(target, ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
+        }
+    }
+
+    /// <summary>An MD5 as RomM writes it: 32 lower-case hex digits.</summary>
+    public static string Md5(byte[] bytes) => Convert.ToHexStringLower(MD5.HashData(bytes));
+
+    private static string CombinedHash(IEnumerable<(string Name, string Md5)> files) =>
+        Md5(Encoding.UTF8.GetBytes(string.Join('\n', files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Md5}"))));
+
+    /// <summary>A zipped save's files under its folders, each by its name in the zip (relative to the system folder, with '/').</summary>
+    private static List<(string Name, string Path)> ZippedFiles(string folder, SyncedSave save)
+    {
+        var files = new List<(string, string)>();
+        long total = 0;
+        foreach (var relative in save.Paths)
+        {
+            var directory = Path.Combine(folder, relative);
+            if (!Directory.Exists(directory))
+            {
+                continue;
+            }
+
+            foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                if (file.Name.EndsWith(Part, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                total += file.Length;
+                if (files.Count >= MaxFiles || file.Length > MaxFileBytes || total > MaxTotalBytes)
+                {
+                    throw new SaveFileException($"{save.Name} is too big to sync: at most {MaxFiles} files, {MaxFileBytes / (1024 * 1024)} MB a file and {MaxTotalBytes / (1024 * 1024)} MB in all.");
+                }
+
+                files.Add((Path.GetRelativePath(folder, file.FullName).Replace('\\', '/'), file.FullName));
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>A zip's files (not its folders), within the limits.</summary>
+    private static List<ZipArchiveEntry> Entries(ZipArchive zip)
+    {
+        var entries = zip.Entries.Where(e => !e.FullName.EndsWith('/')).ToList();
+        if (entries.Count > MaxFiles || entries.Any(e => e.Length > MaxFileBytes) || entries.Sum(e => e.Length) > MaxTotalBytes)
+        {
+            throw new SaveFileException($"The zip is too big: at most {MaxFiles} files, {MaxFileBytes / (1024 * 1024)} MB a file and {MaxTotalBytes / (1024 * 1024)} MB in all.");
+        }
+
+        return entries;
+    }
+
+    /// <summary>An entry's bytes, read no further than it says it is, as a zip's sizes can lie.</summary>
+    private static byte[] ReadEntry(ZipArchiveEntry entry)
+    {
+        using var stream = entry.Open();
+        using var bytes = new MemoryStream((int)entry.Length);
+        var buffer = new byte[81920];
+        for (int read; (read = stream.Read(buffer)) > 0;)
+        {
+            if (bytes.Length + read > MaxFileBytes)
+            {
+                throw new SaveFileException($"{entry.FullName} in the zip is over {MaxFileBytes / (1024 * 1024)} MB.");
+            }
+
+            bytes.Write(buffer, 0, read);
+        }
+
+        return bytes.ToArray();
+    }
+
+    private static void Replace(string path, byte[] bytes, DateTime? written)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var part = path + Part;
+        File.WriteAllBytes(part, bytes);
+        if (written is { } time)
+        {
+            File.SetLastWriteTimeUtc(part, time);
+        }
+
+        File.Move(part, path, overwrite: true);
+    }
+}

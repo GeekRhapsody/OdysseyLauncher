@@ -11,6 +11,9 @@ public sealed record RecordedRequest(
     string Method, Uri Uri, string? Body, string? Authorization, string? ClientId, string? IfNoneMatch = null, long? RangeFrom = null, string? IfRange = null)
 {
     public string? Query(string name) => HttpUtility.ParseQueryString(Uri.Query)[name];
+
+    /// <summary>The body as sent, for a binary upload.</summary>
+    public byte[]? BodyBytes { get; init; }
 }
 
 /// <summary>
@@ -50,7 +53,8 @@ public sealed class FakeHttpHandler : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        var bytes = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+        var body = bytes is null ? null : Encoding.UTF8.GetString(bytes);
         var recorded = new RecordedRequest(
             request.Method.Method,
             request.RequestUri!,
@@ -59,7 +63,10 @@ public sealed class FakeHttpHandler : HttpMessageHandler
             request.Headers.TryGetValues("Client-ID", out var ids) ? ids.FirstOrDefault() : null,
             request.Headers.IfNoneMatch.Count > 0 ? request.Headers.IfNoneMatch.ToString() : null,
             request.Headers.Range?.Ranges.FirstOrDefault()?.From,
-            request.Headers.IfRange?.ToString());
+            request.Headers.IfRange?.ToString())
+        {
+            BodyBytes = bytes,
+        };
         Requests.Enqueue(recorded);
         if (Offline)
         {

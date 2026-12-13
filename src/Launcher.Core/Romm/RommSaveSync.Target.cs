@@ -1,0 +1,205 @@
+using Launcher.Core.Config;
+using Launcher.Core.Launching;
+using Launcher.Core.Launching.Saves;
+using Launcher.Core.Library;
+
+namespace Launcher.Core.Romm;
+
+// Which saves a game has for a profile, and whether they sync at all (R2): the target of a sync, its status, and what
+// a session wrote.
+public sealed partial class RommSaveSync
+{
+    /// <summary>The kinds a pass asks the server about (<see cref="SyncedSaves.Supports"/>), as each save's <c>emulator</c>.</summary>
+    private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp];
+
+    /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
+    /// <param name="Kind">The emulator's saves kind, sent as each save's <c>emulator</c>: the same on every device.</param>
+    private sealed record Target(
+        GameDetails Game, Profile Profile, RommAccount Account, Uri Server, string Token, string Kind, string Folder, string Backups, int RomId,
+        IReadOnlyList<SyncedSave> Saves, IReadOnlyDictionary<string, StoredRecord> Records);
+
+    /// <summary>A save that's here, as a negotiation sends it.</summary>
+    private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
+
+    /// <summary>The game's target for <paramref name="profile"/>, or why its saves don't sync.</summary>
+    private async Task<(Target? Target, SaveSyncState State, string? Why)> TargetAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
+    {
+        var config = _library.Config;
+        var system = config.FindSystem(game.Key.SystemId);
+        if (OffBecause(game, profile, system) is { } off)
+        {
+            return (null, SaveSyncState.Off, off);
+        }
+
+        var server = config.Settings.Romm.Url!;
+        var account = await _library.ReadAsync(c => RommSaveStore.Account(c, profile!.Id), cancellationToken).ConfigureAwait(false);
+        if (account is null || _profileToken(profile!.Id) is not { } token || account.Server != server.AbsoluteUri)
+        {
+            return (null, SaveSyncState.NotLinked, account is null || account.Server == server.AbsoluteUri
+                ? $"{profile!.Name} isn't linked to a RomM account."
+                : $"{profile!.Name} was linked on another RomM server: link it again.");
+        }
+
+        var romId = game.RommId is { } id ? (int)id : await _library.GetRommLinkAsync(game.Key, server, cancellationToken).ConfigureAwait(false);
+        if (romId is null)
+        {
+            return (null, SaveSyncState.NotOnRomm, "It isn't on your RomM server: download it from there, or save it to RomM.");
+        }
+
+        var (emulator, _) = LaunchPlanner.Resolve(config, game);
+        var card = emulator?.Saves == ProfileSaves.Pcsx2
+            ? await new MemoryCards(_library).GetAsync(game.Key, cancellationToken).ConfigureAwait(false) ?? system!.MemoryCard
+            : system!.MemoryCard;
+        if (emulator?.Saves is not { } kind || !SyncedSaves.Supports(kind, card))
+        {
+            return (null, SaveSyncState.NotSynced, $"{emulator?.Name ?? "Its emulator"}'s saves don't sync with RomM yet.");
+        }
+
+        var (folder, backups) = Places(profile.Id, game.Key.SystemId);
+        var (learned, records) = await _library.ReadAsync(
+            c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
+        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned), cancellationToken).ConfigureAwait(false);
+        return (new Target(game, profile, account, server, token, kind, folder, backups, romId.Value, saves, records), SaveSyncState.UpToDate, null);
+    }
+
+    /// <summary>Why the game's saves don't sync for anyone, or null: profiles, a server and the settings come first.</summary>
+    private string? OffBecause(GameDetails game, Profile? profile, SystemConfig? system)
+    {
+        var romm = _library.Config.Settings.Romm;
+        return profile is null ? "Saves sync with RomM for profiles: add one in Settings > Library > Profiles, then link it to its RomM account."
+            : romm.Url is null ? "There's no RomM server (Settings > Library > RomM server)."
+            : !romm.SyncSaves ? "Save sync is off (Settings > Library > RomM server)."
+            : system is not { RommSync: true } ? $"Save sync is off for {system?.Name ?? game.Key.SystemId}."
+            : game.Remote ? "It isn't downloaded yet."
+            : null;
+    }
+
+    /// <summary>The profile's folder for the system, and its kept copies' folder.</summary>
+    private (string Folder, string Backups) Places(string profileId, string systemId)
+    {
+        var saveRoot = _library.Config.Settings.Profiles.SaveRootOf(_library.DataDir);
+        return (ProfileSaves.Folder(saveRoot, profileId, systemId), SaveBackups.Root(saveRoot, profileId));
+    }
+
+    /// <summary>
+    /// Where the game's saves are for the profile, whether or not they sync (the Saves page's kept copies), with those
+    /// the records name that the rules don't; null when its emulator's saves aren't a synced kind.
+    /// </summary>
+    private async Task<(string Folder, string Backups, IReadOnlyList<SyncedSave> Saves)?> PlaceAsync(GameDetails game, Profile profile, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(profile);
+        var (emulator, _) = LaunchPlanner.Resolve(_library.Config, game);
+        if (emulator?.Saves is not { } kind || !Kinds.Contains(kind))
+        {
+            return null;
+        }
+
+        var (folder, backups) = Places(profile.Id, game.Key.SystemId);
+        var (learned, records) = await _library.ReadAsync(
+            c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
+        var saves = await Task.Run(() => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned), kind, game.RomPath, records), cancellationToken)
+            .ConfigureAwait(false);
+        return (folder, backups, saves);
+    }
+
+    /// <summary>The rules' saves, and those the records name that they don't (a file gone since, a name from the server).</summary>
+    private static List<SyncedSave> WithRecorded(IReadOnlyList<SyncedSave> saves, string kind, string romPath, IReadOnlyDictionary<string, StoredRecord> records)
+    {
+        var all = saves.ToList();
+        foreach (var (slot, record) in records)
+        {
+            if (!all.Any(s => s.Slot == slot) && SyncedSaves.ForServer(kind, romPath, slot, record.LocalName) is { } recorded)
+            {
+                all.Add(recorded);
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>The cards and folders the game wrote since its start, learned as its saves from now on; the target again when there were new ones.</summary>
+    private async Task<Target> LearnAsync(Target target, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var written = await Task.Run(() => SyncedSaves.Learn(target.Kind, target.Folder, since), cancellationToken).ConfigureAwait(false);
+        var known = await _library.ReadAsync(c => RommSaveStore.Learned(c, target.Profile.Id, target.Game.Key), cancellationToken).ConfigureAwait(false);
+        var fresh = written.Except(known, StringComparer.Ordinal).ToList();
+        if (fresh.Count == 0)
+        {
+            return target;
+        }
+
+        await _library.WriteAsync(c =>
+        {
+            RommSaveStore.AddLearned(c, target.Profile.Id, target.Game.Key, fresh);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+        var learned = known.Concat(fresh).ToList();
+        var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned), cancellationToken).ConfigureAwait(false);
+        return target with { Saves = saves };
+    }
+
+    /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits is left out, and logged.</summary>
+    private List<PresentSave> Present(IEnumerable<Target> targets)
+    {
+        var present = new List<PresentSave>();
+        foreach (var target in targets)
+        {
+            foreach (var save in target.Saves)
+            {
+                try
+                {
+                    if (SaveFiles.Hash(target.Folder, save) is { } md5)
+                    {
+                        var (size, written) = SaveFiles.Stat(target.Folder, save);
+                        present.Add(new PresentSave(target, save, new RommClientSave(target.RomId, save.Name, save.Slot, target.Kind, md5, written, size)));
+                    }
+                }
+                catch (SaveFileException e)
+                {
+                    _log.Write(Diagnostics.LogLevel.Warning, $"Saves: {e.Message}");
+                }
+            }
+        }
+
+        return present;
+    }
+
+    /// <summary>Each save's state, from its files and records (the server as it was at the last negotiation).</summary>
+    private static GameSaveStatus Status(Target target)
+    {
+        var slots = new List<SaveSlotStatus>();
+        foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records))
+        {
+            target.Records.TryGetValue(save.Slot, out var record);
+            string? here;
+            try
+            {
+                here = SaveFiles.Hash(target.Folder, save);
+            }
+            catch (SaveFileException)
+            {
+                slots.Add(new SaveSlotStatus(save.Slot, save.Name, SaveSyncState.NotSynced, null));
+                continue;
+            }
+
+            var server = record?.SeenServerMd5 ?? record?.ServerMd5;
+            var state = SaveDecision.Decide(here, server, record?.Last) switch
+            {
+                SaveAction.Upload => SaveSyncState.ToSend,
+                SaveAction.Download => SaveSyncState.ToFetch,
+                SaveAction.Conflict => SaveSyncState.Conflict,
+                _ when here is null => SaveSyncState.NoSave,
+                _ => SaveSyncState.UpToDate,
+            };
+            if (state != SaveSyncState.NoSave)
+            {
+                var at = record?.SyncedAt is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : (DateTimeOffset?)null;
+                slots.Add(new SaveSlotStatus(save.Slot, save.Name, state, at));
+            }
+        }
+
+        var overall = slots.Count == 0 ? SaveSyncState.NoSave : slots.Max(s => s.State);
+        return new GameSaveStatus(overall, null, target.Account.Username, slots);
+    }
+}

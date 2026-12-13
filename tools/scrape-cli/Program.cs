@@ -80,6 +80,11 @@ const string Usage = """
                                   user, or by its username and password (asked for, hidden; used once to make the
                                   profile's token, never kept); the token goes in secrets.toml under the profile
       romm unlink --profile=<id>  Revokes the profile's RomM token and forgets the link
+      romm saves status|pull|push|kept --profile=<id> <system>/<rel path>
+                                  A game's saves for a linked profile (R2): where they stand (no network); a pull, as
+                                  before a launch (conflicts listed, left); a push, as after a game (this computer's
+                                  save wins a conflict, the server's kept); its kept copies
+      romm saves pass             Every linked profile's games with saves, both ways, conflicts left
       romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]
                  [--out=<file>] [--no-token]
                                   One request to the server as it is, with the token (masked), printing the status,
@@ -291,6 +296,13 @@ try
                 var result = await service.ScrapeRommAsync(stop.Token);
                 Console.WriteLine($"Done: {result.Done - result.Failed} of {result.Total} games, {result.Failed} failed.");
                 return result.Failed > 0 ? 1 : 0;
+            }
+
+        case "romm" when arguments[1] == "saves":
+            {
+                var gameArgument = arguments.Skip(3).Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
+                GameKey? saveGame = gameArgument.Count > 0 ? Key(string.Join(' ', gameArgument)) : null;
+                return await RommCommands.SavesAsync(loaded.Config, accounts.Accounts, library, [.. arguments.Skip(2)], saveGame, stop.Token);
             }
 
         case "romm" when arguments[1] is "link" or "unlink":

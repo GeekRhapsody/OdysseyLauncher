@@ -185,6 +185,74 @@ internal static class RommCommands
         }
     }
 
+    /// <summary>
+    /// <c>romm saves status|pull|push|kept --profile=&lt;id&gt; &lt;system&gt;/&lt;rel path&gt;</c> and <c>romm saves pass</c> (R2):
+    /// a linked profile's saves of one game, or a pass over every linked profile's games.
+    /// </summary>
+    public static async Task<int> SavesAsync(
+        AppConfig config, ProviderAccounts accounts, LibraryService library, IReadOnlyList<string> arguments, GameKey? key, CancellationToken cancellationToken)
+    {
+        var command = arguments.Count > 0 ? arguments[0] : "pass";
+        using var sync = new RommSaveSync(library, accounts.ProfileRommToken, log: new ConsoleLog());
+        if (command == "pass")
+        {
+            return Print(await sync.PassAsync(null, cancellationToken));
+        }
+
+        var profileId = arguments.LastOrDefault(a => a.StartsWith("--profile=", StringComparison.Ordinal))?["--profile=".Length..];
+        var profile = config.Settings.Profiles.List.FirstOrDefault(p => p.Id == profileId);
+        var game = key is { } k ? await library.GetGameAsync(k, cancellationToken) : null;
+        if (profile is null || game is null || command is not ("status" or "pull" or "push" or "kept"))
+        {
+            Console.Error.WriteLine("romm saves status|pull|push|kept --profile=<id> <system>/<rel path> (a scanned game), or romm saves pass.");
+            return 2;
+        }
+
+        switch (command)
+        {
+            case "status":
+                var status = await sync.StatusAsync(game, profile, cancellationToken);
+                Console.WriteLine($"{game.Title} for {profile.Name}: {status.State}{(status.Why is null ? string.Empty : ": " + status.Why)}{(status.Username is null ? string.Empty : $" (RomM user {status.Username})")}");
+                foreach (var slot in status.Saves)
+                {
+                    Console.WriteLine($"  {slot.Slot,-16} {slot.State,-10} {slot.Name}{(slot.SyncedAt is { } at ? $", synced {at.ToLocalTime():yyyy-MM-dd HH:mm}" : string.Empty)}");
+                }
+
+                return 0;
+            case "kept":
+                foreach (var kept in await sync.KeptCopiesAsync(game, profile, cancellationToken))
+                {
+                    Console.WriteLine(kept.Save.Name);
+                    foreach (var copy in kept.Copies)
+                    {
+                        Console.WriteLine($"  {copy.At.ToLocalTime():yyyy-MM-dd HH:mm:ss}  {(copy.From == Launcher.Core.Launching.Saves.KeptFrom.Here ? "this computer's" : "the server's"),-16} {copy.Md5}");
+                    }
+                }
+
+                return 0;
+            case "pull":
+                return Print(await sync.BeforeLaunchAsync(game, profile, cancellationToken));
+            default:
+                return Print(await sync.AfterGameAsync(game, profile, DateTimeOffset.UtcNow, cancellationToken));
+        }
+    }
+
+    private static int Print(SaveSyncReport report)
+    {
+        Console.WriteLine($"{(report.Reached ? "Synced" : "The server wasn't reached")}{(report.TimedOut ? " (timed out)" : string.Empty)}: {report.Uploaded} sent, {report.Downloaded} brought, {report.Conflicts.Count} changed on both sides.");
+        foreach (var conflict in report.Conflicts)
+        {
+            Console.WriteLine($"  Changed on both sides: {conflict.Name} ({conflict.Game.SystemId}, {conflict.Profile})");
+        }
+
+        foreach (var problem in report.Problems)
+        {
+            Console.Error.WriteLine($"  {problem}");
+        }
+
+        return report.Problems.Count == 0 ? 0 : 1;
+    }
+
     private static int Fail(string message)
     {
         Console.Error.WriteLine(message);

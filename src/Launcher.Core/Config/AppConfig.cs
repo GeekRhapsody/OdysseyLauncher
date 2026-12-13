@@ -97,6 +97,12 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
 
     /// <summary><c>show_remote</c>: whether the server's games show while it's online. Off, only the local ones do.</summary>
     public bool ShowRemote { get; init; } = true;
+
+    /// <summary>
+    /// <c>sync_saves</c> (R2): whether the saves of profiles linked to their RomM accounts sync with the server, for
+    /// everyone (an Admin's setting). On by default; nothing syncs until a profile is linked.
+    /// </summary>
+    public bool SyncSaves { get; init; } = true;
 }
 
 /// <summary>A player (<c>[profiles.&lt;id&gt;]</c>, A5 Profiles). Its id names its folder under the save root.</summary>
@@ -711,6 +717,10 @@ public enum RomDirSource
 /// <c>profile_picker</c> (2026-12-13, P1): with two profiles or more, A on one of its games asks who's playing first, and
 /// that profile plays that one game, its saves and play history its own (A5 Profiles). Off by default.
 /// </param>
+/// <param name="RommSync">
+/// <c>romm_sync</c> (R2): its games' saves sync with the RomM server for profiles linked to their RomM accounts, while
+/// <c>[romm] sync_saves</c> is on. False keeps this system's saves on this computer only.
+/// </param>
 public sealed record SystemConfig(
     string Id,
     string Name,
@@ -740,7 +750,8 @@ public sealed record SystemConfig(
     string? Group = null,
     MemoryCardMode MemoryCard = MemoryCardMode.Folder,
     bool ShowRemote = true,
-    bool ProfilePicker = false)
+    bool ProfilePicker = false,
+    bool RommSync = true)
 {
     /// <summary>Its own games view and order (<c>games_layout</c> and the rest), for <see cref="DisplaySettings.GamesLayoutFor"/> and the others.</summary>
     public GamesView View => new(GamesLayout, GamesColumns, GamesRows, GamesSort, GamesSortOrder);

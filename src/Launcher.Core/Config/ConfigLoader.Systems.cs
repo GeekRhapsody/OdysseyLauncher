@@ -106,6 +106,7 @@ public sealed partial class ConfigLoader
                 var memoryCard = MemoryCardOf(entry, prefix);
                 var showRemote = Bool(entry, prefix, "show_remote") ?? true;
                 var profilePicker = Bool(entry, prefix, "profile_picker") ?? false;
+                var rommSync = Bool(entry, prefix, "romm_sync") ?? true;
                 var recursive = Bool(entry, prefix, "recursive") ?? true;
 
                 // The system whose card it shows under (A5 Grouped systems); "" (a user's) takes a built-in one out.
@@ -258,7 +259,7 @@ public sealed partial class ConfigLoader
                     id, name, manufacturer, (int?)year, aliases, extensions, emulator, altEmulators, gameModel,
                     (int?)screenScraperId, romDirs, romDirSource, recursive, exclude, igdbPlatforms, steamStore, view.Columns, view.Rows, view.Layout,
                     view.Sort, view.Order, string.IsNullOrWhiteSpace(description) ? null : description, autoControllers, swapFaceButtons,
-                    launchBoxPlatforms, string.IsNullOrEmpty(group) ? null : group, memoryCard, showRemote, profilePicker)
+                    launchBoxPlatforms, string.IsNullOrEmpty(group) ? null : group, memoryCard, showRemote, profilePicker, rommSync)
                 {
                     // The built-in definition's own emulator, offered with the alternatives once the user has chosen another.
                     DefaultEmulator = builtInEmulatorOf.TryGetValue(id, out var builtInEmulator) && emulators.ContainsKey(builtInEmulator) ? builtInEmulator : null,

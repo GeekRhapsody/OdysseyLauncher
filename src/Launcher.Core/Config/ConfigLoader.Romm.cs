@@ -54,7 +54,12 @@ public sealed partial class ConfigLoader
                 }
             }
 
-            return new RommSettings(url, certificate) { Platforms = platforms, ShowRemote = Bool(table, "romm", "show_remote") ?? true };
+            return new RommSettings(url, certificate)
+            {
+                Platforms = platforms,
+                ShowRemote = Bool(table, "romm", "show_remote") ?? true,
+                SyncSaves = Bool(table, "romm", "sync_saves") ?? true,
+            };
         }
     }
 }
