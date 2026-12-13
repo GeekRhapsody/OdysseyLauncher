@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Launcher.App.Ui;
@@ -62,7 +60,7 @@ public sealed partial class ProfilesPage : ListPanel
         {
             var current = profile == profiles.Current;
             var row = AddRow(profile.Name, current ? "Playing now" : "A: play as them, change their avatar, rename or remove", current ? "Current" : null,
-                () => ChooseAction(profile));
+                () => ProfileEditor.Open(_settings, this, profile));
             row.ValueColour = UiStyle.Good;
             row.ShowPicture(AvatarSize);
             rows.Add((profile, row));
@@ -82,37 +80,8 @@ public sealed partial class ProfilesPage : ListPanel
               "Games that save into their own files (PC and DOS games, disk images) share their saves.");
     }
 
-    private void ChooseAction(Profile profile)
-    {
-        List<Choice> choices = [new("avatar", "Change their avatar", "One of the launcher's, or an image"), new("rename", "Rename", "Its saves stay where they are")];
-        if (profile != Profiles.Current)
-        {
-            choices.Insert(0, new Choice("play", $"Play as {profile.Name}", "Their favourites, play history and saves"));
-        }
-
-        choices.Add(new Choice("remove", "Remove", "Their saves stay in the save folder"));
-        Layer.Push(new ChoicePanel(profile.Name, null, choices, null, choice =>
-        {
-            switch (choice.Id)
-            {
-                case "play":
-                    _settings.SwitchProfile(this, profile);
-                    break;
-                case "avatar":
-                    Layer.Push(new AvatarChooser(_settings, profile));
-                    break;
-                case "rename":
-                    AskName(profile.Name, name => _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], name)], "Renamed."));
-                    break;
-                default:
-                    Remove(profile);
-                    break;
-            }
-        }));
-    }
-
     /// <summary>A profile's name, then its avatar (P1).</summary>
-    private void Add() => AskName(string.Empty, name =>
+    private void Add() => ProfileEditor.AskName(Layer, string.Empty, name =>
     {
         var profiles = Profiles;
         if (profiles.List.Count > 0)
@@ -130,80 +99,12 @@ public sealed partial class ProfilesPage : ListPanel
             new(ConfigFileKind.Settings, ["profiles", id, "avatar"], profile.Avatar),
             new(ConfigFileKind.Settings, ["profiles", "current"], id),
         ];
-        SaveMoving(edits, $"{name} added. Copying the saves there are into their profile…", string.Empty, id, () =>
+        ProfileEditor.SaveMoving(_settings, this, edits, $"{name} added. Copying the saves there are into their profile…", string.Empty, id, () =>
         {
             _settings.Jobs.CopySavesInto(profile);
             Layer.Push(new AvatarChooser(_settings, profile));
         });
     });
-
-    private void Remove(Profile profile)
-    {
-        var profiles = Profiles;
-        var last = profiles.List.Count == 1;
-        var message = last
-            ? $"Their saves stay in {Path.Combine(SaveRoot, profile.Id)}. With no profiles, emulators go back to their own save folders, and the favourites and play history become everyone's again."
-            : $"Their saves stay in {Path.Combine(SaveRoot, profile.Id)}, and their favourites and play history stay in the library: a profile named the same gets them back.";
-        ConfirmDialog.Ask(Layer, $"Remove {profile.Name}?", message, "Remove", "Keep", yes =>
-        {
-            if (!yes)
-            {
-                return;
-            }
-
-            List<ConfigEdit> edits =
-            [
-                new(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], null),
-                new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], null),
-            ];
-            if (profile == profiles.Current)
-            {
-                var next = profiles.List.FirstOrDefault(p => p != profile);
-                edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], next?.Id));
-            }
-
-            if (last)
-            {
-                SaveMoving(edits, $"{profile.Name} removed.", profile.Id, string.Empty);
-            }
-            else
-            {
-                _settings.Save(this, edits, $"{profile.Name} removed.");
-            }
-        }, destructive: true);
-    }
-
-    /// <summary>
-    /// Saves <paramref name="edits"/>, which turn profiles on or off, giving the favourites and play history of
-    /// <paramref name="from"/> to <paramref name="to"/> first, so the lists read once the config applies find them.
-    /// They're given back if the save fails; <paramref name="then"/> runs once it's saved and applied.
-    /// </summary>
-    private void SaveMoving(List<ConfigEdit> edits, string saved, string from, string to, Action? then = null)
-    {
-        ShowStatus("Saving…", UiStyle.Dim);
-        var writer = _settings.Writer();
-        var library = _settings.Services.Library;
-        _ = Task.Run(async () =>
-        {
-            ConfigSaveResult result;
-            try
-            {
-                await library.MoveUserDataAsync(from, to, CancellationToken.None).ConfigureAwait(false);
-                result = SettingsController.Write(writer, edits);
-                if (!result.Saved)
-                {
-                    await library.MoveUserDataAsync(to, from, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-            catch (Exception e)
-            {
-                GD.PushError($"Profiles: the favourites and play history couldn't be moved: {e.Message}");
-                result = new ConfigSaveResult($"The favourites and play history couldn't be moved: {e.Message}", [], null, null);
-            }
-
-            _settings.Ui.Queue.Post(() => _settings.Apply(this, edits, result, saved, then is null ? null : _ => then()));
-        });
-    }
 
     /// <summary>The local copy of Ludusavi's manifest, read on the thread pool: its games and when it was checked.</summary>
     private void ShowManifest(SettingRow row)
@@ -237,12 +138,4 @@ public sealed partial class ProfilesPage : ListPanel
             Start: SaveRoot,
             Subtitle: "Each profile gets a folder in it, then press X or choose Use this folder"));
     }
-
-    private void AskName(string text, Action<string> done) =>
-        OnScreenKeyboard.Open(Layer, new KeyboardRequest(
-            "Profile name",
-            text,
-            value => done(value.Trim()),
-            Placeholder: "Who's playing?",
-            Validate: value => string.IsNullOrWhiteSpace(value) ? "Type a name." : null));
 }

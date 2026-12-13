@@ -5,14 +5,20 @@ namespace Launcher.App.Ui;
 /// <summary>
 /// A square avatar tile (P1): the picker's, with the profile's name under it, or its + tile; the chooser's, without a
 /// name. The avatar's corners are rounded (shaders/rounded_image.gdshader), and the focused tile is outlined in the
-/// menus' accent colour. The pointer focuses a tile as it passes over it, as the pad does.
+/// menus' accent colour. The pointer focuses a tile as it passes over it, as the pad does. Its size can change
+/// (<see cref="Resize"/>): the picker makes its tiles smaller to fit the screen.
 /// </summary>
 public sealed partial class AvatarTile : Button
 {
-    private const int Padding = 8;
+    /// <summary>Room round the avatar, each side, for the outline: a tile is this twice wider than its avatar.</summary>
+    public const int Padding = 8;
+
     private const int Outline = 4;
 
+    private readonly PanelContainer _square;
     private readonly TextureRect _image;
+    private readonly Label? _name;
+    private readonly LabelSettings? _sign;
 
     /// <param name="side">The avatar's side, in the UI's units.</param>
     /// <param name="name">Shown under the avatar; null for none.</param>
@@ -21,8 +27,6 @@ public sealed partial class AvatarTile : Button
     {
         FocusMode = FocusModeEnum.All;
         SizeFlagsVertical = SizeFlags.ShrinkBegin;
-        var nameHeight = name is null ? 0 : UiStyle.RowSize + 14;
-        CustomMinimumSize = new Vector2(side + (2 * Padding), side + (2 * Padding) + nameHeight);
         AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
         AddThemeStyleboxOverride("hover", Box(UiStyle.Colour(Launcher.Core.Theming.MenuRole.RowHover), Colors.Transparent));
         AddThemeStyleboxOverride("pressed", Box(Colors.Transparent, UiStyle.Accent));
@@ -33,9 +37,9 @@ public sealed partial class AvatarTile : Button
         column.AddThemeConstantOverride("separation", 6);
         AddChild(column);
 
-        var square = new PanelContainer { CustomMinimumSize = new Vector2(side, side), MouseFilter = MouseFilterEnum.Ignore };
-        square.AddThemeStyleboxOverride("panel", plus ? Box(UiStyle.Colour(Launcher.Core.Theming.MenuRole.RowFocus), Colors.Transparent) : new StyleBoxEmpty());
-        column.AddChild(square);
+        _square = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _square.AddThemeStyleboxOverride("panel", plus ? Box(UiStyle.Colour(Launcher.Core.Theming.MenuRole.RowFocus), Colors.Transparent) : new StyleBoxEmpty());
+        column.AddChild(_square);
         _image = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -43,23 +47,42 @@ public sealed partial class AvatarTile : Button
             TextureFilter = TextureFilterEnum.LinearWithMipmaps,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        square.AddChild(_image);
+        _square.AddChild(_image);
         if (plus)
         {
-            var sign = UiStyle.Label("+", new LabelSettings { FontSize = (int)(side * 0.45f), FontColor = UiStyle.Text });
+            _sign = new LabelSettings { FontColor = UiStyle.Text };
+            var sign = UiStyle.Label("+", _sign);
             sign.HorizontalAlignment = HorizontalAlignment.Center;
             sign.VerticalAlignment = VerticalAlignment.Center;
-            square.AddChild(sign);
+            _square.AddChild(sign);
         }
 
         if (name is not null)
         {
-            var label = UiStyle.Label(name, new LabelSettings { FontSize = UiStyle.RowSize, FontColor = UiStyle.Text });
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-            label.ClipText = true;
-            label.CustomMinimumSize = new Vector2(side, 0);
-            column.AddChild(label);
+            _name = UiStyle.Label(name, new LabelSettings { FontSize = UiStyle.RowSize, FontColor = UiStyle.Text });
+            _name.HorizontalAlignment = HorizontalAlignment.Center;
+            _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            _name.ClipText = true;
+            column.AddChild(_name);
+        }
+
+        Resize(side);
+    }
+
+    /// <summary>Main thread: the avatar's side, in the UI's units; the tile and its name follow.</summary>
+    public void Resize(float side)
+    {
+        var nameHeight = _name is null ? 0 : UiStyle.RowSize + 14;
+        CustomMinimumSize = new Vector2(side + (2 * Padding), side + (2 * Padding) + nameHeight);
+        _square.CustomMinimumSize = new Vector2(side, side);
+        if (_name is not null)
+        {
+            _name.CustomMinimumSize = new Vector2(side, 0);
+        }
+
+        if (_sign is not null)
+        {
+            _sign.FontSize = (int)(side * 0.45f);
         }
     }
 

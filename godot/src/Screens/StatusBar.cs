@@ -28,6 +28,9 @@ public sealed partial class StatusBar : CanvasLayer
 
     private static readonly Color TextColour = new("#B8C4E6");
 
+    /// <summary>The avatar's rim, as a share of its side: about as wide as the icons' strokes.</summary>
+    private const float AvatarBorder = 0.09f;
+
     /// <summary>No network: the menus' faint text before themes could set it (the indicators aren't a menu, A6 Menus).</summary>
     private static readonly Color OffColour = new("#5E6894");
 
@@ -61,6 +64,7 @@ public sealed partial class StatusBar : CanvasLayer
     private UiSettings _settings = new();
     private DeviceStatus _status = DeviceStatus.Unknown;
     private string? _profileShown;
+    private ShaderMaterial? _avatarMaterial;
     private double _sinceClockCheck;
     private int _shownMinute = -1;
 
@@ -147,14 +151,16 @@ public sealed partial class StatusBar : CanvasLayer
     }
 
     /// <summary>
-    /// Main thread: the current profile's avatar (P1) in its own colours, corners rounded, in place of the person icon;
-    /// null puts the icon back. The caller owns the texture.
+    /// Main thread: the current profile's avatar (P1) in its own colours, corners rounded, with a rim in the indicators'
+    /// colour (as their icons and text are drawn), in place of the person icon; null puts the icon back. The caller owns
+    /// the texture.
     /// </summary>
     public void ShowAvatar(Texture2D? avatar)
     {
+        _avatarMaterial ??= AvatarTextures.Bordered(TextColour, AvatarBorder);
         _profileIcon.Texture = avatar ?? _icons[ProfileIcon];
         _profileIcon.Modulate = avatar is null ? TextColour : Colors.White;
-        _profileIcon.Material = avatar is null ? null : AvatarTextures.Rounded;
+        _profileIcon.Material = avatar is null ? null : _avatarMaterial;
         _profileIcon.Visible = _profileIcon.Texture is not null;
     }
 

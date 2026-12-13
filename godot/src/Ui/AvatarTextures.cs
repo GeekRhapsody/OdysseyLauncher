@@ -18,6 +18,9 @@ public static class AvatarTextures
     private const string Folder = "res://avatars/";
     private const string ShaderPath = "res://shaders/rounded_image.gdshader";
 
+    private static readonly StringName BorderParameter = "border";
+    private static readonly StringName BorderColourParameter = "border_colour";
+
     private static Shader? _shader;
     private static ShaderMaterial? _rounded;
 
@@ -92,6 +95,23 @@ public static class AvatarTextures
 
             return _rounded;
         }
+    }
+
+    /// <summary>
+    /// Main thread: a material of its own that rounds an avatar's corners and draws a rim inside its edge,
+    /// <paramref name="width"/> a share of its side; null until a load has read the shader, as <see cref="Rounded"/> is.
+    /// </summary>
+    public static ShaderMaterial? Bordered(Color colour, float width)
+    {
+        if (Volatile.Read(ref _shader) is not { } shader)
+        {
+            return null;
+        }
+
+        var material = new ShaderMaterial { Shader = shader };
+        material.SetShaderParameter(BorderParameter, width);
+        material.SetShaderParameter(BorderColourParameter, colour);
+        return material;
     }
 
     private static void LoadShader()

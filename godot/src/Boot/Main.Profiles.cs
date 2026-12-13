@@ -47,7 +47,7 @@ public partial class Main
             }
 
             settings.SwitchProfile(menu, profile, menu.Close);
-        }, canAdd: true));
+        }, manage: true));
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public partial class Main
             return;
         }
 
-        _ui!.Push(new ProfilePicker(settings, $"Who's playing {game.Title}?", profile => done(profile), canAdd: false, cancelled: () => done(null)));
+        _ui!.Push(new ProfilePicker(settings, $"Who's playing {game.Title}?", profile => done(profile), manage: false, cancelled: () => done(null)));
     }
 
     /// <summary>Main thread: the current profile's avatar in the status indicators, loaded on a worker when it changed.</summary>
@@ -126,7 +126,7 @@ public partial class Main
         {
             var current = settings.Services.Config.Settings.Profiles.Current;
             _ui!.Push(new ProfilePicker(settings, current is null ? "Who's playing?" : $"Playing as {current.Name}",
-                profile => GD.Print($"Profile picker: would switch to '{profile.Id}'."), canAdd: true));
+                profile => GD.Print($"Profile picker: would switch to '{profile.Id}'."), manage: true));
             return;
         }
 

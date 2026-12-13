@@ -12,7 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- Profile picker: with profiles, the power menu's new Profile picker shows everyone's avatar and name in a row: choose who's playing, or add someone with the + at the end. It works with a pad, the keyboard and the mouse.
+- Profile picker: with profiles, the power menu's new Profile picker shows everyone's avatar and name in a row: choose who's playing, add someone with the + at the end, or press X to change someone's avatar or name, or remove them. It works with a pad, the keyboard and the mouse, and only scrolls when there are more profiles than the screen can show.
 - Play a game as someone else: turn on "Always show the profile picker before starting a game" on a system's page (Settings > Systems), and A on one of its games asks who's playing. That one game's saves and play time are theirs, and the launcher stays on your profile afterwards. Back cancels the launch.
 - Avatars: each profile has an avatar, shown in the picker, on the Profiles page and beside your name at the top right. Choose one of 24 drawn for the launcher, or any picture of your own (its middle square is used). Profiles you already have are each given one, which you can change in Settings > Library > Profiles.
 - Sega Pico and Commodore PET: two new systems (ROM folders `segapico` and `pet`), played with RetroArch's PicoDrive and VICE xpet cores by default. Every theme has their art: in Console, a Pico with a picture book in its lid and its pen, which taps and turns a page when you focus it, and a PET 2001 that loads a game from its cassette deck.
