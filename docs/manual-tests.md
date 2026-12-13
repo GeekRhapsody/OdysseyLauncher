@@ -953,6 +953,22 @@ This checks roles, the PIN and the start-up picker (ARCHITECTURE.md A5 Profiles,
 - Step 3: any action you found as a User that changes something everyone shares.
 - The log's `Profiles:` lines, if anything was off.
 
+## Firmware
+
+This checks the firmware list, the prompt before a launch and downloads from your RomM server (ARCHITECTURE.md A5, "Firmware"; ROADMAP.md F1), with your real emulators and server (about 20 minutes). Copy any BIOS you'd rather keep aside first: the launcher never replaces a file unasked, but step 4 replaces one when you say so.
+
+1. **The overview** (about 3 minutes). Settings > Library > Firmware: only the systems whose emulator needs firmware are listed, each with what's missing; on the owner's copy of the config on 2026-12-13, the Saturn (Beetle Saturn) had 2 required files missing. Open the Saturn: each file, here or missing, the folder RetroArch reads (its `system_directory`).
+2. **A launch with a required file missing** (about 5 minutes). Move `sega_101.bin` and `mpr-17933.bin` out of RetroArch's system folder, if they're there. A on a Saturn game: before anything starts, "RetroArch: Beetle Saturn needs its firmware", with Download it from your RomM server first (your server has both). Choose it: the game starts once they're in; the files are in the system folder, byte for byte the server's. Try Back and Cancel on another launch: nothing starts. With the server off (or its address wrong), only Play anyway and Cancel.
+3. **PCSX2's BIOS** (about 5 minutes). With PCSX2's BIOS folder empty (move its files aside), A on a PS2 game: the prompt; download it, and the game starts. On Settings > Systems > PlayStation 2 > Firmware, with the folder empty again: A offers your server's PS2 BIOSes (scph39001.bin first, RomM verified it). The PS2 rule counts any file of 4 to 8 MB in the folder: say if PCSX2 lists a BIOS of another size, or the launcher misses one PCSX2 sees.
+4. **Another version** (about 3 minutes). Put a different file in place of `gba_bios.bin` (any 16 KB file): the GBA's page says Another version, a launch isn't stopped by it, and A asks before replacing it with the server's; the old one is kept as `gba_bios.bin.odyssey-backup`.
+5. **As a User** (P2): the prompt's download is there; Settings has no Firmware page.
+
+### Send back
+
+- Step 1: any system listed that needs nothing, or missing that needs something.
+- Steps 2 and 3: the log's `Launch: firmware checked in … ms` lines, and whether the emulators started with the downloaded files.
+- Step 3: what PCSX2 lists in its BIOS settings, beside what the launcher said.
+
 ## RomM: connecting and browsing
 
 This checks the RomM server's games in the launcher (ARCHITECTURE.md A5 RomM, "The app") with your own RomM 5 server, from a copy of your user folder (`--user-dir`), about 30 minutes. Downloading is the next section.
