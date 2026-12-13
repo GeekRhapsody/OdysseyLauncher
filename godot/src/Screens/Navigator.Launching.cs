@@ -1,8 +1,10 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Launcher.App.Grid;
 using Launcher.App.Launching;
+using Launcher.Core.Config;
 using Launcher.Core.Library;
 
 namespace Launcher.App.Screens;
@@ -10,6 +12,15 @@ namespace Launcher.App.Screens;
 public sealed partial class Navigator
 {
     // ---- Launching ------------------------------------------------------------------------------
+
+    /// <summary>The profile playing the game being launched (the picker before a launch, P1); null: the current one.</summary>
+    private Profile? _launchPlayer;
+
+    /// <summary>
+    /// Raised when a game whose system asks who's playing (<c>profile_picker</c>, P1) is chosen: the handler shows the
+    /// picker and calls back on the main thread with the profile chosen, or null when it was cancelled.
+    /// </summary>
+    public event Action<GameDetails, Action<Profile?>>? PlayerWanted;
 
     private void StartLaunch()
     {
@@ -24,12 +35,18 @@ public sealed partial class Navigator
             return;
         }
 
-        BeginLaunch();
         var key = _focusKey;
         if (_focusedGame is { GameId: var id } game && id == key)
         {
-            _launchGame = game;
+            Play(game);
             return;
+        }
+
+        // Its details are read first. The launch clip plays meanwhile, unless the game may need asking who's playing.
+        var asks = _games.SystemIds.Any(AsksPlayer);
+        if (!asks)
+        {
+            BeginLaunch();
         }
 
         var library = _services.Library;
@@ -50,9 +67,13 @@ public sealed partial class Navigator
                         FinishLaunch(null);
                         RemoteGameChosen?.Invoke(found);
                     }
+                    else if (asks)
+                    {
+                        Play(found);
+                    }
                     else
                     {
-                        _launchGame = found;
+                        (_launchGame, _launchPlayer) = (found, null);
                     }
                 });
             }
@@ -76,10 +97,38 @@ public sealed partial class Navigator
         // It's on this computer now: the overlay no longer says it's on RomM.
         _focusedGame = game;
         _overlay.ShowHeading(games.Row(_focusedIndex).Title, games.SystemName(_focusedIndex));
-        BeginLaunch();
-        _launchGame = game;
+        Play(game);
         return true;
     }
+
+    /// <summary>
+    /// A game to play: when its system asks who's playing (P1), the picker first, and the launch only once a profile is
+    /// chosen there (and the game is still the focused one); then the launch clip.
+    /// </summary>
+    private void Play(GameDetails game)
+    {
+        if (PlayerWanted is not { } ask || !AsksPlayer(game.Key.SystemId))
+        {
+            BeginLaunch();
+            (_launchGame, _launchPlayer) = (game, null);
+            return;
+        }
+
+        ask(game, player =>
+        {
+            if (player is null || _screen != Screen.Games || _focusKey != game.GameId)
+            {
+                return;
+            }
+
+            BeginLaunch();
+            (_launchGame, _launchPlayer) = (game, player);
+        });
+    }
+
+    /// <summary>Whether the system's games ask who's playing first: its <c>profile_picker</c>, with two profiles or more.</summary>
+    private bool AsksPlayer(string systemId) =>
+        _services.Config.Settings.Profiles.List.Count >= 2 && _services.Config.FindSystem(systemId) is { ProfilePicker: true };
 
     /// <summary>The launch clip plays, and the navigation waits for it; the game starts once it ends and its details are here.</summary>
     private void BeginLaunch()

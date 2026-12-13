@@ -244,11 +244,12 @@ public partial class LaunchController : Node
 
     /// <summary>Main thread: launches a game the player picked.</summary>
     /// <param name="pad">The pad the game was chosen with (<see cref="Gamepads.Pressing"/>), or -1: player 1 if its controllers are set up.</param>
-    public void Launch(GameDetails game, int pad)
+    /// <param name="player">The profile playing (the picker before a launch, P1); null: the current one.</param>
+    public void Launch(GameDetails game, int pad, Profile? player = null)
     {
         var token = _shutdown.Token;
         var pads = Gamepads.Snapshot(pad);
-        _ = Task.Run(() => LaunchAsync(game, pads, token), token);
+        _ = Task.Run(() => LaunchAsync(game, pads, player, token), token);
     }
 
     private async Task DebugLaunchAsync(DebugOptions options, List<Gamepad> pads, CancellationToken cancellationToken)
@@ -275,7 +276,7 @@ public partial class LaunchController : Node
                 return;
             }
 
-            await LaunchAsync(game, pads, cancellationToken).ConfigureAwait(false);
+            await LaunchAsync(game, pads, null, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -287,11 +288,11 @@ public partial class LaunchController : Node
         }
     }
 
-    private async Task LaunchAsync(GameDetails game, List<Gamepad> pads, CancellationToken cancellationToken)
+    private async Task LaunchAsync(GameDetails game, List<Gamepad> pads, Profile? player, CancellationToken cancellationToken)
     {
         try
         {
-            var outcome = await Service().LaunchAsync(game, null, pads, null, cancellationToken).ConfigureAwait(false);
+            var outcome = await Service().LaunchAsync(game, null, pads, player, cancellationToken).ConfigureAwait(false);
             if (outcome.HistoryError is { } historyError)
             {
                 GD.PrintErr($"Launch: {historyError}");

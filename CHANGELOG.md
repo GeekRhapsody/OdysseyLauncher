@@ -12,6 +12,9 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Profile picker: with profiles, the power menu's new Profile picker shows everyone's avatar and name in a row: choose who's playing, or add someone with the + at the end. It works with a pad, the keyboard and the mouse.
+- Play a game as someone else: turn on "Always show the profile picker before starting a game" on a system's page (Settings > Systems), and A on one of its games asks who's playing. That one game's saves and play time are theirs, and the launcher stays on your profile afterwards. Back cancels the launch.
+- Avatars: each profile has an avatar, shown in the picker, on the Profiles page and beside your name at the top right. Choose one of 24 drawn for the launcher, or any picture of your own (its middle square is used). Profiles you already have are each given one, which you can change in Settings > Library > Profiles.
 - Sega Pico and Commodore PET: two new systems (ROM folders `segapico` and `pet`), played with RetroArch's PicoDrive and VICE xpet cores by default. Every theme has their art: in Console, a Pico with a picture book in its lid and its pen, which taps and turns a page when you focus it, and a PET 2001 that loads a game from its cassette deck.
 - Famicom Disk System games now come in their own case: the shop's smoky see-through plastic box with the disk card's clear case inside it, the cover over the yellow disk card's NINTENDO foot. Turn a game round (R3, then the right stick) to see its index card through the back and its title strip on the top, from your scraped back and spine art.
 - Themes: a model's materials set to alpha blending in Blender (glTF's Blend) are now drawn see-through, for clear plastic, glass or smoky cases. Art never shows through: a cover, back or other art slot is always drawn solid. See "Creating themes" on the wiki.

@@ -136,6 +136,11 @@ public sealed partial class SystemPage : GamesViewPanel
             AddMemoryCardRow(config, system, player);
         }
 
+        if (config.Settings.Profiles.Current is not null)
+        {
+            AddProfilePickerRow(config, system);
+        }
+
         AddSection("Games view");
         AddGroupRows(config, system);
         AddGamesViewRows($"{system.Name}'s", system.View);
@@ -342,6 +347,34 @@ public sealed partial class SystemPage : GamesViewPanel
             activated: () => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, null));
         swap.Adjuster = direction => SetControllerKey("swap_ab_xy", s => s.SwapFaceButtons, direction > 0);
         ShowYesNo(swap, system.SwapFaceButtons);
+    }
+
+    /// <summary>
+    /// "Always show the profile picker before starting a game" (<c>profile_picker</c>, P1, A5 Profiles): A on one of its
+    /// games asks who's playing, and that profile plays that game only. Yes or No on A, left and right.
+    /// </summary>
+    private void AddProfilePickerRow(AppConfig config, SystemConfig system)
+    {
+        var detail = !system.ProfilePicker ? "Its games are played as the current profile"
+            : config.Settings.Profiles.List.Count < 2 ? "Once there are two profiles, A on a game asks who's playing"
+            : "A on a game asks who's playing: that one game's saves and play history are theirs";
+        var row = AddRow("Always show the profile picker before starting a game", detail, activated: () => SetProfilePicker(null));
+        row.Adjuster = direction => SetProfilePicker(direction > 0);
+        ShowYesNo(row, system.ProfilePicker);
+    }
+
+    /// <param name="on">Wanted on or off; null turns it the other way.</param>
+    private void SetProfilePicker(bool? on)
+    {
+        var system = _settings.Services.Config.FindSystem(_systemId)!;
+        var wanted = on ?? !system.ProfilePicker;
+        if (wanted == system.ProfilePicker)
+        {
+            return;
+        }
+
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "profile_picker"], wanted)],
+            wanted ? $"{system.Name}'s games ask who's playing." : $"{system.Name}'s games are played as the current profile.");
     }
 
     /// <summary>

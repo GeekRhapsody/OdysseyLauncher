@@ -7,6 +7,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Config;
 using Launcher.Core.Library;
 using Launcher.Core.Platform;
+using Launcher.Core.Profiles;
 
 namespace Launcher.App.Settings;
 
@@ -81,6 +82,46 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
         GD.Print($"Profiles: switching to '{profile.Id}'.");
         Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], profile.Id)], $"Playing as {profile.Name}",
             then is null ? null : _ => then());
+    }
+
+    /// <summary>
+    /// Main thread: adds a profile called <paramref name="name"/>, with the first built-in avatar no profile has (P1);
+    /// <paramref name="then"/> gets it once it's saved and applied. Not the first profile: the Profiles page adds that
+    /// one, giving it what there was before profiles.
+    /// </summary>
+    public void AddProfile(UiPanel from, string name, Action<Profile>? then = null)
+    {
+        var profiles = Services.Config.Settings.Profiles;
+        var id = profiles.NewId(name);
+        var avatar = Avatars.NextFree(profiles, id);
+        Save(from,
+            [new ConfigEdit(ConfigFileKind.Settings, ["profiles", id, "name"], name), new ConfigEdit(ConfigFileKind.Settings, ["profiles", id, "avatar"], avatar)],
+            $"{name} added.", then is null ? null : _ => then(new Profile(id, name, avatar)));
+    }
+
+    /// <summary>
+    /// Main thread: gives <paramref name="profile"/> <paramref name="avatar"/> (a built-in's id, or an image's file name
+    /// in DataDir/avatars, P1), then deletes its other images there; <paramref name="then"/> runs once it's saved.
+    /// </summary>
+    public void SetAvatar(UiPanel from, Profile profile, string avatar, Action? then = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], avatar)], "Avatar saved.", applied =>
+        {
+            var (dataDir, keep) = (Services.Paths.DataDir, Avatars.IsImage(avatar) ? avatar : null);
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    AvatarImages.DeleteOthers(dataDir, profile.Id, keep);
+                }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    GD.PushWarning($"Profiles: {profile.Id}'s old avatar images couldn't be deleted: {e.Message}");
+                }
+            });
+            then?.Invoke();
+        });
     }
 
     /// <summary>Main thread: raises <see cref="ThemeUpdated"/>.</summary>

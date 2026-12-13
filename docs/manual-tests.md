@@ -890,7 +890,7 @@ This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, 
 
 1. **No profiles.** Launch a RetroArch game: the log has no `Launch saves:` line, and it saves where it always has.
 2. **The first profile.** Settings > Library > Profiles > Add a profile, "Player 1". A "Copying saves into Player 1's profile" card runs; when it's done, `saves\player-1\<system>\` has a copy of each system's saves (`<system>\states\` the savestates, but RetroArch's beside its saves), and your favourites and Recently played are as they were. The originals are still where they were.
-3. **A second profile.** Add "Player 2", and switch to it from the power menu (View): the top right says Player 2, and Favourites and Recently played are empty.
+3. **A second profile.** Add "Player 2", and switch to it from the power menu (View, Profile picker): the top right says Player 2, and Favourites and Recently played are empty.
 4. **Each emulator, Windows then Linux** (RetroArch, Dolphin, MAME, Mednafen, PCSX2, DuckStation, PPSSPP, Eden or a fork, Cemu, RPCS3, Vita3K, Azahar, xemu, Xenia: those you have). As Player 2: launch a game, make an in-game save and a savestate, quit. The log's `Launch saves:` names `saves\player-2\<system>`, and the files are there. Switch to Player 1: the same game has Player 1's saves, not Player 2's. Then start the emulator on its own, outside the launcher: it has its own saves and settings, as before profiles.
 5. **The Switch, PS3, Wii U, 3DS, Vita and Xbox.** Player 2's first game on each takes a while to start (the firmware and installed games are copied into its folder), then runs as it does for you, with your updates and DLC but none of your saves. A second launch starts at once.
 6. **A save folder that's gone.** Set the save folder to a USB stick (Settings > Library > Profiles > Save folder), unplug it, and launch a game: it doesn't start, and says the save folder isn't there.
@@ -921,6 +921,21 @@ This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games
 
 - For each game: whether the players' saves were kept apart, its Saves page's text, and the `Launch` lines of the log.
 - A game Ludusavi matched wrongly (its title and the entry it chose), or one whose save folder it didn't find.
+
+## Profiles: the picker and playing as someone else
+
+This checks the profile picker, avatars and a game played as another profile (ARCHITECTURE.md A5 Profiles, "The picker", "Avatars" and "A game played as another profile"; ROADMAP.md P1), with a real pad and your real emulators, on the copy of your user folder from "Profiles" above, with Player 1 and Player 2 (about 25 minutes).
+
+1. **The picker with a pad** (about 5 minutes). View, Profile picker: "Select a user." with each profile's avatar and name, the current one outlined. Move with the D-pad and the left stick, A chooses (the top right shows the new profile's avatar and name), B closes it without a change. With the mouse: a tile is outlined as the pointer passes over it, and a click chooses it.
+2. **Adding from the picker.** The + tile: type a name on the on-screen keyboard; the avatar chooser opens with an avatar nobody has focused; choose another. Back in the picker, the new profile's tile is there.
+3. **An avatar of your own.** Settings > Library > Profiles, a player, Change their avatar, Choose an image…: pick a wide photo. Its middle square is the avatar in the picker, on the Profiles page and at the top right, and `avatars\<player's id>-<8 letters and digits>.png` is in the user folder. Choose another image: the first file is gone. Move or delete the photo you chose: the avatar stays.
+4. **Playing as someone else** (about 15 minutes). On the system pages of a RetroArch system, the PS2 (PCSX2) and Windows (a PC game whose saves swap, from "Profiles: PC games"), turn on "Always show the profile picker before starting a game". As Player 1, A on a game: the picker asks "Who's playing <title>?", on Player 1, with no + tile. B: nothing starts. A again, choose Player 2, play, make an in-game save, quit. The top right still says Player 1, Player 1's Recently played is as it was, and Player 2's (switch to check) has the game; the log's `Launch:` line says `as Player 2`, and the saves are in `saves\player-2\<system>\`. Launch the same game as Player 1: Player 1's saves, not Player 2's.
+
+### Send back
+
+- How the picker felt with the pad (moving, the outline, scrolling with many profiles), and anything the mouse got wrong.
+- Step 3: the image you used, if its square or colours looked wrong.
+- Step 4: for each emulator, whether the game was Player 2's and the launcher was back on Player 1, with the log's `Launch` lines if not.
 
 ## RomM: connecting and browsing
 

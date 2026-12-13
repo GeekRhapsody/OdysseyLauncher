@@ -49,6 +49,7 @@ public sealed partial class StatusBar : CanvasLayer
 
     private readonly HBoxContainer _profile;
     private readonly Label _profileName;
+    private readonly TextureRect _profileIcon;
     private readonly TextureRect _networkIcon;
     private readonly TextureRect _networkBars;
     private readonly HBoxContainer _battery;
@@ -86,10 +87,10 @@ public sealed partial class StatusBar : CanvasLayer
         var text = new LabelSettings { FontSize = 18, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
         _profile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _profile.AddThemeConstantOverride("separation", 5);
-        var profileIcon = Icon();
-        profileIcon.Texture = icons[ProfileIcon];
-        profileIcon.Visible = profileIcon.Texture is not null;
-        _profile.AddChild(profileIcon);
+        _profileIcon = Icon();
+        _profileIcon.Texture = icons[ProfileIcon];
+        _profileIcon.Visible = _profileIcon.Texture is not null;
+        _profile.AddChild(_profileIcon);
         _profileName = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         _profile.AddChild(_profileName);
         row.AddChild(_profile);
@@ -143,6 +144,18 @@ public sealed partial class StatusBar : CanvasLayer
         }
 
         Refresh();
+    }
+
+    /// <summary>
+    /// Main thread: the current profile's avatar (P1) in its own colours, corners rounded, in place of the person icon;
+    /// null puts the icon back. The caller owns the texture.
+    /// </summary>
+    public void ShowAvatar(Texture2D? avatar)
+    {
+        _profileIcon.Texture = avatar ?? _icons[ProfileIcon];
+        _profileIcon.Modulate = avatar is null ? TextColour : Colors.White;
+        _profileIcon.Material = avatar is null ? null : AvatarTextures.Rounded;
+        _profileIcon.Visible = _profileIcon.Texture is not null;
     }
 
     /// <summary>Main thread: the device's state changed.</summary>

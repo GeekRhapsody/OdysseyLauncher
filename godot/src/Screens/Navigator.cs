@@ -357,7 +357,7 @@ public sealed partial class Navigator : Node
             }
             else
             {
-                Launcher.Launch(game, _launchPad);
+                Launcher.Launch(game, _launchPad, _launchPlayer);
             }
         }
     }

@@ -720,6 +720,7 @@ public partial class Main : Node3D
             services.Paths.DataDir, () => services.Config.Settings.RomRoot, AppServices.CreateImageDecoder(), _videoDecoder, PlatformServices.CreatePdfRenderer());
         _settings = new SettingsController(services, context, _jobs) { Rescan = navigator.Rescan, ThemesList = _options.ThemesList, UpdateFeed = _options.UpdateFeed };
         BuildRomm(navigator);
+        navigator.PlayerWanted += ChoosePlayer;
         _profileId = services.Config.Settings.Profiles.Current?.Id;
         _settings.ConfigApplied += config =>
         {
@@ -728,6 +729,7 @@ public partial class Main : Node3D
             navigator.OnConfigChanged();
             _statusBar?.Apply(config.Settings.Ui);
             _statusBar?.ShowProfile(config.Settings.Profiles.Current?.Name);
+            ShowCurrentAvatar();
             if (config.Settings.Profiles.Current?.Id != _profileId)
             {
                 _profileId = config.Settings.Profiles.Current?.Id;
@@ -929,6 +931,7 @@ public partial class Main : Node3D
                 bar.Apply(_services!.Config.Settings.Ui);
                 bar.ShowProfile(_services.Config.Settings.Profiles.Current?.Name);
                 _statusBar = bar;
+                ShowCurrentAvatar();
                 ShowStatusBar();
                 monitor.Changed += status => _queue.Post(() => bar.Show(status));
                 monitor.Changed += status => _queue.Post(() => _romm?.OnNetwork(status));
@@ -960,19 +963,6 @@ public partial class Main : Node3D
 
             _queue.Post(() => _power = power);
         });
-
-    private void OpenPowerMenu()
-    {
-        // Until the warm-up has asked the system what it can do (a moment after start-up), View does nothing.
-        if (_power is null)
-        {
-            GD.Print("Power: not ready yet.");
-            return;
-        }
-
-        _ui!.Push(new PowerMenu(_power, _queue, () => GetTree().Quit(), _services!.Config.Settings.Profiles,
-            (menu, profile) => _settings!.SwitchProfile(menu, profile, menu.Close)));
-    }
 
     /// <summary>
     /// The nav script's input steps: real events through <see cref="Input.ParseInputEvent"/>, as the mouse and
@@ -1060,6 +1050,9 @@ public partial class Main : Node3D
                 break;
             case "power":
                 OpenPowerMenu();
+                break;
+            case "profile-picker" or "avatars":
+                OpenProfilesForDebug(target);
                 break;
             case "progress":
                 // A job with made-up numbers, so the card and its row can be captured mid-run.

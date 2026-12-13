@@ -72,7 +72,7 @@ public sealed record DebugOptions
     /// the same game).
     /// </summary>
     public static IReadOnlyList<string> OpenTargets { get; } =
-        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "running", "themes", "update", "manual", "romm"];
+        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "running", "themes", "update", "manual", "romm", "profile-picker", "avatars"];
 
     public const int DefaultCaptureFrame = 60;
     public const int DefaultBenchFrames = 600;
