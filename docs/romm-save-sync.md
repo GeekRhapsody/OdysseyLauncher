@@ -76,12 +76,7 @@ A sketch, to decide in R2:
 
 ## Questions for the owner
 
-- ~~**Profiles and RomM users**~~: settled on 2026-12-13: a profile can be linked to a RomM user of its own (R2's phase 0 in [ROADMAP.md](ROADMAP.md#r2-romm-save-sync)).
-- **States:** synced or not, and if so only RetroArch's (whose core can be read)?
-- **Conflicts:** ask, or the newest wins with a kept copy (NeoStation's after a game)?
-- **Shared cards** (PCSX2's folder cards, Dolphin's GCI folders): one zip a system, or RomM's memory cards?
-- **PC games:** sync Ludusavi's copies too (RomM's `win` and `steam` platforms), or emulated games only?
-- **Without profiles:** require them for sync?
+Answered on 2026-12-13: [ROADMAP.md, R2, "Settled"](ROADMAP.md#r2-romm-save-sync). In short: a profile links its own RomM account (pairing, or username and password to a token, never stored); profiles are required; saves only (states later, as a milestone of their own); per-game saves and PSP's folders, not shared cards; PC games are R3, straight after, making a Windows game's RomM entry when needed; pull before a launch (2 s at most), push after it, passes after start-up and when the server is back; a conflict asked before a launch, with the other copy kept; never deleting; play sessions queued.
 
 ## Other improvements this comparison suggests
 

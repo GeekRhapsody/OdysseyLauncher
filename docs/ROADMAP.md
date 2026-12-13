@@ -407,7 +407,7 @@ The owner's request (2026-12-08), with the owner's decisions: while a RomM serve
 
 ## P1: The profile picker
 
-Done (2026-12-13); the owner's manual test passed the same day. The first of five milestones in the owner's order of that day: **P1** (the picker), **P2** (Admin and User profiles), **F1** (firmware), **R2** (RomM save sync, with a profile's RomM user), **P3** (Child profiles). The picker comes first because P2's Admin PIN is asked there; roles come before firmware and save sync so those are built with their permission checks, not given them afterwards; R2 needs P1's launch as another profile; P3 needs age ratings the library doesn't store yet, and nothing waits on it.
+Done (2026-12-13); the owner's manual test passed the same day. The first of the milestones in the owner's order of that day: **P1** (the picker), **P2** (Admin and User profiles), **F1** (firmware), **R2** (RomM save sync, with a profile's RomM user), then **R3** (PC games' saves, added 2026-12-13), **P3** (Child profiles). The picker comes first because P2's Admin PIN is asked there; roles come before firmware and save sync so those are built with their permission checks, not given them afterwards; R2 needs P1's launch as another profile; P3 needs age ratings the library doesn't store yet, and nothing waits on it.
 
 The owner's request and decisions (2026-12-13):
 - The power menu's row for each other profile becomes one row, **Profile picker**, which opens a picker in the Nintendo Switch's style: "Select a user." over a row of square avatar tiles, each profile's name under its tile, the focused tile outlined, and a + tile last, which adds a profile.
@@ -489,20 +489,42 @@ Done (2026-12-13); the owner's manual test passed the same day ([manual-tests.md
 
 ## R2: RomM save sync
 
-Planned (2026-12-13), not started; after F1. The owner's decision (2026-12-13): **a profile can be linked to a RomM user**, so its saves are that user's on the server and each player's are kept apart there. A profile's saves sync both ways with the RomM server, so a game carries on from another computer, or from RomM's web player. The research, the questions to settle first and a sketch are in [romm-save-sync.md](romm-save-sync.md): RomM 5.5's own sync (devices, negotiation, slots, snapshots), and what Romora and NeoStation learnt doing it. Android is out of scope ([android-notes.md](android-notes.md)), but nothing here should assume a game's end is a process exit.
+Planned (2026-12-13), not started; after F1 (done). The owner's decision (2026-12-13): **a profile can be linked to a RomM user**, so its saves are that user's on the server and each player's are kept apart there. A profile's saves sync both ways with the RomM server, so a game carries on from another computer, or from RomM's web player. The research and a sketch are in [romm-save-sync.md](romm-save-sync.md): RomM 5.5's own sync (devices, negotiation, slots, snapshots), and what Romora and NeoStation learnt doing it. Android is out of scope ([android-notes.md](android-notes.md)), but nothing here should assume a game's end is a process exit.
 
-**Scope, in phases (to confirm with the owner's answers)**
-0. A profile's RomM user: each profile can sign in to RomM as its own user (a pairing code or token, as in R1), its token kept in secrets.toml under the profile; the device's own connection stays for the library, downloads and firmware. A profile with no RomM user doesn't sync. Who may link a profile (P2's rules) is to settle.
-1. RomM 5.5's sync routes checked against the owner's server and recorded as fixtures: device registration, negotiation, uploads with a slot, downloads, a session's completion, a conflict made by two devices.
-2. Core: the device, the records of what each save was at the last sync (a `userdata.db` migration), each save kind's rules (which files are a game's, which are shared, which go zipped), negotiation and transfers through the `romm` gate, a kept copy before anything is replaced; `odyssey-scrape romm saves`.
-3. When it runs: a pull before a launch, for the profile the game is played as (P1's picker before a game), never holding it up long; a push after the game; a pass after start-up's warm-up. Never on the main thread, never in a bench.
-4. The app: a game's save status on its details, its kept copies and restore on its Saves page, Settings > Library > RomM's save sync and conflict choice, and a card for a sync with problems.
-5. Play sessions sent to RomM (queued while offline) and time played elsewhere shown.
+**Settled (the owner's answers, 2026-12-13)**
+- **A profile's RomM user:** each profile pairs with its own RomM account (a pairing code made in RomM as that user, as in R1) **or signs in with its RomM username and password**, which is used once to make the profile's client token, never stored (phase 1 checks RomM 5.5 allows it; if it doesn't, its sign-in's refresh token is kept instead, never the password). The token is in secrets.toml under the profile. An Admin links or unlinks any profile; a User only itself. One RomM user is never linked to two profiles. The device's own connection (R1) stays for the library, downloads and firmware. A profile with no RomM user doesn't sync.
+- **Profiles are required:** with none, nothing syncs (the emulators' own folders aren't the launcher's).
+- **Which games:** those tied to a RomM ROM: downloaded from it, or a local game matched to one. RomM keeps saves by ROM.
+- **Which saves in R2:** single-file saves (RetroArch's `.srm` and `.rtc`, Mednafen's, DuckStation's and PCSX2's per-game cards) and PSP's per-game save folders, one zip a game. The Switch's, the 3DS's, the Vita's, the PS3's and the Wii's later.
+- **Save states:** not in R2, but planned: even where RomM's web player can't use one, another computer with the same emulator can (a milestone of their own, checking a state's core from its bytes before it replaces one).
+- **Shared memory cards** (PCSX2's folder cards, Dolphin's GCI folders): not in R2; the owner works it out separately.
+- **PC games:** not in R2; the next milestone, R3.
+- **When:** before a launch, a pull of what the server has that's strictly newer, waiting 2 seconds at most (an offline or slow server never holds a launch up); after the game, a push; after start-up's warm-up and whenever the server comes back online, a pass over the games with saves. Never on the main thread, never in a bench.
+- **Conflicts:** MD5s against what each side was at the last sync, never file times. Only one side changed: it wins, silently. Both changed (played offline here and elsewhere): asked before the launch, this computer's save or the server's, the other kept. After a game, the session that just ended wins, the server's copy kept here first. A background pass never settles a conflict.
+- **Kept copies:** before anything is replaced, from either side, in `<save root>/<profile>/.odyssey-backups/`, the last 5 a save, restorable from the game's Saves page.
+- **Deleting:** never, on either side, by a sync, even when RomM's negotiation says to.
+- **Play sessions:** sent to RomM through a local queue, so none is lost offline; time played elsewhere shown on a game's details.
+- **The setting:** sync on or off for everyone is an Admin's (Settings > Library > RomM server), on once a profile is linked; a system's page can turn it off for that system.
+- **Offline play:** nothing is lost and no separate queue is needed for saves. A save changed here has a different MD5 from the one recorded at the last sync, so whichever pass comes next while the server is online (the next game's push, the pass after start-up, or the pass when the server comes back) sends it. If the server's copy changed too meanwhile, that's a conflict, asked before that game's next launch. Play sessions have their own queue.
+- **The owner's server** may be written to in phase 1 (a test device, test saves of made-up bytes on a ROM nobody plays, a conflict between two devices, sessions); it has no real saves yet. The launcher's token (the Windows export's `userdata`) has every scope phase 1 needs.
+
+**Scope, in phases**
+0. A profile's RomM user: pairing, or username and password (to a client token, never stored), its token in secrets.toml under the profile; who may link (above); one RomM user a profile.
+1. RomM 5.5's sync routes checked against the owner's server and recorded as fixtures: sign-in to a token with a username and password, device registration, negotiation, uploads with the `autosave` slot, downloads, a session's completion, a conflict made by two devices, play sessions.
+2. Core: the device, the records of what each save was at the last sync (a `userdata.db` migration), each save kind's rules (which files are a game's, which go zipped), negotiation and transfers through the `romm` gate, a kept copy before anything is replaced, the play-session queue; `odyssey-scrape romm saves`.
+3. When it runs: the pull before a launch, for the profile the game is played as (P1's picker before a game), 2 seconds at most; the push after the game; the passes after start-up's warm-up and when the server comes back online; the question before a launch on a conflict.
+4. The app: linking a profile (pairing, or username and password) on its edit screen; a game's save status on its details; its kept copies and restore on its Saves page; Settings > Library > RomM server's sync switch; a system's "don't sync"; a card for a sync with problems.
+5. Play sessions sent to RomM, and time played elsewhere shown.
+6. Docs: ARCHITECTURE.md (A5 RomM and Profiles, the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
 
 **Acceptance**
-- The tests pass on Windows and on Linux, on RomM answers recorded from a real server; no test touches the network. Every way a save can go (only here, only there, the same, one side changed, both changed, deleted) has a test, and nothing is replaced without a kept copy.
-- A launch's time to the emulator, online, offline and with a slow server, before and after.
-- On the owner's server, with two computers or two user folders: a RetroArch save, a folder save (PSP), a shared memory card and a conflict, played on one and carried on on the other (the owner's manual test).
+- The tests pass on Windows and on Linux, on RomM answers recorded from a real server; no test touches the network. Every way a save can go (only here, only there, the same, one side changed, both changed, deleted on one side) has a test, and nothing is replaced without a kept copy.
+- A launch's time to the emulator, online, offline and with a slow server, before and after; `app_startup_ms` and the scroll bench, before and after.
+- On the owner's server, with two computers or two user folders: a RetroArch save, a DuckStation or PCSX2 per-game card, a PSP folder save and a conflict, played on one and carried on on the other; a game played offline, synced once the server is back (the owner's manual test).
+
+## R3: PC games' saves with RomM
+
+Planned (2026-12-13), not started; straight after R2 (the owner's decision). R2's sync for PC games: the profile's copies of each game's saves (A5 Profiles, "PC games"), zipped a game, on the game's RomM entry. A Windows game RomM doesn't have yet has its entry made (`POST /api/roms/physical` on RomM's `win` platform, as "Save to RomM" does) before its saves go up. To settle in its phase 1: Steam games (their entry, and Steam Cloud's copy), and a game whose save location isn't known.
 
 ## P3: Child profiles
 
