@@ -47,6 +47,7 @@ public sealed partial class ConfigLoader
                 }
             }
 
+            EnsureAnAdmin(list, table);
             var current = list.Find(p => p.Id == currentId);
             if (current is null && currentId is not null && currentNode is not null)
             {
@@ -73,7 +74,46 @@ public sealed partial class ConfigLoader
 
             WarnUnknownKeys(entry, prefix, ProfileKeys);
             var name = entry.TryGet("name", out var nameNode) ? StringValue(nameNode, prefix + ".name") : null;
-            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry, prefix));
+            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry, prefix), ReadRole(entry, prefix));
+        }
+
+        /// <summary>A profile's <c>role</c> (P2): <c>"admin"</c> or <c>"user"</c>, the default; anything else is an error, and a User.</summary>
+        private ProfileRole ReadRole(TomlTableNode entry, string prefix)
+        {
+            if (!entry.TryGet("role", out var node) || StringValue(node, prefix + ".role") is not { } role)
+            {
+                return ProfileRole.User;
+            }
+
+            switch (role)
+            {
+                case "admin":
+                    return ProfileRole.Admin;
+                case "user":
+                    return ProfileRole.User;
+                default:
+                    Error(node, prefix + ".role", $"expected \"admin\" or \"user\", found '{role}'{Suggest(role, ["admin", "user"])}. The profile is a User");
+                    return ProfileRole.User;
+            }
+        }
+
+        /// <summary>
+        /// With profiles but no Admin, the first listed is the Admin (P2): an upgrade from before roles, silently, as
+        /// none has a <c>role</c>; a warning when the first was made a User by hand. Its PIN is set when it's next chosen.
+        /// </summary>
+        private void EnsureAnAdmin(List<Profile> list, TomlTableNode table)
+        {
+            if (list.Count == 0 || list.Exists(p => p.Role == ProfileRole.Admin))
+            {
+                return;
+            }
+
+            var first = list[0];
+            list[0] = first with { Role = ProfileRole.Admin };
+            if (table.TryGet(first.Id, out var node) && node is TomlTableNode entry && entry.TryGet("role", out var role))
+            {
+                Warning(role, $"profiles.{first.Id}.role", "no profile is an Admin, so the first one is: it sets its PIN when it's next chosen");
+            }
         }
 
         /// <summary>A profile's <c>avatar</c>: a built-in's id or an image's file name; anything else warns, and the default is used.</summary>

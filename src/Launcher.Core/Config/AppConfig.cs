@@ -104,7 +104,11 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
 /// <c>avatar</c> (P1): a built-in avatar's id, or an image's file name in <c>DataDir/avatars/</c>
 /// (<see cref="Profiles.Avatars"/>); null: the built-in its id gives.
 /// </param>
-public sealed record Profile(string Id, string Name, string? Avatar = null);
+/// <param name="Role">
+/// <c>role</c> (P2): <c>"admin"</c> or <c>"user"</c>, the default. When no profile is an Admin, the first listed is one
+/// (an upgrade from before roles; <see cref="Profiles.ProfileRules"/>).
+/// </param>
+public sealed record Profile(string Id, string Name, string? Avatar = null, Profiles.ProfileRole Role = Profiles.ProfileRole.User);
 
 /// <summary>
 /// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). With none, nothing changes: saves stay in each emulator's
@@ -116,6 +120,9 @@ public sealed record Profile(string Id, string Name, string? Avatar = null);
 public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Current, string? SaveRoot)
 {
     public static readonly ProfileSettings None = new([], null, null);
+
+    /// <summary>Who may do what, for the current profile (P2). Made on each call, so a copy made with <c>with</c> is never stale.</summary>
+    public Profiles.ProfileRules Rules => new(this);
 
     /// <summary>The folder a profile's saves go in when <c>save_root</c> isn't set.</summary>
     public const string DefaultFolderName = "saves";

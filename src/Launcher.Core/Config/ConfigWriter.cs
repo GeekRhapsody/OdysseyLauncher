@@ -245,7 +245,7 @@ public sealed class ConfigWriter(string configDir, string homeDir)
     private static string NewFileHeader(ConfigFileKind kind) => kind switch
     {
         ConfigFileKind.Secrets =>
-            "# Scraping credentials (ARCHITECTURE.md A5). Keep this file private: the launcher never logs, saves or shows\n" +
+            "# Scraping credentials and profiles' PINs (ARCHITECTURE.md A5). Keep this file private: the launcher never logs, saves or shows\n" +
             "# these values anywhere else. ODYSSEY_* environment variables override them.\n",
         _ =>
             $"# Your {FileName(kind)}: only what differs from the built-in defaults. The settings screen writes here and\n" +

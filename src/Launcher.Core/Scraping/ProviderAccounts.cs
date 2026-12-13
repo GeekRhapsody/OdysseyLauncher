@@ -41,6 +41,9 @@ public enum CredentialSource
 ///
 /// [romm]               # ODYSSEY_ROMM_TOKEN (2026-12-08, A5 RomM)
 /// token = "rmm_..."    # a RomM client API token, typed or paired
+///
+/// [profiles.claudio]   # P2, A5 Profiles: an Admin's PIN, as a salted hash (Profiles.Pins); no variable
+/// pin = "pbkdf2-sha256$100000$...$..."
 /// </code>
 /// </summary>
 public sealed class ProviderAccounts
@@ -94,6 +97,12 @@ public sealed class ProviderAccounts
 
     /// <summary>The RomM server's client API token (2026-12-08, A5 RomM): <c>rmm_</c> and 64 hex digits.</summary>
     public string? RommToken => Get("romm.token");
+
+    /// <summary>The section of each profile's PIN hash (P2, A5 Profiles).</summary>
+    public const string ProfilesSection = "profiles";
+
+    /// <summary>A profile's PIN hash (<c>[profiles.&lt;id&gt;] pin</c>, P2), or null: it sets one when it's next chosen.</summary>
+    public string? PinHash(string profileId) => Get($"{ProfilesSection}.{profileId}.pin");
 
     /// <summary>Every value set, for redaction.</summary>
     public IReadOnlyCollection<string> Values => _values.Values;
@@ -173,6 +182,12 @@ public sealed class ProviderAccounts
                     continue;
                 }
 
+                if (sectionName == ProfilesSection)
+                {
+                    ReadPins(sectionNode, values, sources, diagnostics);
+                    continue;
+                }
+
                 if (!Array.Exists(Entries, e => e.Section == sectionName))
                 {
                     diagnostics.Add(At(Severity.Warning, sectionNode, sectionName, "unknown section. It's ignored"));
@@ -241,6 +256,45 @@ public sealed class ProviderAccounts
         }
 
         return new AccountsLoadResult(new ProviderAccounts(values, sources), diagnostics);
+    }
+
+    /// <summary><c>[profiles.&lt;id&gt;] pin</c>: each profile's PIN hash, read as the other values are (and so redacted).</summary>
+    private static void ReadPins(TomlNode node, Dictionary<string, string> values, Dictionary<string, CredentialSource> sources, List<Diagnostic> diagnostics)
+    {
+        if (node is not TomlTableNode profiles)
+        {
+            diagnostics.Add(At(Severity.Error, node, ProfilesSection, "expected a table"));
+            return;
+        }
+
+        foreach (var id in profiles.Keys)
+        {
+            profiles.TryGet(id, out var entry);
+            var prefix = $"{ProfilesSection}.{id}";
+            if (entry is not TomlTableNode table)
+            {
+                diagnostics.Add(At(Severity.Error, entry, prefix, "expected a profile's table"));
+                continue;
+            }
+
+            foreach (var key in table.Keys)
+            {
+                table.TryGet(key, out var value);
+                if (key != "pin")
+                {
+                    diagnostics.Add(At(Severity.Warning, value, prefix + "." + key, "unknown key. It's ignored"));
+                }
+                else if (value is TomlScalar { Kind: TomlKind.String, Value: string hash } && !string.IsNullOrWhiteSpace(hash))
+                {
+                    values[prefix + ".pin"] = hash.Trim();
+                    sources[prefix + ".pin"] = CredentialSource.File;
+                }
+                else
+                {
+                    diagnostics.Add(At(Severity.Error, value, prefix + ".pin", "expected the PIN's hash in quotes. It's ignored, so the profile sets a new PIN"));
+                }
+            }
+        }
     }
 
     private const string BuiltInWins = "this release has its own developer credentials, and uses only those. It's ignored";

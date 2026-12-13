@@ -1,5 +1,6 @@
 using Launcher.Core.Config;
 using Launcher.Core.Profiles;
+using Launcher.Core.Scraping;
 using Launcher.Core.Tests.TestSupport;
 
 namespace Launcher.Core.Tests.Config;
@@ -51,7 +52,7 @@ public sealed class ProfilesConfigTests : IDisposable
 
         Assert.Empty(result.Diagnostics);
         var profiles = result.Config.Settings.Profiles;
-        Assert.Equal([new Profile("claudio", "Claudio"), new Profile("anna", "Anna"), new Profile("guest", "guest")], profiles.List);
+        Assert.Equal([new Profile("claudio", "Claudio", Role: ProfileRole.Admin), new Profile("anna", "Anna"), new Profile("guest", "guest")], profiles.List);
         Assert.Equal("anna", profiles.Current!.Id);
         Assert.Equal(Path.Combine(_dir.Path, "saves"), profiles.SaveRoot);
     }
@@ -200,6 +201,122 @@ public sealed class ProfilesConfigTests : IDisposable
 
         Assert.True(removed.Saved, removed.Problem);
         Assert.Equal(["claudio"], removed.Config!.Config.Settings.Profiles.List.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void A_profile_s_role_is_admin_or_user_and_anything_else_an_error_and_a_User()
+    {
+        var result = Load("""
+            [profiles.claudio]
+            role = "admin"
+
+            [profiles.anna]
+            role = "user"
+
+            [profiles.ben]
+            role = "Admin"
+
+            [profiles.cara]
+            """);
+
+        Assert.Equal([ProfileRole.Admin, ProfileRole.User, ProfileRole.User, ProfileRole.User], result.Config.Settings.Profiles.List.Select(p => p.Role));
+        var error = Assert.Single(result.Diagnostics);
+        Assert.True(error.IsError);
+        Assert.Equal("profiles.ben.role", error.Key);
+        Assert.Contains("did you mean 'admin'?", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_upgraded_config_with_no_roles_makes_the_first_profile_listed_the_Admin_silently()
+    {
+        var result = Load("""
+            [profiles]
+            current = "anna"
+
+            [profiles.claudio]
+            name = "Claudio"
+
+            [profiles.anna]
+            name = "Anna"
+            """);
+
+        Assert.Empty(result.Diagnostics);
+        var profiles = result.Config.Settings.Profiles;
+        Assert.Equal([ProfileRole.Admin, ProfileRole.User], profiles.List.Select(p => p.Role));
+        Assert.Equal(ProfileRole.User, profiles.Current!.Role);
+        Assert.False(profiles.Rules.StartsOnPicker);
+    }
+
+    [Fact]
+    public void A_config_edited_to_have_no_Admin_makes_the_first_one_with_a_warning()
+    {
+        var result = Load("""
+            [profiles.claudio]
+            role = "user"
+
+            [profiles.anna]
+            role = "user"
+            """);
+
+        var warning = Assert.Single(result.Diagnostics);
+        Assert.Equal((Severity.Warning, "profiles.claudio.role"), (warning.Severity, warning.Key));
+        Assert.Equal([ProfileRole.Admin, ProfileRole.User], result.Config.Settings.Profiles.List.Select(p => p.Role));
+        Assert.True(result.Config.Settings.Profiles.Rules.StartsOnPicker);
+    }
+
+    [Fact]
+    public void A_profile_added_after_an_upgrade_leaves_the_first_the_Admin_without_a_warning()
+    {
+        var result = Load("""
+            [profiles.claudio]
+            name = "Claudio"
+
+            [profiles.anna]
+            role = "user"
+            """);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(ProfileRole.Admin, result.Config.Settings.Profiles.List[0].Role);
+    }
+
+    [Fact]
+    public void An_Admin_s_PIN_hash_is_written_to_secrets_toml_and_read_back_redacted()
+    {
+        var writer = Writer();
+        var hash = Pins.Hash("2580");
+        var saved = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "claudio", "role"], "admin"),
+            new ConfigEdit(ConfigFileKind.Secrets, ["profiles", "claudio", "pin"], hash),
+        ]);
+
+        Assert.True(saved.Saved, saved.Problem);
+        Assert.Equal(hash, saved.Accounts!.Accounts.PinHash("claudio"));
+        Assert.Contains(hash, saved.Accounts.Accounts.Values);
+        Assert.DoesNotContain("pin", File.ReadAllText(writer.PathOf(ConfigFileKind.Settings)), StringComparison.Ordinal);
+        Assert.Null(saved.Accounts.Accounts.PinHash("anna"));
+
+        var removed = writer.Save([new ConfigEdit(ConfigFileKind.Secrets, ["profiles", "claudio", "pin"], null)]);
+
+        Assert.True(removed.Saved, removed.Problem);
+        Assert.Null(removed.Accounts!.Accounts.PinHash("claudio"));
+        Assert.DoesNotContain("pin =", File.ReadAllText(writer.PathOf(ConfigFileKind.Secrets)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_PIN_that_isn_t_a_string_is_an_error_and_an_unknown_key_a_warning()
+    {
+        var result = ProviderAccounts.Parse("""
+            [profiles.claudio]
+            pin = 2580
+
+            [profiles.anna]
+            colour = "red"
+            """, "secrets.toml", _ => null);
+
+        Assert.Null(result.Accounts.PinHash("claudio"));
+        Assert.Contains(result.Diagnostics, d => d.IsError && d.Key == "profiles.claudio.pin" && !d.Message.Contains("2580", StringComparison.Ordinal));
+        Assert.Contains(result.Diagnostics, d => d.Severity == Severity.Warning && d.Key == "profiles.anna.colour");
     }
 
     [Fact]

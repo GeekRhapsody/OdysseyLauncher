@@ -52,7 +52,7 @@ public sealed partial class ConfigLoader : IConfigLoader
     private static readonly string[] UiKeys = ["show_clock", "show_battery", "show_network", "show_performance", "navigation_sounds", "button_icons", "size", "show_profile"];
     private static readonly string[] ScrapingKeys = ["provider", "fallback", "regions", "languages", "media", "hash_limit_mb", "min_match"];
     private static readonly string[] ScanningKeys = ["exclude", "scan_at_launch"];
-    private static readonly string[] ProfileKeys = ["name", "avatar"];
+    private static readonly string[] ProfileKeys = ["name", "avatar", "role"];
     private static readonly string[] RommKeys = ["url", "certificate", "show_remote", "platforms"];
 
     private static readonly string[] SystemKeys =
