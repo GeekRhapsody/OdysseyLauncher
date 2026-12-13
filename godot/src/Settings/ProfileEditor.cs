@@ -12,8 +12,8 @@ using Launcher.Core.Profiles;
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, their PIN and role, or
-/// remove them, each row only where the current profile may (<see cref="ProfileRules"/>, P2). Opened from the Profiles
+/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, their RomM account (R2),
+/// their PIN and role, or remove them, each row only where the current profile may (<see cref="ProfileRules"/>, P2). Opened from the Profiles
 /// page (A on a player) and from the profile picker (X on a tile, P1). Also the profiles' shared steps: a name on the
 /// on-screen keyboard, adding a profile (its role and an Admin's PIN), and a save that turns profiles on or off, moving
 /// the favourites and play history.
@@ -27,7 +27,7 @@ public static class ProfileEditor
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(profile);
-        from.Layer.Push(new ChoicePanel(profile.Name, RoleText(profile.Role), Choices(settings.Services.Config.Settings.Profiles, profile), null, choice =>
+        from.Layer.Push(new ChoicePanel(profile.Name, RoleText(profile.Role), Choices(settings.Services, profile), null, choice =>
         {
             switch (choice.Id)
             {
@@ -49,6 +49,9 @@ public static class ProfileEditor
                 case "user":
                     settings.MakeUser(from, profile);
                     break;
+                case "romm":
+                    from.Layer.Push(new RommAccountPanel(settings, profile));
+                    break;
                 case "avatar":
                     from.Layer.Push(new AvatarChooser(settings, profile));
                     break;
@@ -67,8 +70,9 @@ public static class ProfileEditor
     public static string RoleText(ProfileRole role) => role == ProfileRole.Admin ? "Admin" : "User";
 
     /// <summary>The edit screen's rows for <paramref name="profile"/>: only what the current profile may do to it (P2).</summary>
-    private static List<Choice> Choices(ProfileSettings profiles, Profile profile)
+    private static List<Choice> Choices(Boot.AppServices settings, Profile profile)
     {
+        var profiles = settings.Config.Settings.Profiles;
         var rules = profiles.Rules;
         var own = profile.Id == profiles.Current?.Id;
         var choices = new List<Choice>();
@@ -81,6 +85,12 @@ public static class ProfileEditor
         {
             choices.Add(new Choice("avatar", own ? "Change your avatar" : "Change their avatar", "One of the launcher's, or an image"));
             choices.Add(new Choice("rename", "Rename", "Its saves stay where they are"));
+        }
+
+        // R2: the RomM user its saves sync with, once there's a server.
+        if (settings.Config.Settings.Romm.Url is not null && rules.CanLinkRomm(profile))
+        {
+            choices.Add(new Choice("romm", "RomM account", own ? "Your saves sync with your own account on the RomM server" : "Their saves sync with their own account on the RomM server"));
         }
 
         if (rules.CanSetPin(profile))
@@ -187,6 +197,27 @@ public static class ProfileEditor
         });
     }
 
+    /// <summary>R2: a removed profile's RomM link goes, its token revoked, on the thread pool (a failure is logged); then <paramref name="then"/>, on the main thread.</summary>
+    private static void UnlinkRomm(SettingsController settings, string profileId, Action then)
+    {
+        var configDir = settings.Services.Paths.ConfigDir;
+        var accounts = new Launcher.Core.Romm.RommAccounts(settings.Services.Library,
+            id => Launcher.Core.Scraping.ProviderAccounts.Load(configDir, builtIn: Launcher.Core.Scraping.ProviderAccounts.BuiltIn).Accounts.ProfileRommToken(id));
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await accounts.UnlinkAsync(profileId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"RomM: {profileId}'s link couldn't be removed: {e.Message}");
+            }
+
+            settings.Ui.Queue.Post(then);
+        });
+    }
+
     private static void Remove(SettingsController settings, UiPanel from, Profile profile)
     {
         var profiles = settings.Services.Config.Settings.Profiles;
@@ -208,6 +239,7 @@ public static class ProfileEditor
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], null),
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], null),
                 SettingsController.PinEdit(profile.Id, null),
+                new(ConfigFileKind.Secrets, [Launcher.Core.Scraping.ProviderAccounts.ProfilesSection, profile.Id, Launcher.Core.Scraping.ProviderAccounts.ProfileRommTokenKey], null),
             ];
 
             // Removing yourself ends your turn: whoever plays next is chosen at the start-up picker, an Admin with its PIN (P2).
@@ -218,14 +250,18 @@ public static class ProfileEditor
                 edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], next?.Id));
             }
 
-            if (last)
+            // Its RomM token is revoked while it's still in secrets.toml (R2), then it's removed; its saves stay, on both sides.
+            UnlinkRomm(settings, profile.Id, () =>
             {
-                SaveMoving(settings, from, edits, $"{profile.Name} removed.", profile.Id, string.Empty);
-            }
-            else
-            {
-                settings.Save(from, edits, $"{profile.Name} removed.", self ? _ => settings.ChooseProfileAgain?.Invoke() : null);
-            }
+                if (last)
+                {
+                    SaveMoving(settings, from, edits, $"{profile.Name} removed.", profile.Id, string.Empty);
+                }
+                else
+                {
+                    settings.Save(from, edits, $"{profile.Name} removed.", self ? _ => settings.ChooseProfileAgain?.Invoke() : null);
+                }
+            });
         }, destructive: true);
     }
 }

@@ -399,7 +399,13 @@ public sealed partial class GameDetailsPanel : UiPanel
         }
 
         var media = await library.GetShownMediaInfoAsync(gameId, CancellationToken.None).ConfigureAwait(false);
-        return new Loaded(game, DetailsFormatter.GameFields(game, stats, services.Config, DateTimeOffset.Now), media);
+
+        // R2: only with profiles and a server; read from the save files and the records, no network.
+        var config = services.Config;
+        var saves = config.Settings.Profiles.Current is { } profile && config.Settings.Romm.Url is not null && !game.Remote
+            ? await services.SaveSync.StatusAsync(game, profile, CancellationToken.None).ConfigureAwait(false)
+            : null;
+        return new Loaded(game, DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves), media);
     }
 
     /// <summary>

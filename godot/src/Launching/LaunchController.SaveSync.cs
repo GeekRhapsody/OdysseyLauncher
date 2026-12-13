@@ -67,17 +67,28 @@ public partial class LaunchController
         }
     }
 
-    /// <summary>Worker: what the game's push to RomM did, in the log, once it's done; it never holds anything up.</summary>
-    private static void LogPush(Task<SaveSyncReport>? push)
+    /// <summary>Raised on the main thread when a game's push to RomM had a problem, said for a card; nothing was lost.</summary>
+    public event Action<string>? SavesProblem;
+
+    /// <summary>Worker: what the game's push to RomM did, in the log (and a problem raised), once it's done; it never holds anything up.</summary>
+    private void LogPush(Task<SaveSyncReport>? push)
     {
         _ = push?.ContinueWith(
             done =>
             {
-                if (done.IsCompletedSuccessfully && done.Result is { Reached: true } report && report.Uploaded + report.Downloaded + report.Problems.Count > 0)
+                if (!done.IsCompletedSuccessfully || done.Result is not { } report || report.Uploaded + report.Downloaded + report.Problems.Count == 0)
                 {
-                    GD.Print($"Launch saves: after the game, {report.Uploaded} sent to RomM and {report.Downloaded} brought from it{(report.Problems.Count > 0 ? "; " + string.Join(" ", report.Problems) : string.Empty)}.");
+                    return;
+                }
+
+                GD.Print($"Launch saves: after the game, {report.Uploaded} sent to RomM and {report.Downloaded} brought from it{(report.Problems.Count > 0 ? "; " + string.Join(" ", report.Problems) : string.Empty)}.");
+                if (report.Problems.Count > 0)
+                {
+                    CallDeferred(MethodName.OnSavesProblem, report.Problems[0]);
                 }
             },
             TaskScheduler.Default);
     }
+
+    private void OnSavesProblem(string problem) => SavesProblem?.Invoke(problem);
 }

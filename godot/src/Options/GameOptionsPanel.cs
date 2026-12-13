@@ -56,7 +56,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
         AddSection("Launching");
         _emulator = AddRow("Emulator", activated: ChooseEmulator);
-        _saves = AddRow("Saves", "Where this game keeps its saves, so each profile has its own", "Open", () => Layer.Push(new GameSavesPanel(_options, _game)));
+        _saves = AddRow("Saves", "Where this game keeps its saves, so each profile has its own", "Open", OpenSaves);
         _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
 
         AddSection("Look");
@@ -178,6 +178,21 @@ public sealed partial class GameOptionsPanel : ListPanel
         });
     }
 
+    /// <summary>A PC game's save places, or an emulator game's saves with RomM and their kept copies (R2).</summary>
+    private void OpenSaves()
+    {
+        var config = _options.Settings.Services.Config;
+        var system = config.FindSystem(_game.Key.SystemId);
+        if (config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile)
+        {
+            Layer.Push(new GameSavesPanel(_options, _game));
+        }
+        else if (config.Settings.Profiles.Current is { } profile)
+        {
+            Layer.Push(new RommSavesPanel(_options, _game, profile));
+        }
+    }
+
     private void ShowGame()
     {
         Heading = _game.Title;
@@ -185,8 +200,13 @@ public sealed partial class GameOptionsPanel : ListPanel
         var system = config.FindSystem(_game.Key.SystemId);
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var e) ? e.Name : id;
 
-        // A game that runs its own file (A5 Profiles, "PC games") saves in its own folders.
-        _saves.Visible = config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile;
+        // A game that runs its own file (A5 Profiles, "PC games") saves in its own folders; an emulator's whose saves sync
+        // with RomM has the profile's saves and their kept copies (R2).
+        config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
+        var synced = config.Settings.Profiles.Current is not null && !_game.Remote && SyncedSaves.Supports(runs?.Saves, MemoryCardMode.File);
+        _saves.Visible = runs is { RunFile: true } || synced;
+        _saves.Detail = runs is { RunFile: true } ? "Where this game keeps its saves, so each profile has its own"
+            : "Your saves of it with RomM, and the copies kept of them";
 
         // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
         _memoryCard.Visible = config.Settings.Profiles.Current is not null && runs?.Saves == ProfileSaves.Pcsx2;

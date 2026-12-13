@@ -17,10 +17,12 @@ public static class DetailsFormatter
 
     /// <summary>
     /// Every field the library has for a game, for its details screen (Y): its metadata (A4 <c>metadata</c>, with the
-    /// user's edits), the tags from its file name, its play history, and how it launches and where its data came from.
-    /// Only fields with a value; the description is apart.
+    /// user's edits), the tags from its file name, its play history, how it launches and where its data came from, and
+    /// its saves' standing with RomM (R2). Only fields with a value; the description is apart.
     /// </summary>
-    public static IReadOnlyList<(string Label, string Value)> GameFields(GameDetails game, PlayStats? stats, AppConfig config, DateTimeOffset now)
+    /// <param name="saves">Its saves with RomM, for the current profile; null leaves the row out (no profiles, no server).</param>
+    public static IReadOnlyList<(string Label, string Value)> GameFields(
+        GameDetails game, PlayStats? stats, AppConfig config, DateTimeOffset now, Launcher.Core.Romm.GameSaveStatus? saves = null)
     {
         var rows = new List<(string, string)>();
         var metadata = game.Metadata;
@@ -48,6 +50,7 @@ public static class DetailsFormatter
             Add(rows, "Played", "Never");
         }
 
+        Add(rows, "Saves", saves is null ? null : Saves(saves, now));
         Add(rows, "Favourite", game.IsFavourite ? "Yes" : "No");
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var emulator) ? emulator.Name : id;
         Add(rows, "Emulator", game.EmulatorOverride is { } own
@@ -70,6 +73,28 @@ public static class DetailsFormatter
             : game.SizeBytes == 0 && Launcher.Core.Scanning.FolderGame.IsFolder(game.RomPath) ? "A folder"
             : Ui.UiStyle.Size(game.SizeBytes));
         return rows;
+    }
+
+    /// <summary>A game's saves with RomM (R2), in a line: where they stand, and why when they don't sync.</summary>
+    public static string Saves(Launcher.Core.Romm.GameSaveStatus saves, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(saves);
+        DateTimeOffset? synced = null;
+        foreach (var slot in saves.Saves)
+        {
+            synced = slot.SyncedAt > synced || synced is null ? slot.SyncedAt : synced;
+        }
+
+        var user = saves.Username is { } name ? $" as {name}" : string.Empty;
+        return saves.State switch
+        {
+            Launcher.Core.Romm.SaveSyncState.NoSave => $"None yet · they'll sync with RomM{user}",
+            Launcher.Core.Romm.SaveSyncState.UpToDate => $"Up to date on RomM{user}" + (synced is { } at ? " · synced " + Relative(at, now) : string.Empty),
+            Launcher.Core.Romm.SaveSyncState.ToSend => $"Changed here · they go to RomM{user} at the next sync",
+            Launcher.Core.Romm.SaveSyncState.ToFetch => $"Newer on RomM{user} · they come before the next launch",
+            Launcher.Core.Romm.SaveSyncState.Conflict => "Changed here and on RomM · you'll be asked which to keep before the next launch",
+            _ => "Not synced · " + (saves.Why ?? "they stay on this computer"),
+        };
     }
 
     /// <summary>The fields of a game's metadata the showcase layout shows under its description. Only those with a value.</summary>

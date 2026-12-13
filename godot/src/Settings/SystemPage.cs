@@ -148,6 +148,12 @@ public sealed partial class SystemPage : GamesViewPanel
             AddProfilePickerRow(config, system);
         }
 
+        // R2: only for an emulator whose saves sync (PCSX2's with a card of each game's own).
+        if (config.Settings.Profiles.Current is not null && config.Settings.Romm.Url is not null && SyncedSaves.Supports(profile?.Saves, MemoryCardMode.File))
+        {
+            AddRommSyncRow(system);
+        }
+
         AddSection("Games view");
         AddGroupRows(config, system);
         AddGamesViewRows($"{system.Name}'s", system.View);
@@ -382,6 +388,33 @@ public sealed partial class SystemPage : GamesViewPanel
 
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "profile_picker"], wanted)],
             wanted ? $"{system.Name}'s games ask who's playing." : $"{system.Name}'s games are played as the current profile.");
+    }
+
+    /// <summary>
+    /// "Sync saves with RomM" (<c>romm_sync</c>, R2, A5 RomM "Save sync"): its games' saves sync for profiles linked to
+    /// their RomM accounts, or stay on this computer. Yes or No on A, left and right.
+    /// </summary>
+    private void AddRommSyncRow(SystemConfig system)
+    {
+        var row = AddRow("Sync saves with RomM",
+            system.RommSync ? "Linked profiles' saves of its games sync with their RomM accounts" : "Its games' saves stay on this computer",
+            activated: () => SetRommSync(null));
+        row.Adjuster = direction => SetRommSync(direction > 0);
+        ShowYesNo(row, system.RommSync);
+    }
+
+    /// <param name="on">Wanted on or off; null turns it the other way.</param>
+    private void SetRommSync(bool? on)
+    {
+        var system = _settings.Services.Config.FindSystem(_systemId)!;
+        var wanted = on ?? !system.RommSync;
+        if (wanted == system.RommSync)
+        {
+            return;
+        }
+
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "romm_sync"], wanted)],
+            wanted ? $"{system.Name}'s saves sync with RomM again." : $"{system.Name}'s saves stay on this computer.");
     }
 
     /// <summary>

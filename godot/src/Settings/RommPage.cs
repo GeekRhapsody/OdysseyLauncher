@@ -15,7 +15,7 @@ namespace Launcher.App.Settings;
 /// Settings, Library, RomM (2026-12-09, A5 RomM): the RomM server whose games show beside the local ones. Its address;
 /// signing in, with RomM's pairing code or a token typed in (secrets.toml only, never shown; Y clears it); the
 /// connection's state (A checks again, and for a certificate the system doesn't trust asks whether to trust it);
-/// whether its games show; each platform's system; a sync; and disconnecting.
+/// whether its games show; each platform's system; a sync; whether linked profiles' saves sync (R2); and disconnecting.
 /// </summary>
 public sealed partial class RommPage : ListPanel
 {
@@ -31,6 +31,7 @@ public sealed partial class RommPage : ListPanel
     private readonly SettingRow _show;
     private readonly SettingRow _platforms;
     private readonly SettingRow _sync;
+    private readonly SettingRow _saves;
     private CredentialSource _tokenSource = CredentialSource.None;
     private int _tokenLoad;
     private bool _pairing;
@@ -57,6 +58,10 @@ public sealed partial class RommPage : ListPanel
         _show.Adjuster = direction => SetShow(direction > 0);
         _platforms = AddRow("Platforms", activated: () => Layer.Push(new RommPlatformsPage(_settings)));
         _sync = AddRow("Sync now", activated: Sync);
+
+        AddSection("Saves");
+        _saves = AddRow("Sync saves", activated: () => SetSaves(null));
+        _saves.Adjuster = direction => SetSaves(direction > 0);
 
         AddSection("Disconnect");
         var disconnect = AddRow("Disconnect", "Forget this server: its games leave the launcher (those you downloaded stay), with the address and token",
@@ -148,6 +153,12 @@ public sealed partial class RommPage : ListPanel
 
         _show.Value = settings.ShowRemote ? "Yes" : "No";
         _show.ValueColour = settings.ShowRemote ? UiStyle.Good : UiStyle.Faint;
+
+        _saves.Value = settings.SyncSaves ? "Yes" : "No";
+        _saves.ValueColour = settings.SyncSaves ? UiStyle.Good : UiStyle.Faint;
+        _saves.Detail = settings.SyncSaves
+            ? "Linked profiles' saves sync before and after each game (link one on its edit screen)"
+            : "Off: every profile's saves stay on this computer";
 
         var unmapped = _romm.LastSync?.Outcome.Library.Unmapped.Count ?? 0;
         _platforms.Detail = unmapped == 0
@@ -364,6 +375,18 @@ public sealed partial class RommPage : ListPanel
         {
             _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "show_remote"], wanted)],
                 wanted ? "RomM's games show while the server answers." : "Only the games on this computer show.");
+        }
+    }
+
+    /// <param name="on">On or off; null turns it the other way. It's saved as <c>[romm] sync_saves</c>, for everyone (R2).</param>
+    private void SetSaves(bool? on)
+    {
+        var current = _settings.Services.Config.Settings.Romm.SyncSaves;
+        var wanted = on ?? !current;
+        if (current != wanted)
+        {
+            _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "sync_saves"], wanted)],
+                wanted ? "Linked profiles' saves sync with RomM." : "Saves stay on this computer.");
         }
     }
 

@@ -1058,6 +1058,9 @@ public partial class Main : Node3D
             case "profile-picker" or "avatars" or "pin":
                 OpenProfilesForDebug(target);
                 break;
+            case "romm-account" or "saves" or "save-conflict":
+                OpenSavesForDebug(target);
+                break;
             case "progress":
                 // A job with made-up numbers, so the card and its row can be captured mid-run.
                 var job = _jobs!.Jobs.Start("demo", "Scraping missing metadata (--open=progress)", "games", () => GD.Print("Progress: cancel pressed."));
@@ -1248,6 +1251,7 @@ public partial class Main : Node3D
             _launch.LaunchEnded += navigator.FinishLaunch;
             _launch.FirmwareMissing += AskFirmware;
             _launch.SaveConflict += AskSaveConflict;
+            _launch.SavesProblem += ShowSavesProblem;
         }
 
         // After the navigator's handlers, so "running" is sampled once the textures are evicted.

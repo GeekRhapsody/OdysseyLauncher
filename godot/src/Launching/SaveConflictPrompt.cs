@@ -25,11 +25,11 @@ public sealed partial class SaveConflictPrompt : ListPanel
         : base("Which save?", new Vector2(860, 0), dimBelow: true, scrolls: false)
     {
         _done = done;
-        Subtitle = $"{player}'s save of {game.Title} changed on this computer and on your RomM server since they last synced";
+        Subtitle = $"{player}'s save of {game.Title} changed here and on RomM";
         AddRow("Keep this computer's save", "It goes to your RomM server, and the server's is kept on this computer", activated: () => Answer(SaveSide.Here));
         AddRow("Keep the server's save", "It replaces this computer's, which is kept", activated: () => Answer(SaveSide.Server));
         AddRow("Don't play now", "Nothing changes", activated: () => Answer(null));
-        AddNote("Either way, the other one is kept: put it back from the game's options, Saves." +
+        AddNote("Both changed since they last synced. Either way, the other one is kept: put it back from the game's options, Saves." +
             (conflicts.Count > 1 ? " Changed on both sides: " + string.Join(", ", conflicts.Select(c => c.Name)) + "." : string.Empty));
         SetHints(Hints);
     }
