@@ -75,6 +75,11 @@ const string Usage = """
                                   (resuming a stopped download, checking RomM's hash), and makes it a local game
       romm art                    Gets the RomM server's art and metadata for its games RomM hasn't given them yet,
                                   from RomM alone, as the launcher does after a sync
+      romm link --profile=<id> (--code=<code> | --username=<name>)
+                                  Links a profile to its own RomM account (R2), by the pairing code RomM shows its
+                                  user, or by its username and password (asked for, hidden; used once to make the
+                                  profile's token, never kept); the token goes in secrets.toml under the profile
+      romm unlink --profile=<id>  Revokes the profile's RomM token and forgets the link
       romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]
                  [--out=<file>] [--no-token]
                                   One request to the server as it is, with the token (masked), printing the status,
@@ -221,7 +226,7 @@ Console.WriteLine($"Data:   {paths.DataDir}");
 Console.WriteLine($"Media:  {MediaFolder.Of(loaded.Config.Settings, paths.DataDir)}");
 
 // The RomM commands need the config and the token; only sync and download need the library.
-if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] is "sync" or "download" or "art"))
+if (arguments[0] == "romm" && !(arguments.Count > 1 && arguments[1] is "sync" or "download" or "art" or "link" or "unlink" or "saves"))
 {
     using var cancelRomm = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) =>
@@ -288,6 +293,8 @@ try
                 return result.Failed > 0 ? 1 : 0;
             }
 
+        case "romm" when arguments[1] is "link" or "unlink":
+            return await RommCommands.LinkAsync(loaded.Config, paths, accounts.Accounts, library, [.. arguments.Skip(1)], stop.Token);
         case "romm" when arguments[1] == "download":
             return await RommCommands.DownloadAsync(
                 loaded.Config.Settings.Romm, accounts.Accounts, library, Key(Require(arguments.Count > 2 ? string.Join(' ', arguments.Skip(2)) : null)), stop.Token);

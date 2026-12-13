@@ -47,7 +47,8 @@ public enum AdminRight
 /// <summary>
 /// Who may do what (P2, A5 Profiles, "Roles"), for the current profile: the one rule every screen asks. With no
 /// profiles, whoever uses the launcher is an Admin. Admins and Users add profiles, a User only Users; only an Admin
-/// removes one, and the last Admin only once it's the last profile; a User edits only itself. An Admin's PIN is asked
+/// removes one, and the last Admin only once it's the last profile; a User edits only itself, and links only its own
+/// RomM account (R2). An Admin's PIN is asked
 /// only when switching to it or playing one game as it, and at start-up after an Admin.
 /// </summary>
 public sealed class ProfileRules(ProfileSettings profiles)
@@ -89,6 +90,13 @@ public sealed class ProfileRules(ProfileSettings profiles)
     {
         ArgumentNullException.ThrowIfNull(target);
         return IsAdmin && target.Role == ProfileRole.Admin;
+    }
+
+    /// <summary>A profile's RomM account (R2): an Admin links or unlinks anyone's, a User only its own.</summary>
+    public bool CanLinkRomm(Profile target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return IsAdmin || target.Id == _profiles.Current?.Id;
     }
 
     /// <summary>Switching to <paramref name="target"/>, or playing one game as it, asks its PIN: an Admin that isn't the current profile.</summary>

@@ -44,6 +44,7 @@ public enum CredentialSource
 ///
 /// [profiles.claudio]   # P2, A5 Profiles: an Admin's PIN, as a salted hash (Profiles.Pins); no variable
 /// pin = "pbkdf2-sha256$100000$...$..."
+/// romm_token = "rmm_..." # R2: the profile's own RomM token, for its saves (Romm.RommAccounts); no variable
 /// </code>
 /// </summary>
 public sealed class ProviderAccounts
@@ -103,6 +104,12 @@ public sealed class ProviderAccounts
 
     /// <summary>A profile's PIN hash (<c>[profiles.&lt;id&gt;] pin</c>, P2), or null: it sets one when it's next chosen.</summary>
     public string? PinHash(string profileId) => Get($"{ProfilesSection}.{profileId}.pin");
+
+    /// <summary>The key of a profile's own RomM token in its <c>[profiles.&lt;id&gt;]</c> table (R2).</summary>
+    public const string ProfileRommTokenKey = "romm_token";
+
+    /// <summary>A profile's own RomM client token (<c>[profiles.&lt;id&gt;] romm_token</c>, R2), for its saves; null: it isn't linked.</summary>
+    public string? ProfileRommToken(string profileId) => Get($"{ProfilesSection}.{profileId}.{ProfileRommTokenKey}");
 
     /// <summary>Every value set, for redaction.</summary>
     public IReadOnlyCollection<string> Values => _values.Values;
@@ -258,7 +265,7 @@ public sealed class ProviderAccounts
         return new AccountsLoadResult(new ProviderAccounts(values, sources), diagnostics);
     }
 
-    /// <summary><c>[profiles.&lt;id&gt;] pin</c>: each profile's PIN hash, read as the other values are (and so redacted).</summary>
+    /// <summary><c>[profiles.&lt;id&gt;] pin</c> and <c>romm_token</c>: each profile's PIN hash and RomM token, read as the other values are (and so redacted).</summary>
     private static void ReadPins(TomlNode node, Dictionary<string, string> values, Dictionary<string, CredentialSource> sources, List<Diagnostic> diagnostics)
     {
         if (node is not TomlTableNode profiles)
@@ -280,18 +287,21 @@ public sealed class ProviderAccounts
             foreach (var key in table.Keys)
             {
                 table.TryGet(key, out var value);
-                if (key != "pin")
+                if (key is not ("pin" or ProfileRommTokenKey))
                 {
                     diagnostics.Add(At(Severity.Warning, value, prefix + "." + key, "unknown key. It's ignored"));
                 }
-                else if (value is TomlScalar { Kind: TomlKind.String, Value: string hash } && !string.IsNullOrWhiteSpace(hash))
+                else if (value is TomlScalar { Kind: TomlKind.String, Value: string text } && !string.IsNullOrWhiteSpace(text))
                 {
-                    values[prefix + ".pin"] = hash.Trim();
-                    sources[prefix + ".pin"] = CredentialSource.File;
+                    values[prefix + "." + key] = text.Trim();
+                    sources[prefix + "." + key] = CredentialSource.File;
                 }
                 else
                 {
-                    diagnostics.Add(At(Severity.Error, value, prefix + ".pin", "expected the PIN's hash in quotes. It's ignored, so the profile sets a new PIN"));
+                    // Never echo the value: it may have been typed without quotes.
+                    diagnostics.Add(At(Severity.Error, value, prefix + "." + key, key == "pin"
+                        ? "expected the PIN's hash in quotes. It's ignored, so the profile sets a new PIN"
+                        : "expected the token in quotes. It's ignored, so the profile's saves don't sync until it's linked again"));
                 }
             }
         }

@@ -123,6 +123,99 @@ internal static class RommCommands
         }
     }
 
+    /// <summary>
+    /// <c>romm link --profile=&lt;id&gt; (--code=&lt;code&gt; | --username=&lt;name&gt;)</c> and <c>romm unlink --profile=&lt;id&gt;</c>
+    /// (R2): a profile's own RomM account. The password is read from the console without echo, used once, and never
+    /// kept; the token goes in secrets.toml under the profile, and is never printed.
+    /// </summary>
+    public static async Task<int> LinkAsync(
+        AppConfig config, Launcher.Core.Platform.PlatformPaths paths, ProviderAccounts accounts, LibraryService library, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    {
+        string? Option(string name) => arguments.LastOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
+        var profile = config.Settings.Profiles.List.FirstOrDefault(p => p.Id == Option("--profile="));
+        if (profile is null)
+        {
+            Console.Error.WriteLine($"romm {arguments[0]} needs --profile=<id>, one of: {string.Join(", ", config.Settings.Profiles.List.Select(p => p.Id))}.");
+            return 2;
+        }
+
+        var romm = new RommAccounts(library, accounts.ProfileRommToken, log: new ConsoleLog());
+        var writer = new ConfigWriter(paths.ConfigDir, paths.HomeDir);
+        var tokenPath = new[] { ProviderAccounts.ProfilesSection, profile.Id, ProviderAccounts.ProfileRommTokenKey };
+        if (arguments[0] == "unlink")
+        {
+            var unlinked = await romm.UnlinkAsync(profile.Id, cancellationToken);
+            var removed = writer.Save([new ConfigEdit(ConfigFileKind.Secrets, tokenPath, null)]);
+            Console.WriteLine(unlinked ? $"{profile.Name} is no longer linked to RomM." : $"{profile.Name} wasn't linked to RomM.");
+            return removed.Saved ? 0 : Fail(removed.Problem!);
+        }
+
+        try
+        {
+            RommLinkResult linked;
+            if (Option("--code=") is { } code)
+            {
+                linked = await romm.LinkWithCodeAsync(profile, code, cancellationToken);
+            }
+            else if (Option("--username=") is { } username)
+            {
+                Console.Write($"RomM password for {username}: ");
+                var password = ReadHidden();
+                linked = await romm.LinkWithPasswordAsync(profile, username, password, cancellationToken);
+            }
+            else
+            {
+                Console.Error.WriteLine("romm link needs --code=<code> (RomM shows it when you pair a token) or --username=<name>.");
+                return 2;
+            }
+
+            var saved = writer.Save([new ConfigEdit(ConfigFileKind.Secrets, tokenPath, linked.Token)]);
+            if (!saved.Saved)
+            {
+                return Fail(saved.Problem!);
+            }
+
+            await romm.SaveAsync(linked, cancellationToken);
+            Console.WriteLine($"{profile.Name} is linked to {linked.Account.Username} on RomM (token {linked.Account.TokenId}).");
+            return 0;
+        }
+        catch (ProviderException e)
+        {
+            return Fail(e.Message);
+        }
+    }
+
+    private static int Fail(string message)
+    {
+        Console.Error.WriteLine(message);
+        return 1;
+    }
+
+    /// <summary>A line typed at the console, not shown; read as typed when the input isn't a console (a pipe).</summary>
+    private static string ReadHidden()
+    {
+        if (Console.IsInputRedirected)
+        {
+            return Console.ReadLine() ?? string.Empty;
+        }
+
+        var text = new System.Text.StringBuilder();
+        for (var key = Console.ReadKey(intercept: true); key.Key != ConsoleKey.Enter; key = Console.ReadKey(intercept: true))
+        {
+            if (key.Key == ConsoleKey.Backspace)
+            {
+                text.Length = Math.Max(0, text.Length - 1);
+            }
+            else if (!char.IsControl(key.KeyChar))
+            {
+                text.Append(key.KeyChar);
+            }
+        }
+
+        Console.WriteLine();
+        return text.ToString();
+    }
+
     private static RommClient Client(RommSettings settings, string token, HttpClient http)
     {
         var clock = TimeProvider.System;
