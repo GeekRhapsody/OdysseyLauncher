@@ -298,7 +298,12 @@ public partial class LaunchController : Node
                 return;
             }
 
-            var outcome = await Service().LaunchAsync(game, null, pads, player, cancellationToken).ConfigureAwait(false);
+            var service = Service();
+            var outcome = await service.LaunchAsync(game, null, pads, player, cancellationToken).ConfigureAwait(false);
+            if (outcome.Status == LaunchStatus.Exited)
+            {
+                LogPush(service.LastPush);
+            }
             if (outcome.HistoryError is { } historyError)
             {
                 GD.PrintErr($"Launch: {historyError}");
@@ -335,7 +340,9 @@ public partial class LaunchController : Node
                 DataDir = _services.Paths.DataDir,
                 PcSaves = _services.PcSaves,
                 MemoryCards = _services.MemoryCards,
+                SaveSync = _services.SaveSync,
             };
+            service.AskConflict = AskConflictAsync;
             _services.PcSaves.Found += (_, e) =>
             {
                 if (e.Problem is { } problem)

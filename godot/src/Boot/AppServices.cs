@@ -61,6 +61,10 @@ public sealed class AppServices : IDisposable
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
             paths.HomeDir), LazyThreadSafetyMode.ExecutionAndPublication);
+        _saveSync = new(() => new Launcher.Core.Romm.RommSaveSync(
+            library,
+            id => Launcher.Core.Scraping.ProviderAccounts.Load(paths.ConfigDir, builtIn: Launcher.Core.Scraping.ProviderAccounts.BuiltIn).Accounts.ProfileRommToken(id),
+            log: SavesLog.Instance), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public PlatformPaths Paths { get; }
@@ -127,6 +131,14 @@ public sealed class AppServices : IDisposable
 
     /// <summary>The memory cards PS2 games use with profiles: each game's own choice. Its members use the library: thread pool only.</summary>
     public Launcher.Core.Launching.Saves.MemoryCards MemoryCards { get; }
+
+    /// <summary>
+    /// Profiles' saves synced with their RomM accounts (R2, A5 RomM "Save sync"), made on first use: a launch's pull and
+    /// push, and the passes the RomM link runs. Each profile's token is read from secrets.toml at each use. Thread pool only.
+    /// </summary>
+    public Launcher.Core.Romm.RommSaveSync SaveSync => _saveSync.Value;
+
+    private readonly Lazy<Launcher.Core.Romm.RommSaveSync> _saveSync;
 
     /// <summary>
     /// Emulators' firmware (F1, A5 "Firmware"), made on first use (the built-in list is read then: never at boot). Its
@@ -289,6 +301,29 @@ public sealed class AppServices : IDisposable
             _saveManifest.Value.Dispose();
         }
 
+        if (_saveSync.IsValueCreated)
+        {
+            _saveSync.Value.Dispose();
+        }
+
         Library.Dispose();
+    }
+
+    /// <summary>The save sync's log in Godot's output: its messages begin "Saves:", and never hold a token, which goes in a header.</summary>
+    private sealed class SavesLog : Launcher.Core.Diagnostics.ILog
+    {
+        public static SavesLog Instance { get; } = new();
+
+        public void Write(Launcher.Core.Diagnostics.LogLevel level, string message)
+        {
+            if (level >= Launcher.Core.Diagnostics.LogLevel.Warning)
+            {
+                GD.PushWarning(message);
+            }
+            else
+            {
+                GD.Print(message);
+            }
+        }
     }
 }

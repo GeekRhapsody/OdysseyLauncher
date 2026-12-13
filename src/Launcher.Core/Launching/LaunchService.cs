@@ -4,6 +4,7 @@ using Launcher.Core.Launching.Controllers;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Platform;
+using Launcher.Core.Romm;
 using Launcher.Core.Scanning;
 
 namespace Launcher.Core.Launching;
@@ -194,6 +195,22 @@ public sealed class LaunchService
     /// <summary>The memory cards PS2 games use with profiles (A5 Profiles, PCSX2); null leaves PCSX2's slots as they are.</summary>
     public MemoryCards? MemoryCards { get; set; }
 
+    /// <summary>
+    /// R2 (A5 RomM, "Save sync"): the player's saves synced with their RomM account, pulled before the saves are put in
+    /// place (within <see cref="RommSaveSync.PullLimit"/>) and pushed after the game, in the background
+    /// (<see cref="LastPush"/>); null: none.
+    /// </summary>
+    public RommSaveSync? SaveSync { get; set; }
+
+    /// <summary>
+    /// R2: asked, on a worker, when a save changed on both sides since it last synced: the save to keep, or null not to
+    /// start the game. Null: the game starts with the saves here, the question left for the push after it.
+    /// </summary>
+    public Func<GameDetails, IReadOnlyList<SaveConflict>, CancellationToken, Task<SaveSide?>>? AskConflict { get; set; }
+
+    /// <summary>The last game's push of its saves to RomM, still running or done; null before one.</summary>
+    public Task<SaveSyncReport>? LastPush { get; private set; }
+
     /// <summary>The user's home folder, where some emulators keep their config on Linux.</summary>
     public string HomeDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -370,6 +387,11 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
         }
 
+        if (!plan.RunFile && player is not null && SaveSync is { } sync && await PullSavesAsync(sync, game, player, cancellationToken).ConfigureAwait(false) is { } refused)
+        {
+            return Fail(game, plan, LaunchFailure.Saves, refused);
+        }
+
         var (saves, savesError) = RedirectSaves(game, plan, card, profiles, player);
         if (savesError is not null)
         {
@@ -418,6 +440,12 @@ public sealed class LaunchService
             savesProblem = saves?.Restore() ?? (swap is null ? null : PcSaves.End(swap));
         }
 
+        // The player's saves go to RomM once the emulator's config is back as it was; the launch doesn't wait for it.
+        if (!plan.RunFile && player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited)
+        {
+            LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, CancellationToken.None), CancellationToken.None);
+        }
+
         // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.
         if (rule is { Unknown: true } && outcome.Status == LaunchStatus.Exited && PcSaves is { } finder && player is not null)
         {
@@ -425,6 +453,27 @@ public sealed class LaunchService
         }
 
         return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };
+    }
+
+    /// <summary>
+    /// R2: the player's saves brought from RomM, and a save changed on both sides asked about; why the game isn't
+    /// started (the player said not to), or null.
+    /// </summary>
+    private async Task<string?> PullSavesAsync(RommSaveSync sync, GameDetails game, Profile player, CancellationToken cancellationToken)
+    {
+        var pulled = await sync.BeforeLaunchAsync(game, player, cancellationToken).ConfigureAwait(false);
+        if (pulled.Conflicts.Count == 0 || AskConflict is not { } ask)
+        {
+            return null;
+        }
+
+        if (await ask(game, pulled.Conflicts, cancellationToken).ConfigureAwait(false) is not { } keep)
+        {
+            return $"{game.Title} wasn't started.";
+        }
+
+        await sync.ResolveAsync(game, player, keep, cancellationToken).ConfigureAwait(false);
+        return null;
     }
 
     /// <summary>Starts the planned process and follows it until the game has ended, recording the play session as <paramref name="profile"/>'s ('' with no profiles).</summary>

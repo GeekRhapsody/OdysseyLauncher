@@ -1247,6 +1247,7 @@ public partial class Main : Node3D
             _launch.GameModeLeft += navigator.OnGameModeLeft;
             _launch.LaunchEnded += navigator.FinishLaunch;
             _launch.FirmwareMissing += AskFirmware;
+            _launch.SaveConflict += AskSaveConflict;
         }
 
         // After the navigator's handlers, so "running" is sampled once the textures are evicted.

@@ -106,7 +106,7 @@ public sealed partial class RommSaveSync : IDisposable
     }
 
     /// <summary>The device's last check of the server (<see cref="RommConnection.Status"/>): a server known to be off or offline is passed over at once.</summary>
-    public Func<RommState>? ServerState { get; init; }
+    public Func<RommState>? ServerState { get; set; }
 
     /// <summary>
     /// Before a launch: brings what the server has that's strictly newer, within <see cref="PullLimit"/>, and returns

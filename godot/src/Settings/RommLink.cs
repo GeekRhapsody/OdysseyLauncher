@@ -27,6 +27,9 @@ public sealed class RommLink : IDisposable
     /// <summary>A sync's job (<see cref="BackgroundJobs"/>).</summary>
     public const string SyncKind = "romm";
 
+    /// <summary>A pass over profiles' saves (R2): quiet, its card shown when it runs long, has a problem or finds a conflict.</summary>
+    public const string SavesKind = "romm-saves";
+
     /// <summary>How long a sync the user didn't ask for runs before its card shows: one with nothing new takes well under it.</summary>
     private const double QuietSyncSeconds = 1.5;
 
@@ -51,6 +54,10 @@ public sealed class RommLink : IDisposable
         Service = new RommService(
             services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
         Art = new RommArtCache(services.Library, RommLog.Instance);
+
+        // A save sync (R2) passes the server over at once while it's known to be off or offline.
+        var connection = Service.Connection;
+        services.SaveSync.ServerState = () => connection.Status.State;
 
         // Each start begins without the last session's art, so the folder never grows past one session's browsing (A5 RomM,
         // "Art on demand"). The server's games are hidden until the first check, which follows the warm-up.
@@ -245,6 +252,9 @@ public sealed class RommLink : IDisposable
 
                     // The sync may have given ROMs art they had none of.
                     Art.Reset();
+
+                    // The catalogue now links the games RomM has, so their saves can sync (R2).
+                    PassSaves();
                 });
             }
             catch (OperationCanceledException)
@@ -270,6 +280,64 @@ public sealed class RommLink : IDisposable
             }
         }, cancel.Token);
         return true;
+    }
+
+    /// <summary>
+    /// Main thread: a pass over every linked profile's saves (R2, A5 RomM "Save sync"), after a sync: at start-up, and when
+    /// the server is back. A quiet job: its card shows once it has run <see cref="QuietSyncSeconds"/>, and stays when
+    /// something failed or a save changed on both sides; otherwise it goes at once. Never in a bench (no check runs there).
+    /// </summary>
+    private void PassSaves()
+    {
+        if (_jobs.Running(SavesKind) is not null || !_services.Config.Settings.Romm.SyncSaves || _services.Config.Settings.Profiles.List.Count == 0)
+        {
+            return;
+        }
+
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        var job = _jobs.Start(SavesKind, "Syncing saves with your RomM server", "games", cancel.Cancel, QuietSyncSeconds);
+        var sync = _services.SaveSync;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var report = await sync.PassAsync(new Progress<JobProgress>(p => job.Report(p.Done, p.Total)), cancel.Token).ConfigureAwait(false);
+                _queue.Post(() => _jobs.End(job, report.Problems.Count > 0 ? JobState.Failed : JobState.Finished, DescribeSaves(report),
+                    linger: report.Problems.Count + report.Conflicts.Count + report.Uploaded + report.Downloaded > 0));
+            }
+            catch (OperationCanceledException)
+            {
+                _queue.Post(() => _jobs.End(job, JobState.Cancelled, "Stopped. The next sync carries on."));
+            }
+            finally
+            {
+                cancel.Dispose();
+            }
+        }, cancel.Token);
+    }
+
+    /// <summary>What a pass over the saves did, for its card.</summary>
+    private static string DescribeSaves(SaveSyncReport report)
+    {
+        var parts = new List<string>();
+        if (report.Uploaded + report.Downloaded > 0)
+        {
+            parts.Add($"{Saves(report.Uploaded)} sent, {Saves(report.Downloaded)} brought");
+        }
+
+        if (report.Conflicts.Count > 0)
+        {
+            parts.Add($"{Saves(report.Conflicts.Count)} changed on both sides: you'll be asked before the game's next launch");
+        }
+
+        if (report.Problems.Count > 0)
+        {
+            parts.Add(report.Problems[0] + (report.Problems.Count > 1 ? $" (and {report.Problems.Count - 1} more problems: see the log)" : string.Empty));
+        }
+
+        return parts.Count == 0 ? "Saves are up to date." : string.Join(". ", parts) + ".";
+
+        static string Saves(int count) => count == 1 ? "1 save" : $"{count} saves";
     }
 
     /// <summary>What a sync did, for its card.</summary>
