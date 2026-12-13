@@ -5,8 +5,22 @@ using Godot;
 using Launcher.App.Navigation;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
+using Launcher.Core.Profiles;
 
 namespace Launcher.App.Settings;
+
+/// <summary>What the profile picker is choosing (P1, P2).</summary>
+public enum PickerUse
+{
+    /// <summary>The power menu's: who's playing from now on, with the + tile and X to edit a profile.</summary>
+    Switch,
+
+    /// <summary>Before a game whose system asks: who plays that one game. Back cancels the launch.</summary>
+    Player,
+
+    /// <summary>At start-up after an Admin (P2): someone must be chosen, so Back and Menu do nothing; View is the power menu.</summary>
+    Start,
+}
 
 /// <summary>
 /// The profile picker (P1, A5 Profiles), in the Nintendo Switch's style: "Select a user." over a row of each profile's
@@ -15,7 +29,9 @@ namespace Launcher.App.Settings;
 /// avatar). Before a game whose system asks (<c>profile_picker</c>) it chooses who plays that one game, with neither;
 /// Back cancels the launch. The tiles are as large as the screen has room for, down to <see cref="MinSide"/>, and the
 /// row scrolls only past that, the focus kept in view. Avatars are loaded off the main thread; the picker follows the
-/// config as it changes (a profile added, renamed or removed).
+/// config as it changes (a profile added, renamed or removed). An Admin's tile asks its PIN (P2) when it isn't the
+/// current profile, and at start-up always; Back on the PIN goes back to the tiles. A User's X edits only itself, and
+/// the hints follow the focus, so X shows only where it does something.
 /// </summary>
 public sealed partial class ProfilePicker : UiPanel
 {
@@ -28,10 +44,13 @@ public sealed partial class ProfilePicker : UiPanel
 
     private static readonly Hint[] ChooseHints = [new("Choose", Prompt.Accept), new("Cancel", Prompt.Back)];
     private static readonly Hint[] ManageHints = [new("Choose", Prompt.Accept), new("Edit", Prompt.Alternate), new("Cancel", Prompt.Back)];
+    private static readonly Hint[] StartHints = [new("Choose", Prompt.Accept), new("Power", Prompt.Power)];
 
     private readonly SettingsController _settings;
     private readonly Action<Profile> _chosen;
     private readonly Action? _cancelled;
+    private readonly Action? _power;
+    private readonly PickerUse _use;
     private readonly bool _manage;
     private readonly ScrollContainer _scroll;
     private readonly HBoxContainer _row;
@@ -41,16 +60,18 @@ public sealed partial class ProfilePicker : UiPanel
     private bool _done;
 
     /// <param name="subtitle">Under the title: what the choice is for.</param>
-    /// <param name="chosen">Gets the profile chosen; the picker has closed by then.</param>
-    /// <param name="manage">The power menu's picker: the + tile, and X to edit a profile.</param>
+    /// <param name="chosen">Gets the profile chosen; the picker has closed by then, but at start-up, where the caller closes it.</param>
     /// <param name="cancelled">Runs when it's closed without a choice.</param>
-    public ProfilePicker(SettingsController settings, string subtitle, Action<Profile> chosen, bool manage, Action? cancelled = null)
-        : base("Select a user.", new Vector2(Width(settings.Services.Config.Settings.Profiles.List.Count + (manage ? 1 : 0)), 0), dimBelow: true)
+    /// <param name="power">At start-up: View, the power menu.</param>
+    public ProfilePicker(SettingsController settings, string subtitle, Action<Profile> chosen, PickerUse use, Action? cancelled = null, Action? power = null)
+        : base("Select a user.", new Vector2(Width(settings.Services.Config.Settings.Profiles.List.Count + (use == PickerUse.Switch ? 1 : 0)), 0), dimBelow: true)
     {
         _settings = settings;
         _chosen = chosen;
         _cancelled = cancelled;
-        _manage = manage;
+        _power = power;
+        _use = use;
+        _manage = use == PickerUse.Switch;
         _avatars = new AvatarLoader(settings.Ui.Queue, settings.Services.Paths.DataDir);
         Subtitle = subtitle;
 
@@ -74,7 +95,7 @@ public sealed partial class ProfilePicker : UiPanel
         _row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
         _row.AddThemeConstantOverride("separation", Gap);
         margins.AddChild(_row);
-        SetHints(manage ? ManageHints : ChooseHints);
+        SetHints(use == PickerUse.Start ? StartHints : ChooseHints);
         Build(settings.Services.Config);
         _settings.ConfigApplied += Build;
         Resized += FitTiles;
@@ -82,11 +103,17 @@ public sealed partial class ProfilePicker : UiPanel
 
     public override Control? DefaultFocus => _focus ?? base.DefaultFocus;
 
+    public override bool Pinned => _use == PickerUse.Start;
+
     public override bool Handle(NavCommand command)
     {
-        if (command != NavCommand.Alternate || !_manage || GetViewport().GuiGetFocusOwner() is not AvatarTile tile
-            || tile.GetMeta(ProfileMeta, string.Empty).AsString() is not { Length: > 0 } id
-            || _settings.Services.Config.Settings.Profiles.List.FirstOrDefault(p => p.Id == id) is not { } profile)
+        if (_use == PickerUse.Start && command == NavCommand.Power)
+        {
+            _power?.Invoke();
+            return true;
+        }
+
+        if (command != NavCommand.Alternate || EditableFocus() is not { } profile)
         {
             return false;
         }
@@ -97,11 +124,9 @@ public sealed partial class ProfilePicker : UiPanel
 
     public override void GoBack()
     {
-        Close();
-        if (!_done)
+        if (_use != PickerUse.Start)
         {
-            _done = true;
-            _cancelled?.Invoke();
+            CloseCancelled();
         }
     }
 
@@ -113,6 +138,37 @@ public sealed partial class ProfilePicker : UiPanel
 
     private static readonly StringName ProfileMeta = "profile";
 
+    /// <summary>The focused tile's profile when X edits it: the power menu's picker, and a profile the current one may edit (P2).</summary>
+    private Profile? EditableFocus()
+    {
+        if (!_manage || GetViewport()?.GuiGetFocusOwner() is not AvatarTile tile || tile.GetMeta(ProfileMeta, string.Empty).AsString() is not { Length: > 0 } id)
+        {
+            return null;
+        }
+
+        var profiles = _settings.Services.Config.Settings.Profiles;
+        return profiles.List.FirstOrDefault(p => p.Id == id) is { } profile && profiles.Rules.CanEdit(profile) ? profile : null;
+    }
+
+    /// <summary>A tile took the focus: X's hint shows only on a profile it edits.</summary>
+    private void ShowHints()
+    {
+        if (_manage)
+        {
+            SetHints(EditableFocus() is null ? ChooseHints : ManageHints);
+        }
+    }
+
+    private void CloseCancelled()
+    {
+        Close();
+        if (!_done)
+        {
+            _done = true;
+            _cancelled?.Invoke();
+        }
+    }
+
     /// <summary>The panel's width for <paramref name="tiles"/> full-size tiles, never less than the title's room; the frame is narrower where the screen is.</summary>
     private static float Width(int tiles) => Math.Max((tiles * (Side + (2 * AvatarTile.Padding) + Gap)) - Gap + Margins, 600);
 
@@ -123,7 +179,7 @@ public sealed partial class ProfilePicker : UiPanel
         if (profiles.List.Count == 0)
         {
             // The last profile was removed from its edit screen.
-            GoBack();
+            CloseCancelled();
             return;
         }
 
@@ -153,7 +209,7 @@ public sealed partial class ProfilePicker : UiPanel
         if (_manage)
         {
             var add = new AvatarTile(Side, "Add a user", plus: true);
-            add.Pressed += AddProfile;
+            add.Pressed += () => ProfileEditor.Add(_settings, this);
             Add(add);
         }
 
@@ -172,6 +228,7 @@ public sealed partial class ProfilePicker : UiPanel
     {
         _row.AddChild(tile);
         _tiles.Add(tile);
+        tile.FocusEntered += ShowHints;
     }
 
     /// <summary>
@@ -202,6 +259,7 @@ public sealed partial class ProfilePicker : UiPanel
         }
     }
 
+    /// <summary>A tile chosen: an Admin's PIN first when it asks one (P2), Back on the PIN leaving the picker as it was.</summary>
     private void Choose(Profile profile)
     {
         if (_done)
@@ -209,13 +267,30 @@ public sealed partial class ProfilePicker : UiPanel
             return;
         }
 
-        _done = true;
-        GD.Print($"Profile picker: '{profile.Id}' chosen.");
-        Close();
-        _chosen(profile);
+        var pin = _use == PickerUse.Start ? profile.Role == ProfileRole.Admin : _settings.Services.Config.Settings.Profiles.Rules.NeedsPin(profile);
+        if (pin)
+        {
+            PinPad.Ask(_settings, this, profile, () => Chosen(profile));
+            return;
+        }
+
+        Chosen(profile);
     }
 
-    /// <summary>The + tile: the new profile's name, then its avatar. It's added to the row once it's saved.</summary>
-    private void AddProfile() =>
-        ProfileEditor.AskName(Layer, string.Empty, name => _settings.AddProfile(this, name, profile => Layer.Push(new AvatarChooser(_settings, profile))));
+    private void Chosen(Profile profile)
+    {
+        if (_done || !IsInstanceValid(this))
+        {
+            return;
+        }
+
+        _done = true;
+        GD.Print($"Profile picker: '{profile.Id}' chosen.");
+        if (_use != PickerUse.Start)
+        {
+            Close();
+        }
+
+        _chosen(profile);
+    }
 }

@@ -14,7 +14,9 @@ namespace Launcher.App.Settings;
 /// Settings, Library, Profiles (2026-12-03, A5 Profiles): the players who share the launcher, each with their own saves,
 /// favourites and play history, and the folder their saves go in. With none, nothing changes. The first profile made
 /// gets the favourites and play history there were; removing the last gives them back. The power menu's picker switches
-/// profile. Each row shows the profile's avatar (P1), loaded off the main thread.
+/// profile. Each row shows the profile's avatar (P1), loaded off the main thread. A User (P2) sees every player, but opens
+/// only its own row, adds only Users, and has no save folder or save locations to change; the first profile is an
+/// Admin, which sets its PIN as it's made.
 /// </summary>
 public sealed partial class ProfilesPage : ListPanel
 {
@@ -54,13 +56,16 @@ public sealed partial class ProfilesPage : ListPanel
     private void Build()
     {
         var profiles = Profiles;
+        var rules = profiles.Rules;
         AddSection("Players");
         var rows = new List<(Profile Profile, SettingRow Row)>();
         foreach (var profile in profiles.List)
         {
             var current = profile == profiles.Current;
-            var row = AddRow(profile.Name, current ? "Playing now" : "A: play as them, change their avatar, rename or remove", current ? "Current" : null,
-                () => ProfileEditor.Open(_settings, this, profile));
+            var role = ProfileEditor.RoleText(profile.Role);
+            var opens = rules.IsAdmin || current;
+            var detail = current ? $"{role} · Playing now" : rules.IsAdmin ? $"{role} · A: play as them, change their avatar, rename or remove" : role;
+            var row = AddRow(profile.Name, detail, current ? "Current" : null, opens ? () => ProfileEditor.Open(_settings, this, profile) : null);
             row.ValueColour = UiStyle.Good;
             row.ShowPicture(AvatarSize);
             rows.Add((profile, row));
@@ -68,7 +73,11 @@ public sealed partial class ProfilesPage : ListPanel
 
         _avatars.Load(rows, static (row, texture) => row.SetPicture(texture));
 
-        AddRow("Add a profile", profiles.List.Count == 0 ? "The first one gets the favourites and play history there are now" : null, null, Add);
+        AddRow("Add a profile", profiles.List.Count == 0 ? "The first one is an Admin with a PIN, and gets the favourites and play history there are now" : null, null, Add);
+        if (!rules.Allows(AdminRight.Settings))
+        {
+            return;
+        }
 
         AddSection("Saves");
         AddRow("Save folder", profiles.SaveRoot is null ? $"{SaveRoot}, the default" : SaveRoot, "Change", ChooseSaveRoot);
@@ -80,31 +89,33 @@ public sealed partial class ProfilesPage : ListPanel
               "Games that save into their own files (PC and DOS games, disk images) share their saves.");
     }
 
-    /// <summary>A profile's name, then its avatar (P1).</summary>
-    private void Add() => ProfileEditor.AskName(Layer, string.Empty, name =>
+    /// <summary>A profile's name, its role and an Admin's PIN, then its avatar (P1, P2).</summary>
+    private void Add()
     {
-        var profiles = Profiles;
-        if (profiles.List.Count > 0)
+        if (Profiles.List.Count > 0)
         {
-            _settings.AddProfile(this, name, profile => Layer.Push(new AvatarChooser(_settings, profile)));
+            ProfileEditor.Add(_settings, this);
             return;
         }
 
-        // The first profile is given what there was before profiles, so nobody's favourites go missing.
+        ProfileEditor.AskName(Layer, string.Empty, name => PinPad.Choose(_settings.Ui, new Profile(string.Empty, name),
+            "The first profile is an Admin: its PIN is asked when someone switches to it", hash => AddFirst(name, hash)));
+    }
+
+    /// <summary>The first profile, an Admin with its PIN (P2), is given what there was before profiles, so nobody's favourites go missing.</summary>
+    private void AddFirst(string name, string pinHash)
+    {
+        var profiles = Profiles;
         var id = profiles.NewId(name);
-        var profile = new Profile(id, name, Avatars.NextFree(profiles, id));
-        List<ConfigEdit> edits =
-        [
-            new(ConfigFileKind.Settings, ["profiles", id, "name"], name),
-            new(ConfigFileKind.Settings, ["profiles", id, "avatar"], profile.Avatar),
-            new(ConfigFileKind.Settings, ["profiles", "current"], id),
-        ];
+        var profile = new Profile(id, name, Avatars.NextFree(profiles, id), ProfileRole.Admin);
+        var edits = SettingsController.NewProfileEdits(profile, pinHash);
+        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], id));
         ProfileEditor.SaveMoving(_settings, this, edits, $"{name} added. Copying the saves there are into their profile…", string.Empty, id, () =>
         {
             _settings.Jobs.CopySavesInto(profile);
             Layer.Push(new AvatarChooser(_settings, profile));
         });
-    });
+    }
 
     /// <summary>The local copy of Ludusavi's manifest, read on the thread pool: its games and when it was checked.</summary>
     private void ShowManifest(SettingRow row)

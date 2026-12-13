@@ -8,12 +8,12 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// Settings, About (2026-11-07): the version and "Check for updates" (<see cref="AppUpdater"/>), the problems in the
-/// config files, and the folder the settings are saved in.
+/// config files, and the folder the settings are saved in. A User (P2) has no "Check for updates": updates are an Admin's.
 /// </summary>
 public sealed partial class AboutPage : ListPanel
 {
     private readonly SettingsController _settings;
-    private readonly SettingRow _update;
+    private readonly SettingRow? _update;
     private readonly SettingRow _problems;
 
     public AboutPage(SettingsController settings)
@@ -22,8 +22,12 @@ public sealed partial class AboutPage : ListPanel
         _settings = settings;
         Subtitle = $"Odyssey Launcher {VersionText}";
 
-        AddSection("Updates");
-        _update = AddRow("Check for updates", activated: () => _settings.Updater.Check(this));
+        if (settings.Services.Config.Settings.Profiles.Rules.Allows(Launcher.Core.Profiles.AdminRight.Updates))
+        {
+            AddSection("Updates");
+            _update = AddRow("Check for updates", activated: () => _settings.Updater.Check(this));
+            _settings.Updater.Changed += ShowUpdate;
+        }
 
         AddSection("Config files");
         _problems = AddRow("Problems in your config files", activated: ShowProblems);
@@ -31,7 +35,6 @@ public sealed partial class AboutPage : ListPanel
 
         SetHints(CommonHints.ChooseBack);
         _settings.ConfigApplied += OnConfigApplied;
-        _settings.Updater.Changed += ShowUpdate;
         Refresh();
     }
 
@@ -40,7 +43,10 @@ public sealed partial class AboutPage : ListPanel
     public override void OnClosed()
     {
         _settings.ConfigApplied -= OnConfigApplied;
-        _settings.Updater.Changed -= ShowUpdate;
+        if (_update is not null)
+        {
+            _settings.Updater.Changed -= ShowUpdate;
+        }
     }
 
     /// <summary>The version, without the commit a build adds after a +.</summary>
@@ -78,6 +84,11 @@ public sealed partial class AboutPage : ListPanel
 
     private void ShowUpdate()
     {
+        if (_update is null)
+        {
+            return;
+        }
+
         var updater = _settings.Updater;
         _update.Detail = updater.Current is { } current
             ? $"You have {current}. Looks for a newer version on {updater.SourceName}, and installs it if you say so"

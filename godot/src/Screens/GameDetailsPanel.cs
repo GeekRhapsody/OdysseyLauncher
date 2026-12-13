@@ -123,7 +123,10 @@ public sealed partial class GameDetailsPanel : UiPanel
 
         if (_cards.Count == 0)
         {
-            var none = UiStyle.Label("None yet. Scrape the game, or choose your own: X on the game, then Media.", UiStyle.Detail);
+            // A User (P2) neither scrapes nor chooses art, so it isn't told to.
+            var none = UiStyle.Label(services.Config.Settings.Profiles.Rules.Allows(Launcher.Core.Profiles.AdminRight.Scraping)
+                ? "None yet. Scrape the game, or choose your own: X on the game, then Media."
+                : "None yet.", UiStyle.Detail);
             none.CustomMinimumSize = new Vector2(0, 40);
             cards.AddChild(none);
         }

@@ -16,6 +16,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
 using Launcher.Core.Library;
+using Launcher.Core.Profiles;
 using OverlayPalette = Launcher.Core.Theming.OverlayPalette;
 
 namespace Launcher.App.Screens;
@@ -52,6 +53,18 @@ public sealed partial class Navigator : Node
     private static readonly Hint[] GamesHints =
     [
         new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Options", Prompt.Alternate), new("Details", Prompt.Secondary),
+        new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
+    ];
+
+    // A User's (P2, A5 Profiles "Roles"): no options, which are all an Admin's.
+    private static readonly Hint[] UserSystemsHints =
+    [
+        new("Open", Prompt.Accept), new("Details", Prompt.Secondary), new("Power", Prompt.Power), new("Settings", Prompt.Menu),
+    ];
+
+    private static readonly Hint[] UserGamesHints =
+    [
+        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Details", Prompt.Secondary),
         new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
     ];
     private const double TitlesDelay = 0.4;
@@ -263,7 +276,7 @@ public sealed partial class Navigator : Node
         DebugHooks.Layout = $"{_systemsGrid.Layout}/{GridLayout.Games(Display, null)}";
         _systemsGrid.Fade = 0;
         _gamesGrid.Fade = 1;
-        _overlay.SetHints(SystemsHints);
+        _overlay.SetHints(SystemsHintsNow);
         OnFocusChanged();
     }
 
@@ -450,18 +463,20 @@ public sealed partial class Navigator : Node
             case NavCommand.Favourite when _screen == Screen.Games:
                 ToggleFavourite();
                 break;
-            case NavCommand.Rescan when _screen == Screen.Systems:
+            case NavCommand.Rescan when _screen == Screen.Systems && Allows(AdminRight.Rescanning):
                 Rescan(null, RescanMedia.SystemsWithNewGames);
                 break;
-            case NavCommand.RescanMedia when _screen == Screen.Systems:
+            case NavCommand.RescanMedia when _screen == Screen.Systems && Allows(AdminRight.Rescanning):
                 Rescan(null, RescanMedia.All);
                 break;
-            case NavCommand.NextTheme when _screen == Screen.Systems:
+            case NavCommand.NextTheme when _screen == Screen.Systems && Allows(AdminRight.Themes):
                 SwitchTheme(null);
                 break;
             // In a system's games, Menu opens that system's page (2026-11-07), and in Favourites' or All games' theirs
-            // (2026-11-10); Recently played has none, so its is the app's settings, as on the systems screen.
-            case NavCommand.Menu when _screen == Screen.Games && _games is not null && FindEntry(_games.Id) is { Virtual: not VirtualKind.RecentlyPlayed }:
+            // (2026-11-10); Recently played has none, so its is the app's settings, as on the systems screen, and so is
+            // a User's everywhere (P2).
+            case NavCommand.Menu when _screen == Screen.Games && _games is not null && FindEntry(_games.Id) is { Virtual: not VirtualKind.RecentlyPlayed }
+                && Allows(AdminRight.Settings):
                 SystemOptionsRequested?.Invoke(_games.Id);
                 break;
             case NavCommand.Menu:
@@ -477,11 +492,16 @@ public sealed partial class Navigator : Node
         }
     }
 
-    /// <summary>X: the focused system's, Favourites', All games' or game's options. Recently played has none.</summary>
+    /// <summary>X: the focused system's, Favourites', All games' or game's options. Recently played has none, nor a User (P2).</summary>
     private void RequestOptions()
     {
         if (_screen == Screen.Systems)
         {
+            if (!Allows(AdminRight.Settings))
+            {
+                return;
+            }
+
             if (_systemsGrid.FocusIndex >= 0 && _systems.Entries[_systemsGrid.FocusIndex] is { Virtual: not VirtualKind.RecentlyPlayed } entry)
             {
                 SystemOptionsRequested?.Invoke(entry.Id);
@@ -494,7 +514,7 @@ public sealed partial class Navigator : Node
             return;
         }
 
-        if (_games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count)
+        if (Allows(AdminRight.Editing) && _games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count)
         {
             GameOptionsRequested?.Invoke(_games.Row(_gamesGrid.FocusIndex).GameId);
         }
@@ -809,7 +829,7 @@ public sealed partial class Navigator : Node
 
         _gamesAnimation.Start(GamesHidden, Shown, TransitionSeconds);
         _screen = Screen.Games;
-        _overlay.SetHints(GamesHints);
+        _overlay.SetHints(GamesHintsNow);
         _overlay.SetStatus(source.Count == 0 ? EmptyMessage(source.Id) : null);
         OnFocusChanged();
     }
@@ -841,14 +861,18 @@ public sealed partial class Navigator : Node
             return "Nothing played yet.";
         }
 
+        // A User (P2) can't change the ROM folders or rescan, so it isn't told to.
+        var admin = Allows(AdminRight.Rescanning);
         if (id == AllGamesId)
         {
-            return "No games yet. Set your ROM folders in the settings (Menu), then rescan.";
+            return admin ? "No games yet. Set your ROM folders in the settings (Menu), then rescan." : "No games yet.";
         }
 
         var system = _services.Config.FindSystem(id);
         var folder = system is null || system.RomDirs.Count == 0 ? "its ROM folder" : system.RomDirs[0];
-        return $"No games found in {folder}. Add some, then rescan from the settings (Menu), or press F5 on the systems screen.";
+        return admin
+            ? $"No games found in {folder}. Add some, then rescan from the settings (Menu), or press F5 on the systems screen."
+            : $"No games found in {folder}.";
     }
 
     private void LeaveGames()
@@ -868,7 +892,7 @@ public sealed partial class Navigator : Node
         _systemsAnimation.Start(SystemsHidden, Shown, TransitionSeconds);
         _stage.Show(_theme.LookFor(null), _theme.TransitionSeconds);
         _overlay.SetStatus(null);
-        _overlay.SetHints(SystemsHints);
+        _overlay.SetHints(SystemsHintsNow);
         OnFocusChanged();
     }
 
@@ -1374,6 +1398,16 @@ public sealed partial class Navigator : Node
     /// Recently played, the favourite marks and the plays are its own, so cached lists go and the shown one is read
     /// again, keeping the focus on its game.
     /// </summary>
+    /// <summary>Main thread: the current profile, or its role, changed (P2): the hints show only what it may do.</summary>
+    public void ShowHints() => _overlay.SetHints(_screen == Screen.Games ? GamesHintsNow : SystemsHintsNow);
+
+    private Hint[] SystemsHintsNow => Allows(AdminRight.Settings) ? SystemsHints : UserSystemsHints;
+
+    private Hint[] GamesHintsNow => Allows(AdminRight.Editing) ? GamesHints : UserGamesHints;
+
+    /// <summary>Whether the current profile may (P2, A5 Profiles "Roles"); for a User, the key or hint isn't there.</summary>
+    private bool Allows(AdminRight right) => _services.Config.Settings.Profiles.Rules.Allows(right);
+
     public void OnProfileChanged()
     {
         _cache.Clear();

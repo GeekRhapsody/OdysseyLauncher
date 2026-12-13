@@ -85,19 +85,95 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
     }
 
     /// <summary>
-    /// Main thread: adds a profile called <paramref name="name"/>, with the first built-in avatar no profile has (P1);
-    /// <paramref name="then"/> gets it once it's saved and applied. Not the first profile: the Profiles page adds that
-    /// one, giving it what there was before profiles.
+    /// Main thread: adds a profile called <paramref name="name"/> with <paramref name="role"/> (an Admin with its PIN's
+    /// hash, P2) and the first built-in avatar no profile has (P1); <paramref name="then"/> gets it once it's saved and
+    /// applied. Not the first profile: the Profiles page adds that one, giving it what there was before profiles.
     /// </summary>
-    public void AddProfile(UiPanel from, string name, Action<Profile>? then = null)
+    public void AddProfile(UiPanel from, string name, ProfileRole role, string? pinHash, Action<Profile>? then = null)
     {
         var profiles = Services.Config.Settings.Profiles;
         var id = profiles.NewId(name);
-        var avatar = Avatars.NextFree(profiles, id);
-        Save(from,
-            [new ConfigEdit(ConfigFileKind.Settings, ["profiles", id, "name"], name), new ConfigEdit(ConfigFileKind.Settings, ["profiles", id, "avatar"], avatar)],
-            $"{name} added.", then is null ? null : _ => then(new Profile(id, name, avatar)));
+        var profile = new Profile(id, name, Avatars.NextFree(profiles, id), role);
+        var edits = NewProfileEdits(profile, pinHash);
+        if (role == ProfileRole.Admin)
+        {
+            edits.AddRange(AdminsKept(null));
+        }
+
+        Save(from, edits, $"{name} added.", then is null ? null : _ => then(profile));
     }
+
+    /// <summary>
+    /// Every Admin's <c>role</c> written out but <paramref name="except"/>'s (P2): after an upgrade, the first profile
+    /// is the Admin only while no profile says <c>role = "admin"</c>, so another written as one would make it a User.
+    /// </summary>
+    private List<ConfigEdit> AdminsKept(string? except)
+    {
+        var edits = new List<ConfigEdit>();
+        foreach (var profile in Services.Config.Settings.Profiles.List)
+        {
+            if (profile.Role == ProfileRole.Admin && profile.Id != except)
+            {
+                edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], "admin"));
+            }
+        }
+
+        return edits;
+    }
+
+    /// <summary>Main thread: makes <paramref name="profile"/> a User (P2), its PIN removed; never the last Admin (the edit screen offers it only otherwise).</summary>
+    public void MakeUser(UiPanel from, Profile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var edits = AdminsKept(profile.Id);
+        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], "user"));
+        edits.Add(PinEdit(profile.Id, null));
+        Save(from, edits, $"{profile.Name} is a User.");
+    }
+
+    /// <summary>A new profile's lines: its name, avatar and role in settings.toml, and an Admin's PIN hash in secrets.toml.</summary>
+    public static List<ConfigEdit> NewProfileEdits(Profile profile, string? pinHash)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        List<ConfigEdit> edits =
+        [
+            new(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], profile.Name),
+            new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], profile.Avatar),
+            new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], RoleValue(profile.Role)),
+        ];
+        if (pinHash is not null)
+        {
+            edits.Add(PinEdit(profile.Id, pinHash));
+        }
+
+        return edits;
+    }
+
+    /// <summary>settings.toml's <c>role</c> for <paramref name="role"/>.</summary>
+    public static string RoleValue(ProfileRole role) => role == ProfileRole.Admin ? "admin" : "user";
+
+    /// <summary>A profile's PIN hash in secrets.toml (P2); null removes it.</summary>
+    public static ConfigEdit PinEdit(string profileId, string? hash) => new(ConfigFileKind.Secrets, ["profiles", profileId, "pin"], hash);
+
+    /// <summary>
+    /// Main thread: saves <paramref name="hash"/> as <paramref name="profile"/>'s PIN, with its role written as Admin
+    /// (an upgraded config's first profile has none yet, P2); <paramref name="then"/> runs once it's applied.
+    /// </summary>
+    public void SavePin(UiPanel from, Profile profile, string hash, string saved, Action? then = null)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        GD.Print($"Profiles: a new PIN for '{profile.Id}'.");
+        var edits = AdminsKept(profile.Id);
+        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], "admin"));
+        edits.Add(PinEdit(profile.Id, hash));
+        Save(from, edits, saved, then is null ? null : _ => then());
+    }
+
+    /// <summary>
+    /// The start-up picker (P2), set by the app: opened again, over nothing, when the current profile is removed
+    /// while others remain, so whoever plays next is chosen (with an Admin's PIN).
+    /// </summary>
+    public Action? ChooseProfileAgain { get; set; }
 
     /// <summary>
     /// Main thread: gives <paramref name="profile"/> <paramref name="avatar"/> (a built-in's id, or an image's file name
@@ -216,9 +292,15 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
             ConfigApplied?.Invoke(config.Config);
         }
 
-        var scraperChanged = result.Accounts is not null;
+        var scraperChanged = false;
         foreach (var edit in edits)
         {
+            // A profile's PIN (P2) is in secrets.toml too, but changes nothing a scrape uses.
+            if (result.Accounts is not null && edit.File == ConfigFileKind.Secrets && edit.Path is not ["profiles", ..])
+            {
+                scraperChanged = true;
+            }
+
             if (edit.File == ConfigFileKind.Settings && edit.Path.Count > 0 && edit.Path[0] == "scraping")
             {
                 scraperChanged = true;

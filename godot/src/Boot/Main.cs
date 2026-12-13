@@ -630,7 +630,7 @@ public partial class Main : Node3D
             SendTurn(1, -0.6f);
         }
 
-        GD.Print($"Nav script: {step} -> {(_ui!.Top is { } panel ? $"{panel.Name} '{panel.Heading}', focus {GetViewport().GuiGetFocusOwner()?.Name ?? "none"}" : _navigator!.Describe())} (frame {Engine.GetFramesDrawn()})");
+        GD.Print($"Nav script: {step} -> {(_ui!.Top is { } panel ? $"{panel.Name} '{panel.Heading}', focus {FocusName(GetViewport().GuiGetFocusOwner())}" : _navigator!.Describe())} (frame {Engine.GetFramesDrawn()})");
     }
 
     private void AfterWarmUp()
@@ -722,6 +722,7 @@ public partial class Main : Node3D
         BuildRomm(navigator);
         navigator.PlayerWanted += ChoosePlayer;
         _profileId = services.Config.Settings.Profiles.Current?.Id;
+        StartProfiles();
         _settings.ConfigApplied += config =>
         {
             _launch?.ApplyConfig(config);
@@ -735,6 +736,8 @@ public partial class Main : Node3D
                 _profileId = config.Settings.Profiles.Current?.Id;
                 navigator.OnProfileChanged();
             }
+
+            OnRoleApplied(config.Settings.Profiles);
 
             ButtonPrompts.Choose(_options.ButtonIcons ?? config.Settings.Ui.ButtonIcons);
             ApplyUiSize(config.Settings.Ui.Size);
@@ -1051,7 +1054,7 @@ public partial class Main : Node3D
             case "power":
                 OpenPowerMenu();
                 break;
-            case "profile-picker" or "avatars":
+            case "profile-picker" or "avatars" or "pin":
                 OpenProfilesForDebug(target);
                 break;
             case "progress":

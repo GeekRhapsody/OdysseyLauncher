@@ -122,6 +122,25 @@ public sealed partial class UiLayer : CanvasLayer
         }
     }
 
+    /// <summary>Menu: every panel closes, but for one that only a choice closes (the start-up picker, P2) and those below it.</summary>
+    private void CloseToPinned()
+    {
+        for (var i = _stack.Count - 1; i >= 0; i--)
+        {
+            if (_stack[i].Pinned)
+            {
+                if (i + 1 < _stack.Count)
+                {
+                    Pop(_stack[i + 1]);
+                }
+
+                return;
+            }
+        }
+
+        CloseAll();
+    }
+
     /// <summary>Main thread, once a frame (called by Main, before the grids).</summary>
     public void Update(double delta)
     {
@@ -212,7 +231,7 @@ public sealed partial class UiLayer : CanvasLayer
                 top.GoBack();
                 break;
             case NavCommand.Menu:
-                CloseAll();
+                CloseToPinned();
                 break;
         }
     }

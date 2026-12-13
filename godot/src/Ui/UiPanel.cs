@@ -174,6 +174,9 @@ public abstract partial class UiPanel : Control
     /// <summary>True while the panel takes typing from the physical keyboard, so only gamepads navigate.</summary>
     public virtual bool CapturesKeyboard => false;
 
+    /// <summary>Menu doesn't close it, nor anything below it: only a choice does (the start-up picker, P2).</summary>
+    public virtual bool Pinned => false;
+
     /// <summary>The control focused when the panel is shown (and when focus is lost).</summary>
     public virtual Control? DefaultFocus => FirstFocusable(Body);
 

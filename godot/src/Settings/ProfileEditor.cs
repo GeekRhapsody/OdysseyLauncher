@@ -7,13 +7,16 @@ using System.Threading.Tasks;
 using Godot;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
+using Launcher.Core.Profiles;
 
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them or remove them. Opened from
-/// the Profiles page (A on a player) and from the profile picker (X on a tile, P1). Also the profiles' shared steps: a
-/// name on the on-screen keyboard, and a save that turns profiles on or off, moving the favourites and play history.
+/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, their PIN and role, or
+/// remove them, each row only where the current profile may (<see cref="ProfileRules"/>, P2). Opened from the Profiles
+/// page (A on a player) and from the profile picker (X on a tile, P1). Also the profiles' shared steps: a name on the
+/// on-screen keyboard, adding a profile (its role and an Admin's PIN), and a save that turns profiles on or off, moving
+/// the favourites and play history.
 /// </summary>
 public static class ProfileEditor
 {
@@ -24,23 +27,27 @@ public static class ProfileEditor
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(profile);
-        var profiles = settings.Services.Config.Settings.Profiles;
-        List<Choice> choices = [new("avatar", "Change their avatar", "One of the launcher's, or an image"), new("rename", "Rename", "Its saves stay where they are")];
-        if (profile.Id != profiles.Current?.Id)
-        {
-            choices.Insert(0, new Choice("play", $"Play as {profile.Name}", "Their favourites, play history and saves"));
-        }
-
-        choices.Add(new Choice("remove", "Remove", "Their saves stay in the save folder"));
-        from.Layer.Push(new ChoicePanel(profile.Name, null, choices, null, choice =>
+        from.Layer.Push(new ChoicePanel(profile.Name, RoleText(profile.Role), Choices(settings.Services.Config.Settings.Profiles, profile), null, choice =>
         {
             switch (choice.Id)
             {
                 case "play" when play is not null:
                     play(profile);
                     break;
+                case "play" when settings.Services.Config.Settings.Profiles.Rules.NeedsPin(profile):
+                    PinPad.Ask(settings, from, profile, () => settings.SwitchProfile(from, profile));
+                    break;
                 case "play":
                     settings.SwitchProfile(from, profile);
+                    break;
+                case "pin":
+                    PinPad.Choose(settings.Ui, profile, "4 to 8 digits, asked when someone switches to them", hash => settings.SavePin(from, profile, hash, "PIN saved."));
+                    break;
+                case "admin":
+                    PinPad.Choose(settings.Ui, profile, "An Admin has a PIN: 4 to 8 digits", hash => settings.SavePin(from, profile, hash, $"{profile.Name} is an Admin."));
+                    break;
+                case "user":
+                    settings.MakeUser(from, profile);
                     break;
                 case "avatar":
                     from.Layer.Push(new AvatarChooser(settings, profile));
@@ -55,6 +62,87 @@ public static class ProfileEditor
             }
         }));
     }
+
+    /// <summary>"Admin" or "User", as the Profiles page and the edit screen show a profile's role.</summary>
+    public static string RoleText(ProfileRole role) => role == ProfileRole.Admin ? "Admin" : "User";
+
+    /// <summary>The edit screen's rows for <paramref name="profile"/>: only what the current profile may do to it (P2).</summary>
+    private static List<Choice> Choices(ProfileSettings profiles, Profile profile)
+    {
+        var rules = profiles.Rules;
+        var own = profile.Id == profiles.Current?.Id;
+        var choices = new List<Choice>();
+        if (!own)
+        {
+            choices.Add(new Choice("play", $"Play as {profile.Name}", profile.Role == ProfileRole.Admin ? "Their PIN is asked" : "Their favourites, play history and saves"));
+        }
+
+        if (rules.CanEdit(profile))
+        {
+            choices.Add(new Choice("avatar", own ? "Change your avatar" : "Change their avatar", "One of the launcher's, or an image"));
+            choices.Add(new Choice("rename", "Rename", "Its saves stay where they are"));
+        }
+
+        if (rules.CanSetPin(profile))
+        {
+            choices.Add(own ? new Choice("pin", "Change your PIN", "Asked when someone switches to you") : new Choice("pin", "Set a new PIN", "If they've forgotten theirs"));
+        }
+
+        if (rules.CanChangeRole(profile, ProfileRole.Admin))
+        {
+            choices.Add(new Choice("admin", "Make them an Admin", "They can change every setting; they set a PIN now"));
+        }
+
+        if (rules.CanChangeRole(profile, ProfileRole.User))
+        {
+            choices.Add(new Choice("user", own ? "Make yourself a User" : "Make them a User", "Only playing and browsing; the PIN is removed"));
+        }
+
+        if (rules.CanRemove(profile))
+        {
+            choices.Add(new Choice("remove", "Remove", "Their saves stay in the save folder"));
+        }
+
+        return choices;
+    }
+
+    /// <summary>
+    /// Adds a profile (P2): its name, then, when the current profile may add an Admin, Admin or User, and an Admin's PIN
+    /// twice; then its avatar. A User adds only Users. Not the first profile: the Profiles page adds that one.
+    /// </summary>
+    public static void Add(SettingsController settings, UiPanel from)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(from);
+        AskName(from.Layer, string.Empty, name =>
+        {
+            if (!settings.Services.Config.Settings.Profiles.Rules.CanAdd(ProfileRole.Admin))
+            {
+                AddAs(settings, from, name, ProfileRole.User, null);
+                return;
+            }
+
+            List<Choice> roles =
+            [
+                new("user", "User", "Plays and browses, with their own favourites and saves; changes no settings"),
+                new("admin", "Admin", "Changes every setting too, with a PIN"),
+            ];
+            from.Layer.Push(new ChoicePanel($"Add {name}", "Admin or User?", roles, "user", choice =>
+            {
+                if (choice.Id == "user")
+                {
+                    AddAs(settings, from, name, ProfileRole.User, null);
+                    return;
+                }
+
+                PinPad.Choose(settings.Ui, new Profile(string.Empty, name), "An Admin's PIN: 4 to 8 digits, asked when someone switches to them",
+                    hash => AddAs(settings, from, name, ProfileRole.Admin, hash));
+            }));
+        });
+    }
+
+    private static void AddAs(SettingsController settings, UiPanel from, string name, ProfileRole role, string? hash) =>
+        settings.AddProfile(from, name, role, hash, profile => from.Layer.Push(new AvatarChooser(settings, profile)));
 
     /// <summary>A profile's name, typed on the on-screen keyboard; <paramref name="done"/> gets it trimmed.</summary>
     public static void AskName(UiLayer layer, string text, Action<string> done) =>
@@ -118,10 +206,15 @@ public static class ProfileEditor
             [
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], null),
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], null),
+                new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], null),
+                SettingsController.PinEdit(profile.Id, null),
             ];
-            if (profile.Id == profiles.Current?.Id)
+
+            // Removing yourself ends your turn: whoever plays next is chosen at the start-up picker, an Admin with its PIN (P2).
+            var self = profile.Id == profiles.Current?.Id;
+            if (self)
             {
-                var next = profiles.List.FirstOrDefault(p => p.Id != profile.Id);
+                var next = profiles.List.FirstOrDefault(p => p.Id != profile.Id && p.Role == ProfileRole.User) ?? profiles.List.FirstOrDefault(p => p.Id != profile.Id);
                 edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], next?.Id));
             }
 
@@ -131,7 +224,7 @@ public static class ProfileEditor
             }
             else
             {
-                settings.Save(from, edits, $"{profile.Name} removed.");
+                settings.Save(from, edits, $"{profile.Name} removed.", self ? _ => settings.ChooseProfileAgain?.Invoke() : null);
             }
         }, destructive: true);
     }
