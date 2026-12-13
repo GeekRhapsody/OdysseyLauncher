@@ -39,6 +39,11 @@ const string Usage = """
                                   CacheDir/launchbox/, or checks for a newer one if the copy is a week old (--force:
                                   now). No credentials
       launchbox-info              The local copy of LaunchBox's database: its date and games. No network
+      firmware [<system>]         Each system's firmware (every system with games), by its emulator, as a launch
+                                  finds it: present, another version or missing. No network
+      firmware download [--optional] <system>
+                                  Downloads the system's missing required firmware (and optional, with --optional)
+                                  from the RomM server, never replacing a file
 
     Models (M6; no network):
       import-model --from=<file> <system>/<rel path>
@@ -404,6 +409,8 @@ try
                 return prepared.Processed?.Report.Accepted == true ? 0 : 1;
             }
 
+        case "firmware":
+            return await FirmwareCommands.RunAsync(loaded.Config, library, paths, accounts.Accounts, [.. arguments.Skip(1)], stop.Token);
         case "import-gamelist":
             return await ImportGamelist(Require(argument), from);
         case "models-log":

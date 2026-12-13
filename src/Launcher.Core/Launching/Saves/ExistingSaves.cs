@@ -152,7 +152,7 @@ public static class ExistingSaves
             ("savestate_directory", "savestates_in_content_dir", RetroArchStates, context.Folder)])
         {
             var folder = config.GetValueOrDefault(key) is { Length: > 0 } value && value != "default" && config.GetValueOrDefault(inContent) != "true"
-                ? Resolve(value.StartsWith(':') ? Path.Combine(home, value[1..].TrimStart('/', '\\').Replace('\\', Path.DirectorySeparatorChar)) : value, home)
+                ? RetroArchPath(value, home)
                 : null;
             foreach (var rom in romPaths)
             {
@@ -283,11 +283,15 @@ public static class ExistingSaves
 
     private static string Resolve(string path, string home) => Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(home, path));
 
+    /// <summary>A folder in retroarch.cfg: <c>:\x</c> (RetroArch's own notation) and a relative path are from <paramref name="home"/>, RetroArch's program folder.</summary>
+    internal static string RetroArchPath(string value, string home) =>
+        Resolve(value.StartsWith(':') ? Path.Combine(home, value[1..].TrimStart('/', '\\').Replace('\\', Path.DirectorySeparatorChar)) : value, home);
+
     /// <summary>
     /// A config's <c>key = "value"</c> (RetroArch) or <c>key value</c> (MAME, Mednafen) lines, unquoted, outside sections;
     /// an unreadable or missing file has none.
     /// </summary>
-    private static Dictionary<string, string> ReadKeys(string file, char separator)
+    internal static Dictionary<string, string> ReadKeys(string file, char separator)
     {
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!File.Exists(file))

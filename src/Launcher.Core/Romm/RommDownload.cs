@@ -128,13 +128,26 @@ public static class RommDownloader
             throw new InvalidOperationException("A refused plan can't be downloaded.");
         }
 
-        var transfer = new Transfer(http, server, token, clock, progress, plan.TotalBytes);
-        foreach (var file in plan.Files)
+        await DownloadFilesAsync(plan.Files, http, server, token, clock, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Downloads <paramref name="files"/> as <see cref="DownloadAsync"/> does a game's (a firmware file's, F1): each
+    /// into a part, resumed, checked against its hash, then moved into place; a file already there is never replaced.
+    /// </summary>
+    public static async Task DownloadFilesAsync(
+        IReadOnlyList<RommDownloadFile> files, HttpClient http, Uri server, string token, TimeProvider clock, IProgress<RommDownloadProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var total = files.Sum(f => f.Size);
+        var transfer = new Transfer(http, server, token, clock, progress, total);
+        foreach (var file in files)
         {
             await transfer.FetchAsync(file, cancellationToken).ConfigureAwait(false);
         }
 
-        progress?.Report(new RommDownloadProgress(plan.TotalBytes, plan.TotalBytes));
+        progress?.Report(new RommDownloadProgress(total, total));
     }
 
     /// <summary>
