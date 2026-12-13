@@ -121,11 +121,32 @@ public sealed partial class RommSaveSync : IDisposable
         WithinAsync(ResolveLimit, ct => SyncGameAsync(game, player, keep == SaveSide.Here ? Mode.KeepHere : Mode.KeepServer, null, ct), cancellationToken);
 
     /// <summary>
-    /// After the game: what it wrote is learned (cards and folders named by the emulator), then its saves are pushed,
-    /// and this session wins a conflict (the server's copy kept here first).
+    /// After the game: its session is queued for RomM, what it wrote is learned (cards and folders named by the
+    /// emulator), then its saves are pushed, and this session wins a conflict (the server's copy kept here first); then
+    /// the player's queued sessions are sent.
     /// </summary>
-    public Task<SaveSyncReport> AfterGameAsync(GameDetails game, Profile? player, DateTimeOffset startedAt, CancellationToken cancellationToken) =>
-        Guarded(SyncGameAsync(game, player, Mode.AfterGame, startedAt, cancellationToken));
+    /// <param name="played">How long the game ran; its session is sent to RomM when it's more than nothing.</param>
+    public async Task<SaveSyncReport> AfterGameAsync(GameDetails game, Profile? player, DateTimeOffset startedAt, TimeSpan played, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        try
+        {
+            await QueuePlayAsync(game, player, startedAt, played, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException e)
+        {
+            _log.Write(LogLevel.Warning, $"Saves: the play session of {game.Title} couldn't be queued for RomM ({e.Message}).");
+        }
+
+        var report = await Guarded(SyncGameAsync(game, player, Mode.AfterGame, startedAt, cancellationToken)).ConfigureAwait(false);
+        if (player is not null)
+        {
+            await FlushPlaysAsync(player, cancellationToken).ConfigureAwait(false);
+        }
+
+        return report;
+    }
+
 
     /// <summary>The game's saves' status for <paramref name="profile"/>, from its files and records: no network.</summary>
     public async Task<GameSaveStatus> StatusAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)

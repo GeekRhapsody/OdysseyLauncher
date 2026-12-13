@@ -443,7 +443,7 @@ public sealed class LaunchService
         // The player's saves go to RomM once the emulator's config is back as it was; the launch doesn't wait for it.
         if (!plan.RunFile && player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited)
         {
-            LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, CancellationToken.None), CancellationToken.None);
+            LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, outcome.Duration, CancellationToken.None), CancellationToken.None);
         }
 
         // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.

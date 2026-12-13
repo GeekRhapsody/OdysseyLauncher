@@ -384,6 +384,58 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.Equal(Bytes(1), OnServer()!.Bytes);
     }
 
+    [Fact]
+    public async Task A_game_s_play_session_goes_to_RomM_with_this_device()
+    {
+        _a.WriteSave(Bytes(1));
+
+        await _a.Sync.AfterGameAsync(await _a.GameAsync(), _a.Ana, DateTimeOffset.UtcNow.AddMinutes(-30), TimeSpan.FromMinutes(25), Ct);
+
+        var play = Assert.Single(_server.Plays);
+        Assert.Equal((Ana, FZero, 25 * 60_000L), (play.User, play.Rom, play.Ms));
+        Assert.Equal(_server.Devices.Values.Single(), play.Device);
+    }
+
+    [Fact]
+    public async Task Play_sessions_wait_offline_and_go_once_the_server_is_back()
+    {
+        _handler.Offline = true;
+        await _a.Sync.AfterGameAsync(await _a.GameAsync(), _a.Ana, DateTimeOffset.UtcNow.AddHours(-2), TimeSpan.FromMinutes(10), Ct);
+        await _a.Sync.AfterGameAsync(await _a.GameAsync(), _a.Ana, DateTimeOffset.UtcNow.AddHours(-1), TimeSpan.FromMinutes(20), Ct);
+        Assert.Empty(_server.Plays);
+
+        _handler.Offline = false;
+        await _a.Sync.PassAsync(null, Ct);
+        await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal([10 * 60_000L, 20 * 60_000L], _server.Plays.Select(p => p.Ms).Order());
+    }
+
+    [Fact]
+    public async Task A_game_whose_saves_don_t_sync_still_sends_its_play_session()
+    {
+        var dolphin = (await _a.Library.GetGameAsync(new GameKey("gc", "game.iso"), Ct))!;
+
+        await _a.Sync.AfterGameAsync(dolphin, _a.Ana, DateTimeOffset.UtcNow.AddMinutes(-5), TimeSpan.FromMinutes(4), Ct);
+
+        Assert.Equal(3, Assert.Single(_server.Plays).Rom);
+    }
+
+    [Fact]
+    public async Task Time_played_elsewhere_is_the_ROM_s_sessions_on_other_devices()
+    {
+        await _a.Sync.AfterGameAsync(await _a.GameAsync(), _a.Ana, DateTimeOffset.UtcNow.AddHours(-3), TimeSpan.FromMinutes(30), Ct);
+        await _b.Sync.AfterGameAsync(await _b.GameAsync(), _b.Ana, DateTimeOffset.UtcNow.AddHours(-2), TimeSpan.FromMinutes(45), Ct);
+        _server.Plays.Add((Ana, "web-player", FZero, "2026-12-01T10:00:00Z", 15 * 60_000));
+
+        var elsewhere = await _a.Sync.PlayedElsewhereAsync(await _a.GameAsync(), _a.Ana, Ct);
+        _handler.Offline = true;
+        var offline = await _a.Sync.PlayedElsewhereAsync(await _a.GameAsync(), _a.Ana, Ct);
+
+        Assert.Equal(TimeSpan.FromMinutes(60), elsewhere);
+        Assert.Null(offline);
+    }
+
     private async Task MakeConflictAsync()
     {
         _a.WriteSave(Bytes(1));
@@ -448,7 +500,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
         public async Task<SaveSyncReport> BeforeLaunchAsync(int rom = FZero) => await Sync.BeforeLaunchAsync(await GameAsync(rom), Ana, Ct);
 
-        public async Task<SaveSyncReport> AfterGameAsync(int rom = FZero) => await Sync.AfterGameAsync(await GameAsync(rom), Ana, DateTimeOffset.UtcNow.AddHours(-1), Ct);
+        public async Task<SaveSyncReport> AfterGameAsync(int rom = FZero) => await Sync.AfterGameAsync(await GameAsync(rom), Ana, DateTimeOffset.UtcNow.AddHours(-1), TimeSpan.Zero, Ct);
 
         public async Task<GameSaveStatus> StatusAsync(int rom = FZero) => await Sync.StatusAsync(await GameAsync(rom), Ana, Ct);
 

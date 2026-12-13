@@ -233,7 +233,7 @@ internal static class RommCommands
             case "pull":
                 return Print(await sync.BeforeLaunchAsync(game, profile, cancellationToken));
             default:
-                return Print(await sync.AfterGameAsync(game, profile, DateTimeOffset.UtcNow, cancellationToken));
+                return Print(await sync.AfterGameAsync(game, profile, DateTimeOffset.UtcNow, TimeSpan.Zero, cancellationToken));
         }
     }
 

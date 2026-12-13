@@ -27,7 +27,9 @@ internal sealed class FakeRommSaves
             .OnAsync("POST", At("/api/saves"), (r, ct) => AnswerAsync(() => Upload(r), ct))
             .OnAsync("GET", u => u.AbsolutePath.StartsWith("/api/saves/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal),
                 (r, ct) => AnswerAsync(() => Download(r), ct))
-            .OnAsync("POST", u => u.AbsolutePath.StartsWith("/api/sync/sessions/", StringComparison.Ordinal), (r, ct) => AnswerAsync(() => Complete(r), ct));
+            .OnAsync("POST", u => u.AbsolutePath.StartsWith("/api/sync/sessions/", StringComparison.Ordinal), (r, ct) => AnswerAsync(() => Complete(r), ct))
+            .OnAsync("POST", At("/api/play-sessions"), (r, ct) => AnswerAsync(() => AddPlays(r), ct))
+            .OnAsync("GET", At("/api/play-sessions"), (r, ct) => AnswerAsync(() => ListPlays(r), ct));
     }
 
     /// <summary>A save on the server: one version in a slot.</summary>
@@ -42,6 +44,9 @@ internal sealed class FakeRommSaves
     public Dictionary<string, string> Devices { get; } = [];
 
     public int Completed { get; private set; }
+
+    /// <summary>The play sessions RomM has, by user: their device, ROM, start and length.</summary>
+    public List<(int User, string Device, int Rom, string Start, long Ms)> Plays { get; } = [];
 
     /// <summary>Made to answer slowly (a slow server), for the time limits.</summary>
     public TimeSpan Delay { get; set; }
@@ -160,6 +165,40 @@ internal sealed class FakeRommSaves
     {
         Completed++;
         return FakeHttpHandler.Json("""{"session": {"id": 1, "status": "COMPLETED"}, "play_session_ingest": null}""");
+    }
+
+    private HttpResponseMessage AddPlays(RecordedRequest request)
+    {
+        var body = JsonNode.Parse(request.Body!)!;
+        var device = body["device_id"]!.GetValue<string>();
+        var (created, skipped) = (0, 0);
+        foreach (var play in body["sessions"]!.AsArray())
+        {
+            var entry = (User(request), device, play!["rom_id"]!.GetValue<int>(), play["start_time"]!.ToString(), play["duration_ms"]!.GetValue<long>());
+            if (Plays.Contains(entry))
+            {
+                skipped++;
+                continue;
+            }
+
+            Plays.Add(entry);
+            created++;
+        }
+
+        return FakeHttpHandler.Json($$"""{"results": [], "created_count": {{created}}, "skipped_count": {{skipped}}}""");
+    }
+
+    private HttpResponseMessage ListPlays(RecordedRequest request)
+    {
+        var rom = int.Parse(request.Query("rom_id")!, System.Globalization.CultureInfo.InvariantCulture);
+        var user = User(request);
+        var list = new JsonArray();
+        foreach (var play in Plays.Where(p => p.User == user && p.Rom == rom))
+        {
+            list.Add(new JsonObject { ["id"] = list.Count + 1, ["device_id"] = play.Device, ["rom_id"] = play.Rom, ["duration_ms"] = play.Ms });
+        }
+
+        return FakeHttpHandler.Json(list.ToJsonString());
     }
 
     /// <summary>The multipart body's file part (<c>saveFile</c>): its bytes between the headers' blank line and the next boundary.</summary>

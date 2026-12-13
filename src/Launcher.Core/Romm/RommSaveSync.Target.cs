@@ -21,12 +21,14 @@ public sealed partial class RommSaveSync
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
 
-    /// <summary>The game's target for <paramref name="profile"/>, or why its saves don't sync.</summary>
-    private async Task<(Target? Target, SaveSyncState State, string? Why)> TargetAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
+    /// <summary>A profile linked to RomM, and a game tied to one of its ROMs: what its play sessions need.</summary>
+    private sealed record Link(Profile Profile, RommAccount Account, Uri Server, string Token, int RomId);
+
+    /// <summary>The profile's link and the game's ROM, or why there's none (sync off, not linked, not on RomM).</summary>
+    private async Task<(Link? Link, SaveSyncState State, string? Why)> LinkAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
     {
         var config = _library.Config;
-        var system = config.FindSystem(game.Key.SystemId);
-        if (OffBecause(game, profile, system) is { } off)
+        if (OffBecause(game, profile, config.FindSystem(game.Key.SystemId)) is { } off)
         {
             return (null, SaveSyncState.Off, off);
         }
@@ -41,25 +43,36 @@ public sealed partial class RommSaveSync
         }
 
         var romId = game.RommId is { } id ? (int)id : await _library.GetRommLinkAsync(game.Key, server, cancellationToken).ConfigureAwait(false);
-        if (romId is null)
+        return romId is null
+            ? (null, SaveSyncState.NotOnRomm, "It isn't on your RomM server: download it from there, or save it to RomM.")
+            : (new Link(profile, account, server, token, romId.Value), SaveSyncState.UpToDate, null);
+    }
+
+    /// <summary>The game's target for <paramref name="profile"/>, or why its saves don't sync.</summary>
+    private async Task<(Target? Target, SaveSyncState State, string? Why)> TargetAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
+    {
+        var (link, state, why) = await LinkAsync(game, profile, cancellationToken).ConfigureAwait(false);
+        if (link is null)
         {
-            return (null, SaveSyncState.NotOnRomm, "It isn't on your RomM server: download it from there, or save it to RomM.");
+            return (null, state, why);
         }
 
-        var (emulator, _) = LaunchPlanner.Resolve(config, game);
+        var system = _library.Config.FindSystem(game.Key.SystemId)!;
+        var (emulator, _) = LaunchPlanner.Resolve(_library.Config, game);
         var card = emulator?.Saves == ProfileSaves.Pcsx2
-            ? await new MemoryCards(_library).GetAsync(game.Key, cancellationToken).ConfigureAwait(false) ?? system!.MemoryCard
-            : system!.MemoryCard;
+            ? await new MemoryCards(_library).GetAsync(game.Key, cancellationToken).ConfigureAwait(false) ?? system.MemoryCard
+            : system.MemoryCard;
         if (emulator?.Saves is not { } kind || !SyncedSaves.Supports(kind, card))
         {
             return (null, SaveSyncState.NotSynced, $"{emulator?.Name ?? "Its emulator"}'s saves don't sync with RomM yet.");
         }
 
-        var (folder, backups) = Places(profile.Id, game.Key.SystemId);
+        var id = link.Profile.Id;
+        var (folder, backups) = Places(id, game.Key.SystemId);
         var (learned, records) = await _library.ReadAsync(
-            c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
+            c => (RommSaveStore.Learned(c, id, game.Key), RommSaveStore.Records(c, id, game.Key)), cancellationToken).ConfigureAwait(false);
         var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned), cancellationToken).ConfigureAwait(false);
-        return (new Target(game, profile, account, server, token, kind, folder, backups, romId.Value, saves, records), SaveSyncState.UpToDate, null);
+        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, folder, backups, link.RomId, saves, records), SaveSyncState.UpToDate, null);
     }
 
     /// <summary>Why the game's saves don't sync for anyone, or null: profiles, a server and the settings come first.</summary>

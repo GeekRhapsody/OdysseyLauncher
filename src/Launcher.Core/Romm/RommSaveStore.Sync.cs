@@ -1,3 +1,4 @@
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Microsoft.Data.Sqlite;
 
@@ -122,6 +123,48 @@ internal static partial class RommSaveStore
         }
 
         return games;
+    }
+
+    /// <summary>Queues a finished play session for the profile's RomM user (R2 phase 5).</summary>
+    public static void QueuePlay(SqliteConnection connection, string profile, RommPlaySession play)
+    {
+        using var command = Command(connection, null, """
+            INSERT INTO user.romm_play_queue (profile, rom_id, start_time, end_time, duration_ms) VALUES ($profile, $rom, $start, $end, $ms)
+            """);
+        command.Parameters.AddWithValue("$profile", profile);
+        command.Parameters.AddWithValue("$rom", play.RomId ?? 0);
+        command.Parameters.AddWithValue("$start", play.StartTime.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$end", play.EndTime.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$ms", play.DurationMs);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>The profile's oldest queued play sessions, at most <paramref name="limit"/>, each with its id in the queue.</summary>
+    public static List<(long Id, RommPlaySession Play)> QueuedPlays(SqliteConnection connection, string profile, int limit)
+    {
+        using var command = Command(connection, null, "SELECT id, rom_id, start_time, end_time, duration_ms FROM user.romm_play_queue WHERE profile = $profile ORDER BY id LIMIT $limit");
+        command.Parameters.AddWithValue("$profile", profile);
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = command.ExecuteReader();
+        var plays = new List<(long, RommPlaySession)>();
+        while (reader.Read())
+        {
+            plays.Add((reader.GetInt64(0), new RommPlaySession(
+                (int)reader.GetInt64(1), SyncedSaves.Autosave, DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(2)),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), reader.GetInt64(4))));
+        }
+
+        return plays;
+    }
+
+    public static void DeletePlays(SqliteConnection connection, IReadOnlyList<long> ids)
+    {
+        foreach (var id in ids)
+        {
+            using var command = Command(connection, null, "DELETE FROM user.romm_play_queue WHERE id = $id");
+            command.Parameters.AddWithValue("$id", id);
+            command.ExecuteNonQuery();
+        }
     }
 
     private static string? Text(SqliteDataReader reader, int column) => reader.IsDBNull(column) ? null : reader.GetString(column);

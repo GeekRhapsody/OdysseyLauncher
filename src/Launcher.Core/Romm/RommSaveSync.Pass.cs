@@ -33,6 +33,7 @@ public sealed partial class RommSaveSync
             }
 
             var report = await Guarded(PassProfileAsync(profile, account, token, linked, progress, cancellationToken)).ConfigureAwait(false);
+            await FlushPlaysAsync(profile, cancellationToken).ConfigureAwait(false);
             reached |= report.Reached;
             total.Add(ToOutcome(report));
         }

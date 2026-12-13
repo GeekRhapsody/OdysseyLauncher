@@ -402,10 +402,17 @@ public sealed partial class GameDetailsPanel : UiPanel
 
         // R2: only with profiles and a server; read from the save files and the records, no network.
         var config = services.Config;
-        var saves = config.Settings.Profiles.Current is { } profile && config.Settings.Romm.Url is not null && !game.Remote
-            ? await services.SaveSync.StatusAsync(game, profile, CancellationToken.None).ConfigureAwait(false)
-            : null;
-        return new Loaded(game, DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves), media);
+        GameSaveStatus? saves = null;
+        TimeSpan? elsewhere = null;
+        if (config.Settings.Profiles.Current is { } profile && config.Settings.Romm.Url is not null && !game.Remote)
+        {
+            saves = await services.SaveSync.StatusAsync(game, profile, CancellationToken.None).ConfigureAwait(false);
+
+            // R2 phase 5: asked of the server only while it's known to answer, and never for longer than a moment.
+            elsewhere = await services.SaveSync.PlayedElsewhereAsync(game, profile, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return new Loaded(game, DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves, elsewhere), media);
     }
 
     /// <summary>

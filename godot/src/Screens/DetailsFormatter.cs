@@ -21,8 +21,9 @@ public static class DetailsFormatter
     /// its saves' standing with RomM (R2). Only fields with a value; the description is apart.
     /// </summary>
     /// <param name="saves">Its saves with RomM, for the current profile; null leaves the row out (no profiles, no server).</param>
+    /// <param name="elsewhere">The time the profile's RomM user played it on other devices; null or none leaves the row out.</param>
     public static IReadOnlyList<(string Label, string Value)> GameFields(
-        GameDetails game, PlayStats? stats, AppConfig config, DateTimeOffset now, Launcher.Core.Romm.GameSaveStatus? saves = null)
+        GameDetails game, PlayStats? stats, AppConfig config, DateTimeOffset now, Launcher.Core.Romm.GameSaveStatus? saves = null, TimeSpan? elsewhere = null)
     {
         var rows = new List<(string, string)>();
         var metadata = game.Metadata;
@@ -50,6 +51,7 @@ public static class DetailsFormatter
             Add(rows, "Played", "Never");
         }
 
+        Add(rows, "Played elsewhere", elsewhere is { } away && away >= TimeSpan.FromMinutes(1) ? Duration(away) + " · on other devices, by RomM" : null);
         Add(rows, "Saves", saves is null ? null : Saves(saves, now));
         Add(rows, "Favourite", game.IsFavourite ? "Yes" : "No");
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var emulator) ? emulator.Name : id;

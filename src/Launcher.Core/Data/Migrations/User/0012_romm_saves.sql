@@ -41,9 +41,9 @@ CREATE TABLE save_learned (
   PRIMARY KEY (profile, system_id, path_key, path)
 ) STRICT, WITHOUT ROWID;
 
--- Play sessions waiting to go to RomM (a launch's play session, by its id), so none is lost offline.
+-- Play sessions waiting to go to RomM, so none is lost offline; RomM skips one sent twice (the same device, ROM and times).
 CREATE TABLE romm_play_queue (
-  session_id   INTEGER PRIMARY KEY,
+  id           INTEGER PRIMARY KEY,
   profile      TEXT NOT NULL,
   rom_id       INTEGER NOT NULL,
   start_time   INTEGER NOT NULL,              -- Unix ms, UTC
