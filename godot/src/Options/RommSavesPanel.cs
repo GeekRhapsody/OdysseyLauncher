@@ -72,7 +72,7 @@ public sealed partial class RommSavesPanel : ListPanel
         AddNote(DetailsFormatter.Saves(status, DateTimeOffset.Now), status.State is SaveSyncState.Conflict or SaveSyncState.NotLinked ? UiStyle.Warning : UiStyle.Dim);
         foreach (var slot in status.Saves)
         {
-            AddRow(slot.Name, State(slot.State), slot.SyncedAt is { } at ? "Synced " + DetailsFormatter.Relative(at, DateTimeOffset.Now) : null);
+            AddRow(slot.Name, State(slot.State), slot.SyncedAt is { } at ? "Synced " + DetailsFormatter.MidSentence(DetailsFormatter.Relative(at, DateTimeOffset.Now)) : null);
         }
 
         AddSection("Kept copies");

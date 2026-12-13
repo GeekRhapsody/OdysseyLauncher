@@ -92,7 +92,7 @@ public static class DetailsFormatter
         return saves.State switch
         {
             Launcher.Core.Romm.SaveSyncState.NoSave => $"None yet · they'll sync with RomM{user}",
-            Launcher.Core.Romm.SaveSyncState.UpToDate => $"Up to date on RomM{user}" + (synced is { } at ? " · synced " + Relative(at, now) : string.Empty),
+            Launcher.Core.Romm.SaveSyncState.UpToDate => $"Up to date on RomM{user}" + (synced is { } at ? " · synced " + MidSentence(Relative(at, now)) : string.Empty),
             Launcher.Core.Romm.SaveSyncState.ToSend => $"Changed here · they go to RomM{user} at the next sync",
             Launcher.Core.Romm.SaveSyncState.ToFetch => $"Newer on RomM{user} · they come before the next launch",
             Launcher.Core.Romm.SaveSyncState.Conflict => "Changed here and on RomM · you'll be asked which to keep before the next launch",
@@ -103,6 +103,12 @@ public static class DetailsFormatter
             _ => "Not synced · sync is off",
         };
     }
+
+    /// <summary>A relative time inside a sentence: "Today at 21:45" as "today at 21:45".</summary>
+    public static string MidSentence(string relative) =>
+        relative.StartsWith("Today", StringComparison.Ordinal) || relative.StartsWith("Yesterday", StringComparison.Ordinal)
+            ? char.ToLowerInvariant(relative[0]) + relative[1..]
+            : relative;
 
     /// <summary>The fields of a game's metadata the showcase layout shows under its description. Only those with a value.</summary>
     public static IReadOnlyList<(string Label, string Value)> ShowcaseFields(GameMetadata? metadata)
