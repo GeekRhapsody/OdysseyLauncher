@@ -157,6 +157,8 @@ public sealed partial class ProfilePicker : UiPanel
             Add(add);
         }
 
+        // As wide as the tiles there are now: a profile added or removed while it's open changes it.
+        SetFrameSize(new Vector2(Width(_tiles.Count), 0));
         FitTiles();
         if (IsInsideTree())
         {

@@ -29,7 +29,7 @@ public abstract partial class UiPanel : Control
     private readonly Label _subtitle;
     private readonly Label _status;
     private readonly HintBar _hints;
-    private readonly Vector2 _size;
+    private Vector2 _size;
     private readonly bool _bottom;
     private readonly Control? _holder;
     private double _statusClearAt = -1;
@@ -141,6 +141,16 @@ public abstract partial class UiPanel : Control
         var grown = new Vector2(Math.Max(Size.X, needed.X + (2 * UiStyle.ScreenEdge)), Math.Max(Size.Y, needed.Y + (2 * UiStyle.ScreenEdge)));
         _holder.Scale = new Vector2(scale, scale);
         _holder.PivotOffset = new Vector2(grown.X / 2, _bottom ? grown.Y : grown.Y / 2);
+    }
+
+    /// <summary>
+    /// Main thread: the panel's size from now on, for one whose content changes while it's open (the profile picker's
+    /// tiles); fitted to the window as the constructor's is.
+    /// </summary>
+    protected void SetFrameSize(Vector2 size)
+    {
+        _size = size;
+        FitFrame();
     }
 
     /// <summary>The frame around the panel's content.</summary>

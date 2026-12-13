@@ -141,7 +141,6 @@ def frog():
         ellipse(256, 320, 182, 124, green),
         *eye, mirror(eye),
         stroke("M150 338 Q256 420 362 338", dark, 12),
-        circle(156, 358, 18, "#F28FA0"), circle(356, 358, 18, "#F28FA0"),
     ]
 
 
