@@ -155,12 +155,11 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's device token
 - **Channels:** `GET /api/channels?rom_id=` works for a file-less game (its channel's `rom_file_id` null); a game with files needs `rom_file_id`.
 - **Play sessions** on a file-less game are created as on any other.
 - **Size:** a 100 MB zip uploaded in 5.6 s, nothing in front of the server limiting it. RomM's own cap is `MAX_ASSET_UPLOAD_SIZE_BYTES` (default 512 MiB, 0 none; over it 413); its bundled nginx sets `client_max_body_size 0`.
-- **Missing file-less games:** a library scan never flags one (`mark_missing_roms` leaves out `is_physical`), but a scan of chosen ROMs (`_scan_selected_roms`) has no such check and flags one it finds no file for. On the owner's server, Another Eden Begins was flagged missing the day after it was added, and The Adventures of Elliot on 2026-12-14 at 12:58, after these checks; adding a game, and a `PUT` like "Save to RomM"'s, flagged neither. The manual task "Cleanup missing ROMs" left both flagged games alone (the owner's run, 2026-12-14).
+- **Missing file-less games:** a library scan never flags one (`mark_missing_roms` leaves out `is_physical`), but a scan of chosen ROMs (`_scan_selected_roms`) has no such check and flags one it finds no file for. On the owner's server, Another Eden Begins was flagged missing the day after it was added, and The Adventures of Elliot on 2026-12-14 at 12:58 by the owner's full scan of the Windows platform, which left the other three as they were; adding a game, and a `PUT` like "Save to RomM"'s, flagged neither. The manual task "Cleanup missing ROMs" then left both flagged games alone (the owner's run, 2026-12-14): RomM's clean-up keeps file-less games, so a flag costs nothing.
 - **Deleting a game** (`POST /api/roms/delete` `{ "roms": [id], "delete_from_fs": [] }`) deletes its saves (each then 404), and leaves its channel (`rom_id` null) and play sessions (`rom_id` null) behind.
 
 ## Still to check
 
-- Which action flagged the file-less Windows games missing (R3): most likely a rescan of the one game from its page in RomM's web UI.
 
 - Signing in with a username and password to make a profile's client token (R2), on the owner's server: the owner's run of `odyssey-scrape romm link --username=<name>` (manual-tests.md, "RomM save sync"). Not tried here: it needs the owner's password.
 - Pairing end to end (needs the owner in RomM's UI). The owner paired on 2026-12-09; a server that redirects http:// to https:// made it look refused (A5 RomM, "Moved").

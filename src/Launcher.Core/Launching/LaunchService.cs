@@ -416,7 +416,9 @@ public sealed class LaunchService
 
             try
             {
-                (swap, rule) = await pcSaves.BeginAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                var (prepared, pcRule) = await pcSaves.PrepareAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                rule = pcRule;
+                swap = prepared is null ? null : await pcSaves.PutInPlaceAsync(prepared).ConfigureAwait(false);
                 notTheGames = [dataDir, profiles.SaveRootOf(dataDir)];
             }
             catch (PcSaveException e)
@@ -438,7 +440,7 @@ public sealed class LaunchService
         {
             // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
             // game's saves go into the profile's copy.
-            savesProblem = saves?.Restore() ?? (swap is null ? null : PcSaves.End(swap));
+            savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
         }
 
         // The player's saves go to RomM once the emulator's config is back as it was; the launch doesn't wait for it.

@@ -59,9 +59,15 @@ public sealed class PcSavesTests : IAsyncLifetime
     private static ProfileSettings Profiles(string current) =>
         new([new Profile("claudio", "Claudio"), new Profile("anna", "Anna")], new Profile(current, current == "anna" ? "Anna" : "Claudio"), null);
 
-    /// <summary>Puts <paramref name="profile"/>'s saves in place, as the current profile.</summary>
-    private Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, string profile) =>
-        _saves.BeginAsync(game, Profiles(profile), Profiles(profile).Current!, SaveRoot, Ct);
+    /// <summary>Puts <paramref name="profile"/>'s saves in place, as the current profile, as a launch does with nothing pulled between.</summary>
+    private async Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, string profile)
+    {
+        var (prepared, rule) = await PrepareAsync(game, profile);
+        return (prepared is null ? null : await _saves.PutInPlaceAsync(prepared), rule);
+    }
+
+    private Task<(PcPrepared? Prepared, SaveRule? Rule)> PrepareAsync(GameDetails game, string profile) =>
+        _saves.PrepareAsync(game, Profiles(profile), Profiles(profile).Current!, SaveRoot, Ct);
 
     private async Task<PcSwap?> Begin(string profile)
     {
@@ -74,6 +80,9 @@ public sealed class PcSavesTests : IAsyncLifetime
     private string[] LiveFiles() => Directory.Exists(Live)
         ? [.. Directory.EnumerateFiles(Live, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Live, f).Replace('\\', '/')).Order(StringComparer.Ordinal)]
         : [];
+
+    /// <summary>Removes the copy's last version that the game's end kept, so a test sees whether a step keeps another.</summary>
+    private void DeletePrevious() => Directory.Delete(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous"), recursive: true);
 
     /// <summary>A file of the game's saves in a profile's copy: in the save folder's own name, wherever it is.</summary>
     private string Copied(string profile, string file) => Path.Combine(SaveRoot, profile, "windows", "Lighthouse", "Saves", file);
@@ -88,14 +97,14 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Empty(LiveFiles());
         Assert.Equal("Claudio's, from before profiles", File.ReadAllText(Copied("claudio", "slot1.sav")));
         File.WriteAllText(Path.Combine(Directory.CreateDirectory(Live).FullName, "slot2.sav"), "Anna's");
-        Assert.Null(PcSaves.End(anna));
+        Assert.Null(await _saves.EndAsync(anna));
         Assert.Equal("Anna's", File.ReadAllText(Copied("anna", "slot2.sav")));
 
         // Claudio's turn: Anna's go back into her copy, his come back.
         var claudio = (await Begin("claudio"))!;
         Assert.Equal(["slot1.sav"], LiveFiles());
         File.WriteAllText(Path.Combine(Live, "slot1.sav"), "Claudio's, played on");
-        PcSaves.End(claudio);
+        await _saves.EndAsync(claudio);
 
         // And Anna's again, with Claudio's latest kept in his copy.
         await Begin("anna");
@@ -137,7 +146,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Equal("an older layout's", File.ReadAllText(Path.Combine(claudio, "home", "old.sav")));
         Assert.False(File.Exists(_dir.Combine("home", "Studio", "Lighthouse", "Saves", "a", "game.sav")));
         _dir.File("home/Studio/Lighthouse/Saves/b/game.sav", "Anna's");
-        PcSaves.End(anna);
+        await _saves.EndAsync(anna);
 
         await Begin("claudio");
         Assert.Equal("Claudio's", File.ReadAllText(_dir.Combine("home", "Studio", "Lighthouse", "Saves", "a", "game.sav")));
@@ -157,7 +166,7 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.False(File.Exists(save));
         Assert.Equal("Claudio's", File.ReadAllText(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse", "keeper.sav")));
         File.WriteAllText(save, "Anna's");
-        PcSaves.End(anna);
+        await _saves.EndAsync(anna);
 
         await Begin("claudio");
         Assert.Equal("Claudio's", File.ReadAllText(save));
@@ -221,11 +230,89 @@ public sealed class PcSavesTests : IAsyncLifetime
     public async Task The_same_player_again_changes_nothing_before_the_game()
     {
         _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "mine");
-        PcSaves.End((await Begin("claudio"))!);
+        await _saves.EndAsync((await Begin("claudio"))!);
+        DeletePrevious();
 
         await Begin("claudio");
 
         Assert.Equal(["slot1.sav"], LiveFiles());
+        Assert.False(Directory.Exists(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous")));
+    }
+
+    [Fact]
+    public async Task A_copy_changed_before_the_launch_replaces_the_player_s_own_saves_in_the_game_s_folders()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "played here");
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot2.sav", "an old slot");
+        await _saves.EndAsync((await Begin("claudio"))!);
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+
+        // As a pull from RomM does between the two steps: the copy replaced whole, with no slot2.
+        var (prepared, _) = await PrepareAsync(game, "claudio");
+        File.WriteAllText(Copied("claudio", "slot1.sav"), "played elsewhere, from RomM");
+        File.Delete(Copied("claudio", "slot2.sav"));
+        await _saves.PutInPlaceAsync(prepared!);
+
+        Assert.Equal(["slot1.sav"], LiveFiles());
+        Assert.Equal("played elsewhere, from RomM", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
+    }
+
+    [Fact]
+    public async Task A_game_played_outside_the_launcher_is_in_the_player_s_copy_before_a_pull()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "mine");
+        await _saves.EndAsync((await Begin("claudio"))!);
+        File.WriteAllText(Path.Combine(Live, "slot1.sav"), "played outside the launcher");
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+
+        var (prepared, _) = await PrepareAsync(game, "claudio");
+
+        Assert.Equal("played outside the launcher", File.ReadAllText(Copied("claudio", "slot1.sav")));
+        await _saves.PutInPlaceAsync(prepared!);
+        Assert.Equal("played outside the launcher", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
+    }
+
+    [Fact]
+    public async Task On_a_new_computer_the_player_s_copy_goes_into_the_game_s_empty_folders()
+    {
+        _dir.File("saves/claudio/windows/Lighthouse/Saves/slot1.sav", "from RomM");
+
+        await Begin("claudio");
+
+        Assert.Equal(["slot1.sav"], LiveFiles());
+        Assert.Equal("from RomM", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
+        Assert.Equal("from RomM", File.ReadAllText(Copied("claudio", "slot1.sav")));
+    }
+
+    [Fact]
+    public async Task Folders_with_no_save_never_empty_the_player_s_copy()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "mine");
+        await _saves.EndAsync((await Begin("claudio"))!);
+        Directory.Delete(Live, recursive: true);
+        DeletePrevious();
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+
+        await PrepareAsync(game, "claudio");
+
+        Assert.Equal("mine", File.ReadAllText(Copied("claudio", "slot1.sav")));
+        Assert.False(Directory.Exists(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous")));
+    }
+
+    [Fact]
+    public async Task Saves_the_game_wrote_while_they_were_made_ready_are_left_as_they_are()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "mine");
+        await _saves.EndAsync((await Begin("claudio"))!);
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+        var (prepared, _) = await PrepareAsync(game, "claudio");
+        File.WriteAllText(Copied("claudio", "slot1.sav"), "from RomM");
+        File.WriteAllText(Path.Combine(Live, "slot2.sav"), "written meanwhile");
+
+        await Assert.ThrowsAsync<PcSaveException>(() => _saves.PutInPlaceAsync(prepared!));
+
+        Assert.Equal(["slot1.sav", "slot2.sav"], LiveFiles());
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
     }
 
     [Fact]

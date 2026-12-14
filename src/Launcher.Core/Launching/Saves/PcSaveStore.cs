@@ -51,20 +51,23 @@ internal static class PcSaveStore
         transaction.Commit();
     }
 
-    /// <summary>Whose saves are in the game's own folders, or null when that was never recorded.</summary>
-    public static string? Owner(SqliteConnection connection, GameKey game)
+    /// <summary>Whose saves are in the game's own folders, and what they held when the launcher last left them (<see cref="PcSaves"/>' stamp); null when not recorded.</summary>
+    public static (string? Owner, string? Stamp) OwnerAndStamp(SqliteConnection connection, GameKey game)
     {
-        using var command = Command(connection, null, "SELECT profile FROM user.pc_save_owner WHERE system_id = $system AND path_key = $key", game);
-        return command.ExecuteScalar() as string;
+        using var command = Command(connection, null, "SELECT profile, stamp FROM user.pc_save_owner WHERE system_id = $system AND path_key = $key", game);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? (reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1)) : (null, null);
     }
 
-    public static void SetOwner(SqliteConnection connection, GameKey game, string profile)
+    /// <summary>Records whose saves the game's folders hold, and their stamp (null: not known, as when another program put them there).</summary>
+    public static void SetOwner(SqliteConnection connection, GameKey game, string profile, string? stamp = null)
     {
         using var command = Command(connection, null, """
-            INSERT INTO user.pc_save_owner VALUES ($system, $key, $profile)
-            ON CONFLICT (system_id, path_key) DO UPDATE SET profile = excluded.profile
+            INSERT INTO user.pc_save_owner (system_id, path_key, profile, stamp) VALUES ($system, $key, $profile, $stamp)
+            ON CONFLICT (system_id, path_key) DO UPDATE SET profile = excluded.profile, stamp = excluded.stamp
             """, game);
         command.Parameters.AddWithValue("$profile", profile);
+        command.Parameters.AddWithValue("$stamp", (object?)stamp ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
 
