@@ -39,6 +39,37 @@ public sealed class SyncedSavesTests : IDisposable
     }
 
     [Fact]
+    public void A_core_s_own_files_of_the_game_are_its_saves_but_states_and_shared_files_aren_t()
+    {
+        // What Beetle Saturn and Genesis Plus GX wrote in the owner's profile folders (2026-12-13), and RetroArch's states.
+        foreach (var name in (string[])["3D Lemmings (Europe).srm", "3D Lemmings (Europe).bcr", "3D Lemmings (Europe).smpc", "3D Lemmings (Europe).1.mcr",
+            "3D Lemmings (Europe).state", "3D Lemmings (Europe).state3", "3D Lemmings (Europe).state.auto", "3D Lemmings (Europe).state1.png",
+            "3D Lemmings (Europe).png", "3D Lemmings (Europe) (Disc 2).srm", "scd_E.brm", "4Mbit_cart.brm"])
+        {
+            _dir.File($"saves/ana/snes/{name}");
+        }
+
+        var saves = SyncedSaves.Of(ProfileSaves.RetroArch, Folder, _dir.Combine("ROMs", "3D Lemmings (Europe).chd"), []);
+
+        Assert.Equal(
+            [("autosave", "3D Lemmings (Europe).srm"), ("autosave.1.mcr", "3D Lemmings (Europe).1.mcr"), ("autosave.bcr", "3D Lemmings (Europe).bcr"),
+                ("autosave.rtc", "3D Lemmings (Europe).rtc"), ("autosave.smpc", "3D Lemmings (Europe).smpc")],
+            saves.Select(s => (s.Slot, s.Name)).OrderBy(s => s.Slot, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void A_RetroArch_save_from_the_server_is_named_after_this_computer_s_file()
+    {
+        var rom = _dir.Combine("ROMs", "3D Lemmings (Europe).chd");
+
+        Assert.Equal("3D Lemmings (Europe).bcr", SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.bcr", "Lemmings 3D [2026-12-13_22-08-14-872].bcr")?.Name);
+        Assert.Equal("3D Lemmings (Europe).srm", SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave", "Lemmings 3D.srm")?.Name);
+        Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.state1", "x.state1"));
+        Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.../../x", "x"));
+        Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "quicksave", "x.srm"));
+    }
+
+    [Fact]
     public void PCSX2_s_card_of_the_game_s_own_leaves_out_its_disc()
     {
         var save = Assert.Single(SyncedSaves.Of(ProfileSaves.Pcsx2, Folder, _dir.Combine("ROMs", "ps2", "Game (Europe) (Disc 2).chd"), []));
@@ -86,7 +117,24 @@ public sealed class SyncedSavesTests : IDisposable
         var save = Assert.Single(SyncedSaves.Of(ProfileSaves.Ppsspp, Folder, _dir.Combine("ROMs", "Game [ULUS10041].cso"), []));
 
         Assert.Equal(("autosave", "ULUS10041.zip", true), (save.Slot, save.Name, save.Zipped));
-        Assert.Equal(["PSP/SAVEDATA/ULUS10041DATA00", "PSP/SAVEDATA/ULUS10041SYS"], save.Paths);
+        Assert.Equal(["SAVEDATA/ULUS10041DATA00", "SAVEDATA/ULUS10041SYS"], save.Paths);
+    }
+
+    [Fact]
+    public void A_profile_s_psp_folder_has_its_save_folders_straight_in_it_as_PPSSPP_writes_them()
+    {
+        // As on the owner's computer (2026-12-13): the launch's memory stick is <profile>/psp, which PPSSPP takes for its PSP folder.
+        var since = new DateTimeOffset(2026, 12, 13, 23, 0, 0, TimeSpan.Zero);
+        _dir.File("saves/ana/psp/SAVEDATA/NPUZ00241DATA/PARAM.SFO", "a", since.UtcDateTime.AddMinutes(51));
+        _dir.File("saves/ana/psp/SAVEDATA/ULES000110000/MERCURY.DAT", "b", since.UtcDateTime.AddMinutes(53));
+        var folder = _dir.Combine("saves", "ana", "psp");
+
+        var learned = SyncedSaves.Learn(ProfileSaves.Ppsspp, folder, since);
+        var save = Assert.Single(SyncedSaves.Of(ProfileSaves.Ppsspp, folder, _dir.Combine("ROMs", "Archer Maclean's Mercury (Europe, Australia).chd"), ["SAVEDATA/ULES000110000"]));
+
+        Assert.Equal(["SAVEDATA/NPUZ00241DATA", "SAVEDATA/ULES000110000"], learned.Order(StringComparer.Ordinal));
+        Assert.Equal(("ULES00011.zip", "SAVEDATA/ULES000110000"), (save.Name, Assert.Single(save.Paths)));
+        Assert.NotNull(SaveFiles.Hash(folder, save));
     }
 
     [Fact]
@@ -101,7 +149,7 @@ public sealed class SyncedSavesTests : IDisposable
         var learned = SyncedSaves.Learn(ProfileSaves.Ppsspp, Folder, since);
         var save = Assert.Single(SyncedSaves.Of(ProfileSaves.Ppsspp, Folder, rom, learned));
 
-        Assert.Equal(["PSP/SAVEDATA/NPUH10000GAME"], learned);
+        Assert.Equal(["SAVEDATA/NPUH10000GAME"], learned);
         Assert.Equal(("NPUH10000.zip", 1), (save.Name, save.Paths.Count));
     }
 
@@ -130,12 +178,12 @@ public sealed class SyncedSavesTests : IDisposable
         var rom = _dir.Combine("ROMs", "Game (USA).cue");
 
         Assert.Equal($"Game (USA).{md5}.sav", SyncedSaves.ForServer(ProfileSaves.Mednafen, rom, "autosave", $"Game (USA).{md5} [2026-12-13_22-08-14-872].sav")?.Name);
-        Assert.Null(SyncedSaves.ForServer(ProfileSaves.Mednafen, rom, "autosave", $"Other.{md5}.sav"));
+        Assert.Equal($"Game (USA).{md5}.sav", SyncedSaves.ForServer(ProfileSaves.Mednafen, rom, "autosave", $"Game (Europe).{md5}.sav")?.Name);
+        Assert.Null(SyncedSaves.ForServer(ProfileSaves.Mednafen, rom, "autosave", "Other.sav"));
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.Mednafen, rom, "autosave.bkr", $"Game (USA).{md5}.sav"));
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.DuckStation, rom, "autosave", "../x_1.mcd"));
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.DuckStation, rom, "autosave", "shared_card_1.mcd"));
         Assert.True(SyncedSaves.ForServer(ProfileSaves.Ppsspp, rom, "autosave", "ULUS10041 [2026-12-13_22-08-14-872].zip")!.Zipped);
-        Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave", "Game (USA).srm"));
     }
 
     [Fact]
@@ -148,6 +196,7 @@ public sealed class SyncedSavesTests : IDisposable
         Write(root, "SAVEDATA/ULJM00000DATA00/PARAM.SFO", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("PSF", 50))));
         Write(root, "SAVEDATA/ULJM00000SYS/SYS.BIN", Encoding.ASCII.GetBytes(new string('x', 100)));
         var save = new SyncedSave("autosave", "ULJM00000.zip", ["SAVEDATA/ULJM00000DATA00", "SAVEDATA/ULJM00000SYS"], Zipped: true);
+        Assert.Equal(root, ProfileSaves.PpssppPspFolder(root));
         using var recorded = System.Text.Json.JsonDocument.Parse(RommSaveClientTests.Saves("upload-zip.json"));
         var romm = recorded.RootElement.GetProperty("content_hash").GetString();
 
@@ -162,16 +211,19 @@ public sealed class SyncedSavesTests : IDisposable
     public void A_zip_from_the_server_writes_its_files_beside_the_others_and_never_outside_SAVEDATA()
     {
         var root = _dir.Combine("psp");
-        Write(root, "PSP/SAVEDATA/ULUS10041DATA00/OLD.BIN", [1]);
+        Write(root, "SAVEDATA/ULUS10041DATA00/OLD.BIN", [1]);
         var save = new SyncedSave("autosave", "ULUS10041.zip", [], Zipped: true);
 
-        SaveFiles.Write(root, save, Zip(("PSP/SAVEDATA/ULUS10041DATA00/DATA.BIN", [7, 7])));
-        var escape = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("PSP/SAVEDATA/../../evil.txt", [6]), ("PSP/SAVEDATA/X/Y.BIN", [5]))));
+        SaveFiles.Write(root, save, Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", [7, 7])));
+        var escape = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("SAVEDATA/../../evil.txt", [6]), ("SAVEDATA/X/Y.BIN", [5]))));
+        var outside = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("SYSTEM/ppsspp.ini", [4]))));
 
-        Assert.Equal([7, 7], File.ReadAllBytes(Path.Combine(root, "PSP", "SAVEDATA", "ULUS10041DATA00", "DATA.BIN")));
-        Assert.True(File.Exists(Path.Combine(root, "PSP", "SAVEDATA", "ULUS10041DATA00", "OLD.BIN")));
+        Assert.Equal([7, 7], File.ReadAllBytes(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "DATA.BIN")));
+        Assert.True(File.Exists(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "OLD.BIN")));
         Assert.Contains("outside", escape.Message, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(root, "PSP", "SAVEDATA", "X", "Y.BIN")));
+        Assert.Contains("outside", outside.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(root, "SAVEDATA", "X", "Y.BIN")));
+        Assert.False(File.Exists(Path.Combine(root, "SYSTEM", "ppsspp.ini")));
     }
 
     [Fact]

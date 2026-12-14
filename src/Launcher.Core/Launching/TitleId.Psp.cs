@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Launcher.Core.Launching;
 
-// A PSP game's id (R2: the save folders PPSSPP names after it, PSP/SAVEDATA/<id>...): its name's tag, else the
+// A PSP game's id (R2: the save folders PPSSPP names after it, SAVEDATA/<id>... in its PSP folder): its name's tag, else the
 // DISC_ID of PSP_GAME/PARAM.SFO in a plain ISO 9660 image. A CSO or CHD is compressed, so it isn't read: its saves are
 // the folders the game writes in a session (Saves.SyncedSaves.Learn).
 public static partial class TitleId

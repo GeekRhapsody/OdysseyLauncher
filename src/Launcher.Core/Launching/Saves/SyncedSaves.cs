@@ -11,8 +11,8 @@ namespace Launcher.Core.Launching.Saves;
 /// <param name="Slot">RomM's slot: <c>autosave</c> for the game's main save, <c>autosave</c> and a suffix for the others.</param>
 /// <param name="Name">The file's name on RomM (RomM adds a time tag): a plain save's own name, or a zipped save's <c>&lt;id&gt;.zip</c>.</param>
 /// <param name="Paths">
-/// Relative to the profile's system folder, with '/': a plain save's one file, whether it's there or not; a zipped
-/// save's folders that are there now.
+/// With '/': a plain save's one file, relative to the profile's system folder, whether it's there or not; a zipped
+/// save's folders that are there now, relative to PPSSPP's PSP folder in it (<see cref="ProfileSaves.PpssppPspFolder"/>).
 /// </param>
 /// <param name="Zipped">Its folders travel as one zip (a PSP game's save folders).</param>
 public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> Paths, bool Zipped);
@@ -28,8 +28,11 @@ public static partial class SyncedSaves
     /// <summary>RomM's slot for a game's main save, which RomM's web player and other clients pair with too.</summary>
     public const string Autosave = "autosave";
 
-    /// <summary>Where PPSSPP keeps a game's save folders, under the memory stick (the profile's system folder).</summary>
-    public const string PspSaveData = "PSP/SAVEDATA";
+    /// <summary>
+    /// Where PPSSPP keeps a game's save folders, in its PSP folder (<see cref="ProfileSaves.PpssppPspFolder"/> of the
+    /// profile's system folder, which the launch gives it as its memory stick: <c>psp/SAVEDATA</c> for the PSP's).
+    /// </summary>
+    public const string SaveData = "SAVEDATA";
 
     private const string DuckStationShared = "shared_card_";
 
@@ -54,7 +57,7 @@ public static partial class SyncedSaves
         var stem = Stem(romPath);
         return kind switch
         {
-            ProfileSaves.RetroArch => [Plain(Autosave, stem + ".srm"), Plain(Autosave + ".rtc", stem + ".rtc")],
+            ProfileSaves.RetroArch => RetroArch(folder, stem),
             ProfileSaves.Pcsx2 => [Plain(Autosave, MemoryCards.FileName(romPath))],
             ProfileSaves.Mednafen => Mednafen(folder, stem),
             ProfileSaves.DuckStation => DuckStation(folder, stem, learned),
@@ -65,8 +68,10 @@ public static partial class SyncedSaves
 
     /// <summary>
     /// Where a save the server has in <paramref name="slot"/> goes here when the rules didn't name it (it isn't here
-    /// yet): its name on the server without RomM's time tag, when that's a plain file name the game's could be. Null
-    /// for a name that isn't (another game's, a path, a stranger's slot).
+    /// yet). RetroArch's and Mednafen's are named after this computer's file of the game, whatever the other computer's
+    /// was called (RetroArch's by the slot, Mednafen's with the game's MD5 the name carries); the others keep their name on
+    /// the server without RomM's time tag, when that's a plain file name the game's could be. Null for one that isn't
+    /// (another game's, a path, a stranger's slot, a savestate).
     /// </summary>
     public static SyncedSave? ForServer(string kind, string romPath, string slot, string serverName)
     {
@@ -80,7 +85,9 @@ public static partial class SyncedSaves
         var stem = Stem(romPath);
         return kind switch
         {
-            ProfileSaves.Mednafen when MednafenSuffix(stem, name) is { } suffix && MednafenSlot(suffix) == slot => Plain(slot, name),
+            ProfileSaves.RetroArch when RetroArchSuffix(slot) is { } suffix => Plain(slot, stem + "." + suffix),
+            ProfileSaves.Mednafen when MednafenEnd().Match(name) is { Success: true } end && MednafenSlot(end.Groups[2].Value) == slot
+                => Plain(slot, $"{stem}.{end.Groups[1].Value}.{end.Groups[2].Value}"),
             ProfileSaves.DuckStation when DuckStationSlot(name) == slot && !name.StartsWith(DuckStationShared, StringComparison.OrdinalIgnoreCase) => Plain(slot, name),
             ProfileSaves.Ppsspp when slot == Autosave && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) => new SyncedSave(slot, name, [], Zipped: true),
             _ => null,
@@ -106,13 +113,13 @@ public static partial class SyncedSaves
                 }
             }
         }
-        else if (kind == ProfileSaves.Ppsspp && Directory.Exists(Path.Combine(folder, PspSaveData)))
+        else if (kind == ProfileSaves.Ppsspp && Directory.Exists(Path.Combine(ProfileSaves.PpssppPspFolder(folder), SaveData)))
         {
-            foreach (var save in new DirectoryInfo(Path.Combine(folder, PspSaveData)).EnumerateDirectories())
+            foreach (var save in new DirectoryInfo(Path.Combine(ProfileSaves.PpssppPspFolder(folder), SaveData)).EnumerateDirectories())
             {
                 if (save.EnumerateFiles("*", SearchOption.AllDirectories).Any(f => f.LastWriteTimeUtc >= since.UtcDateTime))
                 {
-                    learned.Add(PspSaveData + "/" + save.Name);
+                    learned.Add(SaveData + "/" + save.Name);
                 }
             }
         }
@@ -147,6 +154,42 @@ public static partial class SyncedSaves
         }
 
         return saves;
+    }
+
+    /// <summary>
+    /// RetroArch's files of the game in its save folder (the launch's <c>savefile_directory</c>, no core's subfolder):
+    /// the <c>.srm</c> and <c>.rtc</c> it writes itself, named here whether they're there or not, and any other
+    /// <c>&lt;stem&gt;.&lt;suffix&gt;</c> a core writes beside them (Beetle Saturn's <c>.bcr</c> cartridge and <c>.smpc</c>
+    /// clock, Beetle PSX's second card), each in <c>autosave.&lt;suffix&gt;</c>. Savestates, their thumbnails and
+    /// replays aren't saves; a core's files not named after a game (Genesis Plus GX's <c>scd_E.brm</c>, every Mega-CD
+    /// game's) are shared, as PCSX2's folder cards are, and not synced.
+    /// </summary>
+    private static List<SyncedSave> RetroArch(string folder, string stem)
+    {
+        var saves = new List<SyncedSave> { Plain(Autosave, stem + ".srm"), Plain(Autosave + ".rtc", stem + ".rtc") };
+        if (!Directory.Exists(folder))
+        {
+            return saves;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(folder, stem + ".*"))
+        {
+            var name = Path.GetFileName(file);
+            if (name.StartsWith(stem + ".", StringComparison.Ordinal) && RetroArchSuffix(Autosave + "." + name[(stem.Length + 1)..]) is { } suffix
+                && suffix is not ("srm" or "rtc"))
+            {
+                saves.Add(Plain(Autosave + "." + suffix, name));
+            }
+        }
+
+        return saves;
+    }
+
+    /// <summary>The file suffix a RetroArch slot stands for (<c>autosave</c> is <c>srm</c>), or null for one that isn't a save's.</summary>
+    private static string? RetroArchSuffix(string slot)
+    {
+        var suffix = slot == Autosave ? "srm" : slot.StartsWith(Autosave + ".", StringComparison.Ordinal) ? slot[(Autosave.Length + 1)..] : null;
+        return suffix is not null && RetroArchSaveSuffix().IsMatch(suffix) && !RetroArchNotASave().IsMatch(suffix) ? suffix : null;
     }
 
     private static string? MednafenSuffix(string stem, string name)
@@ -191,31 +234,32 @@ public static partial class SyncedSaves
         : null;
 
     /// <summary>
-    /// A PSP game's save folders (<c>PSP/SAVEDATA/&lt;id&gt;…</c>, a game may have several: its saves, its system data),
+    /// A PSP game's save folders (<c>SAVEDATA/&lt;id&gt;…</c> in PPSSPP's PSP folder, a game may have several: its saves, its system data),
     /// and those it wrote before, as one zip named by the id: with no folder here yet, a save that isn't here. None when
     /// the id can't be read and the game wrote nothing yet.
     /// </summary>
     private static List<SyncedSave> Psp(string folder, string? id, IReadOnlyCollection<string> learned)
     {
         var folders = new SortedSet<string>(StringComparer.Ordinal);
-        var root = Path.Combine(folder, PspSaveData);
+        var psp = ProfileSaves.PpssppPspFolder(folder);
+        var root = Path.Combine(psp, SaveData);
         if (id is not null && Directory.Exists(root))
         {
             foreach (var save in Directory.EnumerateDirectories(root, id + "*"))
             {
-                folders.Add(PspSaveData + "/" + Path.GetFileName(save));
+                folders.Add(SaveData + "/" + Path.GetFileName(save));
             }
         }
 
         foreach (var path in learned)
         {
-            if (path.StartsWith(PspSaveData + "/", StringComparison.Ordinal) && Directory.Exists(Path.Combine(folder, path)))
+            if (path.StartsWith(SaveData + "/", StringComparison.Ordinal) && Directory.Exists(Path.Combine(psp, path)))
             {
                 folders.Add(path);
             }
         }
 
-        var name = id ?? (folders.Count > 0 ? folders.Min![(PspSaveData.Length + 1)..] : null);
+        var name = id ?? (folders.Count > 0 ? folders.Min![(SaveData.Length + 1)..] : null);
         if (name is null)
         {
             return [];
@@ -233,4 +277,16 @@ public static partial class SyncedSaves
 
     [GeneratedRegex(@"^[0-9a-fA-F]{32}\.(.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex MednafenTail();
+
+    /// <summary>A Mednafen save's name, from another computer's: the game's MD5 and the suffix after it.</summary>
+    [GeneratedRegex(@"\.([0-9a-fA-F]{32})\.([^/\\]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex MednafenEnd();
+
+    /// <summary>A save's suffix: one to three short parts (<c>srm</c>, <c>bcr</c>, <c>1.mcr</c>), so a longer name's tail isn't taken for one.</summary>
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,8}(\.[A-Za-z0-9_-]{1,8}){0,2}$", RegexOptions.CultureInvariant)]
+    private static partial Regex RetroArchSaveSuffix();
+
+    /// <summary>RetroArch's own files beside the saves: savestates (<c>state</c>, <c>state1</c>, <c>state.auto</c>), their thumbnails, replays.</summary>
+    [GeneratedRegex(@"(^|\.)(state[0-9]*|auto|png|bsv|replay|ldci)(\.|$)|odyssey-", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex RetroArchNotASave();
 }

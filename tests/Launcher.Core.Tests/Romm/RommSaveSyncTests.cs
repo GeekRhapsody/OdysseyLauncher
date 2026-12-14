@@ -253,8 +253,9 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     [Fact]
     public async Task A_PSP_game_s_save_folders_travel_as_one_zip()
     {
-        _a.WritePsp("PSP/SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1));
-        _a.WritePsp("PSP/SAVEDATA/ULUS10041DATA00/PARAM.SFO", Bytes(2));
+        // The profile's psp folder is PPSSPP's PSP folder itself (ProfileSaves.PpssppPspFolder).
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1));
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/PARAM.SFO", Bytes(2));
         await _a.AfterGameAsync(Lumines);
 
         var zip = _server.Current(Ana, Lumines, "autosave")!;
@@ -263,10 +264,10 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.Equal(("ULUS10041.zip", "ppsspp"), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator));
         using (var archive = new ZipArchive(new MemoryStream(zip.Bytes)))
         {
-            Assert.Equal(["PSP/SAVEDATA/ULUS10041DATA00/DATA.BIN", "PSP/SAVEDATA/ULUS10041DATA00/PARAM.SFO"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+            Assert.Equal(["SAVEDATA/ULUS10041DATA00/DATA.BIN", "SAVEDATA/ULUS10041DATA00/PARAM.SFO"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
         }
 
-        Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("PSP/SAVEDATA/ULUS10041DATA00/PARAM.SFO")));
+        Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/PARAM.SFO")));
         Assert.Equal(SaveSyncState.UpToDate, (await _b.StatusAsync(Lumines)).State);
     }
 

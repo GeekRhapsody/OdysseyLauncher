@@ -34,7 +34,7 @@ public static class SaveFiles
             return File.Exists(path) ? Md5(File.ReadAllBytes(path)) : null;
         }
 
-        var files = ZippedFiles(folder, save);
+        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save);
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, Md5(File.ReadAllBytes(f.Path)))));
     }
 
@@ -48,7 +48,7 @@ public static class SaveFiles
             return file.Exists ? (file.Length, file.LastWriteTimeUtc) : (0, DateTimeOffset.UnixEpoch);
         }
 
-        var files = ZippedFiles(folder, save).Select(f => new FileInfo(f.Path)).ToList();
+        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save).Select(f => new FileInfo(f.Path)).ToList();
         return files.Count == 0
             ? (0, DateTimeOffset.UnixEpoch)
             : (files.Sum(f => f.Length), files.Max(f => f.LastWriteTimeUtc));
@@ -64,7 +64,7 @@ public static class SaveFiles
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         }
 
-        var files = ZippedFiles(folder, save);
+        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save);
         if (files.Count == 0)
         {
             return null;
@@ -103,7 +103,7 @@ public static class SaveFiles
 
     /// <summary>
     /// Puts the save's bytes in place: a file beside its place, then moved over it; a zip's files each so, every one
-    /// under <see cref="SyncedSaves.PspSaveData"/>, none deleted. The caller keeps a copy of what's replaced first.
+    /// under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted. The caller keeps a copy of what's replaced first.
     /// </summary>
     /// <exception cref="SaveFileException">A zip with a file outside its place, or past the limits; nothing is written.</exception>
     public static void Write(string folder, SyncedSave save, byte[] bytes)
@@ -118,14 +118,15 @@ public static class SaveFiles
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         var entries = Entries(zip);
-        var root = Path.GetFullPath(Path.Combine(folder, SyncedSaves.PspSaveData)) + Path.DirectorySeparatorChar;
+        var psp = ProfileSaves.PpssppPspFolder(folder);
+        var root = Path.GetFullPath(Path.Combine(psp, SyncedSaves.SaveData)) + Path.DirectorySeparatorChar;
         var targets = new List<(ZipArchiveEntry Entry, string Path)>();
         foreach (var entry in entries)
         {
-            var target = Path.GetFullPath(Path.Combine(folder, entry.FullName));
+            var target = Path.GetFullPath(Path.Combine(psp, entry.FullName));
             if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
             {
-                throw new SaveFileException($"The server's {save.Name} has a file outside {SyncedSaves.PspSaveData} ({entry.FullName}), so it wasn't used.");
+                throw new SaveFileException($"The server's {save.Name} has a file outside {SyncedSaves.SaveData} ({entry.FullName}), so it wasn't used.");
             }
 
             targets.Add((entry, target));
@@ -143,7 +144,7 @@ public static class SaveFiles
     private static string CombinedHash(IEnumerable<(string Name, string Md5)> files) =>
         Md5(Encoding.UTF8.GetBytes(string.Join('\n', files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Md5}"))));
 
-    /// <summary>A zipped save's files under its folders, each by its name in the zip (relative to the system folder, with '/').</summary>
+    /// <summary>A zipped save's files under its folders, each by its name in the zip (relative to <paramref name="folder"/>, PPSSPP's PSP folder, with '/').</summary>
     private static List<(string Name, string Path)> ZippedFiles(string folder, SyncedSave save)
     {
         var files = new List<(string, string)>();
