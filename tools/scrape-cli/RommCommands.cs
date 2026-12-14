@@ -377,7 +377,7 @@ internal static class RommCommands
     /// <c>romm probe &lt;METHOD&gt; &lt;path&gt; [--json=&lt;text&gt;|--json=@&lt;file&gt;] [--form=&lt;k&gt;=&lt;v&gt;]... [--file=&lt;field&gt;=&lt;path&gt;]
     /// [--out=&lt;file&gt;] [--no-token]</c> (R2 phase 1): one request to the server as it is, with the token from
     /// secrets.toml (never shown), printing the status, the headers that matter and the body, every credential masked.
-    /// <c>--form</c> fields go url-encoded, or with <c>--file</c> as a multipart form. For recording RomM's answers as
+    /// <c>--form</c> fields go url-encoded, or with <c>--file</c> (repeatable: a snapshot push has several) as a multipart form. For recording RomM's answers as
     /// fixtures and checking a route by hand; it can write and delete on the server, so it's for test data only.
     /// </summary>
     private static async Task<int> ProbeAsync(RommSettings settings, ProviderAccounts accounts, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -391,7 +391,7 @@ internal static class RommCommands
         string? Option(string name) => arguments.LastOrDefault(a => a.StartsWith(name, StringComparison.Ordinal))?[name.Length..];
         var json = Option("--json=") is { } j ? (j.StartsWith('@') ? await File.ReadAllTextAsync(j[1..], cancellationToken) : j) : null;
         var forms = arguments.Where(a => a.StartsWith("--form=", StringComparison.Ordinal)).Select(a => a["--form=".Length..].Split('=', 2)).ToList();
-        var file = Option("--file=")?.Split('=', 2);
+        var files = arguments.Where(a => a.StartsWith("--file=", StringComparison.Ordinal)).Select(a => a["--file=".Length..].Split('=', 2)).ToList();
         var redactor = new Launcher.Core.Diagnostics.Redactor(accounts.Values);
         using var http = RommClient.CreateHttpClient(settings.Certificate);
         using var request = new HttpRequestMessage(new HttpMethod(arguments[0].ToUpperInvariant()), new Uri(settings.Url!, arguments[1].TrimStart('/')));
@@ -404,7 +404,7 @@ internal static class RommCommands
         {
             request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
         }
-        else if (file is [var field, var path])
+        else if (files.Count > 0)
         {
             var form = new MultipartFormDataContent();
             foreach (var pair in forms)
@@ -412,7 +412,14 @@ internal static class RommCommands
                 form.Add(new StringContent(pair.Length > 1 ? pair[1] : string.Empty), pair[0]);
             }
 
-            form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(path, cancellationToken)), field, Path.GetFileName(path));
+            foreach (var file in files)
+            {
+                if (file is [var field, var path])
+                {
+                    form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(path, cancellationToken)), field, Path.GetFileName(path));
+                }
+            }
+
             request.Content = form;
         }
         else if (forms.Count > 0)

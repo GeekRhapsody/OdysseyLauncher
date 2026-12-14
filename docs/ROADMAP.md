@@ -551,6 +551,38 @@ Built (2026-12-14), but for the owner's manual test ([manual-tests.md](manual-te
 - A PC game's launch time to the game, online, offline and with a slow server, before and after; `app_startup_ms` and the scroll bench, before and after.
 - The owner's manual test, with two computers or two user folders: a Windows game whose saves are known (Dave the Diver, Dungeon Warfare 3) played on one and carried on on the other; a conflict; a game played outside the launcher, then launched; another profile owning the game's folders; a Steam game left to Steam; a location found, used and then synced; one entry on RomM after both have synced; a renamed shortcut; a PSP folder save, as before.
 
+## R4: Savestates with RomM
+
+Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; before P3): phase 1 done (settled, and RomM checked on the owner's server); phase 2 next. A profile's savestates follow it to another computer through its RomM user, as R2's saves do. Planned in R2 as a milestone of its own, checking a state's core before it replaces one: a state loads only in the core that wrote it, often only its version.
+
+**Found (phase 1, 2026-12-14: the owner's server and RomM 5.5.2's source)** ([romm-api.md](romm-api.md#savestates-checked-2026-12-14-r4))
+- **States go in the game's sync channel, beside its save:** each snapshot of a channel is a save and a bank of states (core → slot → state). RomM's web player pushes them so (the owner's Hatris state: `fceumm` slot `0`, no save), into the `default` channel R2's `autosave` saves file into. So the launcher pushes states as snapshots too, which the web player then sees, and RomM keeps their history (unlike its plain states routes, which keep one copy a name).
+- **Slots are RetroArch's** (`auto`, `0` for `.state`, N for `.stateN`), and a state's bytes are RetroArch's own (`RASTATE`), so the web player's states load in RetroArch's same core.
+- **A push names every slot of its core** (one left out is deleted), leaves the save out (the parent's is kept), and expects the current snapshot (`expected_current_id`): a stale push is 409 with the current, kept as a branch. R2's save uploads into the channel keep its states, and a states push keeps its save.
+- **States pair by core and slot,** never by file name: RomM tags each one's name with its upload time.
+
+**Settled (phase 1, the owner's answers, 2026-12-14)**
+- **RetroArch first;** the other emulators' states later.
+- **Every slot and the auto state** (`.state`, `.state1` and on, `.state.auto`), each in its slot of the game's core in the channel's bank.
+- **The core is RomM's record:** the launcher names the core (and its version) when it uploads, and a state whose `core` isn't the game's core here is left on the server. The bytes aren't read.
+- **Another version of the same core:** brought anyway.
+- **Changed on both sides:** asked before the launch, as R2 does, the other kept here.
+- **RomM's web player's states** for a RetroArch game played there with the same core: synced, as its saves are.
+- **At most 128 MB a state.**
+- **A probe on the owner's server** was allowed (done 2026-12-14: a made-up state, deleted afterwards), and the owner's own state of Hatris (NES) read.
+
+**Scope, in phases** (to confirm after phase 1)
+1. The points above, settled; RomM checked on the owner's server.
+2. Core: RetroArch's state files and thumbnails as slots of the game's core; `RommClient`'s channel, snapshot and state routes (fixtures from the answers recorded); records (a migration); the core check against the bank's core; a push naming every slot, the save carried, and a stale push negotiated again; kept copies; the 128 MB limit.
+3. When it runs: with R2's pull before a launch (within its 2 s), its push after the game, and its passes.
+4. The app: a game's Saves page lists its states, their status and kept copies; its details.
+5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
+
+**Acceptance** (to confirm)
+- The tests pass on Windows and on Linux, on RomM answers recorded from the owner's server: every way a state can go, a state from another core left, a state replaced on the server with this computer's kept.
+- A launch's time to the emulator, online, offline and with a slow server, before and after; `app_startup_ms` and the scroll bench, before and after.
+- The owner's manual test, with two computers or user folders: a state made on one loaded on the other.
+
 ## P3: Child profiles
 
 Planned (2026-12-13), not started; after R2. A **Child** profile sees only games that are rated, and rated as suitable for it. The owner's decision (2026-12-13): **unrated games are hidden for a Child.**

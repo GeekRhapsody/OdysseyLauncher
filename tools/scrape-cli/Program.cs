@@ -88,7 +88,7 @@ const string Usage = """
                                   the game to RomM when it isn't there
       romm saves pass             Every linked profile's games with saves, both ways, conflicts left; PC games RomM
                                   doesn't have are added once they have saves
-      romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]
+      romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]...
                  [--out=<file>] [--no-token]
                                   One request to the server as it is, with the token (masked), printing the status,
                                   headers and body: for recording RomM's answers. It can write and delete: test data only
