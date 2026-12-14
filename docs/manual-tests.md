@@ -1064,3 +1064,21 @@ This checks R2 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R2) on your Rom
 - Step 6: the conflict's answer, and whether the kept copy was the right one.
 - Step 7: the log's `ms to prepare` with the server stopped, and how long until the pass sent the save.
 - RomM's web player: if you play a synced game there, whether its saves come back (the launcher doesn't ask for them yet: say what RomM shows as the save's emulator).
+
+## Mega-CD backup RAM per game
+
+This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.
+
+1. **Old saves come with it** (about 10 minutes). In A, with a profile that has played Mega-CD games before (its `megacd` save folder has `scd_E.brm`, `scd_U.brm` or `scd_J.brm`), launch a game. In RetroArch, Quick Menu > Core Options shows CD System BRAM: Per-Game. In the game (or the BIOS's memory management, with no disc), the saves made before are there. Quit: the profile's `megacd` folder has `<game>.brm`, and the `scd_*.brm` files are unchanged.
+2. **Your options still apply** (about 5 minutes). Before launching, set an option you'd notice for Genesis Plus GX (say Quick Menu > Core Options > Overscan) the way you normally save options (for the core, the game or its folder). Launch the game: it's as you set it. Quit, and compare `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` with your copies: only what RetroArch itself rewrites has changed; `game_specific_options`, `global_core_options` and `core_options_path` are as they were.
+3. **Sync** (about 10 minutes). In A, save in the game and quit: the log's push sends `<game>.brm`, and RomM lists it in slot autosave.brm. In B, launch it: the log has `brought from RomM` before RetroArch starts, the save is there, and B's own `scd_*.brm` wasn't copied over it. Save again in B, quit, and launch it in A: B's progress is there.
+4. **Not touched** (about 10 minutes). A Mega Drive game in Genesis Plus GX: Quick Menu > Core Options shows CD System BRAM as you had it, and `DataDir\profiles\retroarch.cfg` has no `core_options_path`. A Mega-CD game in PicoDrive (X, Emulator): its save is its `.srm`, as before. A game with a RAM cart save: its saves are in `<size>_cart.brm`, still shared.
+5. **A launcher closed during the game** (about 5 minutes). Launch a Mega-CD game, then end the launcher from Task Manager while it runs, and quit RetroArch (with Save Configuration on Quit on). Start the launcher and launch a Mega Drive game, then quit it: `retroarch.cfg` no longer names `core_options_path` in the launcher's folder, and RetroArch on its own reads your options again.
+6. **Linux** (about 5 minutes). Step 1 and 3's push on the AppImage.
+
+### Send back
+
+- Step 1: whether the old saves were there, and which `scd_*.brm` was copied (from the game's region tag, or the newest).
+- Step 2: any option that didn't apply, with how you'd saved it (core, game or folder), and any file that changed.
+- Step 3: the log lines, as in "RomM save sync".
+- Step 5: `retroarch.cfg`'s `game_specific_options`, `global_core_options` and `core_options_path` lines afterwards.

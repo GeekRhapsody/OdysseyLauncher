@@ -29,28 +29,12 @@ public static class FirmwareFolders
         ArgumentNullException.ThrowIfNull(context);
         return kind switch
         {
-            RetroArch => RetroArchSystem(context),
+            RetroArch => ProfileSaves.RetroArchFolder(context, "system_directory", "system"),
             Pcsx2 => Path.GetFullPath(Path.Combine(ProfileSaves.Pcsx2Root(context),
                 IniText.Load(Path.Combine(ProfileSaves.Pcsx2Root(context), "inis", "PCSX2.ini")).Get("Folders", "Bios") ?? "bios")),
             DuckStation => Path.GetFullPath(Path.Combine(ProfileSaves.DuckStationRoot(context),
                 IniText.Load(Path.Combine(ProfileSaves.DuckStationRoot(context), "settings.ini")).Get("BIOS", "SearchDirectory") ?? "bios")),
             _ => null,
         };
-    }
-
-    /// <summary>
-    /// <c>system_directory</c>, unless it's <c>default</c> or unset: then <c>system</c> beside the program on Windows
-    /// (RetroArch's <c>:\system</c>), beside retroarch.cfg elsewhere (<c>~/.config/retroarch/system</c>, or Flathub's).
-    /// </summary>
-    private static string RetroArchSystem(SaveContext context)
-    {
-        var config = ProfileSaves.RetroArchConfig(context);
-        var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
-        if (ExistingSaves.ReadKeys(config, '=').GetValueOrDefault("system_directory") is { Length: > 0 } value && value != "default")
-        {
-            return ExistingSaves.RetroArchPath(value.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(context.HomeDir, value[2..]) : value, program);
-        }
-
-        return Path.Combine(OperatingSystem.IsWindows() ? program : Path.GetDirectoryName(config) ?? program, "system");
     }
 }

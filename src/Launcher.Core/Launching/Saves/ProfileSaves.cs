@@ -42,6 +42,15 @@ public sealed record SaveContext(string Folder, string Executable, string DataDi
 
     /// <summary>The memory cards the game uses (PCSX2's slots); null leaves the emulator's slots as they are.</summary>
     public MemoryCardChoice? MemoryCard { get; init; }
+
+    /// <summary>The game's own system's id, for the Mega-CD's backup RAM (<see cref="ProfileSaves"/>, ProfileSaves.SegaCd.cs).</summary>
+    public string? SystemId { get; init; }
+
+    /// <summary>The game's file or folder, as the library has it.</summary>
+    public string? RomPath { get; init; }
+
+    /// <summary>The emulator profile's expanded <c>core</c>, if it has one.</summary>
+    public string? Core { get; init; }
 }
 
 /// <summary>
@@ -98,8 +107,12 @@ public static partial class ProfileSaves
         if (kind == RetroArch)
         {
             Directory.CreateDirectory(folder);
-            return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(context.DataDir, folder)}"],
-                [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context))]);
+            var profiles = Path.Combine(context.DataDir, "profiles");
+            Directory.CreateDirectory(profiles);
+
+            var guards = new[] { ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context)), GuardCoreOptionKeys(context, profiles) };
+            var coreOptions = SegaCdBram(context, profiles);
+            return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(profiles, folder, coreOptions)}"], guards);
         }
 
         var states = Path.Combine(folder, StatesFolder);
@@ -174,20 +187,44 @@ public static partial class ProfileSaves
     /// choice, 2026-12-05), saves kept out of the game's folder (a user's <c>savefiles_in_content_dir</c> would put
     /// them next to the ROM, shared by every profile), and no subfolder per core or per game's folder
     /// (<c>sort_save*_enable</c>), so a system's saves sit in its folder, as every other emulator's do (the owner's
-    /// choice, 2026-12-03).
+    /// choice, 2026-12-03). With <paramref name="coreOptions"/>, RetroArch reads that core options file alone
+    /// (ProfileSaves.SegaCd.cs).
     /// </summary>
-    private static string WriteRetroArchAppend(string dataDir, string folder)
+    private static string WriteRetroArchAppend(string profiles, string folder, string? coreOptions)
     {
-        var directory = Path.Combine(dataDir, "profiles");
-        Directory.CreateDirectory(directory);
-        var file = Path.Combine(directory, RetroArchAppendFile);
+        var file = Path.Combine(profiles, RetroArchAppendFile);
         var lines = new List<string> { $"savefile_directory = \"{folder}\"", $"savestate_directory = \"{folder}\"" };
         foreach (var key in RetroArchOffKeys)
         {
             lines.Add($"{key} = \"false\"");
         }
 
+        if (coreOptions is not null)
+        {
+            lines.Add("game_specific_options = \"false\"");
+            lines.Add("global_core_options = \"true\"");
+            lines.Add($"core_options_path = \"{coreOptions}\"");
+        }
+
         File.WriteAllText(file, string.Join('\n', lines) + "\n");
         return file;
+    }
+
+    /// <summary>
+    /// A folder RetroArch's config names (<paramref name="key"/>), unless it's <c>default</c> or unset: then
+    /// <paramref name="name"/> beside the program on Windows (RetroArch's <c>:\system</c>, <c>:\config</c>), beside
+    /// retroarch.cfg elsewhere (<c>~/.config/retroarch/system</c>, or Flathub's).
+    /// </summary>
+    internal static string RetroArchFolder(SaveContext context, string key, string name)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var config = RetroArchConfig(context);
+        var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
+        if (ExistingSaves.ReadKeys(config, '=').GetValueOrDefault(key) is { Length: > 0 } value && value != "default")
+        {
+            return ExistingSaves.RetroArchPath(value.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(context.HomeDir, value[2..]) : value, program);
+        }
+
+        return Path.Combine(OperatingSystem.IsWindows() ? program : Path.GetDirectoryName(config) ?? program, name);
     }
 }

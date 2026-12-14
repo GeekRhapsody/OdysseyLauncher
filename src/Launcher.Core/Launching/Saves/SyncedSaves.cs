@@ -131,7 +131,7 @@ public static partial class SyncedSaves
     public static string WithoutTimeTag(string name) => TimeTag().Replace(name, string.Empty);
 
     /// <summary>What RetroArch names a game's files after: its launch target's name without the extension (a folder game's file, a playlist's).</summary>
-    private static string Stem(string romPath) => Path.GetFileNameWithoutExtension(FolderGame.LaunchTarget(romPath));
+    internal static string Stem(string romPath) => Path.GetFileNameWithoutExtension(FolderGame.LaunchTarget(romPath));
 
     private static SyncedSave Plain(string slot, string name) => new(slot, name, [name], Zipped: false);
 
@@ -160,9 +160,10 @@ public static partial class SyncedSaves
     /// RetroArch's files of the game in its save folder (the launch's <c>savefile_directory</c>, no core's subfolder):
     /// the <c>.srm</c> and <c>.rtc</c> it writes itself, named here whether they're there or not, and any other
     /// <c>&lt;stem&gt;.&lt;suffix&gt;</c> a core writes beside them (Beetle Saturn's <c>.bcr</c> cartridge and <c>.smpc</c>
-    /// clock, Beetle PSX's second card), each in <c>autosave.&lt;suffix&gt;</c>. Savestates, their thumbnails and
-    /// replays aren't saves; a core's files not named after a game (Genesis Plus GX's <c>scd_E.brm</c>, every Mega-CD
-    /// game's) are shared, as PCSX2's folder cards are, and not synced.
+    /// clock, Beetle PSX's second card, Genesis Plus GX's Mega-CD backup RAM with a launch's per-game option), each in
+    /// <c>autosave.&lt;suffix&gt;</c>. Savestates, their thumbnails and replays aren't saves; a core's files not named
+    /// after a game (Genesis Plus GX's <c>scd_E.brm</c> and RAM cart, every Mega-CD game's) are shared, as PCSX2's folder
+    /// cards are, and not synced.
     /// </summary>
     private static List<SyncedSave> RetroArch(string folder, string stem)
     {

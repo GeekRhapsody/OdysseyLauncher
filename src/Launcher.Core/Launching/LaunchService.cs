@@ -587,6 +587,9 @@ public sealed class LaunchService
                 WorkingDirectory = plan.WorkingDirectory,
                 LocalApplicationData = LocalApplicationData,
                 MemoryCard = card,
+                SystemId = game.Key.SystemId,
+                RomPath = game.RomPath,
+                Core = plan.Core,
             };
             return (ProfileSaves.Prepare(kind, context), null);
         }

@@ -58,12 +58,29 @@ public sealed class SyncedSavesTests : IDisposable
     }
 
     [Fact]
+    public void A_Mega_CD_game_s_own_backup_RAM_is_its_save_and_the_shared_ones_aren_t()
+    {
+        // Genesis Plus GX with per-game backup RAM (ProfileSaves.SegaCd.cs); the RAM cart stays shared.
+        foreach (var name in (string[])["Snatcher (Europe).brm", "scd_E.brm", "4Mbit_cart.brm", "Snatcher (Europe).state1"])
+        {
+            _dir.File($"saves/ana/snes/{name}");
+        }
+
+        var saves = SyncedSaves.Of(ProfileSaves.RetroArch, Folder, _dir.Combine("ROMs", "Snatcher (Europe).cue"), []);
+
+        Assert.Equal(
+            [("autosave", "Snatcher (Europe).srm"), ("autosave.brm", "Snatcher (Europe).brm"), ("autosave.rtc", "Snatcher (Europe).rtc")],
+            saves.Select(s => (s.Slot, s.Name)).OrderBy(s => s.Slot, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void A_RetroArch_save_from_the_server_is_named_after_this_computer_s_file()
     {
         var rom = _dir.Combine("ROMs", "3D Lemmings (Europe).chd");
 
         Assert.Equal("3D Lemmings (Europe).bcr", SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.bcr", "Lemmings 3D [2026-12-13_22-08-14-872].bcr")?.Name);
         Assert.Equal("3D Lemmings (Europe).srm", SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave", "Lemmings 3D.srm")?.Name);
+        Assert.Equal("3D Lemmings (Europe).brm", SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.brm", "3D Lemmings (Europe) [2026-12-14_10-00-00].brm")?.Name);
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.state1", "x.state1"));
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "autosave.../../x", "x"));
         Assert.Null(SyncedSaves.ForServer(ProfileSaves.RetroArch, rom, "quicksave", "x.srm"));

@@ -24,6 +24,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- Mega-CD and Sega CD games played with RetroArch's Genesis Plus GX now keep their saves in a file of their own when you use profiles, so they sync with RomM like any other game's. The first time you play a game, it starts with a copy of the saves every game shared before, so nothing is lost; that shared file is left as it was. RetroArch's other options for the core still apply, but any you change during a Mega-CD or Sega CD game aren't kept. The backup RAM cart is still shared between games and doesn't sync.
 - RomM: art for games you browse on your server is now kept only until the launcher next starts, so it no longer piles up on devices with little storage, such as a Steam Deck. It downloads again when shown. To have a system's art always show at once, keep that system's games on the device.
 - Console theme: the Windows card's PC now has its glass. Smoked glass panels cover its side and front, so you see its lit insides and fans through the glass instead of an open hole, and its mouse sits a little further from the keyboard.
 
