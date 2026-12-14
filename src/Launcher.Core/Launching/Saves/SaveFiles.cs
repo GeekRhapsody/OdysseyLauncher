@@ -23,6 +23,12 @@ public static class SaveFiles
 
     private const string Part = ".odyssey-part";
 
+    /// <summary>
+    /// Each file's MD5 by its path, size and time, for this run: a pass hashes every save, and a PC game's copy can be
+    /// many files (R3). A file written again has another time, so it's read again.
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Length, DateTime Written, string Md5)> Hashes = new();
+
     /// <summary>The save's hash here, or null when it isn't here (no file; a zipped save with no file in its folders).</summary>
     /// <exception cref="SaveFileException">A zipped save is past the limits.</exception>
     public static string? Hash(string folder, SyncedSave save)
@@ -31,11 +37,11 @@ public static class SaveFiles
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return File.Exists(path) ? Md5(File.ReadAllBytes(path)) : null;
+            return File.Exists(path) ? FileMd5(path) : null;
         }
 
         var files = ZippedFiles(ZipRoot(folder, save), save);
-        return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, Md5(File.ReadAllBytes(f.Path)))));
+        return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileMd5(f.Path))));
     }
 
     /// <summary>The save's size here (a zipped save's files together) and when it was last written, for a negotiation.</summary>
@@ -186,6 +192,21 @@ public static class SaveFiles
     /// </summary>
     private static string ZipRoot(string folder, SyncedSave save) =>
         save.PcCopy is { } copy ? Path.Combine(folder, copy) : ProfileSaves.PpssppPspFolder(folder);
+
+    /// <summary>A file's MD5, read again only when its size or time changed since it was last hashed.</summary>
+    private static string FileMd5(string path)
+    {
+        var info = new FileInfo(path);
+        var key = info.FullName;
+        if (Hashes.TryGetValue(key, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc)
+        {
+            return known.Md5;
+        }
+
+        var md5 = Md5(File.ReadAllBytes(key));
+        Hashes[key] = (info.Length, info.LastWriteTimeUtc, md5);
+        return md5;
+    }
 
     /// <summary>An MD5 as RomM writes it: 32 lower-case hex digits.</summary>
     public static string Md5(byte[] bytes) => Convert.ToHexStringLower(MD5.HashData(bytes));

@@ -83,8 +83,11 @@ const string Usage = """
       romm saves status|pull|push|kept --profile=<id> <system>/<rel path>
                                   A game's saves for a linked profile (R2): where they stand (no network); a pull, as
                                   before a launch (conflicts listed, left); a push, as after a game (this computer's
-                                  save wins a conflict, the server's kept); its kept copies
-      romm saves pass             Every linked profile's games with saves, both ways, conflicts left
+                                  save wins a conflict, the server's kept); its kept copies. A PC game's are its
+                                  profile's copy (R3): the game's folders get a pull at its next launch, and a push adds
+                                  the game to RomM when it isn't there
+      romm saves pass             Every linked profile's games with saves, both ways, conflicts left; PC games RomM
+                                  doesn't have are added once they have saves
       romm probe <METHOD> <path> [--json=<text>|--json=@<file>] [--form=<k>=<v>]... [--file=<field>=<path>]
                  [--out=<file>] [--no-token]
                                   One request to the server as it is, with the token (masked), printing the status,
@@ -302,7 +305,7 @@ try
             {
                 var gameArgument = arguments.Skip(3).Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToList();
                 GameKey? saveGame = gameArgument.Count > 0 ? Key(string.Join(' ', gameArgument)) : null;
-                return await RommCommands.SavesAsync(loaded.Config, accounts.Accounts, library, [.. arguments.Skip(2)], saveGame, stop.Token);
+                return await RommCommands.SavesAsync(loaded.Config, accounts.Accounts, library, paths.CacheDir, [.. arguments.Skip(2)], saveGame, stop.Token);
             }
 
         case "romm" when arguments[1] is "link" or "unlink":

@@ -30,6 +30,20 @@ public sealed class SyncedSavesTests : IDisposable
     }
 
     [Fact]
+    public void A_save_written_again_with_the_same_size_gets_its_new_hash()
+    {
+        var save = SyncedSaves.PcGame("Lighthouse");
+        var file = _dir.File("saves/ana/snes/Lighthouse/Saves/slot1.sav", "AAAA");
+        var first = SaveFiles.Hash(Folder, save);
+
+        File.WriteAllText(file, "BBBB");
+        File.SetLastWriteTimeUtc(file, File.GetLastWriteTimeUtc(file).AddSeconds(5));
+
+        Assert.NotEqual(first, SaveFiles.Hash(Folder, save));
+        Assert.Equal(SaveFiles.HashOf(SaveFiles.Read(Folder, save)!, zipped: true), SaveFiles.Hash(Folder, save));
+    }
+
+    [Fact]
     public void RetroArch_s_save_and_clock_are_named_after_the_launch_target()
     {
         var saves = SyncedSaves.Of(ProfileSaves.RetroArch, Folder, _dir.Combine("ROMs", "snes", "F-Zero (USA).sfc"), []);

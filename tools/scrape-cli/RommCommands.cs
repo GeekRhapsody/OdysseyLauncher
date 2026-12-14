@@ -1,5 +1,7 @@
 using Launcher.Core.Config;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
+using Launcher.Core.Platform;
 using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 
@@ -187,13 +189,21 @@ internal static class RommCommands
 
     /// <summary>
     /// <c>romm saves status|pull|push|kept --profile=&lt;id&gt; &lt;system&gt;/&lt;rel path&gt;</c> and <c>romm saves pass</c> (R2):
-    /// a linked profile's saves of one game, or a pass over every linked profile's games.
+    /// a linked profile's saves of one game, or a pass over every linked profile's games. A PC game's (R3) are its
+    /// profile's copy: a pull brings the server's into it, and the game's folders get it at its next launch; a push or a
+    /// pass adds a PC game RomM doesn't have, with the device's token.
     /// </summary>
     public static async Task<int> SavesAsync(
-        AppConfig config, ProviderAccounts accounts, LibraryService library, IReadOnlyList<string> arguments, GameKey? key, CancellationToken cancellationToken)
+        AppConfig config, ProviderAccounts accounts, LibraryService library, string cacheDir, IReadOnlyList<string> arguments, GameKey? key, CancellationToken cancellationToken)
     {
         var command = arguments.Count > 0 ? arguments[0] : "pass";
-        using var sync = new RommSaveSync(library, accounts.ProfileRommToken, log: new ConsoleLog());
+        using var manifest = new SaveManifest(Path.Combine(cacheDir, "ludusavi"), null, TimeProvider.System, null, null);
+        using var romm = new RommService(library, () => accounts.RommToken, log: new ConsoleLog());
+        using var sync = new RommSaveSync(library, accounts.ProfileRommToken, log: new ConsoleLog())
+        {
+            PcSaves = new PcSaves(library, new SaveLocations(manifest, PlatformServices.CreateSteamClient(), SaveRoots.Current())) { Manifest = manifest },
+            AddEntry = romm.EntryForSavesAsync,
+        };
         if (command == "pass")
         {
             return Print(await sync.PassAsync(null, cancellationToken));
