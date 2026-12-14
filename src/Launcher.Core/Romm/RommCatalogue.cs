@@ -81,6 +81,34 @@ public sealed class RommCatalogue : IDisposable
         new(ReadAll("platforms", RommJsonContext.Default.RommPlatform),
             ReadAll("roms", RommJsonContext.Default.RommRom));
 
+    /// <summary>
+    /// Every platform, and the ROMs of only those <paramref name="platforms"/> picks from them: a lookup on a system's
+    /// platforms without reading every ROM (R3: a PC game's entry, before its launch). An unreadable ROM is left out, and logged.
+    /// </summary>
+    public RommSnapshot ReadOn(Func<IReadOnlyList<RommPlatform>, IEnumerable<int>> platforms)
+    {
+        ArgumentNullException.ThrowIfNull(platforms);
+        var all = ReadAll("platforms", RommJsonContext.Default.RommPlatform);
+        var roms = new List<RommRom>();
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT id, json FROM roms WHERE json_extract(json, '$.platform_id') IN (SELECT value FROM json_each($ids)) ORDER BY id";
+        command.Parameters.AddWithValue("$ids", "[" + string.Join(',', platforms(all).Select(id => id.ToString(CultureInfo.InvariantCulture))) + "]");
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            try
+            {
+                roms.Add(JsonSerializer.Deserialize(reader.GetString(1), RommJsonContext.Default.RommRom) ?? throw new JsonException("null"));
+            }
+            catch (JsonException e)
+            {
+                _log.Write(LogLevel.Warning, $"RomM catalogue: ROM {reader.GetInt64(0)} couldn't be read ({e.Message}).");
+            }
+        }
+
+        return new RommSnapshot(all, roms);
+    }
+
     /// <summary>One ROM and its platform, as the last sync left them; null when the catalogue has either no longer (or can't read it).</summary>
     public (RommRom Rom, RommPlatform Platform)? Find(int romId)
     {

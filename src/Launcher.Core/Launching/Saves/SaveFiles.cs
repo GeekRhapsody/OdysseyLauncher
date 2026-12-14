@@ -34,7 +34,7 @@ public static class SaveFiles
             return File.Exists(path) ? Md5(File.ReadAllBytes(path)) : null;
         }
 
-        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save);
+        var files = ZippedFiles(ZipRoot(folder, save), save);
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, Md5(File.ReadAllBytes(f.Path)))));
     }
 
@@ -48,7 +48,7 @@ public static class SaveFiles
             return file.Exists ? (file.Length, file.LastWriteTimeUtc) : (0, DateTimeOffset.UnixEpoch);
         }
 
-        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save).Select(f => new FileInfo(f.Path)).ToList();
+        var files = ZippedFiles(ZipRoot(folder, save), save).Select(f => new FileInfo(f.Path)).ToList();
         return files.Count == 0
             ? (0, DateTimeOffset.UnixEpoch)
             : (files.Sum(f => f.Length), files.Max(f => f.LastWriteTimeUtc));
@@ -64,7 +64,7 @@ public static class SaveFiles
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         }
 
-        var files = ZippedFiles(ProfileSaves.PpssppPspFolder(folder), save);
+        var files = ZippedFiles(ZipRoot(folder, save), save);
         if (files.Count == 0)
         {
             return null;
@@ -102,8 +102,10 @@ public static class SaveFiles
     }
 
     /// <summary>
-    /// Puts the save's bytes in place: a file beside its place, then moved over it; a zip's files each so, every one
-    /// under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted. The caller keeps a copy of what's replaced first.
+    /// Puts the save's bytes in place: a file beside its place, then moved over it; a PSP game's zip's files each so,
+    /// every one under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted; a PC game's zip as its
+    /// copy whole, written beside it, then moved, its last version kept as <c>.previous</c> (R3: a save the game deleted
+    /// mustn't come back). The caller keeps a copy of what's replaced first.
     /// </summary>
     /// <exception cref="SaveFileException">A zip with a file outside its place, or past the limits; nothing is written.</exception>
     public static void Write(string folder, SyncedSave save, byte[] bytes)
@@ -117,26 +119,73 @@ public static class SaveFiles
         }
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-        var entries = Entries(zip);
-        var psp = ProfileSaves.PpssppPspFolder(folder);
-        var root = Path.GetFullPath(Path.Combine(psp, SyncedSaves.SaveData)) + Path.DirectorySeparatorChar;
-        var targets = new List<(ZipArchiveEntry Entry, string Path)>();
-        foreach (var entry in entries)
-        {
-            var target = Path.GetFullPath(Path.Combine(psp, entry.FullName));
-            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
-            {
-                throw new SaveFileException($"The server's {save.Name} has a file outside {SyncedSaves.SaveData} ({entry.FullName}), so it wasn't used.");
-            }
+        var root = ZipRoot(folder, save);
+        var whole = save.PcCopy is not null;
 
-            targets.Add((entry, target));
+        // A PC game's files go into a folder beside its copy, which then replaces it.
+        var into = whole ? root + PcSaves.Writing : root;
+        var within = whole ? into : Path.Combine(root, SyncedSaves.SaveData);
+        var targets = Targets(Entries(zip), into, within, save.Name);
+        if (whole && Directory.Exists(into))
+        {
+            Directory.Delete(into, recursive: true);
         }
 
         foreach (var (entry, target) in targets)
         {
             Replace(target, ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
         }
+
+        if (whole)
+        {
+            ReplaceFolder(root, into);
+        }
     }
+
+    /// <summary>Where each of a zip's files goes under <paramref name="into"/>, all of them within <paramref name="within"/>.</summary>
+    /// <exception cref="SaveFileException">A file would go elsewhere; nothing is written.</exception>
+    private static List<(ZipArchiveEntry Entry, string Path)> Targets(List<ZipArchiveEntry> entries, string into, string within, string name)
+    {
+        var root = Path.GetFullPath(within) + Path.DirectorySeparatorChar;
+        var targets = new List<(ZipArchiveEntry Entry, string Path)>();
+        foreach (var entry in entries)
+        {
+            var target = Path.GetFullPath(Path.Combine(into, entry.FullName));
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
+            {
+                throw new SaveFileException($"The server's {name} has a file outside its place ({entry.FullName}), so it wasn't used.");
+            }
+
+            targets.Add((entry, target));
+        }
+
+        return targets;
+    }
+
+    /// <summary><paramref name="written"/> becomes <paramref name="folder"/>, whose last version is kept as <c>.previous</c>.</summary>
+    private static void ReplaceFolder(string folder, string written)
+    {
+        Directory.CreateDirectory(written);
+        if (Directory.Exists(folder))
+        {
+            var previous = folder + PcSaves.Previous;
+            if (Directory.Exists(previous))
+            {
+                Directory.Delete(previous, recursive: true);
+            }
+
+            Directory.Move(folder, previous);
+        }
+
+        Directory.Move(written, folder);
+    }
+
+    /// <summary>
+    /// The folder a zipped save's names are relative to: a PC game's copy (R3), or PPSSPP's PSP folder in the profile's
+    /// system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
+    /// </summary>
+    private static string ZipRoot(string folder, SyncedSave save) =>
+        save.PcCopy is { } copy ? Path.Combine(folder, copy) : ProfileSaves.PpssppPspFolder(folder);
 
     /// <summary>An MD5 as RomM writes it: 32 lower-case hex digits.</summary>
     public static string Md5(byte[] bytes) => Convert.ToHexStringLower(MD5.HashData(bytes));

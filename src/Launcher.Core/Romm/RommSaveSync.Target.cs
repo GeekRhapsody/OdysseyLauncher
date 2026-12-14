@@ -17,7 +17,11 @@ public sealed partial class RommSaveSync
     /// <param name="Core">The libretro core a RetroArch game runs (<see cref="LibretroCore"/>), whose saves from RomM's web player are its own too.</param>
     private sealed record Target(
         GameDetails Game, Profile Profile, RommAccount Account, Uri Server, string Token, string Kind, string? Core, string Folder, string Backups, int RomId,
-        IReadOnlyList<SyncedSave> Saves, IReadOnlyDictionary<string, StoredRecord> Records);
+        IReadOnlyList<SyncedSave> Saves, IReadOnlyDictionary<string, StoredRecord> Records)
+    {
+        /// <summary>A pass leaves the server's saves for the pull before the game's launch (a PC game whose folders hold the profile's saves: R3).</summary>
+        public bool DeferDownloads { get; init; }
+    }
 
     /// <summary>
     /// The libretro core a RetroArch profile runs, by its file's name without <c>_libretro</c> (<c>mgba_libretro.dll</c>
@@ -37,9 +41,9 @@ public sealed partial class RommSaveSync
         return name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) && name.Length > Suffix.Length ? name[..^Suffix.Length] : null;
     }
 
-    /// <summary>The emulators a pass asks the server about: the kinds, and every RetroArch profile's core for the web player's saves.</summary>
+    /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), and every RetroArch profile's core for the web player's saves.</summary>
     private string[] PassEmulators() =>
-        [.. Kinds, .. _library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Kinds, SyncedSaves.Pc, .. _library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
@@ -48,7 +52,9 @@ public sealed partial class RommSaveSync
     private sealed record Link(Profile Profile, RommAccount Account, Uri Server, string Token, int RomId);
 
     /// <summary>The profile's link and the game's ROM, or why there's none (sync off, not linked, not on RomM).</summary>
-    private async Task<(Link? Link, SaveSyncState State, string? Why)> LinkAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
+    /// <param name="add">Adds the game to RomM when it isn't there (a PC game with saves to send: R3); its ROM's id, or null.</param>
+    private async Task<(Link? Link, SaveSyncState State, string? Why)> LinkAsync(
+        GameDetails game, Profile? profile, Func<CancellationToken, Task<int?>>? add, CancellationToken cancellationToken)
     {
         var config = _library.Config;
         if (OffBecause(game, profile, config.FindSystem(game.Key.SystemId)) is { } off)
@@ -66,22 +72,33 @@ public sealed partial class RommSaveSync
         }
 
         var romId = game.RommId is { } id ? (int)id : await _library.GetRommLinkAsync(game.Key, server, cancellationToken).ConfigureAwait(false);
+        if (romId is null && add is not null)
+        {
+            romId = await add(cancellationToken).ConfigureAwait(false);
+        }
+
         return romId is null
             ? (null, SaveSyncState.NotOnRomm, "It isn't on your RomM server: download it from there, or save it to RomM.")
             : (new Link(profile, account, server, token, romId.Value), SaveSyncState.UpToDate, null);
     }
 
     /// <summary>The game's target for <paramref name="profile"/>, or why its saves don't sync.</summary>
-    private async Task<(Target? Target, SaveSyncState State, string? Why)> TargetAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
+    /// <param name="mode">What the target is for; null for its status, which changes nothing.</param>
+    private async Task<(Target? Target, SaveSyncState State, string? Why)> TargetAsync(GameDetails game, Profile? profile, Mode? mode, CancellationToken cancellationToken)
     {
-        var (link, state, why) = await LinkAsync(game, profile, cancellationToken).ConfigureAwait(false);
+        var (emulator, _) = LaunchPlanner.Resolve(_library.Config, game);
+        if (emulator is { RunFile: true })
+        {
+            return await PcTargetAsync(game, profile, mode, cancellationToken).ConfigureAwait(false);
+        }
+
+        var (link, state, why) = await LinkAsync(game, profile, null, cancellationToken).ConfigureAwait(false);
         if (link is null)
         {
             return (null, state, why);
         }
 
         var system = _library.Config.FindSystem(game.Key.SystemId)!;
-        var (emulator, _) = LaunchPlanner.Resolve(_library.Config, game);
         var card = emulator?.Saves == ProfileSaves.Pcsx2
             ? await new MemoryCards(_library).GetAsync(game.Key, cancellationToken).ConfigureAwait(false) ?? system.MemoryCard
             : system.MemoryCard;
@@ -121,12 +138,12 @@ public sealed partial class RommSaveSync
             : null;
     }
 
+    /// <summary>Where profiles' saves are.</summary>
+    private string SaveRoot => _library.Config.Settings.Profiles.SaveRootOf(_library.DataDir);
+
     /// <summary>The profile's folder for the system, and its kept copies' folder.</summary>
-    private (string Folder, string Backups) Places(string profileId, string systemId)
-    {
-        var saveRoot = _library.Config.Settings.Profiles.SaveRootOf(_library.DataDir);
-        return (ProfileSaves.Folder(saveRoot, profileId, systemId), SaveBackups.Root(saveRoot, profileId));
-    }
+    private (string Folder, string Backups) Places(string profileId, string systemId) =>
+        (ProfileSaves.Folder(SaveRoot, profileId, systemId), SaveBackups.Root(SaveRoot, profileId));
 
     /// <summary>
     /// Where the game's saves are for the profile, whether or not they sync (the Saves page's kept copies), with those
@@ -137,6 +154,11 @@ public sealed partial class RommSaveSync
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(profile);
         var (emulator, _) = LaunchPlanner.Resolve(_library.Config, game);
+        if (emulator is { RunFile: true })
+        {
+            return await PcPlaceAsync(game, profile, cancellationToken).ConfigureAwait(false);
+        }
+
         if (emulator?.Saves is not { } kind || !Kinds.Contains(kind))
         {
             return null;

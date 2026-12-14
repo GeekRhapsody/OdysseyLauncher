@@ -146,7 +146,7 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's token throug
 
 ## PC games' saves (checked 2026-12-14, R3)
 
-Checked against the owner's server (RomM 5.5.2) with the launcher's device token through `odyssey-scrape romm probe`, on a made-up file-less game, "Odyssey R3 Test Game", on the `win` platform, with made-up zips and two test devices, all deleted afterwards (the game, its channel, a play session, the devices). Read with RomM's source at tag `5.5.2` (`endpoints/saves.py`, `sync/__init__.py`, `channels.py`, `roms/__init__.py`, `handler/scan_handler.py`, `handler/database/roms_handler.py`, `handler/filesystem/assets_handler.py`). The raw answers are in `artifacts/romm/pc/` (gitignored).
+Checked against the owner's server (RomM 5.5.2) with the launcher's device token through `odyssey-scrape romm probe`, on a made-up file-less game, "Odyssey R3 Test Game", on the `win` platform, with made-up zips and two test devices, all deleted afterwards (the game, its channel, a play session, the devices). Read with RomM's source at tag `5.5.2` (`endpoints/saves.py`, `sync/__init__.py`, `channels.py`, `roms/__init__.py`, `handler/scan_handler.py`, `handler/database/roms_handler.py`, `handler/filesystem/assets_handler.py`). The raw answers are in `artifacts/romm/pc/` (gitignored); a trimmed copy of the add's answer, the id, platform and name replaced, is the tests' `Romm/Fixtures/roms_physical.json`.
 
 - **Platforms:** `win` (id 24) holds the owner's Windows games, five, every one file-less (from "Save to RomM"); there's no `steam` platform.
 - **Scopes:** the device's token has `roms.write`, which adding a game needs; a profile's token (`RommClient.ProfileScopes`) hasn't.

@@ -14,8 +14,16 @@ namespace Launcher.Core.Launching.Saves;
 /// With '/': a plain save's one file, relative to the profile's system folder, whether it's there or not; a zipped
 /// save's folders that are there now, relative to PPSSPP's PSP folder in it (<see cref="ProfileSaves.PpssppPspFolder"/>).
 /// </param>
-/// <param name="Zipped">Its folders travel as one zip (a PSP game's save folders).</param>
-public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> Paths, bool Zipped);
+/// <param name="Zipped">Its folders travel as one zip (a PSP game's save folders, a PC game's copy).</param>
+public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> Paths, bool Zipped)
+{
+    /// <summary>
+    /// A PC game's save (R3): its copy's folder in the profile's system folder, which its zip's names are relative to,
+    /// and which a zip from the server replaces whole. Null for a PSP game's, whose zip's names are relative to PPSSPP's
+    /// PSP folder and which only adds files under <see cref="SyncedSaves.SaveData"/>.
+    /// </summary>
+    public string? PcCopy { get; init; }
+}
 
 /// <summary>
 /// Each saves kind's rules for R2: which of a profile's files are a game's save, and their slots. In R2, single-file
@@ -33,6 +41,9 @@ public static partial class SyncedSaves
     /// profile's system folder, which the launch gives it as its memory stick: <c>psp/SAVEDATA</c> for the PSP's).
     /// </summary>
     public const string SaveData = "SAVEDATA";
+
+    /// <summary>A PC game's saves' <c>emulator</c> on RomM (R3): the same under Windows and Proton, as the save is.</summary>
+    public const string Pc = "pc";
 
     private const string DuckStationShared = "shared_card_";
 
@@ -126,6 +137,12 @@ public static partial class SyncedSaves
 
         return learned;
     }
+
+    /// <summary>
+    /// A PC game's saves (R3): the profile's copy of them, <paramref name="copy"/> in its system folder, as one zip in
+    /// the main slot.
+    /// </summary>
+    public static SyncedSave PcGame(string copy) => new(Autosave, copy + ".zip", ["."], Zipped: true) { PcCopy = copy };
 
     /// <summary>A name from RomM without the time tag it adds to a slot's upload: <c>Game (Japan) [2026-12-13_22-08-14-872].srm</c> is <c>Game (Japan).srm</c>.</summary>
     public static string WithoutTimeTag(string name) => TimeTag().Replace(name, string.Empty);

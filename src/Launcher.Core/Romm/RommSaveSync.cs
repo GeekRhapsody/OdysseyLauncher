@@ -135,6 +135,9 @@ public sealed partial class RommSaveSync : IDisposable
     public async Task<SaveSyncReport> AfterGameAsync(GameDetails game, Profile? player, DateTimeOffset startedAt, TimeSpan played, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
+
+        // The saves first: a PC game RomM doesn't have is added before they go up, and its session needs its ROM.
+        var report = await Guarded(SyncGameAsync(game, player, Mode.AfterGame, startedAt, cancellationToken)).ConfigureAwait(false);
         try
         {
             await QueuePlayAsync(game, player, startedAt, played, cancellationToken).ConfigureAwait(false);
@@ -144,7 +147,6 @@ public sealed partial class RommSaveSync : IDisposable
             _log.Write(LogLevel.Warning, $"Saves: the play session of {game.Title} couldn't be queued for RomM ({e.Message}).");
         }
 
-        var report = await Guarded(SyncGameAsync(game, player, Mode.AfterGame, startedAt, cancellationToken)).ConfigureAwait(false);
         if (player is not null)
         {
             await FlushPlaysAsync(player, cancellationToken).ConfigureAwait(false);
@@ -158,7 +160,7 @@ public sealed partial class RommSaveSync : IDisposable
     public async Task<GameSaveStatus> StatusAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
-        var (target, state, why) = await TargetAsync(game, profile, cancellationToken).ConfigureAwait(false);
+        var (target, state, why) = await TargetAsync(game, profile, null, cancellationToken).ConfigureAwait(false);
         if (target is null)
         {
             return new GameSaveStatus(state, why, null, []);
@@ -237,7 +239,8 @@ public sealed partial class RommSaveSync : IDisposable
         {
             return await sync.ConfigureAwait(false);
         }
-        catch (Exception e) when (e is ProviderException or IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException)
+        catch (Exception e) when (e is ProviderException or IOException or UnauthorizedAccessException or InvalidDataException or Microsoft.Data.Sqlite.SqliteException
+            or PcSaveException)
         {
             _log.Write(LogLevel.Warning, $"Saves: the sync with RomM failed ({e.Message}); nothing was lost, and the next sync tries again.");
             if (e is ProviderException { Failure: ProviderFailure.Transient })
@@ -258,7 +261,7 @@ public sealed partial class RommSaveSync : IDisposable
             return SaveSyncReport.None;
         }
 
-        var (target, _, _) = await TargetAsync(game, player, cancellationToken).ConfigureAwait(false);
+        var (target, _, _) = await TargetAsync(game, player, mode, cancellationToken).ConfigureAwait(false);
         if (target is null)
         {
             return SaveSyncReport.None;

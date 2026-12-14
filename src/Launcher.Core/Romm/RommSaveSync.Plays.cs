@@ -23,7 +23,7 @@ public sealed partial class RommSaveSync
     public async Task<TimeSpan?> PlayedElsewhereAsync(GameDetails game, Profile? profile, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
-        if (!ServerReachable() || (await LinkAsync(game, profile, cancellationToken).ConfigureAwait(false)).Link is not { } link)
+        if (!ServerReachable() || (await LinkAsync(game, profile, null, cancellationToken).ConfigureAwait(false)).Link is not { } link)
         {
             return null;
         }
@@ -51,7 +51,7 @@ public sealed partial class RommSaveSync
     /// <summary>Queues a finished session of the game for the player's RomM user, when they're linked and the game is on RomM. No network.</summary>
     private async Task QueuePlayAsync(GameDetails game, Profile? player, DateTimeOffset startedAt, TimeSpan played, CancellationToken cancellationToken)
     {
-        if (played <= TimeSpan.Zero || (await LinkAsync(game, player, cancellationToken).ConfigureAwait(false)).Link is not { } link)
+        if (played <= TimeSpan.Zero || (await LinkAsync(game, player, null, cancellationToken).ConfigureAwait(false)).Link is not { } link)
         {
             return;
         }

@@ -242,7 +242,9 @@ public sealed partial class RommService : IDisposable
             new ProviderGate(RommClient.Provider, 2, null, null, _clock, ScraperHttp.RealDelay(_clock)));
 
     /// <summary>Reads the catalogue (null without a server or one) and runs <paramref name="use"/> with it, one at a time with syncs and forgets.</summary>
-    private Task<T> WithCatalogueAsync<T>(Func<RommSnapshot?, Task<T>> use, CancellationToken cancellationToken) =>
+    /// <param name="platforms">Picks the platforms whose ROMs are read (<see cref="RommCatalogue.ReadOn"/>); null: every ROM.</param>
+    private Task<T> WithCatalogueAsync<T>(
+        Func<RommSnapshot?, Task<T>> use, CancellationToken cancellationToken, Func<IReadOnlyList<RommPlatform>, IEnumerable<int>>? platforms = null) =>
         LockedAsync(async () =>
         {
             RommSnapshot? snapshot = null;
@@ -251,7 +253,7 @@ public sealed partial class RommService : IDisposable
                 snapshot = await Task.Run(() =>
                 {
                     using var catalogue = RommCatalogue.Open(CataloguePath, server, _log);
-                    return catalogue.Read();
+                    return platforms is null ? catalogue.Read() : catalogue.ReadOn(platforms);
                 }, cancellationToken).ConfigureAwait(false);
             }
 

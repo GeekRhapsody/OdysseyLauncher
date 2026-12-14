@@ -387,6 +387,8 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
         }
 
+        // From its saves' pull to its end, a pass leaves the game's saves alone (R3).
+        using var playing = SaveSync?.Playing(game.Key);
         if (!plan.RunFile && player is not null && SaveSync is { } sync && sync.Applies(game, player)
             && await PullSavesAsync(sync, game, player, cancellationToken).ConfigureAwait(false) is { } refused)
         {

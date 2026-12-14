@@ -51,8 +51,11 @@ public sealed class PcSaveException(string message, Exception? inner = null) : E
 /// </summary>
 public sealed class PcSaves(LibraryService library, SaveLocations locations)
 {
-    private const string Previous = ".previous";
-    private const string Writing = ".writing";
+    /// <summary>A copy's last version, beside it.</summary>
+    internal const string Previous = ".previous";
+
+    /// <summary>A copy being written, beside it, before it replaces the copy.</summary>
+    internal const string Writing = ".writing";
 
     private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 

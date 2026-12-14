@@ -110,6 +110,26 @@ internal static partial class RommSaveStore
         return games;
     }
 
+    /// <summary>The system's local games tied to no RomM ROM on <paramref name="server"/>: a pass adds a PC game with saves to RomM (R3).</summary>
+    public static List<GameKey> UnlinkedGames(SqliteConnection connection, string server, string systemId)
+    {
+        using var command = Command(connection, null, """
+            SELECT g.system_id, g.path_key
+            FROM games g LEFT JOIN user.romm_links l ON l.system_id = g.system_id AND l.path_key = g.path_key AND l.server = $server
+            WHERE g.system_id = $system AND g.remote = 0 AND g.romm_id IS NULL AND l.rom_id IS NULL
+            """);
+        command.Parameters.AddWithValue("$server", server);
+        command.Parameters.AddWithValue("$system", systemId);
+        using var reader = command.ExecuteReader();
+        var games = new List<GameKey>();
+        while (reader.Read())
+        {
+            games.Add(new GameKey(reader.GetString(0), reader.GetString(1)));
+        }
+
+        return games;
+    }
+
     /// <summary>The games the profile has records for (a pass looks at them even when their files are gone).</summary>
     public static HashSet<GameKey> RecordedGames(SqliteConnection connection, string profile)
     {

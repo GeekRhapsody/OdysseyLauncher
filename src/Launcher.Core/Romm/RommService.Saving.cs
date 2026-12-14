@@ -56,6 +56,65 @@ public sealed partial class RommService
             "RomM doesn't have this game any more: sync with it (Settings > Library > RomM), then try again");
     }
 
+    /// <summary>
+    /// R3: the ROM a PC game's saves go on (<see cref="RommSaveSync.AddEntry"/>). The one it's linked to, else one a
+    /// "Save to RomM" or another computer added (<see cref="RommSaving.Target"/>, from the catalogue: no network), else,
+    /// when <paramref name="add"/>, the game added to its system's platform with no file and its name alone ("Save to
+    /// RomM" sends the rest); remembered. Null without a server, a token or a platform for its system, or when it isn't
+    /// there and isn't to be added. Throws <see cref="ProviderException"/> when the server refuses or fails.
+    /// </summary>
+    public async Task<int?> EntryForSavesAsync(GameDetails game, bool add, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var token = _token();
+        if (_library.Config.Settings.Romm.Url is not { } server || string.IsNullOrWhiteSpace(token))
+        {
+            return null;
+        }
+
+        var linked = await _library.GetRommLinkAsync(game.Key, server, cancellationToken).ConfigureAwait(false);
+        if ((game.RommId is { } own ? (int)own : linked) is { } known)
+        {
+            return known;
+        }
+
+        // Only the ROMs of the game's system's platforms are read: before a launch, this is within its pull's 2 s.
+        var target = await WithCatalogueAsync(snapshot => Task.FromResult(snapshot is null
+            ? new RommSaveTarget(null, null, null, "The launcher hasn't synced with your RomM server yet (Settings > Library > RomM > Sync now)")
+            : RommSaving.Target(game, null, snapshot, _library.Config)), cancellationToken, platforms => SystemPlatforms(platforms, game.Key.SystemId)).ConfigureAwait(false);
+        var romId = target.RomId;
+        if (romId is null && (!add || target.Platform is null))
+        {
+            if (add)
+            {
+                _log.Write(LogLevel.Info, $"RomM: {game.Title}'s saves stay here: {target.Problem}.");
+            }
+
+            return null;
+        }
+
+        if (romId is null)
+        {
+            using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
+            (romId, var added) = await AddAsync(Client(server, token, http), game, target, cancellationToken).ConfigureAwait(false);
+            _log.Write(LogLevel.Info, $"RomM: {game.Title} is ROM {romId} for its saves{(added ? ", which it added" : string.Empty)}.");
+        }
+
+        if (game.RommId is null)
+        {
+            await _library.SetRommLinkAsync(game.Key, server, romId, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return romId;
+    }
+
+    /// <summary>The ids of the platforms whose games are the system's (<see cref="RommPlatformMap"/>).</summary>
+    private IEnumerable<int> SystemPlatforms(IReadOnlyList<RommPlatform> platforms, string systemId)
+    {
+        var mapping = RommPlatformMap.Map(platforms, _library.Config);
+        return platforms.Where(p => mapping.Systems.TryGetValue(p.Id, out var system) && system.Id == systemId).Select(p => p.Id);
+    }
+
     /// <summary>One save onto the ROM the game is, or a new one; null when that ROM is gone from the server.</summary>
     private async Task<RommSaveOutcome?> SaveToAsync(RommClient client, Uri server, GameDetails game, int? linked, CancellationToken cancellationToken)
     {

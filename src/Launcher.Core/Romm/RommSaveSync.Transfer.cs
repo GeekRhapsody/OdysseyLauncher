@@ -173,6 +173,11 @@ public sealed partial class RommSaveSync
         }
 
         var step = StepFor(SaveDecision.Decide(here, server?.Md5, record?.Last), session.Mode);
+        if (step == Step.Download && session.Mode == Mode.Pass && target.DeferDownloads)
+        {
+            step = Step.Seen;
+        }
+
         switch (step)
         {
             case Step.Record:

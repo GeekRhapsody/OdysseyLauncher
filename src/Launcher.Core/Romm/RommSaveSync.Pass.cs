@@ -62,6 +62,12 @@ public sealed partial class RommSaveSync
             await AddTargetAsync(targets, game, profile, cancellationToken).ConfigureAwait(false);
         }
 
+        // PC games with saves that RomM doesn't have yet are added to it (R3).
+        foreach (var game in await UnlinkedPcGamesAsync(_library.Config.Settings.Romm.Url!, cancellationToken).ConfigureAwait(false))
+        {
+            await AddTargetAsync(targets, new RommLinkedGame(game, 0), profile, cancellationToken).ConfigureAwait(false);
+        }
+
         var present = await Task.Run(() => Present(targets.Values), cancellationToken).ConfigureAwait(false);
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(_library.Config.Settings.Romm.Url!, token, http, 3);
@@ -92,15 +98,16 @@ public sealed partial class RommSaveSync
 
     private async Task AddTargetAsync(Dictionary<int, Target> targets, RommLinkedGame game, Profile profile, CancellationToken cancellationToken)
     {
-        if (targets.ContainsKey(game.RomId) || await _library.GetGameAsync(game.Game, cancellationToken).ConfigureAwait(false) is not { } details)
+        // A game being played is left alone: its emulator, or the game, may have its saves open.
+        if (targets.ContainsKey(game.RomId) || IsPlaying(game.Game) || await _library.GetGameAsync(game.Game, cancellationToken).ConfigureAwait(false) is not { } details)
         {
             return;
         }
 
-        var (target, _, _) = await TargetAsync(details, profile, cancellationToken).ConfigureAwait(false);
-        if (target is not null)
+        var (target, _, _) = await TargetAsync(details, profile, Mode.Pass, cancellationToken).ConfigureAwait(false);
+        if (target is not null && !targets.ContainsKey(target.RomId))
         {
-            targets[game.RomId] = target;
+            targets[target.RomId] = target;
         }
     }
 

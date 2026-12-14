@@ -205,4 +205,35 @@ public sealed class RommSavingTests : IAsyncLifetime
 
         Assert.Empty(RommGames.From(snapshot, RommPlatformMap.Map(snapshot.Platforms, _library.Config)));
     }
+
+    [Fact]
+    public async Task A_pc_game_s_saves_add_it_to_RomM_with_its_name_alone_only_when_asked_and_once()
+    {
+        _handler.On("POST", u => u.AbsolutePath == "/api/roms/physical", _ => FakeHttpHandler.Json(RommClientTests.Fixture("roms_physical.json")));
+        var game = (await _library.GetGameAsync(HalfLife, Ct))!;
+
+        Assert.Null(await _romm.EntryForSavesAsync(game, add: false, Ct));
+        Assert.Empty(Sent("POST", "/api/roms/physical"));
+
+        Assert.Equal(9, await _romm.EntryForSavesAsync(game, add: true, Ct));
+        Assert.Equal(9, await _romm.EntryForSavesAsync(game, add: false, Ct));
+
+        var added = JsonNode.Parse(Assert.Single(Sent("POST", "/api/roms/physical")).Body!)!.AsObject();
+        Assert.Equal(["name", "platform_id"], added.Select(p => p.Key).Order(StringComparer.Ordinal));
+        Assert.Equal((5, "Half-Life"), ((int)added["platform_id"]!, (string?)added["name"]));
+        Assert.Empty(Sent("PUT", "/api/roms/9"));
+        Assert.Equal(9, (await _romm.DescribeSaveAsync(HalfLife, Ct))!.RomId);
+    }
+
+    [Fact]
+    public async Task A_pc_game_another_computer_added_is_found_in_the_catalogue_without_adding_it_again()
+    {
+        _roms.Add(new RommRom { Id = 9, PlatformId = 5, FsName = "Half-Life", FullPath = "roms/Windows/.physical/Half-Life", IsPhysical = true, Name = "Half-Life", UpdatedAt = "2026-12-14T12:31:31+00:00" });
+        await _romm.SyncAsync(null, Ct);
+        var requests = _handler.Requests.Count;
+
+        Assert.Equal(9, await _romm.EntryForSavesAsync((await _library.GetGameAsync(HalfLife, Ct))!, add: false, Ct));
+        Assert.Equal(requests, _handler.Requests.Count);
+        Assert.Equal(9, (await _romm.DescribeSaveAsync(HalfLife, Ct))!.RomId);
+    }
 }
