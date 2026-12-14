@@ -180,6 +180,24 @@ public sealed class ProfileSavesRewriteTests : IDisposable
     }
 
     [Fact]
+    public void A_profile_s_psp_folder_is_PPSSPP_s_PSP_folder_itself_so_its_settings_are_copied_straight_into_it()
+    {
+        _dir.File("ppsspp/memstick/PSP/SYSTEM/controls.ini", "mapped");
+        _dir.File("ppsspp/memstick/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
+        var folder = _dir.Combine("saves", "claudio", "psp");
+        var context = new SaveContext(folder, _dir.Combine("ppsspp", "PPSSPPWindows64.exe"), _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
+
+        ProfileSaves.Prepare(ProfileSaves.Ppsspp, context).Restore();
+
+        // PPSSPP takes a memory stick folder called PSP (any case) for its PSP folder (GetPSPFolderOf).
+        Assert.Equal(folder, ProfileSaves.PpssppPspFolder(folder));
+        Assert.Equal(Path.Combine(Folder, "PSP"), ProfileSaves.PpssppPspFolder(Folder));
+        Assert.Equal("mapped", File.ReadAllText(Path.Combine(folder, "SYSTEM", "controls.ini")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "PSP")));
+        Assert.False(Directory.Exists(Path.Combine(folder, "SAVEDATA")));
+    }
+
+    [Fact]
     public void PPSSPP_s_memory_stick_is_the_profile_s_with_a_copy_of_its_settings_and_none_of_its_saves()
     {
         _dir.File("ppsspp/memstick/PSP/SYSTEM/controls.ini", "mapped");

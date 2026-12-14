@@ -36,7 +36,8 @@ public static partial class ProfileSaves
                 new(EdenFolder(context, "nand"), Path.Combine(folder, "nand"), p => p.StartsWith("user/save/", StringComparison.Ordinal)),
                 new(EdenFolder(context, "sdmc"), Path.Combine(folder, "sdmc"), _ => false),
             ],
-            Ppsspp => [new(PpssppMemstick(context), folder, p => p.StartsWith("PSP/SAVEDATA/", StringComparison.Ordinal) || p.StartsWith("PSP/PPSSPP_STATE/", StringComparison.Ordinal))],
+            Ppsspp => [new(PpssppPspFolder(PpssppMemstick(context)), PpssppPspFolder(folder),
+                p => p.StartsWith("SAVEDATA/", StringComparison.Ordinal) || p.StartsWith("PPSSPP_STATE/", StringComparison.Ordinal))],
             Azahar =>
             [
                 new(AzaharFolder(context, "nand"), Path.Combine(folder, "nand"), _ => false),
@@ -209,6 +210,18 @@ public static partial class ProfileSaves
 
         var path = File.ReadAllText(file).Trim();
         return path.Length > 0 ? path : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PPSSPP");
+    }
+
+    /// <summary>
+    /// The PSP folder PPSSPP uses on a memory stick: <c>PSP</c> in it, unless the memory stick's own folder is called
+    /// <c>PSP</c> (any case), which PPSSPP takes for the PSP folder itself (<c>GetPSPFolderOf</c>, Core/Util/PathUtil.cpp).
+    /// A profile's PSP system folder is named <c>psp</c>, so its saves are <c>psp/SAVEDATA/</c>, not <c>psp/PSP/SAVEDATA/</c>.
+    /// </summary>
+    public static string PpssppPspFolder(string memstick)
+    {
+        ArgumentNullException.ThrowIfNull(memstick);
+        var trimmed = Path.TrimEndingDirectorySeparator(memstick);
+        return string.Equals(Path.GetFileName(trimmed), "PSP", StringComparison.OrdinalIgnoreCase) ? trimmed : Path.Combine(trimmed, "PSP");
     }
 
     private static bool Vita3KPortable(SaveContext context) => Directory.Exists(Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "portable"));

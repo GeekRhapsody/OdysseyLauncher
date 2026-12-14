@@ -29,6 +29,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- With profiles and PPSSPP, the PPSSPP settings and existing saves copied into a profile now go where PPSSPP reads them: they were put one folder too deep, so a profile started PPSSPP with its own settings and without those saves.
 - RomM: games RomM matched through LaunchBox now show their back cover, spine, label, logo and background art from the server, not just the front cover. This applies both to games shown from the server and to games you scrape from RomM.
 
 ## 1.5.2 (2026-12-12)
