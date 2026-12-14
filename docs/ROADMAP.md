@@ -553,7 +553,7 @@ Built (2026-12-14), but for the owner's manual test ([manual-tests.md](manual-te
 
 ## R4: Savestates with RomM
 
-Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; before P3): phase 1 done (settled, and RomM checked on the owner's server); phase 2 next. A profile's savestates follow it to another computer through its RomM user, as R2's saves do. Planned in R2 as a milestone of its own, checking a state's core before it replaces one: a state loads only in the core that wrote it, often only its version.
+Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; before P3): phase 1 done (settled, and RomM checked on the owner's server); phase 2 done the same day (the sync in Core, which launches and passes already run, as they share R2's: the app gives it the RomM link's `SyncFileAsync`); next, phase 3's launch benches and phase 4's Saves page. A profile's savestates follow it to another computer through its RomM user, as R2's saves do. Planned in R2 as a milestone of its own, checking a state's core before it replaces one: a state loads only in the core that wrote it, often only its version.
 
 **Found (phase 1, 2026-12-14: the owner's server and RomM 5.5.2's source)** ([romm-api.md](romm-api.md#savestates-checked-2026-12-14-r4))
 - **States go in the game's sync channel, beside its save:** each snapshot of a channel is a save and a bank of states (core → slot → state). RomM's web player pushes them so (the owner's Hatris state: `fceumm` slot `0`, no save), into the `default` channel R2's `autosave` saves file into. So the launcher pushes states as snapshots too, which the web player then sees, and RomM keeps their history (unlike its plain states routes, which keep one copy a name).

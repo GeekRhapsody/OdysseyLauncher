@@ -1,0 +1,101 @@
+{
+  "current": {
+    "id": 27,
+    "digest": "sha256:45bc8ef3b53346646fab054c59f9f16369dd400cbd50bf96ed0aa1b17e37f6fa",
+    "kind": "channel",
+    "parent_snapshot_id": 26,
+    "channel_id": "01a27563-60f4-7728-b94f-c6ae5f39d0e4",
+    "author_user_id": 1,
+    "device": {
+      "id": "62c31deb-b6dc-43b1-995d-69785c9e190f",
+      "name": "Odyssey R4 probe",
+      "client": "odyssey-launcher",
+      "is_own": true
+    },
+    "emulator": "retroarch",
+    "rom_id": 17871,
+    "rom_sha1": "2b502583aa73cb72557589791dec7e28a2d29969",
+    "save_target": null,
+    "is_hardcore": false,
+    "is_pinned": false,
+    "pin_count": 0,
+    "is_public": false,
+    "created_at": "2026-12-14T16:30:09+00:00",
+    "save": null,
+    "states": {
+      "gambatte": {
+        "0": {
+          "id": 20,
+          "file_name": "Amida (Japan) [2026-12-14_16-30-09-441].state",
+          "file_size_bytes": 140,
+          "content_hash": "93e63de99c307624d473429c8c0875d9",
+          "emulator_version": "1.21.0",
+          "core_version": "v0.5.0",
+          "download_path": "/api/states/20/content?timestamp=2026-12-14%2016%3A30%3A09&name=Amida%20%28Japan%29%20%5B2026-12-14_16-30-09-441%5D.state",
+          "screenshot": null
+        },
+        "auto": {
+          "id": 19,
+          "file_name": "Amida (Japan).state [2026-12-14_16-29-55-715].auto",
+          "file_size_bytes": 124,
+          "content_hash": "dfa534c64ad1aed0bc28daf33a942b58",
+          "emulator_version": "1.21.0",
+          "core_version": "v0.5.0",
+          "download_path": "/api/states/19/content?timestamp=2026-12-14%2016%3A29%3A55&name=Amida%20%28Japan%29.state%20%5B2026-12-14_16-29-55-715%5D.auto",
+          "screenshot": null
+        }
+      }
+    },
+    "thumbnail": null
+  },
+  "branch": {
+    "id": 28,
+    "digest": "sha256:f20175121323990b9d13cb945ccea303b25b2adacf9602b7083f5fb8dacb39c7",
+    "kind": "branch",
+    "parent_snapshot_id": 26,
+    "channel_id": "01a27563-60f4-7728-b94f-c6ae5f39d0e4",
+    "author_user_id": 1,
+    "device": {
+      "id": "62c31deb-b6dc-43b1-995d-69785c9e190f",
+      "name": "Odyssey R4 probe",
+      "client": "odyssey-launcher",
+      "is_own": true
+    },
+    "emulator": "retroarch",
+    "rom_id": 17871,
+    "rom_sha1": "2b502583aa73cb72557589791dec7e28a2d29969",
+    "save_target": null,
+    "is_hardcore": false,
+    "is_pinned": false,
+    "pin_count": 0,
+    "is_public": false,
+    "created_at": "2026-12-14T16:30:09.907332+00:00",
+    "save": null,
+    "states": {
+      "gambatte": {
+        "0": {
+          "id": 20,
+          "file_name": "Amida (Japan) [2026-12-14_16-30-09-441].state",
+          "file_size_bytes": 140,
+          "content_hash": "93e63de99c307624d473429c8c0875d9",
+          "emulator_version": "1.21.0",
+          "core_version": "v0.5.0",
+          "download_path": "/api/states/20/content?timestamp=2026-12-14%2016%3A30%3A09&name=Amida%20%28Japan%29%20%5B2026-12-14_16-30-09-441%5D.state",
+          "screenshot": null
+        },
+        "auto": {
+          "id": 21,
+          "file_name": "Amida (Japan).state [2026-12-14_16-30-09-885].auto",
+          "file_size_bytes": 156,
+          "content_hash": "d07f9c193b37af336eb70c6ef42f9c90",
+          "emulator_version": "1.21.0",
+          "core_version": "v0.5.0",
+          "download_path": "/api/states/21/content?timestamp=2026-12-14%2016%3A30%3A09&name=Amida%20%28Japan%29.state%20%5B2026-12-14_16-30-09-885%5D.auto",
+          "screenshot": null
+        }
+      }
+    },
+    "thumbnail": null
+  },
+  "reason": "moved"
+}

@@ -179,6 +179,11 @@ public sealed record RommFile
 
     public bool IsTopLevel { get; init; }
 
+    /// <summary>RomM's kind of file (<c>game</c>, or a DLC, an update, a manual…); null in a catalogue written before R4.</summary>
+    public string? Category { get; init; }
+
+    public bool MissingFromFs { get; init; }
+
     public string? CrcHash { get; init; }
 
     [JsonPropertyName("md5_hash")]
@@ -272,4 +277,7 @@ public sealed record RommFirmware
 [JsonSerializable(typeof(RommPlaySessionIngest))]
 [JsonSerializable(typeof(List<RommPlayRecord>))]
 [JsonSerializable(typeof(RommDeleteSavesRequest))]
+[JsonSerializable(typeof(List<RommChannel>))]
+[JsonSerializable(typeof(RommSnapshotInfo))]
+[JsonSerializable(typeof(RommSnapshotConflict))]
 internal sealed partial class RommJsonContext : JsonSerializerContext;

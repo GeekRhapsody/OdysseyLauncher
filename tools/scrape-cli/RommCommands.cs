@@ -205,6 +205,7 @@ internal static class RommCommands
                 ? new PcSaves(library, new SaveLocations(manifest, PlatformServices.CreateSteamClient(), SaveRoots.Current())) { Manifest = manifest }
                 : null,
             AddEntry = romm.EntryForSavesAsync,
+            SyncFile = romm.SyncFileAsync,
         };
         if (command == "pass")
         {

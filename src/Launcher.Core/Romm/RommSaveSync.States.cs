@@ -1,0 +1,229 @@
+using Launcher.Core.Diagnostics;
+using Launcher.Core.Launching.Saves;
+
+namespace Launcher.Core.Romm;
+
+// R4 (ROADMAP.md R4; docs/romm-api.md, "Savestates"): a RetroArch game's savestates synced with the profile's RomM user,
+// in the game's default sync channel beside its save, its core's bank of states in each snapshot. A state is decided as
+// a save is (SaveDecision, by MD5s against the last sync's); only the core RomM records as the game's core here is
+// read (a state another core wrote is left), and a push names every slot of that core, carrying the channel's save.
+public sealed partial class RommSaveSync
+{
+    /// <summary>
+    /// The id of the ROM file a game's channel is keyed to (<see cref="RommService.SyncFileAsync"/>), found with the
+    /// device's token. Without it, states don't sync.
+    /// </summary>
+    public Func<int, CancellationToken, Task<int?>>? SyncFile { get; set; }
+
+    /// <summary>
+    /// The target's states and its channel's, decided and done, after its saves. A pass looks only at a game with states
+    /// here (the pull before its launch brings the server's); the channel is read after the saves, whose upload makes a
+    /// snapshot of its own.
+    /// </summary>
+    private async Task SyncStatesAsync(Target target, Session session, IReadOnlyDictionary<string, StoredRecord> records, Outcome outcome, CancellationToken cancellationToken)
+    {
+        if (target.Kind != ProfileSaves.RetroArch || target.Core is not { } core || SyncFile is not { } syncFile)
+        {
+            return;
+        }
+
+        var here = await Task.Run(() => SyncedStates.Of(target.Folder, target.Game.RomPath), cancellationToken).ConfigureAwait(false);
+        if ((session.Mode == Mode.Pass && here.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
+        {
+            return;
+        }
+
+        var channels = await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false);
+        var channel = channels.FirstOrDefault(c => c.IsOwn && c.Label == RommChannel.DefaultLabel);
+        var bank = BankOf(channel?.Current, core);
+        var uploads = new List<(SyncedSave State, string Md5)>();
+        foreach (var state in StateSlots(target, here, bank))
+        {
+            bank.TryGetValue(SyncedStates.RommSlotOf(state), out var server);
+            if (await StateStepAsync(target, session, state, server, records.GetValueOrDefault(state.Slot), outcome, cancellationToken).ConfigureAwait(false) is { } upload)
+            {
+                uploads.Add((state, upload));
+            }
+        }
+
+        if (uploads.Count > 0)
+        {
+            await PushStatesAsync(target, session, fileId, channel, core, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Whether a pass should look at the target's states: a RetroArch game with some here (R4).</summary>
+    private bool HasStatesHere(Target target) =>
+        target.Kind == ProfileSaves.RetroArch && target.Core is not null && SyncFile is not null && SyncedStates.Of(target.Folder, target.Game.RomPath).Count > 0;
+
+    /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot; empty for none.</summary>
+    private static Dictionary<string, RommSnapshotState> BankOf(RommSnapshotInfo? snapshot, string core)
+    {
+        var slots = snapshot?.States?.FirstOrDefault(c => string.Equals(c.Key, core, StringComparison.OrdinalIgnoreCase)).Value;
+        return slots is null ? new(StringComparer.Ordinal) : new(slots, StringComparer.Ordinal);
+    }
+
+    /// <summary>The states here, and the bank's in slots RetroArch has a name for.</summary>
+    private static List<SyncedSave> StateSlots(Target target, IReadOnlyList<SyncedSave> here, IReadOnlyDictionary<string, RommSnapshotState> bank)
+    {
+        var states = here.ToList();
+        foreach (var slot in bank.Keys)
+        {
+            if (!states.Any(s => SyncedStates.RommSlotOf(s) == slot) && SyncedStates.ForSlot(target.Game.RomPath, slot) is { } named)
+            {
+                states.Add(named);
+            }
+        }
+
+        return states;
+    }
+
+    /// <summary>One state's step; its MD5 here when it's to go up (in the push that follows), else null.</summary>
+    private async Task<string?> StateStepAsync(
+        Target target, Session session, SyncedSave state, RommSnapshotState? server, StoredRecord? record, Outcome outcome, CancellationToken cancellationToken)
+    {
+        var path = Path.Combine(target.Folder, state.Name);
+        if ((File.Exists(path) && new FileInfo(path).Length > SyncedStates.MaxBytes) || server?.FileSizeBytes > SyncedStates.MaxBytes)
+        {
+            outcome.Problems.Add($"{state.Name} is over 128 MB, so it doesn't sync.");
+            return null;
+        }
+
+        var here = await Task.Run(() => SaveFiles.Hash(target.Folder, state), cancellationToken).ConfigureAwait(false);
+        switch (StepFor(SaveDecision.Decide(here, server?.ContentHash, record?.Last), session.Mode))
+        {
+            case Step.Record:
+                await RecordAsync(target, state, here!, server!.ContentHash!, server.Id).ConfigureAwait(false);
+                return null;
+            case Step.Download:
+                await DownloadStateAsync(target, session, state, server!, here, outcome, cancellationToken).ConfigureAwait(false);
+                return null;
+            case Step.Upload:
+                return here;
+            case Step.Ask:
+                outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, state.Slot, state.Name));
+                break;
+        }
+
+        if (server?.ContentHash != record?.SeenServerMd5)
+        {
+            await _library.WriteAsync(c =>
+            {
+                RommSaveStore.SetSeen(c, target.Profile.Id, target.Game.Key, state.Slot, target.RomId, state.Name, server?.ContentHash);
+                return true;
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return null;
+    }
+
+    /// <summary>Brings a state here, checked against its MD5; this computer's kept first, then the one brought.</summary>
+    private async Task DownloadStateAsync(
+        Target target, Session session, SyncedSave state, RommSnapshotState server, string? here, Outcome outcome, CancellationToken cancellationToken)
+    {
+        var bytes = await session.Client.DownloadStateAsync(server.Id, cancellationToken).ConfigureAwait(false);
+        var brought = bytes is null ? null : SaveFiles.Md5(bytes);
+        if (bytes is null || (server.ContentHash is { } expected && expected != brought))
+        {
+            outcome.Failed++;
+            outcome.Problems.Add($"{state.Name} from the server isn't what RomM says it is, so it wasn't used.");
+            return;
+        }
+
+        // Once the bytes are here, the write and its record finish whatever the time limit says.
+        var system = target.Game.Key.SystemId;
+        var local = await Task.Run(() =>
+        {
+            var at = _clock.GetUtcNow();
+            if (here is not null && SaveFiles.Read(target.Folder, state) is { } current)
+            {
+                SaveBackups.Keep(target.Backups, system, state, current, here, KeptFrom.Here, at);
+            }
+
+            SaveFiles.Write(target.Folder, state, bytes);
+            SaveBackups.Keep(target.Backups, system, state, bytes, brought!, KeptFrom.Server, at);
+            return SaveFiles.Hash(target.Folder, state);
+        }, CancellationToken.None).ConfigureAwait(false);
+        await RecordAsync(target, state, local, server.ContentHash ?? brought!, server.Id).ConfigureAwait(false);
+        outcome.Downloaded++;
+        _log.Write(LogLevel.Info, $"Saves: {state.Name} of {target.Game.Title} brought from RomM ({target.Profile.Id}).");
+    }
+
+    /// <summary>
+    /// One push of the core's whole bank, the states going up in it: the server's states they replace kept here first.
+    /// A stale push (another device pushed since the channel was read) is left for the next sync.
+    /// </summary>
+    private async Task PushStatesAsync(
+        Target target, Session session, int fileId, RommChannel? channel, string core, IReadOnlyDictionary<string, RommSnapshotState> bank,
+        IReadOnlyList<(SyncedSave State, string Md5)> uploads, Outcome outcome, CancellationToken cancellationToken)
+    {
+        var slots = bank.Where(s => s.Value.ContentHash is not null).ToDictionary(s => s.Key, s => s.Value.ContentHash!, StringComparer.Ordinal);
+        var files = new List<RommStateFile>();
+        foreach (var (state, md5) in uploads)
+        {
+            var slot = SyncedStates.RommSlotOf(state);
+            if (bank.TryGetValue(slot, out var replaced) && !await KeepServerStateAsync(target, session, state, replaced, outcome, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            var (bytes, thumbnail) = await Task.Run(() => (SaveFiles.Read(target.Folder, state), ReadThumbnail(target.Folder, state)), cancellationToken).ConfigureAwait(false);
+            if (bytes is null)
+            {
+                return;
+            }
+
+            slots[slot] = md5;
+            files.Add(new RommStateFile(slot, state.Name, bytes, thumbnail));
+        }
+
+        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, ProfileSaves.RetroArch, core, slots, files, session.DeviceId);
+        var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
+        if (result.Snapshot is not { } snapshot)
+        {
+            outcome.Failed += uploads.Count;
+            outcome.Problems.Add($"RomM refused {target.Game.Title}'s states: another device sent its own meanwhile. The next sync tries again.");
+            return;
+        }
+
+        var sent = BankOf(snapshot, core);
+        for (var i = 0; i < uploads.Count; i++)
+        {
+            var (state, md5) = uploads[i];
+            var bytes = files[i].Bytes;
+            var stored = sent.GetValueOrDefault(SyncedStates.RommSlotOf(state));
+            await Task.Run(() => SaveBackups.Keep(target.Backups, target.Game.Key.SystemId, state, bytes, md5, KeptFrom.Here, _clock.GetUtcNow()), CancellationToken.None)
+                .ConfigureAwait(false);
+            await RecordAsync(target, state, md5, stored?.ContentHash ?? md5, stored?.Id ?? 0).ConfigureAwait(false);
+            outcome.Uploaded++;
+            _log.Write(LogLevel.Info, $"Saves: {state.Name} of {target.Game.Title} sent to RomM ({target.Profile.Id}).");
+        }
+    }
+
+    /// <summary>The server's state a push replaces, kept here first (unless a kept copy has its MD5); false when it couldn't be.</summary>
+    private async Task<bool> KeepServerStateAsync(Target target, Session session, SyncedSave state, RommSnapshotState replaced, Outcome outcome, CancellationToken cancellationToken)
+    {
+        var system = target.Game.Key.SystemId;
+        if (replaced.ContentHash is not { } md5 || await Task.Run(() => SaveBackups.Find(target.Backups, system, state.Name, md5), cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return true;
+        }
+
+        if (await session.Client.DownloadStateAsync(replaced.Id, cancellationToken).ConfigureAwait(false) is not { } old)
+        {
+            outcome.Failed++;
+            outcome.Problems.Add($"The server's {state.Name} couldn't be kept before it was replaced, so it wasn't.");
+            return false;
+        }
+
+        await Task.Run(() => SaveBackups.Keep(target.Backups, system, state, old, md5, KeptFrom.Server, _clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>RetroArch's thumbnail of a state, when it has one small enough to send.</summary>
+    private static byte[]? ReadThumbnail(string folder, SyncedSave state)
+    {
+        var path = SyncedStates.Thumbnail(folder, state);
+        return File.Exists(path) && new FileInfo(path).Length <= SyncedStates.MaxBytes ? File.ReadAllBytes(path) : null;
+    }
+}

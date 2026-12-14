@@ -1,0 +1,238 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Launcher.Core.Launching.Saves;
+using Launcher.Core.Tests.TestSupport;
+
+namespace Launcher.Core.Tests.Romm;
+
+/// <summary>
+/// RomM 5.5's channels and snapshots as recorded from the owner's server (docs/romm-api.md, "Savestates"), in memory, on
+/// a <see cref="FakeHttpHandler"/>: each user's default channel on a ROM file, its snapshots' banks (core → slot →
+/// state), a push that names every slot of its core (a slot left out is deleted) and is refused (409, with the current)
+/// when it's stale, unchanged states kept by MD5, and state downloads. Users are <see cref="FakeRommSaves.UserOf"/>'s.
+/// </summary>
+internal sealed partial class FakeRommStates
+{
+    private readonly Lock _lock = new();
+    private readonly FakeRommSaves _saves;
+    private readonly Dictionary<(int User, int File), Channel> _channels = [];
+    private readonly List<State> _states = [];
+    private int _nextSnapshot = 500;
+    private int _nextState = 900;
+
+    public FakeRommStates(FakeHttpHandler handler, FakeRommSaves saves)
+    {
+        _saves = saves;
+        handler
+            .On("GET", u => u.AbsolutePath == "/api/channels", Channels)
+            .On("POST", u => u.AbsolutePath == "/api/snapshots", Push)
+            .On("GET", u => u.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal), Download);
+    }
+
+    /// <summary>A state the server holds: its id, name with RomM's time tag, bytes and MD5.</summary>
+    public sealed record State(int Id, string FileName, byte[] Bytes, string Md5);
+
+    /// <summary>Refuses the next push as stale, as when another device pushed between its read and its push.</summary>
+    public bool RefuseNext { get; set; }
+
+    /// <summary>The pushes refused as stale.</summary>
+    public int Refused { get; private set; }
+
+    /// <summary>The pushes made.</summary>
+    public int Pushes { get; private set; }
+
+    /// <summary>
+    /// Another device's push (RomM's web player, or another computer): <paramref name="slots"/> become the current
+    /// snapshot's bank of <paramref name="core"/> (the other slots of that core kept).
+    /// </summary>
+    public void PushFromElsewhere(int user, int fileId, string core, params (string Slot, byte[] Bytes)[] slots)
+    {
+        lock (_lock)
+        {
+            var channel = ChannelOf(user, fileId);
+            var bank = Copy(channel.Current?.Bank);
+            var cores = bank.TryGetValue(core, out var existing) ? existing : bank[core] = [];
+            foreach (var (slot, bytes) in slots)
+            {
+                cores[slot] = Store("Elsewhere.state", bytes);
+            }
+
+            channel.Current = new Snapshot(_nextSnapshot++, bank);
+        }
+    }
+
+    /// <summary>The current snapshot's state in a slot of a core, or null.</summary>
+    public State? Current(int user, int fileId, string core, string slot)
+    {
+        lock (_lock)
+        {
+            return _channels.GetValueOrDefault((user, fileId))?.Current?.Bank.GetValueOrDefault(core)?.GetValueOrDefault(slot);
+        }
+    }
+
+    /// <summary>The current snapshot's slots of a core.</summary>
+    public IReadOnlyList<string> Slots(int user, int fileId, string core)
+    {
+        lock (_lock)
+        {
+            IEnumerable<string> slots = (IEnumerable<string>?)_channels.GetValueOrDefault((user, fileId))?.Current?.Bank.GetValueOrDefault(core)?.Keys ?? [];
+            return [.. slots.Order(StringComparer.Ordinal)];
+        }
+    }
+
+    private static Dictionary<string, Dictionary<string, State>> Copy(Dictionary<string, Dictionary<string, State>>? bank) =>
+        bank?.ToDictionary(c => c.Key, c => new Dictionary<string, State>(c.Value)) ?? [];
+
+    private Channel ChannelOf(int user, int fileId)
+    {
+        if (!_channels.TryGetValue((user, fileId), out var channel))
+        {
+            channel = _channels[(user, fileId)] = new Channel($"channel-{user}-{fileId}", fileId);
+        }
+
+        return channel;
+    }
+
+    private State Store(string name, byte[] bytes)
+    {
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var state = new State(_nextState++, $"{stem} [2026-12-14_16-{_states.Count:00}-00-000]{Path.GetExtension(name)}", bytes, SaveFiles.Md5(bytes));
+        _states.Add(state);
+        return state;
+    }
+
+    private int User(RecordedRequest request) => _saves.UserOf[request.Authorization!["Bearer ".Length..]];
+
+    private HttpResponseMessage Channels(RecordedRequest request)
+    {
+        lock (_lock)
+        {
+            var fileId = int.Parse(request.Query("rom_file_id")!, System.Globalization.CultureInfo.InvariantCulture);
+            var list = new JsonArray();
+            if (_channels.GetValueOrDefault((User(request), fileId)) is { } channel)
+            {
+                list.Add(new JsonObject
+                {
+                    ["id"] = channel.Id, ["label"] = "default", ["is_own"] = true, ["current_snapshot_id"] = channel.Current?.Id,
+                    ["rom_file_id"] = fileId, ["current"] = channel.Current is { } current ? Json(current) : null,
+                });
+            }
+
+            return FakeHttpHandler.Json(list.ToJsonString());
+        }
+    }
+
+    private HttpResponseMessage Push(RecordedRequest request)
+    {
+        lock (_lock)
+        {
+            var parts = Parts(request.BodyBytes!);
+            var manifest = JsonNode.Parse(Encoding.UTF8.GetString(parts["manifest"].Bytes))!;
+            if (manifest["save"] is not null)
+            {
+                return FakeHttpHandler.Json("""{"detail": "a states push names no save here"}""", HttpStatusCode.UnprocessableEntity);
+            }
+
+            var channel = ChannelOf(User(request), manifest["rom_file_id"]!.GetValue<int>());
+            var expected = manifest["expected_current_id"]?.GetValue<int>();
+            if (expected != channel.Current?.Id || RefuseNext)
+            {
+                RefuseNext = false;
+                Refused++;
+                return FakeHttpHandler.Json(new JsonObject { ["current"] = channel.Current is { } current ? Json(current) : null }.ToJsonString(), HttpStatusCode.Conflict);
+            }
+
+            var bank = Copy(channel.Current?.Bank);
+            foreach (var (core, slots) in manifest["states"]!.AsObject())
+            {
+                var named = new Dictionary<string, State>();
+                foreach (var (slot, hash) in slots!.AsObject())
+                {
+                    var md5 = hash!.GetValue<string>();
+                    var state = parts.TryGetValue($"state:{core}:{slot}", out var part) ? Store(part.FileName, part.Bytes) : _states.LastOrDefault(s => s.Md5 == md5);
+                    if (state is null || state.Md5 != md5)
+                    {
+                        return FakeHttpHandler.Json($$"""{"detail": "the server lacks {{md5}}"}""", HttpStatusCode.UnprocessableEntity);
+                    }
+
+                    named[slot] = state;
+                }
+
+                bank[core] = named;
+            }
+
+            Pushes++;
+            channel.Current = new Snapshot(_nextSnapshot++, bank);
+            return FakeHttpHandler.Json(Json(channel.Current).ToJsonString(), HttpStatusCode.Created);
+        }
+    }
+
+    private HttpResponseMessage Download(RecordedRequest request)
+    {
+        lock (_lock)
+        {
+            var id = int.Parse(request.Uri.Segments[3].TrimEnd('/'), System.Globalization.CultureInfo.InvariantCulture);
+            return _states.FirstOrDefault(s => s.Id == id) is { } state
+                ? FakeHttpHandler.Bytes(state.Bytes, "application/octet-stream")
+                : FakeHttpHandler.Json("""{"detail": "not found"}""", HttpStatusCode.NotFound);
+        }
+    }
+
+    private static JsonObject Json(Snapshot snapshot)
+    {
+        var states = new JsonObject();
+        foreach (var (core, slots) in snapshot.Bank)
+        {
+            var bank = new JsonObject();
+            foreach (var (slot, state) in slots)
+            {
+                bank[slot] = new JsonObject { ["id"] = state.Id, ["file_name"] = state.FileName, ["file_size_bytes"] = state.Bytes.Length, ["content_hash"] = state.Md5 };
+            }
+
+            states[core] = bank;
+        }
+
+        return new JsonObject { ["id"] = snapshot.Id, ["kind"] = "channel", ["save"] = null, ["states"] = states };
+    }
+
+    /// <summary>A multipart body's parts by name: each one's file name (or none) and bytes.</summary>
+    private static Dictionary<string, (string FileName, byte[] Bytes)> Parts(byte[] body)
+    {
+        var text = Encoding.Latin1.GetString(body);
+        var boundary = text[..text.IndexOf("\r\n", StringComparison.Ordinal)];
+        var parts = new Dictionary<string, (string, byte[])>(StringComparer.Ordinal);
+        var at = 0;
+        while ((at = text.IndexOf(boundary + "\r\n", at, StringComparison.Ordinal)) >= 0)
+        {
+            var headers = text.IndexOf("\r\n\r\n", at, StringComparison.Ordinal);
+            var start = headers + 4;
+            var end = text.IndexOf("\r\n" + boundary, start, StringComparison.Ordinal);
+            var head = text[at..headers];
+            var name = NamePart().Match(head).Groups[1].Value;
+            var file = FileNamePart().Match(head) is { Success: true } m ? m.Groups[1].Value : string.Empty;
+            parts[name] = (file, body[start..end]);
+            at = end;
+        }
+
+        return parts;
+    }
+
+    [GeneratedRegex("""name="?([^";\r]+)"?""", RegexOptions.CultureInvariant)]
+    private static partial Regex NamePart();
+
+    [GeneratedRegex("""filename="?([^";\r]+)"?""", RegexOptions.CultureInvariant)]
+    private static partial Regex FileNamePart();
+
+    private sealed record Snapshot(int Id, Dictionary<string, Dictionary<string, State>> Bank);
+
+    private sealed class Channel(string id, int fileId)
+    {
+        public string Id { get; } = id;
+
+        public int FileId { get; } = fileId;
+
+        public Snapshot? Current { get; set; }
+    }
+}

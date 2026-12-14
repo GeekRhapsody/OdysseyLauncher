@@ -84,7 +84,7 @@ public sealed partial class RommSaveSync
         foreach (var target in targets.Values)
         {
             var server = ServerSaves(negotiation, target);
-            if (server.Count > 0 || target.Records.Count > 0 || present.Any(p => p.Target == target))
+            if (server.Count > 0 || target.Records.Count > 0 || present.Any(p => p.Target == target) || HasStatesHere(target))
             {
                 outcome.Add(await SyncTargetAsync(target, session, server, cancellationToken).ConfigureAwait(false));
             }

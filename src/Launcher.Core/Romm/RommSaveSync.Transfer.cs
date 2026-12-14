@@ -135,6 +135,7 @@ public sealed partial class RommSaveSync
                 await SyncSaveAsync(target, session, save, serverSave, records.GetValueOrDefault(save.Slot), outcome, cancellationToken).ConfigureAwait(false);
             }
 
+            await SyncStatesAsync(target, session, records, outcome, cancellationToken).ConfigureAwait(false);
             return outcome;
         }
         finally
