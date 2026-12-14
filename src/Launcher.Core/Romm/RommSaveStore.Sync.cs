@@ -145,6 +145,30 @@ internal static partial class RommSaveStore
         return games;
     }
 
+    /// <summary>The games whose saves the profile couldn't send after playing them (migration 0014).</summary>
+    public static HashSet<GameKey> UnsentGames(SqliteConnection connection, string profile)
+    {
+        using var command = Command(connection, null, "SELECT system_id, path_key FROM user.romm_save_unsent WHERE profile = $profile");
+        command.Parameters.AddWithValue("$profile", profile);
+        using var reader = command.ExecuteReader();
+        var games = new HashSet<GameKey>();
+        while (reader.Read())
+        {
+            games.Add(new GameKey(reader.GetString(0), reader.GetString(1)));
+        }
+
+        return games;
+    }
+
+    /// <summary>Marks the game's saves as not sent yet for the profile, or as sent.</summary>
+    public static void SetUnsent(SqliteConnection connection, string profile, GameKey game, bool unsent)
+    {
+        using var command = GameCommand(connection, null, unsent
+            ? "INSERT OR IGNORE INTO user.romm_save_unsent VALUES ($profile, $system, $key)"
+            : "DELETE FROM user.romm_save_unsent WHERE profile = $profile AND system_id = $system AND path_key = $key", profile, game);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Queues a finished play session for the profile's RomM user (R2 phase 5).</summary>
     public static void QueuePlay(SqliteConnection connection, string profile, RommPlaySession play)
     {

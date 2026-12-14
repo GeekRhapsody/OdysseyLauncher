@@ -355,6 +355,66 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_save_that_couldn_t_be_sent_after_the_game_goes_once_the_server_is_back_and_only_once()
+    {
+        _a.WriteSave(Bytes(1));
+        _handler.Offline = true;
+        await _a.AfterGameAsync();
+        _handler.Offline = false;
+
+        var report = await _a.Sync.SendUnsentAsync(null, Ct);
+        _handler.Requests.Clear();
+        await _a.Sync.SendUnsentAsync(null, Ct);
+
+        Assert.Equal(1, report.Uploaded);
+        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task Only_a_pass_over_every_game_looks_at_saves_that_were_never_played_here()
+    {
+        _a.WriteSave(Bytes(1));
+
+        var unsent = await _a.Sync.SendUnsentAsync(null, Ct);
+        Assert.Empty(_handler.Requests);
+        var pass = await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal((0, 1), (unsent.Uploaded, pass.Uploaded));
+    }
+
+    [Fact]
+    public async Task A_save_sent_after_the_game_leaves_nothing_to_send_again()
+    {
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _handler.Requests.Clear();
+
+        await _a.Sync.SendUnsentAsync(null, Ct);
+
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_game_started_after_a_pass_looked_at_it_is_left_alone_and_still_sent_later()
+    {
+        _a.WriteSave(Bytes(1));
+        _handler.Offline = true;
+        await _a.AfterGameAsync();
+        _handler.Offline = false;
+        var game = await _a.GameAsync();
+        IDisposable? playing = null;
+
+        var during = await _a.Sync.PassAsync(new AfterLooking(() => playing ??= _a.Sync.Playing(game.Key)), Ct);
+        Assert.Null(OnServer());
+        playing!.Dispose();
+        var after = await _a.Sync.SendUnsentAsync(null, Ct);
+
+        Assert.Equal((0, 1), (during.Uploaded, after.Uploaded));
+        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+    }
+
+    [Fact]
     public async Task A_server_that_can_t_be_reached_is_said_so_the_app_checks_it_again()
     {
         var unreachable = 0;
@@ -499,6 +559,18 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     /// <summary>One computer: its data folder, library and sync, with Ana linked.</summary>
+    /// <summary>Runs <paramref name="act"/> once a pass has looked at every game, before it syncs any.</summary>
+    private sealed class AfterLooking(Action act) : IProgress<JobProgress>
+    {
+        public void Report(JobProgress value)
+        {
+            if (value.Phase == "looking" && value.Done == value.Total)
+            {
+                act();
+            }
+        }
+    }
+
     private sealed class Computer : IDisposable
     {
         private readonly string _root;

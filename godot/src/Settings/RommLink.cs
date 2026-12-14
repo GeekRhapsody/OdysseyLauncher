@@ -260,7 +260,7 @@ public sealed class RommLink : IDisposable
                     // The sync may have given ROMs art they had none of.
                     Art.Reset();
 
-                    // The catalogue now links the games RomM has, so their saves can sync (R2).
+                    // The catalogue now links the games RomM has, so saves not sent after a game can go (R2).
                     PassSaves();
                 });
             }
@@ -289,38 +289,58 @@ public sealed class RommLink : IDisposable
         return true;
     }
 
+    /// <summary>Whether a pass over the saves, or a retry of those not sent, is running.</summary>
+    public bool SyncingSaves => _jobs.Running(SavesKind) is not null;
+
     /// <summary>
-    /// Main thread: a pass over every linked profile's saves (R2, A5 RomM "Save sync"), after a sync: at start-up, and when
-    /// the server is back. A quiet job: its card shows once it has run <see cref="QuietSyncSeconds"/>, and stays when
-    /// something failed or a save changed on both sides; otherwise it goes at once. Never in a bench (no check runs there).
+    /// Main thread: linked profiles' saves (R2, A5 RomM "Save sync"). With <paramref name="all"/>, the user's "Sync all
+    /// saves": a pass over every game with saves, its card shown at once and kept. Otherwise, after each catalogue sync
+    /// (at start-up, and when the server is back), only the games whose saves couldn't be sent after they were played:
+    /// a quiet job, its card shown once it has run <see cref="QuietSyncSeconds"/>, and kept when something moved, failed
+    /// or changed on both sides. False when one is running, or saves don't sync. Never in a bench (no check runs there).
     /// </summary>
-    private void PassSaves()
+    public bool PassSaves(bool all = false)
     {
-        if (_jobs.Running(SavesKind) is not null || !_services.Config.Settings.Romm.SyncSaves || _services.Config.Settings.Profiles.List.Count == 0)
+        if (SyncingSaves || !_services.Config.Settings.Romm.SyncSaves || _services.Config.Settings.Profiles.List.Count == 0)
         {
-            return;
+            return false;
         }
 
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-        var job = _jobs.Start(SavesKind, "Syncing saves with your RomM server", "games", cancel.Cancel, QuietSyncSeconds);
+        var job = _jobs.Start(SavesKind, all ? "Syncing all saves with your RomM server" : "Sending your saves to RomM", "games", cancel.Cancel, all ? 0 : QuietSyncSeconds);
         var sync = _services.SaveSync;
         _ = Task.Run(async () =>
         {
             try
             {
-                var report = await sync.PassAsync(new Progress<JobProgress>(p => job.Report(p.Done, p.Total)), cancel.Token).ConfigureAwait(false);
+                var progress = new Progress<JobProgress>(p =>
+                {
+                    job.SetNote(p.Phase == "looking" ? "Checking each game for saves…" : null);
+                    job.Report(p.Done, p.Total);
+                });
+                var report = all
+                    ? await sync.PassAsync(progress, cancel.Token).ConfigureAwait(false)
+                    : await sync.SendUnsentAsync(progress, cancel.Token).ConfigureAwait(false);
                 _queue.Post(() => _jobs.End(job, report.Problems.Count > 0 ? JobState.Failed : JobState.Finished, DescribeSaves(report),
-                    linger: report.Problems.Count + report.Conflicts.Count + report.Uploaded + report.Downloaded > 0));
+                    linger: all || report.Problems.Count + report.Conflicts.Count + report.Uploaded + report.Downloaded > 0));
             }
             catch (OperationCanceledException)
             {
-                _queue.Post(() => _jobs.End(job, JobState.Cancelled, "Stopped. The next sync carries on."));
+                _queue.Post(() => _jobs.End(job, JobState.Cancelled, "Stopped. Saves still sync before and after each game."));
+            }
+            catch (Exception e)
+            {
+                // The pass guards each profile, but not its reads before them or the play times after: without this,
+                // a failure there would leave the card running until the app quits.
+                GD.PrintErr($"RomM: the saves sync failed: {e.Message}");
+                _queue.Post(() => _jobs.End(job, JobState.Failed, $"The saves sync failed: {e.Message}"));
             }
             finally
             {
                 cancel.Dispose();
             }
         }, cancel.Token);
+        return true;
     }
 
     /// <summary>What a pass over the saves did, for its card.</summary>

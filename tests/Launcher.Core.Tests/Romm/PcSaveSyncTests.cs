@@ -197,6 +197,22 @@ public sealed class PcSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_pass_reports_each_game_it_looks_at_before_those_it_syncs()
+    {
+        _a.WriteLive("slot1.sav", "played before R3");
+        var reports = new Reports();
+
+        await _a.Sync.PassAsync(reports, Ct);
+
+        var looking = reports.Seen.Where(r => r.Phase == "looking").ToList();
+        Assert.NotEmpty(looking);
+        Assert.Equal(looking.Count, looking[^1].Done);
+        Assert.Equal(looking.Count, looking[^1].Total);
+        Assert.Equal("saves", reports.Seen[^1].Phase);
+        Assert.True(reports.Seen.FindLastIndex(r => r.Phase == "looking") < reports.Seen.FindIndex(r => r.Phase == "saves"));
+    }
+
+    [Fact]
     public async Task A_steam_game_s_saves_are_steam_s()
     {
         var status = await _a.Sync.StatusAsync(await _a.GameAsync("steam"), _a.Ana, Ct);
@@ -355,6 +371,14 @@ public sealed class PcSaveSyncTests : IAsyncLifetime
     }
 
     /// <summary>A computer with Ana's profile, a Windows game whose saves are in its own folder, and a Steam game.</summary>
+    /// <summary>Every report, as made (Progress&lt;T&gt; would post them to the thread pool).</summary>
+    private sealed class Reports : IProgress<JobProgress>
+    {
+        public List<JobProgress> Seen { get; } = [];
+
+        public void Report(JobProgress value) => Seen.Add(value);
+    }
+
     private sealed class PcComputer : IDisposable
     {
         private readonly string _root;

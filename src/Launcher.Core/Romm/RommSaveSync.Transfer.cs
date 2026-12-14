@@ -42,6 +42,9 @@ public sealed partial class RommSaveSync
 
         public List<string> Problems { get; } = [];
 
+        /// <summary>A pass left the game alone: it had been started since the pass looked at it.</summary>
+        public bool Playing { get; init; }
+
         public void Add(Outcome other)
         {
             (Uploaded, Downloaded, Failed) = (Uploaded + other.Uploaded, Downloaded + other.Downloaded, Failed + other.Failed);
@@ -120,6 +123,13 @@ public sealed partial class RommSaveSync
         await _game.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // A game started since the pass looked at it is left alone, like one being played then: its launch marks it
+            // before its pull waits for this lock, so either the mark is seen here or the game starts after this sync.
+            if (session.Mode == Mode.Pass && IsPlaying(target.Game.Key))
+            {
+                return new Outcome { Playing = true };
+            }
+
             var outcome = new Outcome();
             var records = await _library.ReadAsync(c => RommSaveStore.Records(c, target.Profile.Id, target.Game.Key), cancellationToken).ConfigureAwait(false);
 

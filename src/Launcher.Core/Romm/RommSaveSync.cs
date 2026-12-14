@@ -63,6 +63,9 @@ public sealed record SaveSyncReport(int Uploaded, int Downloaded, IReadOnlyList<
     public static readonly SaveSyncReport None = new(0, 0, [], [], false);
 
     public bool TimedOut { get; init; }
+
+    /// <summary>The game's saves don't sync (not linked, not on RomM, or not its emulator's): there was nothing to send.</summary>
+    public bool NothingToSync { get; init; }
 }
 
 /// <summary>A save's kept copies (R2), for the game's Saves page.</summary>
@@ -136,8 +139,19 @@ public sealed partial class RommSaveSync : IDisposable
     {
         ArgumentNullException.ThrowIfNull(game);
 
+        // Marked unsent until the push is done, so a failed one, or a quit during it, is sent again after the next
+        // catalogue sync (SendUnsentAsync) instead of waiting for the game's next session.
+        if (player is not null)
+        {
+            await SetUnsentAsync(player, game.Key, true).ConfigureAwait(false);
+        }
+
         // The saves first: a PC game RomM doesn't have is added before they go up, and its session needs its ROM.
         var report = await Guarded(SyncGameAsync(game, player, Mode.AfterGame, startedAt, cancellationToken)).ConfigureAwait(false);
+        if (player is not null && (report.NothingToSync || report.Reached && report.Problems.Count == 0))
+        {
+            await SetUnsentAsync(player, game.Key, false).ConfigureAwait(false);
+        }
         try
         {
             await QueuePlayAsync(game, player, startedAt, played, cancellationToken).ConfigureAwait(false);
@@ -264,7 +278,7 @@ public sealed partial class RommSaveSync : IDisposable
         var (target, _, _) = await TargetAsync(game, player, mode, cancellationToken).ConfigureAwait(false);
         if (target is null)
         {
-            return SaveSyncReport.None;
+            return SaveSyncReport.None with { NothingToSync = true };
         }
 
         if (startedAt is { } since)

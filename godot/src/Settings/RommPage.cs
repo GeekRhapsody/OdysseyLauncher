@@ -32,6 +32,7 @@ public sealed partial class RommPage : ListPanel
     private readonly SettingRow _platforms;
     private readonly SettingRow _sync;
     private readonly SettingRow _saves;
+    private readonly SettingRow _syncSaves;
     private CredentialSource _tokenSource = CredentialSource.None;
     private int _tokenLoad;
     private bool _pairing;
@@ -62,6 +63,8 @@ public sealed partial class RommPage : ListPanel
         AddSection("Saves");
         _saves = AddRow("Sync saves", activated: () => SetSaves(null));
         _saves.Adjuster = direction => SetSaves(direction > 0);
+        _syncSaves = AddRow("Sync all saves", "Checks every game for saves to send or bring. It can take a few minutes",
+            activated: SyncAllSaves);
 
         AddSection("Disconnect");
         var disconnect = AddRow("Disconnect", "Forget this server: its games leave the launcher (those you downloaded stay), with the address and token",
@@ -159,6 +162,8 @@ public sealed partial class RommPage : ListPanel
         _saves.Detail = settings.SyncSaves
             ? "Linked profiles' saves sync before and after each game (link one on its edit screen)"
             : "Off: every profile's saves stay on this computer";
+
+        _syncSaves.Value = _romm.SyncingSaves ? "Running" : null;
 
         var unmapped = _romm.LastSync?.Outcome.Library.Unmapped.Count ?? 0;
         _platforms.Detail = unmapped == 0
@@ -399,6 +404,16 @@ public sealed partial class RommPage : ListPanel
         }
 
         ShowStatus(_romm.Syncing ? "A sync is already running." : "The server isn't online, so there's nothing to sync with.", UiStyle.Warning, 4);
+    }
+
+    private void SyncAllSaves()
+    {
+        var why = !_settings.Services.Config.Settings.Romm.SyncSaves ? "Sync saves is off, above."
+            : _romm.Status.State != RommState.Online ? "The server isn't online, so there's nothing to sync with."
+            : _romm.SyncingSaves ? "Saves are already syncing: the progress card shows how it's going."
+            : !_romm.PassSaves(all: true) ? "Saves sync for profiles: add one in Settings > Library > Profiles, then link it to its RomM account."
+            : null;
+        ShowStatus(why ?? "Syncing all saves: the progress card shows how it's going.", why is null ? UiStyle.Dim : UiStyle.Warning, 4);
     }
 
     // ---- Disconnecting -----------------------------------------------------------------------------
