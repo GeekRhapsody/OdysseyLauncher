@@ -14,15 +14,22 @@ public sealed partial class RommSaveSync
 
     private readonly HashSet<GameKey> _playing = [];
 
-    /// <summary>The PC games' saves: without it, a PC game's saves don't sync.</summary>
+    /// <summary>Why a PC game's saves don't sync without <see cref="PcSaves"/>, which the app gives on Windows alone.</summary>
+    public const string WindowsOnly = "PC games' saves sync with RomM on Windows only, for now.";
+
+    /// <summary>
+    /// The PC games' saves: without it, a PC game's saves don't sync (<see cref="WindowsOnly"/>). The app gives it on
+    /// Windows alone, as Linux doesn't find a Windows game's saves under Proton yet (ROADMAP.md R3, "Other OSes").
+    /// </summary>
     public PcSaves? PcSaves { get; set; }
 
     /// <summary>
     /// The ROM a PC game's saves go on (<see cref="RommService.EntryForSavesAsync"/>): one RomM has (another computer, or
     /// "Save to RomM", added it), or with its second argument true the game added to RomM first, with the device's token
-    /// (a profile's can't add games); null when there's none. Without it, a PC game not linked to RomM doesn't sync.
+    /// (a profile's can't add games); without one, the platform it would go on, or why it can't. Without it, a PC game
+    /// not linked to RomM doesn't sync.
     /// </summary>
-    public Func<GameDetails, bool, CancellationToken, Task<int?>>? AddEntry { get; set; }
+    public Func<GameDetails, bool, CancellationToken, Task<RommSaveTarget>>? AddEntry { get; set; }
 
     /// <summary>The game is being played until the result is disposed: a pass leaves its saves alone meanwhile.</summary>
     public IDisposable Playing(GameKey game)
@@ -46,10 +53,11 @@ public sealed partial class RommSaveSync
     /// <summary>
     /// A PC game's target for <paramref name="profile"/>, or why its saves don't sync. With a mode, the game's folders are
     /// caught up into the profile's copy first when they're its saves (<see cref="PcSaves.PrepareAsync"/>), and a game not
-    /// linked to RomM is found there; after a game and in a pass, it's added once its copy has files. A pass doesn't bring the server's save
-    /// into a copy whose saves are in the game's folders: the pull before its launch does, which puts it in them.
+    /// linked to RomM is found there (for its status too); after a game and in a pass, it's added once its copy has files.
+    /// A pass doesn't bring the server's save into a copy whose saves are in the game's folders: the pull before its
+    /// launch does, which puts it in them.
     /// </summary>
-    /// <param name="mode">Null for its status: nothing is changed, and nothing added.</param>
+    /// <param name="mode">Null for its status: no file is changed and nothing added, but a game found on RomM is remembered.</param>
     private async Task<(Target? Target, SaveSyncState State, string? Why)> PcTargetAsync(GameDetails game, Profile? profile, Mode? mode, CancellationToken cancellationToken)
     {
         if (OffBecause(game, profile, _library.Config.FindSystem(game.Key.SystemId)) is { } off)
@@ -59,7 +67,7 @@ public sealed partial class RommSaveSync
 
         if (game.Key.SystemId == SteamSystem || PcSaves is not { } pcSaves)
         {
-            return (null, SaveSyncState.NotSynced, game.Key.SystemId == SteamSystem ? "Steam keeps its games' saves." : "PC games' saves don't sync here.");
+            return (null, SaveSyncState.NotSynced, game.Key.SystemId == SteamSystem ? "Steam keeps its games' saves." : WindowsOnly);
         }
 
         var profiles = _library.Config.Settings.Profiles;
@@ -74,13 +82,21 @@ public sealed partial class RommSaveSync
         var (folder, backups) = Places(profile!.Id, game.Key.SystemId);
         var copy = Path.GetFileName(PcSaves.CopyOf(SaveRoot, profile.Id, game, rule));
         var mayAdd = mode is Mode.AfterGame or Mode.Pass && HasFiles(Path.Combine(folder, copy));
-        var add = mode is not null && AddEntry is { } entry ? (Func<CancellationToken, Task<int?>>)(ct => entry(game, mayAdd, ct)) : null;
+        string? noEntry = null;
+        Func<CancellationToken, Task<int?>>? add = AddEntry is { } entry
+            ? async ct =>
+            {
+                var found = await entry(game, mayAdd, ct).ConfigureAwait(false);
+                noEntry = found.RomId is null && found.Platform is null ? found.Problem : null;
+                return found.RomId;
+            }
+            : null;
         var (link, state, why) = await LinkAsync(game, profile, add, cancellationToken).ConfigureAwait(false);
         if (link is null)
         {
-            return (null, state, state == SaveSyncState.NotOnRomm
-                ? "It isn't on your RomM server yet: it's added there once it has saves to send, when RomM has a platform for its system."
-                : why);
+            return state != SaveSyncState.NotOnRomm ? (null, state, why)
+                : noEntry is { } problem ? (null, SaveSyncState.NotSynced, $"{problem}, so its saves stay on this computer.")
+                : (null, state, "It isn't on your RomM server yet: it's added there the first time it has saves to send.");
         }
 
         var records = await _library.ReadAsync(c => RommSaveStore.Records(c, profile.Id, game.Key), cancellationToken).ConfigureAwait(false);

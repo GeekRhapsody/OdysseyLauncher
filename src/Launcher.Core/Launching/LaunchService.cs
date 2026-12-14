@@ -197,8 +197,8 @@ public sealed class LaunchService
 
     /// <summary>
     /// R2 (A5 RomM, "Save sync"): the player's saves synced with their RomM account, pulled before the saves are put in
-    /// place (within <see cref="RommSaveSync.PullLimit"/>) and pushed after the game, in the background
-    /// (<see cref="LastPush"/>); null: none.
+    /// place (a PC game's between their catch-up and their swap, R3), within <see cref="RommSaveSync.PullLimit"/>, and
+    /// pushed after the game, in the background (<see cref="LastPush"/>); null: none.
     /// </summary>
     public RommSaveSync? SaveSync { get; set; }
 
@@ -389,7 +389,31 @@ public sealed class LaunchService
 
         // From its saves' pull to its end, a pass leaves the game's saves alone (R3).
         using var playing = SaveSync?.Playing(game.Key);
-        if (!plan.RunFile && player is not null && SaveSync is { } sync && sync.Applies(game, player)
+
+        // A PC game's folders are caught up into their owner's copy before the pull, which may change the player's
+        // copy; the copy goes into them after it (R3; A5 Profiles, "PC games", "The swap.").
+        PcPrepared? pcPrepared = null;
+        SaveRule? rule = null;
+        IReadOnlyList<string> notTheGames = [];
+        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && player is not null)
+        {
+            if (MissingSaveRoot(profiles, player, dataDir) is { } noRoot)
+            {
+                return Fail(game, plan, LaunchFailure.Saves, noRoot);
+            }
+
+            try
+            {
+                (pcPrepared, rule) = await pcSaves.PrepareAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+                notTheGames = [dataDir, profiles.SaveRootOf(dataDir)];
+            }
+            catch (PcSaveException e)
+            {
+                return Fail(game, plan, LaunchFailure.Saves, e.Message);
+            }
+        }
+
+        if (player is not null && SaveSync is { } sync && sync.Applies(game, player)
             && await PullSavesAsync(sync, game, player, cancellationToken).ConfigureAwait(false) is { } refused)
         {
             return Fail(game, plan, LaunchFailure.Saves, refused);
@@ -407,21 +431,11 @@ public sealed class LaunchService
         }
 
         PcSwap? swap = null;
-        SaveRule? rule = null;
-        IReadOnlyList<string> notTheGames = [];
-        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && player is not null)
+        if (pcPrepared is not null)
         {
-            if (MissingSaveRoot(profiles, player, dataDir) is { } noRoot)
-            {
-                return Fail(game, plan, LaunchFailure.Saves, noRoot);
-            }
-
             try
             {
-                var (prepared, pcRule) = await pcSaves.PrepareAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
-                rule = pcRule;
-                swap = prepared is null ? null : await pcSaves.PutInPlaceAsync(prepared).ConfigureAwait(false);
-                notTheGames = [dataDir, profiles.SaveRootOf(dataDir)];
+                swap = await PcSaves!.PutInPlaceAsync(pcPrepared).ConfigureAwait(false);
             }
             catch (PcSaveException e)
             {
@@ -445,8 +459,9 @@ public sealed class LaunchService
             savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
         }
 
-        // The player's saves go to RomM once the emulator's config is back as it was; the launch doesn't wait for it.
-        if (!plan.RunFile && player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited && push.Applies(game, player))
+        // The player's saves go to RomM once the emulator's config is back as it was, and a PC game's into the profile's
+        // copy; the launch doesn't wait for it.
+        if (player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited && push.Applies(game, player))
         {
             LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, outcome.Duration, CancellationToken.None), CancellationToken.None);
         }

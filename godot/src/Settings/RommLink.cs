@@ -55,9 +55,11 @@ public sealed class RommLink : IDisposable
             services.Library, () => ProviderAccounts.Load(configDir, builtIn: ProviderAccounts.BuiltIn).Accounts.RommToken, log: RommLog.Instance);
         Art = new RommArtCache(services.Library, RommLog.Instance);
 
-        // A save sync (R2) passes the server over at once while it's known to be off or offline.
+        // A save sync (R2) passes the server over at once while it's known to be off or offline. A PC game's entry is
+        // found or added with the device's token, as a profile's can't add games (R3).
         var connection = Service.Connection;
         services.SaveSync.ServerState = () => connection.Status.State;
+        services.SaveSync.AddEntry = Service.EntryForSavesAsync;
 
         // A sync that couldn't reach it checks it again, so the next launch knows it's offline without waiting (R2).
         services.SaveSync.ServerUnreachable += () => _queue.Post(() => Check());

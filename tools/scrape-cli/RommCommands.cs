@@ -201,7 +201,9 @@ internal static class RommCommands
         using var romm = new RommService(library, () => accounts.RommToken, log: new ConsoleLog());
         using var sync = new RommSaveSync(library, accounts.ProfileRommToken, log: new ConsoleLog())
         {
-            PcSaves = new PcSaves(library, new SaveLocations(manifest, PlatformServices.CreateSteamClient(), SaveRoots.Current())) { Manifest = manifest },
+            PcSaves = OperatingSystem.IsWindows()
+                ? new PcSaves(library, new SaveLocations(manifest, PlatformServices.CreateSteamClient(), SaveRoots.Current())) { Manifest = manifest }
+                : null,
             AddEntry = romm.EntryForSavesAsync,
         };
         if (command == "pass")

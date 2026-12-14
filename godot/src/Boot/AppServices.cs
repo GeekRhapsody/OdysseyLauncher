@@ -61,10 +61,14 @@ public sealed class AppServices : IDisposable
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData),
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
             paths.HomeDir), LazyThreadSafetyMode.ExecutionAndPublication);
+        // R3: PC games' saves sync on Windows alone (RommSaveSync.WindowsOnly); their entries are added by the RomM link.
         _saveSync = new(() => new Launcher.Core.Romm.RommSaveSync(
             library,
             id => Launcher.Core.Scraping.ProviderAccounts.Load(paths.ConfigDir, builtIn: Launcher.Core.Scraping.ProviderAccounts.BuiltIn).Accounts.ProfileRommToken(id),
-            log: SavesLog.Instance), LazyThreadSafetyMode.ExecutionAndPublication);
+            log: SavesLog.Instance)
+        {
+            PcSaves = OperatingSystem.IsWindows() ? _pcSaves.Value : null,
+        }, LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public PlatformPaths Paths { get; }
@@ -134,7 +138,8 @@ public sealed class AppServices : IDisposable
 
     /// <summary>
     /// Profiles' saves synced with their RomM accounts (R2, A5 RomM "Save sync"), made on first use: a launch's pull and
-    /// push, and the passes the RomM link runs. Each profile's token is read from secrets.toml at each use. Thread pool only.
+    /// push, and the passes the RomM link runs, PC games' too on Windows (R3), once the RomM link gives it a way to add
+    /// their entries. Each profile's token is read from secrets.toml at each use. Thread pool only.
     /// </summary>
     public Launcher.Core.Romm.RommSaveSync SaveSync => _saveSync.Value;
 

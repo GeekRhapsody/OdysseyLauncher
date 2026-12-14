@@ -99,7 +99,7 @@ public static class DetailsFormatter
             _ when !brief => "Not synced · " + (saves.Why ?? "they stay on this computer"),
             Launcher.Core.Romm.SaveSyncState.NotLinked => "Not synced · not linked to RomM",
             Launcher.Core.Romm.SaveSyncState.NotOnRomm => "Not synced · not on your RomM server",
-            Launcher.Core.Romm.SaveSyncState.NotSynced => "Not synced · its emulator's saves don't sync yet",
+            Launcher.Core.Romm.SaveSyncState.NotSynced => "Not synced · " + (saves.Why?.TrimEnd('.') ?? "its emulator's saves don't sync yet"),
             _ => "Not synced · sync is off",
         };
     }

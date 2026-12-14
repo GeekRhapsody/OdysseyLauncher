@@ -8,6 +8,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Files;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
+using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 
 namespace Launcher.App.Options;
@@ -16,36 +17,35 @@ namespace Launcher.App.Options;
 /// A PC game's options, Saves (2026-12-03, A5 Profiles, "PC games"): where it keeps its saves, so each profile has its
 /// own, and whose rule says so: the player's own folders or files, the entry of Ludusavi's list they chose or that
 /// matched, or why they're shared. The player adds and removes their own, chooses an entry (or none, or matching again),
-/// and says Steam Cloud is off for a Steam Cloud game. Everything is read and saved on the thread pool.
+/// and says Steam Cloud is off for a Steam Cloud game. Then, from R3, the current profile's saves of it with RomM, or why
+/// they don't sync, and their kept copies (<see cref="SyncedSavesPanel"/>). Everything is read and saved on the thread pool.
 /// </summary>
-public sealed partial class GameSavesPanel : ListPanel
+public sealed partial class GameSavesPanel : SyncedSavesPanel
 {
     private const int Choices = 12;
 
-    private readonly ItemOptions _options;
-    private readonly GameDetails _game;
     private GameSaveSettings _settings = GameSaveSettings.None;
     private List<FoundFolder> _found = [];
+    private GameSaveStatus _sync = new(SaveSyncState.Off, null, null, []);
+    private IReadOnlyList<KeptSave> _kept = [];
     private int _generation;
 
     public GameSavesPanel(ItemOptions options, GameDetails game)
-        : base("Saves")
+        : base("Saves", options, game, options.Settings.Services.Config.Settings.Profiles.Current)
     {
-        _options = options;
-        _game = game;
         Subtitle = $"{game.Title}: where it keeps its saves, so each profile has its own";
         AddNote("Reading…");
         SetHints(CommonHints.ChooseBack);
         Reload();
     }
 
-    private PcSaves Saves => _options.Settings.Services.PcSaves;
+    private PcSaves Saves => Options.Settings.Services.PcSaves;
 
-    /// <summary>Reads the game's settings and its rule again, off the main thread, then rebuilds the rows.</summary>
-    private void Reload()
+    /// <summary>Reads the game's settings, its rule and its saves with RomM again, off the main thread, then rebuilds the rows.</summary>
+    protected override void Reload()
     {
         var generation = ++_generation;
-        var (saves, game, queue) = (Saves, _game, _options.Ui.Queue);
+        var (saves, sync, game, player, queue) = (Saves, Options.Settings.Services.SaveSync, Game, Player, Options.Ui.Queue);
         _ = Task.Run(async () =>
         {
             try
@@ -53,11 +53,12 @@ public sealed partial class GameSavesPanel : ListPanel
                 var settings = await saves.SettingsAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
                 var rule = await saves.RuleAsync(game, CancellationToken.None).ConfigureAwait(false);
                 var found = await saves.FoundAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
+                var (status, kept) = await ReadSyncAsync(sync, game, player).ConfigureAwait(false);
                 queue.Post(() =>
                 {
                     if (generation == _generation && IsInstanceValid(this))
                     {
-                        (_settings, _found) = (settings, found);
+                        (_settings, _found, _sync, _kept) = (settings, found, status, kept);
                         Build(rule);
                     }
                 });
@@ -84,10 +85,13 @@ public sealed partial class GameSavesPanel : ListPanel
             AddNote(cloud ? $"{path} (its Steam emulator's cloud folder, added for you: the game takes saves back from it)" : path);
         }
 
+        AddSection("With RomM");
+        AddSyncStatus(_sync);
+
         if (_found.Count > 0 && !rule.Swaps)
         {
             AddSection("Found while you played");
-            var profiles = _options.Settings.Services.Config.Settings.Profiles.List;
+            var profiles = Options.Settings.Services.Config.Settings.Profiles.List;
             foreach (var found in _found)
             {
                 var player = profiles.FirstOrDefault(p => p.Id == found.Profile)?.Name ?? found.Profile;
@@ -123,13 +127,14 @@ public sealed partial class GameSavesPanel : ListPanel
             row.ValueColour = _settings.SteamCloudOff ? UiStyle.Good : UiStyle.Faint;
         }
 
+        AddKeptCopies(_sync, _kept);
         FocusRow(focused);
     }
 
     private void Save(GameSaveSettings settings, string saved)
     {
         ShowStatus("Saving…", UiStyle.Dim);
-        var (saves, key, queue) = (Saves, _game.Key, _options.Ui.Queue);
+        var (saves, key, queue) = (Saves, Game.Key, Options.Ui.Queue);
         _ = Task.Run(async () =>
         {
             try
@@ -155,7 +160,7 @@ public sealed partial class GameSavesPanel : ListPanel
     private void UseFound(FoundFolder found)
     {
         ShowStatus("Saving…", UiStyle.Dim);
-        var (saves, key, queue) = (Saves, _game.Key, _options.Ui.Queue);
+        var (saves, key, queue) = (Saves, Game.Key, Options.Ui.Queue);
         _ = Task.Run(async () =>
         {
             try
@@ -179,7 +184,7 @@ public sealed partial class GameSavesPanel : ListPanel
     }
 
     private void Pick(PickerMode mode) =>
-        FilePicker.Open(_options.Ui, new PickerRequest(
+        FilePicker.Open(Options.Ui, new PickerRequest(
             mode == PickerMode.Folder ? "Choose its save folder" : "Choose its save file",
             mode,
             PickerUses.SaveLocation,
@@ -189,10 +194,10 @@ public sealed partial class GameSavesPanel : ListPanel
 
     /// <summary>Asks for a title, then offers Ludusavi's entries most like it, with none and matching again.</summary>
     private void ChooseEntry() =>
-        OnScreenKeyboard.Open(Layer, new KeyboardRequest("Search Ludusavi's list", _game.Title, term =>
+        OnScreenKeyboard.Open(Layer, new KeyboardRequest("Search Ludusavi's list", Game.Title, term =>
         {
             ShowStatus("Searching…", UiStyle.Dim);
-            var (manifest, queue) = (_options.Settings.Services.SaveManifest, _options.Ui.Queue);
+            var (manifest, queue) = (Options.Settings.Services.SaveManifest, Options.Ui.Queue);
             _ = Task.Run(() =>
             {
                 var norm = TitleMatcher.Normalise(term);

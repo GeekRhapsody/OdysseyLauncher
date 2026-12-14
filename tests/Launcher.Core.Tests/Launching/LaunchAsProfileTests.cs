@@ -328,31 +328,4 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
         Assert.Equal(1, SessionsOf("anna"));
         await AssertClaudioUntouched();
     }
-
-    /// <summary>Runs <see cref="During"/> as the game, then reports a normal end.</summary>
-    private sealed class GameRunner(Action during) : IProcessRunner
-    {
-        public Action During { get; set; } = during;
-
-        public IRunningProcess Start(LaunchPlan plan)
-        {
-            During();
-            return new Ended();
-        }
-
-        private sealed class Ended : IRunningProcess
-        {
-            public int ProcessId => 0;
-
-            public Task<ProcessOutcome> Completion { get; } = Task.FromResult(new ProcessOutcome(0, TimeSpan.FromMinutes(1), false));
-
-            public void Terminate()
-            {
-            }
-
-            public void Dispose()
-            {
-            }
-        }
-    }
 }

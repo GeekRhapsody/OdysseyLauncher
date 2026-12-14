@@ -82,7 +82,7 @@ public partial class Main
                 else if (target == "saves")
                 {
                     _ui!.Push(new GameOptionsPanel(settings.Options!, game));
-                    GetTree().CreateTimer(0).Timeout += () => _ui.Push(new RommSavesPanel(settings.Options!, game, profile));
+                    GetTree().CreateTimer(0).Timeout += () => _ui.Push(GameOptionsPanel.SavesPanel(settings.Options!, game)!);
                 }
                 else
                 {

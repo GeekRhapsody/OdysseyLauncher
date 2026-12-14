@@ -1066,6 +1066,30 @@ This checks R2 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R2) on your Rom
 - Step 7: the log's `ms to prepare` with the server stopped, and how long until the pass sent the save.
 - Step 9: whether the browser's save came back, with the log's `Saves:` lines; and the game's core here and in the browser (RomM's game page, Save data, shows the save's emulator).
 
+## RomM save sync: PC games
+
+This checks R3 (ARCHITECTURE.md A5 RomM, "Save sync", "PC games"; ROADMAP.md R3) on your RomM server, on Windows (about an hour). Use two computers, or two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), with Ben, a second profile, in A. Two user folders on one computer share each game's own save folder, so before switching from one to the other, move the game's save folder aside (rename it, for example `SteamSData-A`), as if the other were another computer; delete those copies at the end. The launcher keeps a copy of every save it replaces, and nothing on your server is a PC game's yet.
+
+1. **Before anything syncs** (about 5 minutes). In A, X on Dave the Diver (Windows), Saves: its save locations, then With RomM: "Not synced · It isn't on your RomM server yet: it's added there the first time it has saves to send". The same for Dungeon Warfare 3.
+2. **Carried on on the other computer** (about 10 minutes). In A, play Dave the Diver as Ana, save, quit. The log has `RomM: Dave the Diver is ROM <n> for its saves, which it added`, then `Saves: … sent`. In RomM, the Windows platform has Dave the Diver with no file, and its saves list `Dave the Diver [<time>].zip`, emulator pc, slot autosave; the game's Saves page says Up to date. In B (the save folder moved aside first, on one computer), its details (Y) say Saves: Newer on RomM; A on it: the log has `brought from RomM` before the game starts, and it carries on from A's save. Save again, quit; in A (B's folder moved aside), launch it: B's progress is there.
+3. **One entry** (about 2 minutes). In RomM, the Windows platform has one Dave the Diver: B's log has `is ROM <n> for its saves` without `which it added`.
+4. **A conflict** (about 5 minutes). As [RomM save sync](#romm-save-sync)'s step 6, with Dave the Diver: change it in both, then launch it: "Which save?". Keep the server's: its progress is played, and the game's Saves page lists This computer's save under Kept copies. Put it back (A on it, Put it back): the next launch has that save, and its push sends it. Try Don't play now on another conflict: nothing starts, and the game's save folder is as it was.
+5. **Played outside the launcher** (about 5 minutes). In A, start Dungeon Warfare 3 from its own shortcut, not the launcher; save and quit. Launch it from the launcher: it carries on from that save, and the push after it sends it. In B, it comes down before the game.
+6. **Another profile owning the game's folders** (about 5 minutes). In A, play Dave the Diver as Ben (Settings > Systems > Windows, Always show the profile picker, or switch profile), save, quit. Launch it as Ana: Ana's progress, not Ben's (and B's, if it changed there). As Ben again: Ben's progress. Ben has no RomM account, so his saves stay in A.
+7. **A Steam game left to Steam** (about 2 minutes). Launch a Steam system game as Ana: no `Saves: … sent` line, and its Saves page says "Not synced · Steam keeps its games' saves".
+8. **A location found, used, then synced** (about 5 minutes). A Windows game whose save location isn't known (its Saves page says its saves are shared): play it, save, quit. Its Saves page offers the folder under Found while you played: Use it. With RomM now says it's added the first time it has saves to send. Play it again, save, quit: its saves go up (`which it added`, then `sent`).
+9. **A renamed shortcut** (about 5 minutes). In A, rename Dave the Diver's shortcut in the ROM folder, keeping the game's name in it (for example `Dave the Diver (Steam).lnk`), and rescan (Shift+F5). Launch it: its saves come and go as before, and RomM still has one Dave the Diver.
+10. **A program on Desktop Apps** (about 2 minutes). X on a Desktop Apps shortcut, Saves: With RomM says your RomM server has no platform for Desktop Apps, so its saves stay on this computer (unless your server has one).
+11. **A PSP folder save, as before** (about 5 minutes). [RomM save sync](#romm-save-sync)'s step 5: the PSP game's saves still go up and come down as `<id>.zip`.
+
+### Send back
+
+- Steps 2 and 3: anything not carried over, and whether a second entry appeared on RomM, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^Launch saves|^RomM'`.
+- Step 4: the conflict's answer, and whether the kept copy put back was the right one.
+- Step 5: whether the save made outside the launcher went up.
+- Step 9: whether the renamed shortcut kept its entry (a second Dave the Diver on RomM, or `which it added` again in the log, means it didn't).
+- The log's `ms to prepare` for a PC game, with the server up and stopped.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

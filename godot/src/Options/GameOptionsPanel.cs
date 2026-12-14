@@ -178,18 +178,27 @@ public sealed partial class GameOptionsPanel : ListPanel
         });
     }
 
-    /// <summary>A PC game's save places, or an emulator game's saves with RomM and their kept copies (R2).</summary>
+    /// <summary>
+    /// A game's Saves page: a PC game's save places and its saves with RomM (R3), or an emulator game's saves with RomM
+    /// and their kept copies (R2); null for an emulator game with no profiles.
+    /// </summary>
+    public static ListPanel? SavesPanel(ItemOptions options, GameDetails game)
+    {
+        var config = options.Settings.Services.Config;
+        var system = config.FindSystem(game.Key.SystemId);
+        if (config.Emulators.TryGetValue(game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile)
+        {
+            return new GameSavesPanel(options, game);
+        }
+
+        return config.Settings.Profiles.Current is { } profile ? new RommSavesPanel(options, game, profile) : null;
+    }
+
     private void OpenSaves()
     {
-        var config = _options.Settings.Services.Config;
-        var system = config.FindSystem(_game.Key.SystemId);
-        if (config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs) && runs.RunFile)
+        if (SavesPanel(_options, _game) is { } saves)
         {
-            Layer.Push(new GameSavesPanel(_options, _game));
-        }
-        else if (config.Settings.Profiles.Current is { } profile)
-        {
-            Layer.Push(new RommSavesPanel(_options, _game, profile));
+            Layer.Push(saves);
         }
     }
 

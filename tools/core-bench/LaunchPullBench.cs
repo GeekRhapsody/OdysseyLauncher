@@ -12,6 +12,8 @@ using Launcher.Core.Romm;
 /// <see cref="LaunchService.LaunchAsync(GameDetails, string?, CancellationToken)"/> to the process started, the log's "ms to prepare")
 /// with the player's saves pulled from RomM first, against a RomM on this machine (an HttpListener answering as RomM
 /// 5.5.2 did, at once or 5 s late) or a closed port. Medians of 11 launches of the fake emulator, on the export's runtime.
+/// Then the same for a PC game (R3): a Windows game's batch file that starts the fake emulator, its saves swapped for
+/// the profile and synced as one zip.
 /// </summary>
 internal static class LaunchPullBench
 {
@@ -19,6 +21,8 @@ internal static class LaunchPullBench
     private const int Runs = 11;
     private static readonly byte[] Save = [.. Enumerable.Repeat((byte)7, 8192)];
     private static readonly string SaveMd5 = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(Save));
+    private static readonly byte[] PcZip = ZipOf("Saves/slot1.sav", Save);
+    private static readonly string PcZipHash = Launcher.Core.Launching.Saves.SaveFiles.HashOf(PcZip, zipped: true);
 
     public static async Task<int> RunAsync(string work, string fakeEmulator)
     {
@@ -35,7 +39,88 @@ internal static class LaunchPullBench
         await MeasureAsync("offline, known from the last check", work, fakeEmulator, closed, linked: true, sync: true, server, RommState.Offline);
         server.Delay = TimeSpan.FromSeconds(5);
         await MeasureAsync("slow server (answers after 5 s)", work, fakeEmulator, server.Address, linked: true, sync: true, server);
+
+        server.Delay = TimeSpan.Zero;
+        Console.WriteLine("A PC game (R3), its saves swapped for the profile and synced as one zip:");
+        await MeasurePcAsync("PC, no save sync", work, fakeEmulator, server.Address, sync: false);
+        await MeasurePcAsync("PC, online, saves up to date", work, fakeEmulator, server.Address, sync: true);
+        server.Mode = FakeRomm.Answer.NewerPcZip;
+        await MeasurePcAsync("PC, online, a newer zip to bring", work, fakeEmulator, server.Address, sync: true);
+        server.Mode = FakeRomm.Answer.UpToDate;
+        await MeasurePcAsync("PC, offline (the port refuses)", work, fakeEmulator, closed, sync: true);
+        await MeasurePcAsync("PC, offline, known from the last check", work, fakeEmulator, closed, sync: true, RommState.Offline);
+        server.Delay = TimeSpan.FromSeconds(5);
+        await MeasurePcAsync("PC, slow server (answers after 5 s)", work, fakeEmulator, server.Address, sync: true);
         return 0;
+    }
+
+    private static async Task MeasurePcAsync(string label, string work, string fakeEmulator, Uri romm, bool sync, RommState state = RommState.Unknown)
+    {
+        var folder = Path.Combine(work, "launch-pull", label.Replace(' ', '-').Replace(',', '-').Replace('(', '-').Replace(')', '-'));
+        Directory.CreateDirectory(Path.Combine(folder, "ROMs", "windows"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "ROMs", "windows", "Game.bat"), $"@\"{fakeEmulator}\" --fake-sleep=0\r\n");
+        var config = Config(folder, fakeEmulator, romm);
+        using var library = await LibraryService.OpenAsync(config, Path.Combine(folder, "data"), null, default);
+        await library.RescanAsync("windows", null, default);
+        var key = new GameKey("windows", "game.bat");
+        await library.SetRommLinkAsync(key, romm, 1, default);
+        await new RommAccounts(library, _ => null).SaveAsync(new RommLinkResult(new RommAccount("ana", romm.AbsoluteUri, 1, "ana", 1, "device-1"), Token), default);
+
+        var home = Path.Combine(folder, "home");
+        var roots = new Launcher.Core.Launching.Saves.SaveRoots(home, Path.Combine(home, "AppData", "Roaming"), Path.Combine(home, "AppData", "Local"),
+            Path.Combine(home, "Documents"), string.Empty, string.Empty, string.Empty, Path.Combine(home, ".local", "share"), Path.Combine(home, ".config"), "ana");
+        var live = Path.Combine(roots.AppData, "Game", "Saves");
+        Directory.CreateDirectory(live);
+        await File.WriteAllBytesAsync(Path.Combine(live, "slot1.sav"), Save);
+        var pcSaves = new Launcher.Core.Launching.Saves.PcSaves(library, new Launcher.Core.Launching.Saves.SaveLocations(null, null, roots));
+        await pcSaves.SetSettingsAsync(key, new Launcher.Core.Launching.Saves.GameSaveSettings(
+            [Launcher.Core.Launching.Saves.SavePaths.Placeholderise(live, folder: true, roots)], null, false), default);
+
+        using var saves = new RommSaveSync(library, id => id == "ana" ? Token : null) { ServerState = () => state, PcSaves = pcSaves };
+        var launcher = new LaunchService(config, PlatformServices.CreateProcessRunner(), library)
+        {
+            DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
+            PcSaves = pcSaves,
+        };
+        var prepared = new List<double>();
+        launcher.Running += (_, e) => prepared.Add(e.Prepared.TotalMilliseconds);
+        var game = (await library.GetGameAsync(key, default))!;
+        for (var run = 0; run < Runs; run++)
+        {
+            // Each launch finds the server's newer zip again: the profile's copy is taken back to none.
+            var copy = Path.Combine(folder, "data", "saves", "ana", "windows", "Game");
+            if (Directory.Exists(copy))
+            {
+                Directory.Delete(copy, recursive: true);
+            }
+
+            var outcome = await launcher.LaunchAsync(game, null, default);
+            if (outcome.Status != LaunchStatus.Exited)
+            {
+                Console.WriteLine($"  {label}: the launch failed: {outcome.Reason}");
+                return;
+            }
+
+            if (launcher.LastPush is { } push)
+            {
+                await push;
+            }
+        }
+
+        prepared.Sort();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {label}: {prepared[prepared.Count / 2]:F0} (min {prepared[0]:F0}, max {prepared[^1]:F0})"));
+    }
+
+    private static byte[] ZipOf(string name, byte[] content)
+    {
+        using var bytes = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(bytes, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var entry = zip.CreateEntry(name).Open();
+            entry.Write(content);
+        }
+
+        return bytes.ToArray();
     }
 
     private static async Task MeasureAsync(
@@ -142,6 +227,9 @@ internal static class LaunchPullBench
 
             /// <summary>The server has a save the device lacks: the negotiation, then its download.</summary>
             NewerSave,
+
+            /// <summary>The server has a PC game's zip the device lacks: the negotiation, then its download.</summary>
+            NewerPcZip,
         }
 
         public Uri Address { get; }
@@ -196,7 +284,7 @@ internal static class LaunchPullBench
                 var (status, type, body) = path switch
                 {
                     "/api/sync/negotiate" => (200, "application/json", Encoding.UTF8.GetBytes(Negotiation())),
-                    "/api/saves/9/content" => (200, "application/octet-stream", Save),
+                    "/api/saves/9/content" => (200, "application/octet-stream", Mode == Answer.NewerPcZip ? PcZip : Save),
                     "/api/devices" => (200, "application/json", Encoding.UTF8.GetBytes("""{"device_id": "device-1", "name": "x"}""")),
                     _ when path.StartsWith("/api/sync/sessions/", StringComparison.Ordinal) => (200, "application/json", Encoding.UTF8.GetBytes("""{"session": {"id": 1}}""")),
                     "/api/play-sessions" => (200, "application/json", Encoding.UTF8.GetBytes("""{"created_count": 0, "skipped_count": 0}""")),
@@ -213,8 +301,11 @@ internal static class LaunchPullBench
             }
         }
 
-        private string Negotiation() => Mode == Answer.UpToDate
-            ? """{"session_id": 1, "operations": []}"""
-            : $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game (World) [2026-12-13_22-08-14-872].srm", "slot": "autosave", "emulator": "retroarch", "reason": "x", "server_content_hash": "{{SaveMd5}}"}]}""";
+        private string Negotiation() => Mode switch
+        {
+            Answer.UpToDate => """{"session_id": 1, "operations": []}""",
+            Answer.NewerPcZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game [2026-12-13_22-08-14-872].zip", "slot": "autosave", "emulator": "pc", "reason": "x", "server_content_hash": "{{PcZipHash}}"}]}""",
+            _ => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game (World) [2026-12-13_22-08-14-872].srm", "slot": "autosave", "emulator": "retroarch", "reason": "x", "server_content_hash": "{{SaveMd5}}"}]}""",
+        };
     }
 }

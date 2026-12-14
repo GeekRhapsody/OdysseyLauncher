@@ -212,11 +212,11 @@ public sealed class RommSavingTests : IAsyncLifetime
         _handler.On("POST", u => u.AbsolutePath == "/api/roms/physical", _ => FakeHttpHandler.Json(RommClientTests.Fixture("roms_physical.json")));
         var game = (await _library.GetGameAsync(HalfLife, Ct))!;
 
-        Assert.Null(await _romm.EntryForSavesAsync(game, add: false, Ct));
+        Assert.Null((await _romm.EntryForSavesAsync(game, add: false, Ct)).RomId);
         Assert.Empty(Sent("POST", "/api/roms/physical"));
 
-        Assert.Equal(9, await _romm.EntryForSavesAsync(game, add: true, Ct));
-        Assert.Equal(9, await _romm.EntryForSavesAsync(game, add: false, Ct));
+        Assert.Equal(9, (await _romm.EntryForSavesAsync(game, add: true, Ct)).RomId);
+        Assert.Equal(9, (await _romm.EntryForSavesAsync(game, add: false, Ct)).RomId);
 
         var added = JsonNode.Parse(Assert.Single(Sent("POST", "/api/roms/physical")).Body!)!.AsObject();
         Assert.Equal(["name", "platform_id"], added.Select(p => p.Key).Order(StringComparer.Ordinal));
@@ -226,13 +226,28 @@ public sealed class RommSavingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_program_whose_system_has_no_platform_on_RomM_says_why_and_isn_t_added()
+    {
+        var file = OperatingSystem.IsWindows() ? "Notepad.lnk" : "Notepad.sh";
+        _dir.File($"ROMs/desktop/{file}", "shortcut");
+        await _library.RescanAsync("desktop", null, Ct);
+        var notepad = (await _library.GetGameAsync(new GameKey("desktop", file.ToLowerInvariant()), Ct))!;
+
+        var target = await _romm.EntryForSavesAsync(notepad, add: true, Ct);
+
+        Assert.Equal((null, null), (target.RomId, target.Platform));
+        Assert.StartsWith("Your RomM server has no platform for Desktop Apps", target.Problem, StringComparison.Ordinal);
+        Assert.Empty(Sent("POST", "/api/roms/physical"));
+    }
+
+    [Fact]
     public async Task A_pc_game_another_computer_added_is_found_in_the_catalogue_without_adding_it_again()
     {
         _roms.Add(new RommRom { Id = 9, PlatformId = 5, FsName = "Half-Life", FullPath = "roms/Windows/.physical/Half-Life", IsPhysical = true, Name = "Half-Life", UpdatedAt = "2026-12-14T12:31:31+00:00" });
         await _romm.SyncAsync(null, Ct);
         var requests = _handler.Requests.Count;
 
-        Assert.Equal(9, await _romm.EntryForSavesAsync((await _library.GetGameAsync(HalfLife, Ct))!, add: false, Ct));
+        Assert.Equal(9, (await _romm.EntryForSavesAsync((await _library.GetGameAsync(HalfLife, Ct))!, add: false, Ct)).RomId);
         Assert.Equal(requests, _handler.Requests.Count);
         Assert.Equal(9, (await _romm.DescribeSaveAsync(HalfLife, Ct))!.RomId);
     }
