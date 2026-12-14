@@ -127,8 +127,8 @@ public sealed partial class InterfacePage : ListPanel
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["ui", key], next)], $"{title}: {(next ? words.On : words.Off)}.");
     }
 
-    /// <summary>Left and right step through the choices, stopping at the ends.</summary>
-    private static void Step(Choice[] choices, int current, int direction, Action<Choice> save)
+    /// <summary>Left and right step through the choices, stopping at the ends (the Profiles page's start-up picker too).</summary>
+    internal static void Step(Choice[] choices, int current, int direction, Action<Choice> save)
     {
         var next = Math.Clamp(current + Math.Sign(direction), 0, choices.Length - 1);
         if (next != current)

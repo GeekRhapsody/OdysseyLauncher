@@ -10,6 +10,22 @@ public enum ProfileRole
 }
 
 /// <summary>
+/// When the launcher starts on the profile picker (2026-12-14, A5 Profiles, "The start-up picker"): settings.toml's
+/// <c>[profiles] start_picker</c>, an Admin's setting, in <see cref="DisplayNames.StartPickers"/>' order.
+/// </summary>
+public enum StartPicker
+{
+    /// <summary><c>"admin"</c>, the default: after an Admin, so its PIN is asked before its launcher is reached.</summary>
+    Admin,
+
+    /// <summary><c>"never"</c>: the last profile used opens straight away, even an Admin, with no PIN.</summary>
+    Never,
+
+    /// <summary><c>"always"</c>: whenever there are profiles, after a User too.</summary>
+    Always,
+}
+
+/// <summary>
 /// What only an Admin can do (P2, A5 Profiles, "Roles"). The app hides every action of these for a User, entirely:
 /// a row, an option, a hint or a key that would do nothing isn't there. In P2 each is the same check; they're kept
 /// apart so the app says which it means, and each has its test.
@@ -49,7 +65,7 @@ public enum AdminRight
 /// profiles, whoever uses the launcher is an Admin. Admins and Users add profiles, a User only Users; only an Admin
 /// removes one, and the last Admin only once it's the last profile; a User edits only itself, and links only its own
 /// RomM account (R2). An Admin's PIN is asked
-/// only when switching to it or playing one game as it, and at start-up after an Admin.
+/// only when switching to it or playing one game as it, and at start-up when the picker shows (<see cref="StartsOnPicker"/>).
 /// </summary>
 public sealed class ProfileRules(ProfileSettings profiles)
 {
@@ -106,8 +122,16 @@ public sealed class ProfileRules(ProfileSettings profiles)
         return target.Role == ProfileRole.Admin && target.Id != _profiles.Current?.Id;
     }
 
-    /// <summary>The launcher starts on the profile picker, so an Admin's PIN is asked before its launcher is reached.</summary>
-    public bool StartsOnPicker => _profiles.Current is { Role: ProfileRole.Admin };
+    /// <summary>
+    /// The launcher starts on the profile picker, as <see cref="ProfileSettings.StartPicker"/> says: by default after an
+    /// Admin, so its PIN is asked before its launcher is reached. Never with no profiles, as there's no one to choose.
+    /// </summary>
+    public bool StartsOnPicker => _profiles.StartPicker switch
+    {
+        StartPicker.Never => false,
+        StartPicker.Always => _profiles.List.Count > 0,
+        _ => _profiles.Current is { Role: ProfileRole.Admin },
+    };
 
     private int AdminCount
     {

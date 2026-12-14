@@ -9,8 +9,8 @@ public sealed partial class ConfigLoader
         // ---- settings.toml [profiles] (2026-12-03, A5 Profiles) ----------------------------------------
 
         /// <summary>
-        /// <c>[profiles]</c>: <c>save_root</c> and <c>current</c>, and a table for each profile. A bad profile is an error
-        /// and left out; a <c>current</c> naming none is a warning, and the first profile is used.
+        /// <c>[profiles]</c>: <c>save_root</c>, <c>current</c> and <c>start_picker</c>, and a table for each profile. A bad
+        /// profile is an error and left out; a <c>current</c> naming none is a warning, and the first profile is used.
         /// </summary>
         private ProfileSettings ReadProfiles(TomlTableNode tree)
         {
@@ -22,6 +22,7 @@ public sealed partial class ConfigLoader
             string? saveRoot = null;
             TomlNode? currentNode = null;
             string? currentId = null;
+            var startPicker = StartPicker.Admin;
             var list = new List<Profile>();
             foreach (var key in table.Keys)
             {
@@ -36,6 +37,9 @@ public sealed partial class ConfigLoader
                     case "current":
                         currentNode = node;
                         currentId = StringValue(node, "profiles.current");
+                        break;
+                    case "start_picker":
+                        startPicker = ReadStartPicker(node);
                         break;
                     default:
                         if (ReadProfile(key, node) is { } profile)
@@ -54,7 +58,26 @@ public sealed partial class ConfigLoader
                 Warning(currentNode, "profiles.current", $"there's no profile '{currentId}'{Suggest(currentId, list.ConvertAll(p => p.Id))}. Using the first");
             }
 
-            return new ProfileSettings(list, current ?? (list.Count > 0 ? list[0] : null), saveRoot);
+            return new ProfileSettings(list, current ?? (list.Count > 0 ? list[0] : null), saveRoot) { StartPicker = startPicker };
+        }
+
+        /// <summary><c>start_picker</c> (2026-12-14): <c>"admin"</c>, the default, <c>"never"</c> or <c>"always"</c>; anything else is an error, and the default.</summary>
+        private StartPicker ReadStartPicker(TomlNode node)
+        {
+            if (StringValue(node, "profiles.start_picker") is not { } value)
+            {
+                return StartPicker.Admin;
+            }
+
+            var names = DisplayNames.StartPickers;
+            var index = Layouts.IndexOf(names, value);
+            if (index >= 0)
+            {
+                return (StartPicker)index;
+            }
+
+            Error(node, "profiles.start_picker", $"expected {string.Join(", ", names)}, found '{value}'{Suggest(value, names)}. Using \"admin\"");
+            return StartPicker.Admin;
         }
 
         private Profile? ReadProfile(string id, TomlNode node)
@@ -62,7 +85,7 @@ public sealed partial class ConfigLoader
             var prefix = $"profiles.{id}";
             if (node is not TomlTableNode entry)
             {
-                Error(node, prefix, $"expected a profile's table (or save_root or current), found {TomlNode.KindName(node.Kind)}");
+                Error(node, prefix, $"expected a profile's table (or save_root, current or start_picker), found {TomlNode.KindName(node.Kind)}");
                 return null;
             }
 

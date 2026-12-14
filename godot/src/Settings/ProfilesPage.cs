@@ -15,12 +15,20 @@ namespace Launcher.App.Settings;
 /// favourites and play history, and the folder their saves go in. With none, nothing changes. The first profile made
 /// gets the favourites and play history there were; removing the last gives them back. The power menu's picker switches
 /// profile. Each row shows the profile's avatar (P1), loaded off the main thread. A User (P2) sees every player, but opens
-/// only its own row, adds only Users, and has no save folder or save locations to change; the first profile is an
-/// Admin, which sets its PIN as it's made.
+/// only its own row, adds only Users, and has no start-up picker, save folder or save locations to change; the first
+/// profile is an Admin, which sets its PIN as it's made.
 /// </summary>
 public sealed partial class ProfilesPage : ListPanel
 {
     private static readonly Vector2 AvatarSize = new(44, 44);
+
+    /// <summary><c>[profiles] start_picker</c>'s values, in <see cref="StartPicker"/>'s order (2026-12-14, A5 Profiles, "The start-up picker").</summary>
+    private static readonly Choice[] StartPickerChoices =
+    [
+        new("admin", "Only after an Admin", "When the last player was an Admin, so their PIN is asked before their launcher opens"),
+        new("never", "Never", "The last player's launcher opens straight away, an Admin's too, without asking their PIN"),
+        new("always", "Always", "Whoever played last, everyone chooses who's playing when the launcher starts"),
+    ];
 
     private readonly SettingsController _settings;
     private readonly AvatarLoader _avatars;
@@ -32,7 +40,6 @@ public sealed partial class ProfilesPage : ListPanel
         _avatars = new AvatarLoader(settings.Ui.Queue, settings.Services.Paths.DataDir);
         Subtitle = "Each player's saves, favourites and play history";
         Build();
-        SetHints(CommonHints.ChooseBack);
         _settings.ConfigApplied += Rebuild;
     }
 
@@ -57,6 +64,8 @@ public sealed partial class ProfilesPage : ListPanel
     {
         var profiles = Profiles;
         var rules = profiles.Rules;
+        var startUp = rules.Allows(AdminRight.Settings) && profiles.List.Count > 0;
+        SetHints(startUp ? CommonHints.ChooseChangeBack : CommonHints.ChooseBack);
         AddSection("Players");
         var rows = new List<(Profile Profile, SettingRow Row)>();
         foreach (var profile in profiles.List)
@@ -77,6 +86,13 @@ public sealed partial class ProfilesPage : ListPanel
         if (!rules.Allows(AdminRight.Settings))
         {
             return;
+        }
+
+        if (startUp)
+        {
+            AddSection("Start-up");
+            var picker = AddRow("Profile picker at start-up", "Whether the launcher opens by asking who's playing", StartPickerChoices[(int)profiles.StartPicker].Title, ChooseStartPicker);
+            picker.Adjuster = direction => InterfacePage.Step(StartPickerChoices, (int)Profiles.StartPicker, direction, SaveStartPicker);
         }
 
         AddSection("Saves");
@@ -137,6 +153,13 @@ public sealed partial class ProfilesPage : ListPanel
             });
         });
     }
+
+    private void ChooseStartPicker() =>
+        Layer.Push(new ChoicePanel("Profile picker at start-up", "Used the next time the launcher starts", StartPickerChoices,
+            DisplayNames.Name(Profiles.StartPicker), SaveStartPicker));
+
+    private void SaveStartPicker(Choice choice) =>
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", "start_picker"], choice.Id)], $"Profile picker at start-up: {choice.Title}.");
 
     private void ChooseSaveRoot()
     {

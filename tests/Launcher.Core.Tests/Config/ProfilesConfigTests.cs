@@ -226,6 +226,50 @@ public sealed class ProfilesConfigTests : IDisposable
         Assert.Contains("did you mean 'admin'?", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("", StartPicker.Admin)]
+    [InlineData("start_picker = \"admin\"\n", StartPicker.Admin)]
+    [InlineData("start_picker = \"never\"\n", StartPicker.Never)]
+    [InlineData("start_picker = \"always\"\n", StartPicker.Always)]
+    public void Start_picker_says_when_the_launcher_starts_on_the_picker_after_an_Admin_by_default(string line, StartPicker expected)
+    {
+        var result = Load($"[profiles]\n{line}\n[profiles.claudio]\nrole = \"admin\"\n");
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal(expected, result.Config.Settings.Profiles.StartPicker);
+    }
+
+    [Fact]
+    public void An_unknown_start_picker_is_an_error_and_the_default()
+    {
+        var result = Load("[profiles]\nstart_picker = \"alway\"\n\n[profiles.claudio]\nrole = \"admin\"\n");
+
+        var error = Assert.Single(result.Diagnostics);
+        Assert.True(error.IsError);
+        Assert.Equal("profiles.start_picker", error.Key);
+        Assert.Contains("did you mean 'always'?", error.Message, StringComparison.Ordinal);
+        Assert.Equal(StartPicker.Admin, result.Config.Settings.Profiles.StartPicker);
+        Assert.Equal(["claudio"], result.Config.Settings.Profiles.List.Select(p => p.Id));
+    }
+
+    [Fact]
+    public void The_settings_screen_writes_start_picker_and_it_isn_t_taken_for_a_profile()
+    {
+        var writer = Writer();
+        var saved = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "claudio", "role"], "admin"),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "start_picker"], DisplayNames.Name(StartPicker.Never)),
+        ]);
+
+        Assert.True(saved.Saved, saved.Problem);
+        var profiles = saved.Config!.Config.Settings.Profiles;
+        Assert.Equal(StartPicker.Never, profiles.StartPicker);
+        Assert.Equal(["claudio"], profiles.List.Select(p => p.Id));
+        Assert.Empty(saved.Config.Diagnostics);
+        Assert.False(profiles.Rules.StartsOnPicker);
+    }
+
     [Fact]
     public void An_upgraded_config_with_no_roles_makes_the_first_profile_listed_the_Admin_silently()
     {

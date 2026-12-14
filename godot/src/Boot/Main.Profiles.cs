@@ -40,9 +40,9 @@ public partial class Main
     }
 
     /// <summary>
-    /// Once the settings are built (the warm-up's second frame): after an Admin, the launcher opens on the picker, so
-    /// its PIN is asked before its launcher is reached (P2). Not for <c>--launch</c>, a bench, <c>--start-system</c> or
-    /// <c>--open</c>, which ignore roles.
+    /// Once the settings are built (the warm-up's second frame): the launcher opens on the picker when
+    /// <c>[profiles] start_picker</c> says so, by default after an Admin, so its PIN is asked before its launcher is
+    /// reached (P2). Not for <c>--launch</c>, a bench, <c>--start-system</c> or <c>--open</c>, which ignore roles.
     /// </summary>
     private void StartProfiles()
     {

@@ -133,4 +133,19 @@ public sealed class ProfileRulesTests
         Assert.True(As(Claudio, Claudio, Anna).StartsOnPicker);
         Assert.False(As(Anna, Claudio, Anna).StartsOnPicker);
     }
+
+    [Fact]
+    public void The_start_up_picker_can_be_never_shown_or_always_shown_but_never_with_no_profiles()
+    {
+        static ProfileRules With(StartPicker when, Profile? current, params Profile[] list) =>
+            (new ProfileSettings(list, current, null) { StartPicker = when }).Rules;
+
+        Assert.False(With(StartPicker.Never, Claudio, Claudio, Anna).StartsOnPicker);
+        Assert.False(With(StartPicker.Never, Anna, Claudio, Anna).StartsOnPicker);
+        Assert.True(With(StartPicker.Always, Claudio, Claudio, Anna).StartsOnPicker);
+        Assert.True(With(StartPicker.Always, Anna, Claudio, Anna).StartsOnPicker);
+        Assert.False(With(StartPicker.Always, null).StartsOnPicker);
+        Assert.True(With(StartPicker.Admin, Claudio, Claudio, Anna).StartsOnPicker);
+        Assert.False(With(StartPicker.Admin, Anna, Claudio, Anna).StartsOnPicker);
+    }
 }

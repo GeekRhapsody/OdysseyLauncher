@@ -127,6 +127,9 @@ public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Curre
 {
     public static readonly ProfileSettings None = new([], null, null);
 
+    /// <summary><c>start_picker</c> (2026-12-14): when the launcher starts on the profile picker; by default after an Admin.</summary>
+    public Profiles.StartPicker StartPicker { get; init; } = Profiles.StartPicker.Admin;
+
     /// <summary>Who may do what, for the current profile (P2). Made on each call, so a copy made with <c>with</c> is never stale.</summary>
     public Profiles.ProfileRules Rules => new(this);
 
@@ -539,6 +542,9 @@ public static class DisplayNames
     /// <summary><c>[ui] size</c>'s values, in <see cref="UiSize"/>'s order.</summary>
     public static IReadOnlyList<string> UiSizes { get; } = ["small", "medium", "large"];
 
+    /// <summary><c>[profiles] start_picker</c>'s values, in <see cref="Profiles.StartPicker"/>'s order.</summary>
+    public static IReadOnlyList<string> StartPickers { get; } = ["admin", "never", "always"];
+
     /// <summary>As Godot names them (<c>RenderingServer.GetCurrentRenderingDriverName()</c>, <c>--rendering-driver</c>).</summary>
     public static IReadOnlyList<string> RenderingDrivers { get; } = ["d3d12", "vulkan"];
 
@@ -549,6 +555,8 @@ public static class DisplayNames
     public static string Name(ButtonIcons icons) => ButtonIcons[(int)icons];
 
     public static string Name(UiSize size) => UiSizes[(int)size];
+
+    public static string Name(Profiles.StartPicker picker) => StartPickers[(int)picker];
 
     public static bool TryParse(string name, out RenderingDriver driver)
     {
