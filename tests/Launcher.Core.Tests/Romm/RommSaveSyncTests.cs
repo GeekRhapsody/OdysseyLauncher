@@ -390,7 +390,8 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         var report = await _a.BeforeLaunchAsync();
 
         Assert.True(report.TimedOut);
-        Assert.InRange(clock.Elapsed, RommSaveSync.PullLimit, RommSaveSync.PullLimit + TimeSpan.FromSeconds(1.5));
+        // The lower bound allows the timer to fire a little early against the Stopwatch, as Linux's does (1.998 s seen).
+        Assert.InRange(clock.Elapsed, RommSaveSync.PullLimit - TimeSpan.FromMilliseconds(100), RommSaveSync.PullLimit + TimeSpan.FromSeconds(1.5));
         Assert.False(File.Exists(_a.SavePath()));
     }
 
