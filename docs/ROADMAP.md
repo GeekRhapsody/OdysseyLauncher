@@ -524,7 +524,32 @@ Built (2026-12-13), phases 0 to 6; the owner's manual test is to do ([manual-tes
 
 ## R3: PC games' saves with RomM
 
-Planned (2026-12-13), not started; straight after R2 (the owner's decision). R2's sync for PC games: the profile's copies of each game's saves (A5 Profiles, "PC games"), zipped a game, on the game's RomM entry. A Windows game RomM doesn't have yet has its entry made (`POST /api/roms/physical` on RomM's `win` platform, as "Save to RomM" does) before its saves go up. To settle in its phase 1: Steam games (their entry, and Steam Cloud's copy), and a game whose save location isn't known.
+Phase 1 done (2026-12-14): settled with the owner, and RomM checked against the owner's server ([romm-api.md](romm-api.md#pc-games-saves-checked-2026-12-14-r3)); not built yet; straight after R2 (the owner's decision). R2's sync for PC games: the profile's copy of each game's saves (A5 Profiles, "PC games") as one zip, on the game's RomM entry. A Windows game RomM doesn't have yet has its entry made (`POST /api/roms/physical` on RomM's `win` platform, as "Save to RomM" does) before its saves go up.
+
+**Settled (phase 1, the owner's answers, 2026-12-14)**
+- **Which games:** the Windows system's, whose saves swap (A5 Profiles, "PC games": a location known, not registry-only). Games in the Windows system are taken as not connected to Steam, a Steam shortcut there too. **The Steam system's never sync:** Steam manages their saves. A system no RomM platform takes (Desktop Apps, Ports, OpenBOR and the other `run-file` systems) doesn't sync, and its Saves page says why.
+- **The entry:** on `win` alone (the owner's server has no `steam` platform, and Steam's games don't sync). Before one is added, an existing file-less game there with the title is used, as "Save to RomM" finds one. It's added at the first push with something to send (after the game, or in a pass), never in the pull before a launch, with the device's token (a profile's has no `roms.write`), the name alone: "Save to RomM" still sends the metadata and cover.
+- **A game whose save location isn't known:** nothing syncs and no entry is made. Once the player uses a folder found while it ran ("Use it"), it syncs from its next game. Registry-only saves don't sync.
+- **Other OSes:** a game's save is the same under Windows and Proton; only where it is changes. The saves' `emulator` on RomM is `pc` for both, so cross-OS saves (a later session) need nothing changed on the server. Until then R3 syncs on Windows only, as Linux doesn't find a Windows game's saves under Proton yet.
+- **A zip from the server replaces the profile's copy whole** (the copy is the launcher's own folder, kept first), unlike PSP's zips, which only add files: otherwise a save the game deleted would come back.
+- **A pass skips the game being played,** in R2 as well: a pass when the server comes back mid-game could replace a save the emulator has open, or a PC game's copy that the game's end then overwrites.
+- **A Steam emulator's `remote` folder** travels in the zip; a computer without the emulator keeps it in the copy without putting it in the game's folders.
+
+**Found in phase 1 (2026-12-14)**
+- **The profile's copy is up to date only when another profile owns the game's folders:** `PcSaves.BeginAsync` swaps only then, and the copy is written after the game. So a save pulled into it would never reach the game's folders, and a game played outside the launcher wouldn't reach the copy to go up. The swap is split: before the pull, the game's folders always go into their owner's copy; after it, the folders get the player's copy when another profile owns them or the pull changed it (the folders' files kept first, then deleted, then the copy put in).
+- **RomM can flag a file-less game missing** (`missing_from_fs`), most likely when that one game is rescanned from RomM's web UI, which has no file-less check. Its "Cleanup missing ROMs" task leaves file-less games alone (the owner's run, 2026-12-14), but deleting a game on RomM deletes its saves there. Every computer keeps its own copy and kept copies, and the next push adds the game again.
+
+**Scope, in phases**
+1. The points above, settled with the owner; RomM checked against the owner's server.
+2. Core: the swap split (the catch-up before the pull, the copy put in after it); a PC game's target (where it saves, its copy, the zip and its rules) beside the emulators' kinds; `SaveFiles`' zipped saves with a root of their own (PSP's as before), a zip streamed through a file rather than memory, still at most 512 MB; hashes kept by size and time; the entry made before a first push; play sessions for PC games; a pass skipping the game being played; fixtures from the answers recorded; `odyssey-scrape romm saves` for PC games.
+3. When it runs: as R2's (the pull before a launch within 2 s, the push after the game, the passes), for the Windows system's games.
+4. The app: a PC game's Saves page with its status and kept copies beside where it saves; its details' "Saves"; the reason a game doesn't sync (the Steam system, no platform, no location known).
+5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles "PC games", the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux, on RomM answers recorded from the owner's server: every way a save can go (as R2's), the player owning the game's folders or not, a game played outside the launcher, a zip replacing the copy whole, the entry added once (and found, not added twice), nothing deleted from a game's folders without a copy, and PSP's zipped saves as before.
+- A PC game's launch time to the game, online, offline and with a slow server, before and after; `app_startup_ms` and the scroll bench, before and after.
+- The owner's manual test, with two computers or two user folders: a Windows game whose saves are known (Dave the Diver, Dungeon Warfare 3) played on one and carried on on the other; a conflict; a game played outside the launcher, then launched; another profile owning the game's folders; a Steam game left to Steam; a location found, used and then synced; one entry on RomM after both have synced; a renamed shortcut; a PSP folder save, as before.
 
 ## P3: Child profiles
 
