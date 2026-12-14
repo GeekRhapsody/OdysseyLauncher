@@ -64,7 +64,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
         Assert.Equal((1, 0), (report.Uploaded, report.Downloaded));
         Assert.Equal(Bytes(1), OnServer()!.Bytes);
-        Assert.Equal(("F-Zero (USA).srm", "retroarch"), (SyncedSaves.WithoutTimeTag(OnServer()!.FileName), OnServer()!.Emulator));
+        Assert.Equal(("F-Zero (USA).srm", "retroarch", "snes9x"), (SyncedSaves.WithoutTimeTag(OnServer()!.FileName), OnServer()!.Emulator, OnServer()!.Core));
         Assert.Equal(SaveSyncState.UpToDate, (await _a.StatusAsync()).State);
         Assert.NotNull(_a.Kept(Bytes(1)));
     }
@@ -261,7 +261,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         var zip = _server.Current(Ana, Lumines, "autosave")!;
         await _b.BeforeLaunchAsync(Lumines);
 
-        Assert.Equal(("ULUS10041.zip", "ppsspp"), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator));
+        Assert.Equal(("ULUS10041.zip", "ppsspp", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
         using (var archive = new ZipArchive(new MemoryStream(zip.Bytes)))
         {
             Assert.Equal(["SAVEDATA/ULUS10041DATA00/DATA.BIN", "SAVEDATA/ULUS10041DATA00/PARAM.SFO"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
@@ -291,6 +291,43 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
         Assert.Equal(0, report.Downloaded);
         Assert.False(File.Exists(_a.SavePath()));
+    }
+
+    [Fact]
+    public async Task A_save_changed_in_RomM_s_web_player_with_this_game_s_core_comes_down()
+    {
+        // The owner's report (2026-12-14): the web player names a save's emulator after its core, as RetroArch's.
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), emulator: "snes9x");
+
+        var report = await _a.BeforeLaunchAsync();
+
+        Assert.Equal(1, report.Downloaded);
+        Assert.Equal(Bytes(5), _a.ReadSave());
+        Assert.NotNull(_a.Kept(Bytes(1)));
+    }
+
+    [Fact]
+    public async Task A_web_player_save_from_another_core_isn_t_this_one_s()
+    {
+        _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), emulator: "bsnes");
+
+        var report = await _a.BeforeLaunchAsync();
+
+        Assert.Equal(0, report.Downloaded);
+        Assert.False(File.Exists(_a.SavePath()));
+    }
+
+    [Fact]
+    public async Task A_pass_brings_a_web_player_save_of_a_game_never_played_here()
+    {
+        _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(8), emulator: "snes9x");
+
+        var report = await _b.Sync.PassAsync(null, Ct);
+
+        Assert.Equal(1, report.Downloaded);
+        Assert.Equal(Bytes(8), _b.ReadSave());
     }
 
     [Fact]
@@ -587,6 +624,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
                     [emulators.ra]
                     name = "RetroArch"
                     executable = '{exe}'
+                    core = '{Path.Combine(root, "cores", "snes9x_libretro.dll")}'
                     args = ["{"{rom}"}"]
                     saves = "retroarch"
 

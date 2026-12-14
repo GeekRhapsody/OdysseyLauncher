@@ -1055,7 +1055,8 @@ This checks R2 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R2) on your Rom
 6. **A conflict** (about 5 minutes). Save the SNES game in A and quit, with B closed. In B, unplug the network (or stop the server), play and save, quit, then plug it back and quit B. Now change it in A again (play, save, quit), so both changed. Start B with the server back: once its pass has run, A on the game asks "Which save?". Choose Keep the server's save: A's is played, and B's own is under the game's options, Saves, as This computer's save. Put it back (A on it): the next launch's push sends it. Try Don't play now on another conflict: nothing starts.
 7. **Played offline, synced once the server is back** (about 5 minutes). Stop the server (or unplug the network). In A, play the SNES game, save, quit: the launch isn't held up (the log has no wait over 2 s; the first launch may wait up to 2 s if the server went away since the last check), and the game's details say Changed here. Start the server again: within a minute (the network change, or the next start), a pass sends the save (`Saves: a pass sent 1`), and B gets it before its next launch.
 8. **Play time** (about 2 minutes). In B, the game's details show Played elsewhere: A's sessions' time. In RomM, the game's play sessions list both computers.
-9. **Off** (about 3 minutes). Settings > Systems > SNES > Sync saves with RomM: No; the details say so, and a launch sends nothing. Settings > Library > RomM server > Sync saves: No; nothing syncs anywhere. Turn both back on. Unlink Ana in A (RomM account > Unlink): in RomM, its token is gone from Client API Tokens; the saves stay on both sides.
+9. **RomM's web player** (about 5 minutes). Use a game whose RetroArch core RomM's web player also runs (a GBA game in mGBA, a SNES game in Snes9x). In A, play it, save and quit. In RomM, play it in the browser: A's save is there. Save there, and wait for "Save synced" (or quit the player). In A, launch it: the log has `brought from RomM` before RetroArch starts, and the game carries on from the browser's save; this computer's is under the game's options, Saves. Then, without the browser: play it in A again, save and quit, and launch it in A once more: your latest progress is there (nothing is brought from RomM), and in RomM the slot's latest version is A's.
+10. **Off** (about 3 minutes). Settings > Systems > SNES > Sync saves with RomM: No; the details say so, and a launch sends nothing. Settings > Library > RomM server > Sync saves: No; nothing syncs anywhere. Turn both back on. Unlink Ana in A (RomM account > Unlink): in RomM, its token is gone from Client API Tokens; the saves stay on both sides.
 
 ### Send back
 
@@ -1063,7 +1064,7 @@ This checks R2 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R2) on your Rom
 - Steps 3 to 5: anything not carried over, with the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Saves|^Launch saves'` (in a portable folder, its `logs\godot.log`).
 - Step 6: the conflict's answer, and whether the kept copy was the right one.
 - Step 7: the log's `ms to prepare` with the server stopped, and how long until the pass sent the save.
-- RomM's web player: if you play a synced game there, whether its saves come back (the launcher doesn't ask for them yet: say what RomM shows as the save's emulator).
+- Step 9: whether the browser's save came back, with the log's `Saves:` lines; and the game's core here and in the browser (RomM's game page, Save data, shows the save's emulator).
 
 ## Mega-CD backup RAM per game
 

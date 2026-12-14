@@ -121,6 +121,11 @@ public sealed partial class RommClient
         var query = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"api/saves?rom_id={upload.RomId}"));
         query.Append("&slot=").Append(Uri.EscapeDataString(upload.Slot));
         query.Append("&emulator=").Append(Uri.EscapeDataString(upload.Emulator));
+        if (upload.Core is { } core)
+        {
+            query.Append("&core=").Append(Uri.EscapeDataString(core));
+        }
+
         query.Append("&device_id=").Append(Uri.EscapeDataString(upload.DeviceId));
         query.Append("&content_hash=").Append(upload.ContentHash);
         query.Append(CultureInfo.InvariantCulture, $"&session_id={upload.SessionId}");
@@ -238,5 +243,11 @@ public sealed partial class RommClient
 /// <summary>One save going up: its slot and bytes, and what RomM stores beside it.</summary>
 /// <param name="ContentHash">MD5, or RomM's hash of a zip's entries (<c>SaveHash</c>): stored as what the device last synced.</param>
 /// <param name="Overwrite">Replace a newer save in the slot (after a game, whose session wins); RomM keeps it as a version.</param>
+/// <param name="Core">
+/// The libretro core that wrote it (a RetroArch game's): RomM makes an upload its slot's current only when the current
+/// may load for the uploader, by core before emulator, so without it a save after one from RomM's web player (whose
+/// emulator is its core) would never be the slot's (docs/romm-api.md, "RomM's web player's saves").
+/// </param>
 public sealed record RommSaveUpload(
-    int RomId, string Slot, string Emulator, string DeviceId, int SessionId, string ContentHash, string FileName, byte[] Bytes, bool Overwrite);
+    int RomId, string Slot, string Emulator, string DeviceId, int SessionId, string ContentHash, string FileName, byte[] Bytes, bool Overwrite,
+    string? Core = null);

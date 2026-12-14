@@ -65,13 +65,13 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// Negotiates (the device registered first, and again if RomM lost it): the server's saves for
-    /// <paramref name="romIds"/> (null: all the user's) written by these kinds.
+    /// <paramref name="romIds"/> (null: all the user's) written by these emulators (the kinds, and the web player's cores).
     /// </summary>
     private async Task<(RommNegotiation Negotiation, string DeviceId)> NegotiateAsync(
-        RommClient client, RommAccount account, IReadOnlyList<PresentSave> present, IReadOnlyList<int>? romIds, IReadOnlyList<string> kinds, CancellationToken cancellationToken)
+        RommClient client, RommAccount account, IReadOnlyList<PresentSave> present, IReadOnlyList<int>? romIds, IReadOnlyList<string> emulators, CancellationToken cancellationToken)
     {
         var deviceId = account.DeviceId ?? await RegisterAsync(client, account, cancellationToken).ConfigureAwait(false);
-        var request = new RommNegotiateRequest(deviceId, [.. present.Select(p => p.Client)], romIds, kinds);
+        var request = new RommNegotiateRequest(deviceId, [.. present.Select(p => p.Client)], romIds, emulators);
         if (await client.NegotiateAsync(request, cancellationToken).ConfigureAwait(false) is { } negotiation)
         {
             return (negotiation, deviceId);
@@ -95,13 +95,17 @@ public sealed partial class RommSaveSync
         return device.DeviceId;
     }
 
-    /// <summary>The server's current save in each slot of the ROM, of the kind's (a save another emulator wrote isn't this one's).</summary>
-    private static Dictionary<string, ServerSave> ServerSaves(RommNegotiation negotiation, int romId, string kind)
+    /// <summary>
+    /// The server's current save in each slot of the target's ROM, of its kind's, or of its core's from RomM's web player
+    /// (a save another emulator wrote isn't this one's).
+    /// </summary>
+    private static Dictionary<string, ServerSave> ServerSaves(RommNegotiation negotiation, Target target)
     {
         var saves = new Dictionary<string, ServerSave>(StringComparer.Ordinal);
         foreach (var operation in negotiation.Operations)
         {
-            if (operation is { SaveId: { } id, Slot: { } slot } && operation.RomId == romId && (operation.Emulator is null || operation.Emulator == kind))
+            if (operation is { SaveId: { } id, Slot: { } slot } && operation.RomId == target.RomId
+                && (operation.Emulator is null || operation.Emulator == target.Kind || string.Equals(operation.Emulator, target.Core, StringComparison.OrdinalIgnoreCase)))
             {
                 saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName);
             }
@@ -270,7 +274,7 @@ public sealed partial class RommSaveSync
         }
 
         var sent = await session.Client.UploadSaveAsync(
-            new RommSaveUpload(target.RomId, save.Slot, target.Kind, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true), cancellationToken)
+            new RommSaveUpload(target.RomId, save.Slot, target.Kind, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true, target.Core), cancellationToken)
             .ConfigureAwait(false);
         if (sent is null)
         {

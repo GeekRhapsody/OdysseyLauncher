@@ -65,7 +65,7 @@ public sealed partial class RommSaveSync
         var present = await Task.Run(() => Present(targets.Values), cancellationToken).ConfigureAwait(false);
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(_library.Config.Settings.Romm.Url!, token, http, 3);
-        var (negotiation, deviceId) = await NegotiateAsync(client, account, present, null, Kinds, cancellationToken).ConfigureAwait(false);
+        var (negotiation, deviceId) = await NegotiateAsync(client, account, present, null, PassEmulators(), cancellationToken).ConfigureAwait(false);
         var byRom = linked.GroupBy(g => g.RomId).ToDictionary(g => g.Key, g => g.First());
         foreach (var romId in negotiation.Operations.Select(o => o.RomId).Distinct().Where(id => !targets.ContainsKey(id) && byRom.ContainsKey(id)).ToList())
         {
@@ -77,7 +77,7 @@ public sealed partial class RommSaveSync
         var done = 0;
         foreach (var target in targets.Values)
         {
-            var server = ServerSaves(negotiation, target.RomId, target.Kind);
+            var server = ServerSaves(negotiation, target);
             if (server.Count > 0 || target.Records.Count > 0 || present.Any(p => p.Target == target))
             {
                 outcome.Add(await SyncTargetAsync(target, session, server, cancellationToken).ConfigureAwait(false));

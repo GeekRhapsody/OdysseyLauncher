@@ -9,14 +9,37 @@ namespace Launcher.Core.Romm;
 // a session wrote.
 public sealed partial class RommSaveSync
 {
-    /// <summary>The kinds a pass asks the server about (<see cref="SyncedSaves.Supports"/>), as each save's <c>emulator</c>.</summary>
+    /// <summary>The kinds whose saves sync (<see cref="SyncedSaves.Supports"/>), each save's <c>emulator</c> on the server.</summary>
     private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp];
 
     /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
     /// <param name="Kind">The emulator's saves kind, sent as each save's <c>emulator</c>: the same on every device.</param>
+    /// <param name="Core">The libretro core a RetroArch game runs (<see cref="LibretroCore"/>), whose saves from RomM's web player are its own too.</param>
     private sealed record Target(
-        GameDetails Game, Profile Profile, RommAccount Account, Uri Server, string Token, string Kind, string Folder, string Backups, int RomId,
+        GameDetails Game, Profile Profile, RommAccount Account, Uri Server, string Token, string Kind, string? Core, string Folder, string Backups, int RomId,
         IReadOnlyList<SyncedSave> Saves, IReadOnlyDictionary<string, StoredRecord> Records);
+
+    /// <summary>
+    /// The libretro core a RetroArch profile runs, by its file's name without <c>_libretro</c> (<c>mgba_libretro.dll</c>
+    /// is <c>mgba</c>); null for another kind. RomM's web player (EmulatorJS) names a save's <c>emulator</c> and
+    /// <c>core</c> after its core, by the same names, and RomM offers a client only the saves of the emulators it lists
+    /// (2026-12-14, the owner's report: a save from the web player never came back).
+    /// </summary>
+    private static string? LibretroCore(EmulatorConfig? emulator)
+    {
+        const string Suffix = "_libretro";
+        if (emulator is not { Saves: ProfileSaves.RetroArch, Core: { } core })
+        {
+            return null;
+        }
+
+        var name = Path.GetFileNameWithoutExtension(core);
+        return name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) && name.Length > Suffix.Length ? name[..^Suffix.Length] : null;
+    }
+
+    /// <summary>The emulators a pass asks the server about: the kinds, and every RetroArch profile's core for the web player's saves.</summary>
+    private string[] PassEmulators() =>
+        [.. Kinds, .. _library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
@@ -72,7 +95,8 @@ public sealed partial class RommSaveSync
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, id, game.Key), RommSaveStore.Records(c, id, game.Key)), cancellationToken).ConfigureAwait(false);
         var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned), cancellationToken).ConfigureAwait(false);
-        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, folder, backups, link.RomId, saves, records), SaveSyncState.UpToDate, null);
+        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records),
+            SaveSyncState.UpToDate, null);
     }
 
     /// <summary>

@@ -33,7 +33,7 @@ internal sealed class FakeRommSaves
     }
 
     /// <summary>A save on the server: one version in a slot.</summary>
-    public sealed record Stored(int Id, int User, int RomId, string Slot, string Emulator, string FileName, byte[] Bytes, string Md5);
+    public sealed record Stored(int Id, int User, int RomId, string Slot, string Emulator, string FileName, byte[] Bytes, string Md5, string? Core = null);
 
     /// <summary>The user each token belongs to (a profile's own).</summary>
     public Dictionary<string, int> UserOf { get; } = [];
@@ -52,13 +52,13 @@ internal sealed class FakeRommSaves
     public TimeSpan Delay { get; set; }
 
     /// <summary>Puts a save on the server as another device would have: a new version in its slot.</summary>
-    public Stored Put(int user, int romId, string slot, string fileName, byte[] bytes, string emulator = "retroarch", bool zipped = false)
+    public Stored Put(int user, int romId, string slot, string fileName, byte[] bytes, string emulator = "retroarch", bool zipped = false, string? core = null)
     {
         lock (_lock)
         {
             var stem = Path.GetFileNameWithoutExtension(fileName);
             var tagged = $"{stem} [2026-12-13_22-{Saves.Count:00}-00-000]{Path.GetExtension(fileName)}";
-            var stored = new Stored(_nextSave++, user, romId, slot, emulator, tagged, bytes, SaveFiles.HashOf(bytes, zipped));
+            var stored = new Stored(_nextSave++, user, romId, slot, emulator, tagged, bytes, SaveFiles.HashOf(bytes, zipped), core);
             Saves.Add(stored);
             return stored;
         }
@@ -145,7 +145,7 @@ internal sealed class FakeRommSaves
         var name = Encoding.UTF8.GetString(request.BodyBytes!).Split("filename=", 2)[1].Split(['\r', ';'], 2)[0].Trim('"');
         var zipped = name.EndsWith(".zip", StringComparison.Ordinal);
         var stored = Put(User(request), int.Parse(request.Query("rom_id")!, System.Globalization.CultureInfo.InvariantCulture), request.Query("slot")!,
-            name, bytes, request.Query("emulator")!, zipped);
+            name, bytes, request.Query("emulator")!, zipped, request.Query("core"));
         return FakeHttpHandler.Json(JsonSerializer.Serialize(new
         {
             id = stored.Id, rom_id = stored.RomId, file_name = stored.FileName, slot = stored.Slot, emulator = stored.Emulator,
