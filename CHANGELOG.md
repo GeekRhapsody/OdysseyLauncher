@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 1.6.0 (2026-12-15)
+
 ### New
 
 - Saves sync with RomM: link a profile to its own account on your RomM server (Settings > Library > Profiles, the profile, RomM account: pair with a code, or sign in once with its username and password, which isn't kept), and its saves follow it to another computer. Before a game, a newer save on the server comes down (it never holds the game up more than two seconds); after it, yours goes up; and a save that couldn't go up because you played offline goes once the server is back, even after a restart. To check every game at once, for example to bring saves from another computer for games you haven't played here yet, use Sync all saves (Settings > Library > RomM server): it can take a few minutes with a large library, and its card counts the games as it goes. A game you start while it runs is left alone until you've finished playing. If a save changed in both places, you're asked which to keep before the game starts, and the other is kept. RetroArch's saves, Mednafen's, DuckStation's and PCSX2's memory cards of a game's own, and PSP saves sync so far; nothing is ever deleted, and the last five copies of each save are kept, to put back from the game's options (Saves). A save made in RomM's own web player comes back too, for a RetroArch game played with the same core (mGBA, Snes9x and so on). A game's details show where its saves stand, and how long you've played it on other devices. Turn it off for everyone (Settings > Library > RomM server) or for one system (its page).
