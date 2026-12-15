@@ -157,7 +157,10 @@ public sealed record ThemeDefaults(string? SystemModel, bool TintSystemModel, st
 /// <param name="Background">The panels' colour; their rows, frames, borders and the dimming behind them are mixed from it.</param>
 /// <param name="Text">The text's colour; the dim and faint text are mixed from it towards <paramref name="Background"/>.</param>
 /// <param name="Accent">The focused row's border and glow, section headings and values.</param>
-/// <param name="Font">The menus' font: a TTF, OTF, WOFF or WOFF2 file, as an absolute path in the theme that names it.</param>
+/// <param name="Font">
+/// The menus' font, which the text over the grids takes too: a TTF, OTF, WOFF or WOFF2 file, as an absolute path in the
+/// theme that names it.
+/// </param>
 public sealed record ThemeMenu(Rgb? Background, Rgb? Text, Rgb? Accent, string? Font)
 {
     /// <summary>The largest menu font a theme may ship (A6 Menus): a Latin font is well under it, a CJK one isn't.</summary>

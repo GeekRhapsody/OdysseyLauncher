@@ -73,7 +73,13 @@ public static class UiStyle
     /// <summary>The theme every menu control uses (set on each panel's root).</summary>
     public static Theme Theme => _theme ??= Build();
 
-    /// <summary>The theme's font for the menus, or null for Godot's default.</summary>
+    /// <summary>
+    /// The theme the text over the grids uses (set on <c>InfoOverlay</c>'s roots): the menus' font and nothing else, so
+    /// its labels keep their own sizes, colours, outlines and shadows, and with no font are drawn in Godot's default.
+    /// </summary>
+    public static Theme OverlayTheme { get; } = new();
+
+    /// <summary>The theme's font for the menus and the text over the grids, or null for Godot's default.</summary>
     public static Font? Font => _font;
 
     public static float ScaleOf(UiSize size) => size switch
@@ -215,10 +221,14 @@ public static class UiStyle
         }
     }
 
-    /// <summary>Main thread: the menus' font (null: Godot's default). Every label under <see cref="Theme"/> lays out again.</summary>
+    /// <summary>
+    /// Main thread: the menus' font and the text over the grids' (null: Godot's default). Every label under
+    /// <see cref="Theme"/> or <see cref="OverlayTheme"/> lays out again.
+    /// </summary>
     public static void SetFont(Font? font)
     {
         _font = font;
+        OverlayTheme.DefaultFont = font;
         if (_theme is { } theme)
         {
             theme.DefaultFont = font;

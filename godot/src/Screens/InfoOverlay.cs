@@ -11,7 +11,8 @@ namespace Launcher.App.Screens;
 /// "Favourite" after a separator for a favourite), and the controls bottom right. A system's and a game's details are on their details
 /// screens (Y: <see cref="SystemDetailsPanel"/>, <see cref="GameDetailsPanel"/>). 2D, at the project's base size
 /// (1280×800) and stretched, so it's native resolution at 4K. Its colours are the theme's (<see cref="OverlayPalette"/>,
-/// from <c>[ui.menu]</c>): the launcher's own blue unless the theme sets menu colours.
+/// from <c>[ui.menu]</c>): the launcher's own blue unless the theme sets menu colours. Its font is the menus' (<see
+/// cref="UiStyle.OverlayTheme"/>): the launcher's own unless the theme has one.
 /// </summary>
 public sealed partial class InfoOverlay : CanvasLayer
 {
@@ -117,7 +118,8 @@ public sealed partial class InfoOverlay : CanvasLayer
 
     public override void _Ready()
     {
-        _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        // Both roots take the theme's font (A6 Menus), so the titles keep it as they move between them (TitlesBehind).
+        _root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiStyle.OverlayTheme };
         _root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
 
@@ -137,7 +139,7 @@ public sealed partial class InfoOverlay : CanvasLayer
         _showcaseIndex = Showcase.GetIndex();
         _behind = new CanvasLayer { Layer = LookStage.BackgroundLayer, Name = "OverlayBehind" };
         _behind.Visible = Visible;
-        _behindRoot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _behindRoot = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiStyle.OverlayTheme };
         _behindRoot.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _behindRoot.AddChild(Showcase.Backdrop);
         _behind.AddChild(_behindRoot);

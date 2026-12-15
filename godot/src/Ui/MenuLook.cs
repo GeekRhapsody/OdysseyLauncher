@@ -9,10 +9,10 @@ namespace Launcher.App.Ui;
 
 /// <summary>
 /// Gives the menus the active theme's look (A6 Menus): its palette at once, through <see cref="UiStyle.Apply"/>, and
-/// its font once loaded. A font is read and parsed on the thread pool (<see cref="FontFile.LoadDynamicFont"/>), never
-/// on the main thread, and the menus keep the font they have until it's ready; then its glyphs at the menus' main
-/// sizes are drawn once, a part a frame, so opening a menu doesn't rasterise them. A theme without a font costs none
-/// of this.
+/// its font once loaded, which the text over the grids takes too (<see cref="UiStyle.OverlayTheme"/>). A font is read
+/// and parsed on the thread pool (<see cref="FontFile.LoadDynamicFont"/>), never on the main thread, and the menus and
+/// the overlay keep the font they have until it's ready; then its glyphs at the menus' main sizes are drawn once, a
+/// part a frame, so opening a menu doesn't rasterise them. A theme without a font costs none of this.
 /// </summary>
 public static partial class MenuLook
 {
