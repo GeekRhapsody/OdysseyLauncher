@@ -21,9 +21,11 @@ internal static class LaunchPullBench
     private const string Token = "rmm_0000000000000000000000000000000000000000000000000000000000000000";
     private const int Runs = 11;
     private static readonly byte[] Save = [.. Enumerable.Repeat((byte)7, 8192)];
-    private static readonly string SaveMd5 = Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(Save));
-    private static readonly byte[] PcZip = ZipOf("Saves/slot1.sav", Save);
-    private static readonly string PcZipHash = Launcher.Core.Launching.Saves.SaveFiles.HashOf(PcZip, zipped: true);
+    // Two versions of the server's newer save and PC zip, which it moves between before each launch (FakeRomm.Version).
+    private static readonly byte[][] Saves = [Save, [.. Enumerable.Repeat((byte)8, 8192)]];
+    private static readonly string[] SaveMd5s = [.. Saves.Select(s => Convert.ToHexStringLower(System.Security.Cryptography.MD5.HashData(s)))];
+    private static readonly byte[][] PcZips = [.. Saves.Select(s => ZipOf("Saves/slot1.sav", s))];
+    private static readonly string[] PcZipHashes = [.. PcZips.Select(z => Launcher.Core.Launching.Saves.SaveFiles.HashOf(z, zipped: true))];
 
     public static async Task<int> RunAsync(string work, string fakeEmulator)
     {
@@ -43,15 +45,15 @@ internal static class LaunchPullBench
 
         server.Delay = TimeSpan.Zero;
         Console.WriteLine("A PC game (R3), its saves swapped for the profile and synced as one zip:");
-        await MeasurePcAsync("PC, no save sync", work, fakeEmulator, server.Address, sync: false);
-        await MeasurePcAsync("PC, online, saves up to date", work, fakeEmulator, server.Address, sync: true);
+        await MeasurePcAsync("PC, no save sync", work, fakeEmulator, server, server.Address, sync: false);
+        await MeasurePcAsync("PC, online, saves up to date", work, fakeEmulator, server, server.Address, sync: true);
         server.Mode = FakeRomm.Answer.NewerPcZip;
-        await MeasurePcAsync("PC, online, a newer zip to bring", work, fakeEmulator, server.Address, sync: true);
+        await MeasurePcAsync("PC, online, a newer zip to bring", work, fakeEmulator, server, server.Address, sync: true);
         server.Mode = FakeRomm.Answer.UpToDate;
-        await MeasurePcAsync("PC, offline (the port refuses)", work, fakeEmulator, closed, sync: true);
-        await MeasurePcAsync("PC, offline, known from the last check", work, fakeEmulator, closed, sync: true, RommState.Offline);
+        await MeasurePcAsync("PC, offline (the port refuses)", work, fakeEmulator, server, closed, sync: true);
+        await MeasurePcAsync("PC, offline, known from the last check", work, fakeEmulator, server, closed, sync: true, RommState.Offline);
         server.Delay = TimeSpan.FromSeconds(5);
-        await MeasurePcAsync("PC, slow server (answers after 5 s)", work, fakeEmulator, server.Address, sync: true);
+        await MeasurePcAsync("PC, slow server (answers after 5 s)", work, fakeEmulator, server, server.Address, sync: true);
 
         server.Delay = TimeSpan.Zero;
         Console.WriteLine("Savestates (R4, R5), online, saves up to date: states off (before them), then on:");
@@ -178,7 +180,7 @@ internal static class LaunchPullBench
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {label}: {prepared[prepared.Count / 2]:F0} (min {prepared[0]:F0}, max {prepared[^1]:F0})"));
     }
 
-    private static async Task MeasurePcAsync(string label, string work, string fakeEmulator, Uri romm, bool sync, RommState state = RommState.Unknown)
+    private static async Task MeasurePcAsync(string label, string work, string fakeEmulator, FakeRomm server, Uri romm, bool sync, RommState state = RommState.Unknown)
     {
         var folder = Path.Combine(work, "launch-pull", label.Replace(' ', '-').Replace(',', '-').Replace('(', '-').Replace(')', '-'));
         Directory.CreateDirectory(Path.Combine(folder, "ROMs", "windows"));
@@ -206,11 +208,16 @@ internal static class LaunchPullBench
             DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
             PcSaves = pcSaves,
         };
-        // Each launch finds the server's newer zip again: the profile's copy is taken back to none.
+        // A newer zip: the server's moves on before each launch, so each launch brings one (the copy taken back to none
+        // instead would bring it once, as a sync never brings back what one side deleted). Else the copy goes back to none.
         var copy = Path.Combine(folder, "data", "saves", "ana", "windows", "Game");
         await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
         {
-            if (Directory.Exists(copy))
+            if (server.Mode == FakeRomm.Answer.NewerPcZip)
+            {
+                server.Version++;
+            }
+            else if (Directory.Exists(copy))
             {
                 Directory.Delete(copy, recursive: true);
             }
@@ -250,11 +257,16 @@ internal static class LaunchPullBench
         {
             DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
         };
-        // Each launch finds the server's newer save again: this one is taken back to what the server had before.
+        // A newer save: the server's moves on before each launch, so each launch brings one (the save deleted instead
+        // would bring it once, as a sync never brings back what one side deleted). Else the save goes back to none.
         var save = Path.Combine(folder, "data", "saves", "ana", "snes", "Game (World).srm");
         await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
         {
-            if (File.Exists(save))
+            if (server.Mode == FakeRomm.Answer.NewerSave)
+            {
+                server.Version++;
+            }
+            else if (File.Exists(save))
             {
                 File.Delete(save);
             }
@@ -328,6 +340,9 @@ internal static class LaunchPullBench
 
         public TimeSpan Delay { get; set; }
 
+        /// <summary>Which of the two versions of the newer save or PC zip the server has: moved on before each launch.</summary>
+        public int Version { get; set; }
+
         /// <summary>The game whose state the channel's bank holds (R4, R5); null for no channel.</summary>
         public StatesGame? States { get; set; }
 
@@ -377,7 +392,7 @@ internal static class LaunchPullBench
                 var (status, type, body) = path switch
                 {
                     "/api/sync/negotiate" => (200, "application/json", Encoding.UTF8.GetBytes(Negotiation())),
-                    "/api/saves/9/content" => (200, "application/octet-stream", Mode == Answer.NewerPcZip ? PcZip : Save),
+                    "/api/saves/9/content" => (200, "application/octet-stream", Mode == Answer.NewerPcZip ? PcZips[Version % 2] : Saves[Version % 2]),
                     "/api/devices" => (200, "application/json", Encoding.UTF8.GetBytes("""{"device_id": "device-1", "name": "x"}""")),
                     _ when path.StartsWith("/api/sync/sessions/", StringComparison.Ordinal) => (200, "application/json", Encoding.UTF8.GetBytes("""{"session": {"id": 1}}""")),
                     "/api/play-sessions" => (200, "application/json", Encoding.UTF8.GetBytes("""{"created_count": 0, "skipped_count": 0}""")),
@@ -421,8 +436,8 @@ internal static class LaunchPullBench
         private string Negotiation() => Mode switch
         {
             Answer.UpToDate => """{"session_id": 1, "operations": []}""",
-            Answer.NewerPcZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game [2026-12-13_22-08-14-872].zip", "slot": "autosave", "emulator": "pc", "reason": "x", "server_content_hash": "{{PcZipHash}}"}]}""",
-            _ => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game (World) [2026-12-13_22-08-14-872].srm", "slot": "autosave", "emulator": "retroarch", "reason": "x", "server_content_hash": "{{SaveMd5}}"}]}""",
+            Answer.NewerPcZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game [2026-12-13_22-08-14-872].zip", "slot": "autosave", "emulator": "pc", "reason": "x", "server_content_hash": "{{PcZipHashes[Version % 2]}}"}]}""",
+            _ => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game (World) [2026-12-13_22-08-14-872].srm", "slot": "autosave", "emulator": "retroarch", "reason": "x", "server_content_hash": "{{SaveMd5s[Version % 2]}}"}]}""",
         };
     }
 }
