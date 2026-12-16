@@ -13,7 +13,8 @@ using Launcher.Core.Romm;
 /// with the player's saves pulled from RomM first, against a RomM on this machine (an HttpListener answering as RomM
 /// 5.5.2 did, at once or 5 s late) or a closed port. Medians of 11 launches of the fake emulator, on the export's runtime.
 /// Then the same for a PC game (R3): a Windows game's batch file that starts the fake emulator, its saves swapped for
-/// the profile and synced as one zip.
+/// the profile and synced as one zip. Then savestates (R4, R5): the same launches of a RetroArch game and a standalone
+/// PPSSPP game with states off (as before them) and on, up to date or with a newer state to bring.
 /// </summary>
 internal static class LaunchPullBench
 {
@@ -51,7 +52,130 @@ internal static class LaunchPullBench
         await MeasurePcAsync("PC, offline, known from the last check", work, fakeEmulator, closed, sync: true, RommState.Offline);
         server.Delay = TimeSpan.FromSeconds(5);
         await MeasurePcAsync("PC, slow server (answers after 5 s)", work, fakeEmulator, server.Address, sync: true);
+
+        server.Delay = TimeSpan.Zero;
+        Console.WriteLine("Savestates (R4, R5), online, saves up to date: states off (before them), then on:");
+        foreach (var game in (StatesGame[])[RetroArchGame, PpssppGame])
+        {
+            var megabytes = game.State.Length / 1024 / 1024;
+            await MeasureStatesAsync($"{game.Name}, states off (before)", work, fakeEmulator, server, game, states: false, newer: false);
+            await MeasureStatesAsync($"{game.Name}, states on, the same {megabytes} MB state on both sides", work, fakeEmulator, server, game, states: true, newer: false);
+            await MeasureStatesAsync($"{game.Name}, states on, a newer {megabytes} MB state to bring", work, fakeEmulator, server, game, states: true, newer: true);
+        }
+
         return 0;
+    }
+
+    /// <summary>A game whose states a launch pulls: its system, file, emulator, where its state is, and RomM's bank and name for it.</summary>
+    private sealed record StatesGame(string Name, string System, string Rom, string Saves, string? Core, string StatePath, string Bank, string ServerName, byte[] State)
+    {
+        /// <summary>The state's MD5, worked out once: the fake server answers with it at every launch, which isn't the launcher's time.</summary>
+        public string Md5 { get; } = Convert.ToHexStringLower(global::System.Security.Cryptography.MD5.HashData(State));
+    }
+
+    private static readonly StatesGame RetroArchGame = new(
+        "RetroArch", "snes", "Game (World).sfc", "retroarch", "snes9x_libretro.dll", "snes/Game (World).state", "snes9x",
+        "Game (World) [2026-12-16_16-37-36-616].state", [.. Enumerable.Repeat((byte)3, 1024 * 1024)]);
+
+    // A PSP state is tens of MB before PPSSPP compresses it; 16 MB stands for a large one.
+    private static readonly StatesGame PpssppGame = new(
+        "standalone PPSSPP", "psp", "Game [ULUS10041].iso", "ppsspp", null, "psp/PPSSPP_STATE/ULUS10041_1.00_0.ppst", "ppsspp-standalone",
+        "ULUS10041_1.00_0 [2026-12-16_16-37-36-616].ppst", [.. Enumerable.Repeat((byte)5, 16 * 1024 * 1024)]);
+
+    /// <summary>
+    /// A game's launches with its states: the same state on both sides (the channel read, the state hashed); a newer one
+    /// on the server at each launch, brought each time; or states off, as before R4 and R5.
+    /// </summary>
+    private static async Task MeasureStatesAsync(string label, string work, string fakeEmulator, FakeRomm server, StatesGame game, bool states, bool newer)
+    {
+        var folder = Path.Combine(work, "launch-pull", label.Replace(' ', '-').Replace(',', '-'));
+        Directory.CreateDirectory(Path.Combine(folder, "ROMs", game.System));
+        await File.WriteAllTextAsync(Path.Combine(folder, "ROMs", game.System, game.Rom), "rom");
+
+        // PPSSPP's launch writes installed.txt beside its program, so each case runs its own copy of the fake emulator.
+        var emulator = Path.Combine(folder, "emu", Path.GetFileName(fakeEmulator));
+        Directory.CreateDirectory(Path.GetDirectoryName(emulator)!);
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(fakeEmulator)!))
+        {
+            File.Copy(file, Path.Combine(folder, "emu", Path.GetFileName(file)), overwrite: true);
+        }
+
+        var core = game.Core is { } name ? Path.Combine(folder, "cores", name) : null;
+        if (core is not null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(core)!);
+            await File.WriteAllTextAsync(core, "core");
+        }
+
+        var config = Config(folder, server.Address, $"[systems.{game.System}]\nemulator = \"fake\"\n", $"""
+            [emulators.fake]
+            name = "Fake Emu"
+            executable = '{emulator}'
+            {(core is null ? string.Empty : $"core = '{core}'")}
+            args = ["--fake-sleep=0", "{"{rom}"}"]
+            saves = "{game.Saves}"
+            """);
+        using var library = await LibraryService.OpenAsync(config, Path.Combine(folder, "data"), null, default);
+        await library.RescanAsync(game.System, null, default);
+        var key = new GameKey(game.System, game.Rom.ToLowerInvariant());
+        await library.SetRommLinkAsync(key, server.Address, 1, default);
+        await new RommAccounts(library, _ => null).SaveAsync(new RommLinkResult(new RommAccount("ana", server.Address.AbsoluteUri, 1, "ana", 1, "device-1"), Token), default);
+
+        server.Mode = FakeRomm.Answer.UpToDate;
+        server.States = states ? game : null;
+        var state = Path.Combine(folder, "data", "saves", "ana", game.StatePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(state)!);
+        using var saves = new RommSaveSync(library, id => id == "ana" ? Token : null)
+        {
+            ServerState = () => RommState.Unknown,
+            SyncFile = states ? (_, _) => Task.FromResult<int?>(1) : null,
+        };
+        var launcher = new LaunchService(config, PlatformServices.CreateProcessRunner(), library)
+        {
+            DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = saves,
+        };
+
+        // Newer: the server's state changes before each launch (two versions in turn), so each launch brings it; a state
+        // deleted here instead would be brought only once, as a sync never brings back what one side deleted.
+        StatesGame[] versions = [game, new(game.Name, game.System, game.Rom, game.Saves, game.Core, game.StatePath, game.Bank, game.ServerName, [.. game.State.Select(b => (byte)(b + 1))])];
+        var launch = 0;
+        await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
+        {
+            if (newer)
+            {
+                server.States = versions[launch++ % 2];
+            }
+            else if (!File.Exists(state))
+            {
+                File.WriteAllBytes(state, game.State);
+            }
+        });
+        server.States = null;
+    }
+
+    /// <summary>The game's launch <see cref="Runs"/> times, <paramref name="reset"/> before each, then the median of its time to the emulator.</summary>
+    private static async Task TimeLaunchesAsync(string label, LaunchService launcher, GameDetails game, Action reset)
+    {
+        var prepared = new List<double>();
+        launcher.Running += (_, e) => prepared.Add(e.Prepared.TotalMilliseconds);
+        for (var run = 0; run < Runs; run++)
+        {
+            reset();
+            var outcome = await launcher.LaunchAsync(game, null, default);
+            if (outcome.Status != LaunchStatus.Exited)
+            {
+                Console.WriteLine($"  {label}: the launch failed: {outcome.Reason}");
+                return;
+            }
+
+            if (launcher.LastPush is { } push)
+            {
+                await push;
+            }
+        }
+
+        prepared.Sort();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {label}: {prepared[prepared.Count / 2]:F0} (min {prepared[0]:F0}, max {prepared[^1]:F0})"));
     }
 
     private static async Task MeasurePcAsync(string label, string work, string fakeEmulator, Uri romm, bool sync, RommState state = RommState.Unknown)
@@ -82,33 +206,15 @@ internal static class LaunchPullBench
             DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
             PcSaves = pcSaves,
         };
-        var prepared = new List<double>();
-        launcher.Running += (_, e) => prepared.Add(e.Prepared.TotalMilliseconds);
-        var game = (await library.GetGameAsync(key, default))!;
-        for (var run = 0; run < Runs; run++)
+        // Each launch finds the server's newer zip again: the profile's copy is taken back to none.
+        var copy = Path.Combine(folder, "data", "saves", "ana", "windows", "Game");
+        await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
         {
-            // Each launch finds the server's newer zip again: the profile's copy is taken back to none.
-            var copy = Path.Combine(folder, "data", "saves", "ana", "windows", "Game");
             if (Directory.Exists(copy))
             {
                 Directory.Delete(copy, recursive: true);
             }
-
-            var outcome = await launcher.LaunchAsync(game, null, default);
-            if (outcome.Status != LaunchStatus.Exited)
-            {
-                Console.WriteLine($"  {label}: the launch failed: {outcome.Reason}");
-                return;
-            }
-
-            if (launcher.LastPush is { } push)
-            {
-                await push;
-            }
-        }
-
-        prepared.Sort();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {label}: {prepared[prepared.Count / 2]:F0} (min {prepared[0]:F0}, max {prepared[^1]:F0})"));
+        });
     }
 
     private static byte[] ZipOf(string name, byte[] content)
@@ -144,36 +250,26 @@ internal static class LaunchPullBench
         {
             DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
         };
-        var prepared = new List<double>();
-        launcher.Running += (_, e) => prepared.Add(e.Prepared.TotalMilliseconds);
-        var game = (await library.GetGameAsync(key, default))!;
-        for (var run = 0; run < Runs; run++)
+        // Each launch finds the server's newer save again: this one is taken back to what the server had before.
+        var save = Path.Combine(folder, "data", "saves", "ana", "snes", "Game (World).srm");
+        await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
         {
-            // Each launch finds the server's newer save again: this one is taken back to what the server had before.
-            var save = Path.Combine(folder, "data", "saves", "ana", "snes", "Game (World).srm");
             if (File.Exists(save))
             {
                 File.Delete(save);
             }
-
-            var outcome = await launcher.LaunchAsync(game, null, default);
-            if (outcome.Status != LaunchStatus.Exited)
-            {
-                Console.WriteLine($"  {label}: the launch failed: {outcome.Reason}");
-                return;
-            }
-
-            if (launcher.LastPush is { } push)
-            {
-                await push;
-            }
-        }
-
-        prepared.Sort();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {label}: {prepared[prepared.Count / 2]:F0} (min {prepared[0]:F0}, max {prepared[^1]:F0})"));
+        });
     }
 
-    private static AppConfig Config(string folder, string fakeEmulator, Uri romm)
+    private static AppConfig Config(string folder, string fakeEmulator, Uri romm) => Config(folder, romm, "[systems.snes]\nemulator = \"fake\"\n", $"""
+        [emulators.fake]
+        name = "Fake Emu"
+        executable = '{fakeEmulator}'
+        args = ["--fake-sleep=0", "{"{rom}"}"]
+        saves = "retroarch"
+        """);
+
+    private static AppConfig Config(string folder, Uri romm, string systems, string emulators)
     {
         var result = new ConfigLoader().Load(new ConfigSources
         {
@@ -193,14 +289,8 @@ internal static class LaunchPullBench
                 name = "Ana"
                 role = "admin"
                 """),
-            Systems = new ConfigFile("systems.toml", "[systems.snes]\nemulator = \"fake\"\n"),
-            Emulators = new ConfigFile("emulators.toml", $"""
-                [emulators.fake]
-                name = "Fake Emu"
-                executable = '{fakeEmulator}'
-                args = ["--fake-sleep=0", "{"{rom}"}"]
-                saves = "retroarch"
-                """),
+            Systems = new ConfigFile("systems.toml", systems),
+            Emulators = new ConfigFile("emulators.toml", emulators),
             FileExists = null,
         });
         return result.Config;
@@ -237,6 +327,9 @@ internal static class LaunchPullBench
         public Answer Mode { get; set; }
 
         public TimeSpan Delay { get; set; }
+
+        /// <summary>The game whose state the channel's bank holds (R4, R5); null for no channel.</summary>
+        public StatesGame? States { get; set; }
 
         public static int FreePort()
         {
@@ -288,6 +381,8 @@ internal static class LaunchPullBench
                     "/api/devices" => (200, "application/json", Encoding.UTF8.GetBytes("""{"device_id": "device-1", "name": "x"}""")),
                     _ when path.StartsWith("/api/sync/sessions/", StringComparison.Ordinal) => (200, "application/json", Encoding.UTF8.GetBytes("""{"session": {"id": 1}}""")),
                     "/api/play-sessions" => (200, "application/json", Encoding.UTF8.GetBytes("""{"created_count": 0, "skipped_count": 0}""")),
+                    "/api/channels" => (200, "application/json", Encoding.UTF8.GetBytes(Channels())),
+                    "/api/states/5/content" => (200, "application/octet-stream", States?.State ?? []),
                     _ => (404, "application/json", Encoding.UTF8.GetBytes("""{"detail": "not found"}""")),
                 };
                 context.Response.StatusCode = status;
@@ -299,6 +394,28 @@ internal static class LaunchPullBench
             {
                 // The client gave up (a slow answer past its limit), or the bench is over.
             }
+        }
+
+        /// <summary>The game's default channel, its bank holding the state in slot 0 (docs/romm-api.md, "Savestates"); none without one.</summary>
+        private string Channels()
+        {
+            if (States is not { } game)
+            {
+                return "[]";
+            }
+
+            var state = new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = 5, ["file_name"] = game.ServerName, ["file_size_bytes"] = game.State.Length,
+                ["content_hash"] = game.Md5,
+            };
+            var bank = new System.Text.Json.Nodes.JsonObject { [game.Bank] = new System.Text.Json.Nodes.JsonObject { ["0"] = state } };
+            var channel = new System.Text.Json.Nodes.JsonObject
+            {
+                ["id"] = "channel-1", ["label"] = "default", ["is_own"] = true, ["current_snapshot_id"] = 7,
+                ["current"] = new System.Text.Json.Nodes.JsonObject { ["id"] = 7, ["states"] = bank },
+            };
+            return new System.Text.Json.Nodes.JsonArray(channel).ToJsonString();
         }
 
         private string Negotiation() => Mode switch
