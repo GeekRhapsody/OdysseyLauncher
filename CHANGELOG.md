@@ -15,6 +15,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Standalone PPSSPP's savestates sync with RomM, on Windows: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
 - A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
 
+### Changed
+
+- PS2 games now each get a memory card of their own by default, when you use profiles, instead of the two cards every game shared, so a game's saves can sync with RomM. Saves already on the shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings > Systems), or for one game, in its options (X, Memory card).
+
 ### Fixed
 
 - PSP games played with RetroArch's PPSSPP core now sync their in-game saves with RomM. They're the same saves as standalone PPSSPP's, so a game started in one carries on in the other, on this computer or another.

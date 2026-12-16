@@ -39,6 +39,9 @@
 # emulators.toml). Eden doesn't pick a pad up until it's chosen in its settings. swap_ab_xy = true (off by default)
 # switches A/B and X/Y on pads not labelled as a Switch's, so an Xbox pad's A (at the bottom) is the Switch's A.
 #
+# memory_card (on the PS2, 2026-12-16) chooses, with profiles, the memory cards PCSX2 gets: "file", a card of each
+# game's own named after its file (the PS2's), or "folder", two folder cards every game shares (every other system's).
+#
 # Each system's game model (a box template) comes from the theme. game_model = "<template id>" picks one of
 # the theme's templates for a system instead, e.g. game_model = "jewel_case" for a new CD system.
 #
@@ -1329,6 +1332,7 @@ description = "The PlayStation 2 (PS2) is a home video game console developed an
 extensions = [".iso", ".chd", ".cso", ".zso", ".gz", ".cue"]
 emulator = "pcsx2"
 alt_emulators = ["retroarch-pcsx2", "pcsx2-legacy", "play-disc"]
+memory_card = "file"                 # with profiles, a memory card of each game's own
 screenscraper_id = 58
 igdb_platforms = [8]
 launchbox_platforms = ["Sony Playstation 2"]

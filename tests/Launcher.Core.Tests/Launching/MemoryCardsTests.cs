@@ -46,13 +46,13 @@ public sealed class MemoryCardsTests : IAsyncLifetime
         (await _library.GetGameAsync(new GameKey("ps2", file.ToLowerInvariant()), Ct))!;
 
     [Fact]
-    public void A_system_uses_folder_cards_unless_it_says_file_and_anything_else_is_a_warning()
+    public void The_PS2_uses_file_cards_unless_it_says_folder_and_anything_else_is_a_warning()
     {
-        Assert.Equal(MemoryCardMode.Folder, Load().Config.FindSystem("ps2")!.MemoryCard);
+        Assert.Equal(MemoryCardMode.File, Load().Config.FindSystem("ps2")!.MemoryCard);
 
-        var file = Load("[systems.ps2]\nmemory_card = \"file\"\n");
-        Assert.DoesNotContain(file.Diagnostics, d => d.Key.EndsWith(".memory_card", StringComparison.Ordinal));
-        Assert.Equal(MemoryCardMode.File, file.Config.FindSystem("ps2")!.MemoryCard);
+        var folder = Load("[systems.ps2]\nmemory_card = \"folder\"\n");
+        Assert.DoesNotContain(folder.Diagnostics, d => d.Key.EndsWith(".memory_card", StringComparison.Ordinal));
+        Assert.Equal(MemoryCardMode.Folder, folder.Config.FindSystem("ps2")!.MemoryCard);
 
         var unknown = Load("[systems.ps2]\nmemory_card = \"floppy\"\n");
         Assert.Contains(unknown.Diagnostics, d => d.Severity == Severity.Warning && d.Key.EndsWith("ps2.memory_card", StringComparison.Ordinal));
