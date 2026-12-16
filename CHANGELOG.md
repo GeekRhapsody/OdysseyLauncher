@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- Standalone PPSSPP's savestates sync with RomM, on Windows: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
+
 ### Fixed
 
 - PSP games played with RetroArch's PPSSPP core now sync their in-game saves with RomM. They're the same saves as standalone PPSSPP's, so a game started in one carries on in the other, on this computer or another.

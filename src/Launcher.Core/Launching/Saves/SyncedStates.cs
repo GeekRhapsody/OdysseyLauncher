@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Launcher.Core.Scanning;
 
 namespace Launcher.Core.Launching.Saves;
 
@@ -7,8 +8,9 @@ namespace Launcher.Core.Launching.Saves;
 /// A RetroArch game's savestates (R4; docs/romm-api.md, "Savestates"): in the profile's system folder with its saves
 /// (A5 Profiles, "The kinds"), named after its stem as RetroArch names them, each one of RomM's state slots: <c>.state</c>
 /// slot <c>0</c>, <c>.state&lt;N&gt;</c> slot N, <c>.state.auto</c> slot <c>auto</c>. RetroArch's thumbnail of one is
-/// beside it, <c>&lt;file&gt;.png</c>. A state is a <see cref="SyncedSave"/> whose slot is <see cref="SlotPrefix"/> and
-/// RomM's slot, so its records, hashes and kept copies are a save's.
+/// beside it, <c>&lt;file&gt;.png</c>. Standalone PPSSPP's are in its PSP folder's <c>PPSSPP_STATE</c> (R5,
+/// <see cref="OfPpsspp"/>). A state is a <see cref="SyncedSave"/> whose slot is <see cref="SlotPrefix"/> and RomM's
+/// slot, so its records, hashes and kept copies are a save's.
 /// </summary>
 public static partial class SyncedStates
 {
@@ -20,6 +22,15 @@ public static partial class SyncedStates
 
     /// <summary>The largest state that syncs, either way (the owner's limit, 2026-12-14).</summary>
     public const long MaxBytes = 128L * 1024 * 1024;
+
+    /// <summary>
+    /// The bank standalone PPSSPP's states go in (R5): a core name of its own, never <c>ppsspp</c>, the libretro core's,
+    /// which RetroArch and RomM's web player load (a <c>.ppst</c> loads in neither).
+    /// </summary>
+    public const string PpssppBank = "ppsspp-standalone";
+
+    /// <summary>Where PPSSPP keeps its states, in its PSP folder (<see cref="ProfileSaves.PpssppPspFolder"/>).</summary>
+    public const string PpssppStates = "PPSSPP_STATE";
 
     /// <summary>The game's states in <paramref name="folder"/>, by RomM's slot.</summary>
     public static IReadOnlyList<SyncedSave> Of(string folder, string romPath)
@@ -60,18 +71,78 @@ public static partial class SyncedStates
         return State(number.ToString(CultureInfo.InvariantCulture), number == 0 ? stem + ".state" : $"{stem}.state{number}");
     }
 
-    /// <summary>RomM's slot of a state (<see cref="SyncedSave.Slot"/> without <see cref="SlotPrefix"/>).</summary>
+    /// <summary>
+    /// Standalone PPSSPP's states of the game (R5): <c>PPSSPP_STATE/&lt;id&gt;_&lt;version&gt;_&lt;N&gt;.ppst</c> in its PSP
+    /// folder (PPSSPP's Core/SaveState.cpp), slot N, the newest of a slot's. The game's by its id (<see cref="TitleId.ReadPsp"/>),
+    /// or by the prefixes it wrote in a session (<paramref name="learned"/>, <c>PPSSPP_STATE/&lt;prefix&gt;</c>: a CSO's or
+    /// CHD's id isn't read). Undo states, <c>load_undo.ppst</c> (every game's), slot names and a half-written <c>.tmp</c>
+    /// aren't slots. Reads the folder and the game's file.
+    /// </summary>
+    public static IReadOnlyList<SyncedSave> OfPpsspp(string folder, string romPath, IReadOnlyCollection<string> learned)
+    {
+        ArgumentNullException.ThrowIfNull(learned);
+        var root = Path.Combine(ProfileSaves.PpssppPspFolder(folder), PpssppStates);
+        var bySlot = new SortedDictionary<string, FileInfo>(StringComparer.Ordinal);
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+
+        var id = Launching.TitleId.ReadPsp(FolderGame.LaunchTarget(romPath));
+        foreach (var file in new DirectoryInfo(root).EnumerateFiles("*.ppst"))
+        {
+            if (PpssppSlot().Match(file.Name) is { Success: true } match
+                && (string.Equals(match.Groups["id"].Value, id, StringComparison.OrdinalIgnoreCase) || learned.Contains(PpssppStates + "/" + match.Groups["prefix"].Value))
+                && (!bySlot.TryGetValue(match.Groups["slot"].Value, out var other) || file.LastWriteTimeUtc > other.LastWriteTimeUtc))
+            {
+                bySlot[match.Groups["slot"].Value] = file;
+            }
+        }
+
+        return [.. bySlot.Select(s => Ppsspp(folder, s.Key, s.Value.Name))];
+    }
+
+    /// <summary>
+    /// Where the server's PPSSPP state in <paramref name="slot"/> goes here: under its own name without RomM's time tag,
+    /// when that's a PPSSPP slot file of that slot; else null. The channel is the game's ROM file's, so a state there is
+    /// the game's whichever device sent it; one from another disc version keeps its name, which PPSSPP here won't list.
+    /// </summary>
+    public static SyncedSave? ForPpssppSlot(string folder, string slot, string serverName)
+    {
+        var name = SyncedSaves.WithoutTimeTag(serverName);
+        return PpssppSlot().Match(name) is { Success: true } match && match.Groups["slot"].Value == slot ? Ppsspp(folder, slot, name) : null;
+    }
+
+    /// <summary>The prefixes (<c>PPSSPP_STATE/&lt;id&gt;_&lt;version&gt;</c>) of PPSSPP's states written since <paramref name="since"/>, learned as the game's.</summary>
+    internal static IEnumerable<string> PpssppWritten(string folder, DateTimeOffset since)
+    {
+        var root = Path.Combine(ProfileSaves.PpssppPspFolder(folder), PpssppStates);
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+
+        return new DirectoryInfo(root).EnumerateFiles("*.ppst")
+            .Where(f => f.LastWriteTimeUtc >= since.UtcDateTime)
+            .Select(f => PpssppSlot().Match(f.Name))
+            .Where(m => m.Success)
+            .Select(m => PpssppStates + "/" + m.Groups["prefix"].Value)
+            .Distinct(StringComparer.Ordinal);
+    }
+
+    /// <summary>RomM's slot of a state: its <see cref="SyncedSave.Slot"/>'s last part (<c>state:3</c>, <c>state:ppsspp-standalone:3</c>).</summary>
     public static string RommSlotOf(SyncedSave state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return state.Slot[SlotPrefix.Length..];
+        return state.Slot[(state.Slot.LastIndexOf(':') + 1)..];
     }
 
-    /// <summary>RetroArch's thumbnail of a state, beside it.</summary>
+    /// <summary>A state's thumbnail, beside it: PPSSPP's <c>.jpg</c> in place of <c>.ppst</c>, RetroArch's <c>.png</c> after its name.</summary>
     public static string Thumbnail(string folder, SyncedSave state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Path.Combine(folder, state.Name + ".png");
+        var path = Path.Combine(folder, state.Paths[0]);
+        return path.EndsWith(".ppst", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".jpg") : path + ".png";
     }
 
     /// <summary>RomM's slot of one of the game's files, or null when it isn't one of its states.</summary>
@@ -94,7 +165,21 @@ public static partial class SyncedStates
 
     private static SyncedSave State(string slot, string name) => new(SlotPrefix + slot, name, [name], Zipped: false);
 
+    /// <summary>
+    /// A PPSSPP state: its records' slot names its bank, so a game that moves between RetroArch's PPSSPP core and
+    /// standalone PPSSPP never decides one's state by the other's history (R4's <c>state:N</c> shipped in 1.6.0 and stays).
+    /// </summary>
+    private static SyncedSave Ppsspp(string folder, string slot, string name)
+    {
+        var path = Path.GetRelativePath(folder, Path.Combine(ProfileSaves.PpssppPspFolder(folder), PpssppStates, name)).Replace('\\', '/');
+        return new(SlotPrefix + PpssppBank + ":" + slot, name, [path], Zipped: false);
+    }
+
     /// <summary>RetroArch's numbered slots: 0 to 999.</summary>
     [GeneratedRegex("^[0-9]{1,3}$", RegexOptions.CultureInvariant)]
     private static partial Regex NumberedSlot();
+
+    /// <summary>A PPSSPP slot's file, <c>&lt;DISC_ID&gt;_&lt;DISC_VERSION&gt;_&lt;N&gt;.ppst</c> (<c>%s_%s_%d.ppst</c>): never an undo state or a <c>.tmp</c>.</summary>
+    [GeneratedRegex(@"^(?<prefix>(?<id>[A-Za-z0-9]+)_[0-9]+\.[0-9]+)_(?<slot>0|[1-9][0-9]{0,2})\.ppst$", RegexOptions.CultureInvariant)]
+    private static partial Regex PpssppSlot();
 }

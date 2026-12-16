@@ -22,6 +22,9 @@ public sealed partial class RommSaveSync
         /// <summary>A pass leaves the server's saves for the pull before the game's launch (a PC game whose folders hold the profile's saves: R3).</summary>
         public bool DeferDownloads { get; init; }
 
+        /// <summary>What the game wrote in its sessions (<see cref="SyncedSaves.Learn"/>): PPSSPP's states' prefixes among them (R5).</summary>
+        public IReadOnlyCollection<string> Learned { get; init; } = [];
+
         /// <summary>
         /// The core a save names on RomM, besides its <c>emulator</c>: a RetroArch save's (so a save from RomM's web player
         /// with the same core is the game's); none for the other kinds, a PSP game's zip from PPSSPP's core too (R5), so
@@ -131,8 +134,8 @@ public sealed partial class RommSaveSync
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, id, game.Key), RommSaveStore.Records(c, id, game.Key)), cancellationToken).ConfigureAwait(false);
         var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned), cancellationToken).ConfigureAwait(false);
-        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records),
-            SaveSyncState.UpToDate, null);
+        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records)
+            { Learned = learned }, SaveSyncState.UpToDate, null);
     }
 
     /// <summary>
@@ -224,7 +227,7 @@ public sealed partial class RommSaveSync
         }, cancellationToken).ConfigureAwait(false);
         var learned = known.Concat(fresh).ToList();
         var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned), cancellationToken).ConfigureAwait(false);
-        return target with { Saves = saves };
+        return target with { Saves = saves, Learned = learned };
     }
 
     /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits is left out, and logged.</summary>

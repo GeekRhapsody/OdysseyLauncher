@@ -60,8 +60,11 @@ public sealed record RommSnapshotPush(
     int RomFileId, string? ChannelId, int? ExpectedCurrentId, string Emulator, string Core, IReadOnlyDictionary<string, string> Bank,
     IReadOnlyList<RommStateFile> Files, string DeviceId);
 
-/// <summary>A state going up in a push: its slot, its name and bytes, and its thumbnail's bytes or null.</summary>
-public sealed record RommStateFile(string Slot, string FileName, byte[] Bytes, byte[]? Thumbnail);
+/// <summary>
+/// A state going up in a push: its slot, its name and bytes, and its thumbnail's bytes or null, sent under its own name
+/// (RetroArch's <c>.png</c>, PPSSPP's <c>.jpg</c>: RomM keeps the extension it's given).
+/// </summary>
+public sealed record RommStateFile(string Slot, string FileName, byte[] Bytes, byte[]? Thumbnail, string ThumbnailName);
 
 /// <summary>A push's outcome: the snapshot it made, or, when it was stale (409), the channel's current.</summary>
 public sealed record RommPushResult(RommSnapshotInfo? Snapshot, RommSnapshotInfo? Current);

@@ -36,7 +36,7 @@ public sealed partial class RommClient
                     form.Add(new ByteArrayContent(file.Bytes), part, file.FileName);
                     if (file.Thumbnail is { } thumbnail)
                     {
-                        form.Add(new ByteArrayContent(thumbnail), part + ":screenshot", file.FileName + ".png");
+                        form.Add(new ByteArrayContent(thumbnail), part + ":screenshot", file.ThumbnailName);
                     }
                 }
 

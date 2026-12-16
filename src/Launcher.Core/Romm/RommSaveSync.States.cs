@@ -4,9 +4,10 @@ using Launcher.Core.Launching.Saves;
 namespace Launcher.Core.Romm;
 
 // R4 (ROADMAP.md R4; docs/romm-api.md, "Savestates"): a RetroArch game's savestates synced with the profile's RomM user,
-// in the game's default sync channel beside its save, its core's bank of states in each snapshot. A state is decided as
-// a save is (SaveDecision, by MD5s against the last sync's); only the core RomM records as the game's core here is
-// read (a state another core wrote is left), and a push names every slot of that core, carrying the channel's save.
+// in the game's default sync channel beside its save, its core's bank of states in each snapshot; standalone PPSSPP's
+// the same way, in a bank of their own (R5; docs/romm-api.md, "PSP"). A state is decided as a save is (SaveDecision, by
+// MD5s against the last sync's); only the bank of the game's core here is read (a state another core wrote is left),
+// and a push names every slot of that bank, carrying the channel's save.
 public sealed partial class RommSaveSync
 {
     /// <summary>
@@ -22,13 +23,12 @@ public sealed partial class RommSaveSync
     /// </summary>
     private async Task SyncStatesAsync(Target target, Session session, IReadOnlyDictionary<string, StoredRecord> records, Outcome outcome, CancellationToken cancellationToken)
     {
-        // A target has a core only when RetroArch runs the game; its saves may still be another kind's (PPSSPP's core: R5).
-        if (target.Core is not { } core || SyncFile is not { } syncFile)
+        if (StatesOf(target) is not { } rules || SyncFile is not { } syncFile)
         {
             return;
         }
 
-        var here = await Task.Run(() => SyncedStates.Of(target.Folder, target.Game.RomPath), cancellationToken).ConfigureAwait(false);
+        var here = await Task.Run(() => StatesHere(target, rules.Emulator), cancellationToken).ConfigureAwait(false);
         if ((session.Mode == Mode.Pass && here.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
         {
             return;
@@ -36,9 +36,9 @@ public sealed partial class RommSaveSync
 
         var channels = await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false);
         var channel = channels.FirstOrDefault(c => c.IsOwn && c.Label == RommChannel.DefaultLabel);
-        var bank = BankOf(channel?.Current, core);
+        var bank = BankOf(channel?.Current, rules.Bank);
         var uploads = new List<(SyncedSave State, string Md5)>();
-        foreach (var state in StateSlots(target, here, bank))
+        foreach (var state in StateSlots(target, rules.Emulator, here, bank))
         {
             bank.TryGetValue(SyncedStates.RommSlotOf(state), out var server);
             if (await StateStepAsync(target, session, state, server, records.GetValueOrDefault(state.Slot), outcome, cancellationToken).ConfigureAwait(false) is { } upload)
@@ -49,13 +49,28 @@ public sealed partial class RommSaveSync
 
         if (uploads.Count > 0)
         {
-            await PushStatesAsync(target, session, fileId, channel, core, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
+            await PushStatesAsync(target, session, fileId, channel, rules, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    /// <summary>Whether a pass should look at the target's states: a RetroArch game with some here (R4).</summary>
+    /// <summary>Whether a pass should look at the target's states: a game with some here (R4, R5).</summary>
     private bool HasStatesHere(Target target) =>
-        target.Core is not null && SyncFile is not null && SyncedStates.Of(target.Folder, target.Game.RomPath).Count > 0;
+        StatesOf(target) is { } rules && SyncFile is not null && StatesHere(target, rules.Emulator).Count > 0;
+
+    /// <summary>
+    /// Whose states a target's are, and the bank they go in: RetroArch's, in its core's (R4; a target has a core only
+    /// when RetroArch runs the game, its saves perhaps another kind's: PPSSPP's core, R5), or standalone PPSSPP's, in a
+    /// bank of their own (R5); null for a kind whose states don't sync.
+    /// </summary>
+    private static (string Emulator, string Bank)? StatesOf(Target target) =>
+        target.Core is { } core ? (ProfileSaves.RetroArch, core)
+        : target.Kind == ProfileSaves.Ppsspp ? (ProfileSaves.Ppsspp, SyncedStates.PpssppBank)
+        : null;
+
+    /// <summary>The target's states here, by <paramref name="emulator"/>'s rules. Reads the folder.</summary>
+    private static IReadOnlyList<SyncedSave> StatesHere(Target target, string emulator) => emulator == ProfileSaves.Ppsspp
+        ? SyncedStates.OfPpsspp(target.Folder, target.Game.RomPath, target.Learned)
+        : SyncedStates.Of(target.Folder, target.Game.RomPath);
 
     /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot; empty for none.</summary>
     private static Dictionary<string, RommSnapshotState> BankOf(RommSnapshotInfo? snapshot, string core)
@@ -64,13 +79,16 @@ public sealed partial class RommSaveSync
         return slots is null ? new(StringComparer.Ordinal) : new(slots, StringComparer.Ordinal);
     }
 
-    /// <summary>The states here, and the bank's in slots RetroArch has a name for.</summary>
-    private static List<SyncedSave> StateSlots(Target target, IReadOnlyList<SyncedSave> here, IReadOnlyDictionary<string, RommSnapshotState> bank)
+    /// <summary>The states here, and the bank's in slots the emulator has a name for (PPSSPP's: the server's name, R5).</summary>
+    private static List<SyncedSave> StateSlots(Target target, string emulator, IReadOnlyList<SyncedSave> here, IReadOnlyDictionary<string, RommSnapshotState> bank)
     {
         var states = here.ToList();
-        foreach (var slot in bank.Keys)
+        foreach (var (slot, server) in bank)
         {
-            if (!states.Any(s => SyncedStates.RommSlotOf(s) == slot) && SyncedStates.ForSlot(target.Game.RomPath, slot) is { } named)
+            var named = emulator == ProfileSaves.Ppsspp
+                ? SyncedStates.ForPpssppSlot(target.Folder, slot, server.FileName)
+                : SyncedStates.ForSlot(target.Game.RomPath, slot);
+            if (named is not null && !states.Any(s => SyncedStates.RommSlotOf(s) == slot))
             {
                 states.Add(named);
             }
@@ -83,7 +101,7 @@ public sealed partial class RommSaveSync
     private async Task<string?> StateStepAsync(
         Target target, Session session, SyncedSave state, RommSnapshotState? server, StoredRecord? record, Outcome outcome, CancellationToken cancellationToken)
     {
-        var path = Path.Combine(target.Folder, state.Name);
+        var path = Path.Combine(target.Folder, state.Paths[0]);
         if ((File.Exists(path) && new FileInfo(path).Length > SyncedStates.MaxBytes) || server?.FileSizeBytes > SyncedStates.MaxBytes)
         {
             outcome.Problems.Add($"{state.Name} is over 128 MB, so it doesn't sync.");
@@ -155,7 +173,7 @@ public sealed partial class RommSaveSync
     /// A stale push (another device pushed since the channel was read) is left for the next sync.
     /// </summary>
     private async Task PushStatesAsync(
-        Target target, Session session, int fileId, RommChannel? channel, string core, IReadOnlyDictionary<string, RommSnapshotState> bank,
+        Target target, Session session, int fileId, RommChannel? channel, (string Emulator, string Bank) rules, IReadOnlyDictionary<string, RommSnapshotState> bank,
         IReadOnlyList<(SyncedSave State, string Md5)> uploads, Outcome outcome, CancellationToken cancellationToken)
     {
         var slots = bank.Where(s => s.Value.ContentHash is not null).ToDictionary(s => s.Key, s => s.Value.ContentHash!, StringComparer.Ordinal);
@@ -175,10 +193,10 @@ public sealed partial class RommSaveSync
             }
 
             slots[slot] = md5;
-            files.Add(new RommStateFile(slot, state.Name, bytes, thumbnail));
+            files.Add(new RommStateFile(slot, state.Name, bytes, thumbnail, Path.GetFileName(SyncedStates.Thumbnail(target.Folder, state))));
         }
 
-        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, ProfileSaves.RetroArch, core, slots, files, session.DeviceId);
+        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator, rules.Bank, slots, files, session.DeviceId);
         var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
         if (result.Snapshot is not { } snapshot)
         {
@@ -187,7 +205,7 @@ public sealed partial class RommSaveSync
             return;
         }
 
-        var sent = BankOf(snapshot, core);
+        var sent = BankOf(snapshot, rules.Bank);
         for (var i = 0; i < uploads.Count; i++)
         {
             var (state, md5) = uploads[i];

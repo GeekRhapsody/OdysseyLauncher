@@ -43,6 +43,9 @@ internal sealed partial class FakeRommStates
     /// <summary>The pushes made.</summary>
     public int Pushes { get; private set; }
 
+    /// <summary>The file names of the screenshots pushes sent, in order.</summary>
+    public List<string> Screenshots { get; } = [];
+
     /// <summary>
     /// Another device's push (RomM's web player, or another computer): <paramref name="slots"/> become the current
     /// snapshot's bank of <paramref name="core"/> (the other slots of that core kept).
@@ -164,6 +167,7 @@ internal sealed partial class FakeRommStates
             }
 
             Pushes++;
+            Screenshots.AddRange(parts.Where(p => p.Key.EndsWith(":screenshot", StringComparison.Ordinal)).Select(p => p.Value.FileName));
             channel.Current = new Snapshot(_nextSnapshot++, bank);
             return FakeHttpHandler.Json(Json(channel.Current).ToJsonString(), HttpStatusCode.Created);
         }

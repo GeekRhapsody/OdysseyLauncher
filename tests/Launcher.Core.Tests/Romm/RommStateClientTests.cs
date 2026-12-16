@@ -48,7 +48,7 @@ public sealed class RommStateClientTests
         handler.On("POST", u => u.AbsolutePath == "/api/snapshots", _ => FakeHttpHandler.Json(Fixture("push.json"), System.Net.HttpStatusCode.Created));
         var push = new RommSnapshotPush(100605, null, null, "retroarch", "gambatte",
             new Dictionary<string, string> { ["0"] = "e7fc2c78c59544067d8db88c078957be", ["auto"] = "dfa534c64ad1aed0bc28daf33a942b58" },
-            [new RommStateFile("0", "Amida (Japan).state", [1, 2, 3], [9])], "device-1");
+            [new RommStateFile("0", "Amida (Japan).state", [1, 2, 3], [9], "Amida (Japan).state.png")], "device-1");
 
         var result = await client.PushSnapshotAsync(push, Ct);
 
@@ -61,6 +61,7 @@ public sealed class RommStateClientTests
         Assert.DoesNotContain("\"save\"", body, StringComparison.Ordinal);
         Assert.Contains("state:gambatte:0", body, StringComparison.Ordinal);
         Assert.Contains("state:gambatte:0:screenshot", body, StringComparison.Ordinal);
+        Assert.Contains("Amida (Japan).state.png", body, StringComparison.Ordinal);
         Assert.DoesNotContain("state:gambatte:auto", body, StringComparison.Ordinal);
     }
 
@@ -114,6 +115,62 @@ public sealed class RommStateClientTests
     {
         Assert.Null(SyncedStates.ForSlot("F-Zero (USA).sfc", "quick"));
         Assert.Null(SyncedStates.ForSlot("F-Zero (USA).sfc", "1000"));
+    }
+
+    [Fact]
+    public void Standalone_PPSSPP_s_slot_files_are_RomM_s_slots_in_a_bank_of_their_own()
+    {
+        using var dir = new TempDir();
+        foreach (var name in (string[])["ULUS10041_1.00_0.ppst", "ULUS10041_1.00_0.jpg", "ULUS10041_1.00_4.ppst", "ULUS10041_1.00_0.undo.ppst",
+            "ULUS10041_1.00_0.undo.jpg", "load_undo.ppst", "ULUS10041_1.00_1.ppst.tmp", "ULUS10041_1.00_0.name.txt", "ULES00001_1.00_0.ppst"])
+        {
+            dir.File($"psp/PPSSPP_STATE/{name}", "x");
+        }
+
+        var states = SyncedStates.OfPpsspp(dir.Combine("psp"), "C:/roms/Lumines [ULUS10041].cso", []);
+
+        Assert.Equal(
+            [("state:ppsspp-standalone:0", "ULUS10041_1.00_0.ppst", "PPSSPP_STATE/ULUS10041_1.00_0.ppst"), ("state:ppsspp-standalone:4", "ULUS10041_1.00_4.ppst", "PPSSPP_STATE/ULUS10041_1.00_4.ppst")],
+            states.Select(s => (s.Slot, s.Name, s.Paths[0])));
+        Assert.Equal(["0", "4"], states.Select(SyncedStates.RommSlotOf));
+        Assert.Equal("ULUS10041_1.00_0.jpg", Path.GetFileName(SyncedStates.Thumbnail(dir.Combine("psp"), states[0])));
+    }
+
+    [Fact]
+    public void A_game_whose_id_isn_t_read_has_the_PPSSPP_states_it_wrote_in_a_session()
+    {
+        using var dir = new TempDir();
+        dir.File("psp/PPSSPP_STATE/ULUS10041_1.00_0.ppst", "x", DateTime.UtcNow);
+        dir.File("psp/PPSSPP_STATE/ULES00001_1.00_0.ppst", "x", DateTime.UtcNow.AddDays(-1));
+
+        var learned = SyncedSaves.Learn(ProfileSaves.Ppsspp, dir.Combine("psp"), DateTimeOffset.UtcNow.AddHours(-1));
+
+        Assert.Empty(SyncedStates.OfPpsspp(dir.Combine("psp"), "C:/roms/Lumines.cso", []));
+        Assert.Equal(["PPSSPP_STATE/ULUS10041_1.00"], learned);
+        Assert.Equal("ULUS10041_1.00_0.ppst", Assert.Single(SyncedStates.OfPpsspp(dir.Combine("psp"), "C:/roms/Lumines.cso", learned)).Name);
+    }
+
+    [Theory]
+    [InlineData("0", "ULUS10041_1.00_0 [2026-12-16_16-37-36-616].ppst", "ULUS10041_1.00_0.ppst")]
+    [InlineData("12", "ULUS10041_1.01_12.ppst", "ULUS10041_1.01_12.ppst")]
+    [InlineData("1", "ULUS10041_1.00_0.ppst", null)]
+    [InlineData("0", "Elsewhere [2026-12-16_16-37-36-616].state", null)]
+    [InlineData("0", "ULUS10041_1.00_0.undo.ppst", null)]
+    [InlineData("0", "../ULUS10041_1.00_0.ppst", null)]
+    public void A_server_PPSSPP_state_keeps_its_name_when_it_s_a_slot_file_of_its_slot(string slot, string serverName, string? name)
+    {
+        var state = SyncedStates.ForPpssppSlot("C:/saves/ana/psp", slot, serverName);
+
+        Assert.Equal(name, state?.Name);
+        Assert.Equal(name is null ? null : "PPSSPP_STATE/" + name, state?.Paths[0]);
+    }
+
+    [Fact]
+    public void Another_system_s_PPSSPP_states_are_in_its_folder_s_PSP_folder()
+    {
+        var state = SyncedStates.ForPpssppSlot("C:/saves/ana/pspminis", "0", "ULUS10041_1.00_0.ppst")!;
+
+        Assert.Equal("PSP/PPSSPP_STATE/ULUS10041_1.00_0.ppst", state.Paths[0]);
     }
 
     [Fact]

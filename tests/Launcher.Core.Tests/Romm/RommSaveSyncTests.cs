@@ -58,6 +58,10 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
     private FakeRommSaves.Stored? OnServer(string slot = "autosave") => _server.Current(Ana, FZero, slot);
 
+    /// <summary>Both computers find Lumines's ROM file, which its states' channel is keyed to (R4, R5).</summary>
+    private void UseStates() =>
+        _a.Sync.SyncFile = _b.Sync.SyncFile = (romId, _) => Task.FromResult<int?>(romId == Lumines ? LuminesFile : null);
+
     [Fact]
     public async Task A_save_only_here_is_sent_after_the_game()
     {
@@ -297,13 +301,66 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     [Fact]
     public async Task A_PSP_game_on_RetroArch_s_core_keeps_its_states_in_the_core_s_bank()
     {
+        UseStates();
         _a.Use(psp: "ra-psp");
-        _a.Sync.SyncFile = (romId, _) => Task.FromResult<int?>(romId == Lumines ? LuminesFile : null);
         _a.WritePsp("Lumines [ULUS10041].state", Bytes(3));
 
         await _a.AfterGameAsync(Lumines);
 
         Assert.Equal(Bytes(3), _states.Current(Ana, LuminesFile, "ppsspp", "0")?.Bytes);
+    }
+
+    [Fact]
+    public async Task Standalone_PPSSPP_s_states_go_up_in_a_bank_of_their_own_and_come_down_on_the_other_computer()
+    {
+        UseStates();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(1));
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.jpg", [0xFF, 0xD8, 1]);
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_2.ppst", Bytes(2));
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.undo.ppst", Bytes(3));
+        _a.WritePsp("PPSSPP_STATE/load_undo.ppst", Bytes(4));
+
+        await _a.AfterGameAsync(Lumines);
+
+        Assert.Equal(["0", "2"], _states.Slots(Ana, LuminesFile, SyncedStates.PpssppBank));
+        Assert.Empty(_states.Slots(Ana, LuminesFile, "ppsspp"));
+        Assert.Equal(["ULUS10041_1.00_0.jpg"], _states.Screenshots);
+        await _b.BeforeLaunchAsync(Lumines);
+        Assert.Equal(Bytes(1), File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.ppst")));
+        Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_2.ppst")));
+        Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.undo.ppst")));
+        Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/load_undo.ppst")));
+    }
+
+    [Fact]
+    public async Task A_game_moved_between_RetroArch_s_core_and_standalone_PPSSPP_keeps_each_one_s_states_apart()
+    {
+        UseStates();
+        _a.Use(psp: "ra-psp");
+        _a.WritePsp("Lumines [ULUS10041].state", Bytes(1));
+        await _a.AfterGameAsync(Lumines);
+        _a.Use();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(2));
+
+        var report = await _a.AfterGameAsync(Lumines);
+        await _b.BeforeLaunchAsync(Lumines);
+
+        Assert.Empty(report.Conflicts);
+        Assert.Equal(Bytes(1), _states.Current(Ana, LuminesFile, "ppsspp", "0")?.Bytes);
+        Assert.Equal(Bytes(2), _states.Current(Ana, LuminesFile, SyncedStates.PpssppBank, "0")?.Bytes);
+        Assert.True(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.ppst")));
+        Assert.False(File.Exists(_b.PspPath("Lumines [ULUS10041].state")));
+    }
+
+    [Fact]
+    public async Task A_pass_sends_a_standalone_PPSSPP_state_made_offline()
+    {
+        UseStates();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_1.ppst", Bytes(5));
+
+        await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal(Bytes(5), _states.Current(Ana, LuminesFile, SyncedStates.PpssppBank, "1")?.Bytes);
     }
 
     [Fact]

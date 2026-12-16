@@ -585,7 +585,7 @@ Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; 
 
 ## R5: PSP saves and savestates with RomM
 
-Started (2026-12-16, the owner's request; after R4, sharing its Saves page): phase 1 done (RomM checked on the owner's server, [romm-api.md](romm-api.md#psp-checked-2026-12-16-r5)) and phase 2 done the same day. A PSP game's states follow its profile to another computer through RomM whichever PPSSPP runs it, and its in-game saves carry on from RetroArch's PPSSPP core to standalone PPSSPP and back.
+Started (2026-12-16, the owner's request; after R4, sharing its Saves page): phase 1 done (RomM checked on the owner's server, [romm-api.md](romm-api.md#psp-checked-2026-12-16-r5)), and phases 2 and 3 the same day (the sync in Core, which launches and passes already run, as R4's do); next, phase 4 with R4's Saves page, and the launch benches. A PSP game's states follow its profile to another computer through RomM whichever PPSSPP runs it, and its in-game saves carry on from RetroArch's PPSSPP core to standalone PPSSPP and back.
 
 **Found (2026-12-16: PPSSPP's and RomM 5.5.2's source, the owner's server)**
 - **RetroArch's PPSSPP core,** PSP's default emulator, already syncs its states (R4, the `ppsspp` core's bank), but **not its in-game saves:** its memory stick is RetroArch's save folder (`memStickDirectory = retro_save_dir`), the profile's `psp` folder, which PPSSPP takes for its PSP folder, so it writes the same `SAVEDATA` folders as standalone PPSSPP, and R2's `retroarch` kind looked only for an `.srm`.
@@ -600,7 +600,7 @@ Started (2026-12-16, the owner's request; after R4, sharing its Saves page): pha
 **Scope, in phases**
 1. RomM checked on the owner's server (a bank of its own, a `.jpg` screenshot, a `ppsspp` zip with and without a core), and the web player's and other clients' handling read.
 2. Core, the core's saves (done 2026-12-16): a RetroArch game on PPSSPP's core syncs its saves as the `ppsspp` kind (`SAVEDATA` as one zip, `emulator` `ppsspp`, no `core`), its states R4's.
-3. Core, standalone PPSSPP's states: each numbered slot of the game (by its id, or by the files it wrote in a session when its id can't be read: a CSO, CHD or PBP) with its `.jpg` as its screenshot, in a bank of its own (`ppsspp-standalone`, never `ppsspp`, which RetroArch's core and the web player load), records under `state:ppsspp-standalone:<N>` (R4's `state:<N>` shipped in 1.6.0 and stay); a server state placed under its own name when it's a slot of the game; undo files, `load_undo.ppst`, `.name.txt` and `.tmp` left. Windows only: standalone PPSSPP on Linux has no `saves` kind.
+3. Core, standalone PPSSPP's states (done 2026-12-16): each numbered slot of the game (by its id, or by the files it wrote in a session when its id can't be read: a CSO, CHD or PBP) with its `.jpg` as its screenshot, in a bank of its own (`ppsspp-standalone`, never `ppsspp`, which RetroArch's core and the web player load), records under `state:ppsspp-standalone:<N>` (R4's `state:<N>` shipped in 1.6.0 and stay); a server state placed under its own name when it's a slot of the game; undo files, `load_undo.ppst`, `.name.txt` and `.tmp` left. Windows only: standalone PPSSPP on Linux has no `saves` kind.
 4. The app: R4's Saves page and details list PPSSPP's states.
 5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles, the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
 

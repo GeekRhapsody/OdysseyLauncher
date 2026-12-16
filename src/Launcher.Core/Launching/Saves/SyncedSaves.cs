@@ -107,8 +107,8 @@ public static partial class SyncedSaves
 
     /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
-    /// named beforehand: DuckStation's cards (named by title or serial), and PSP save folders (a game whose id can't be
-    /// read). Relative paths, with '/'.
+    /// named beforehand: DuckStation's cards (named by title or serial), and PSP save folders and PPSSPP's states'
+    /// prefixes (a game whose id can't be read: R5). Relative paths, with '/'.
     /// </summary>
     public static IReadOnlyList<string> Learn(string kind, string folder, DateTimeOffset since)
     {
@@ -124,18 +124,27 @@ public static partial class SyncedSaves
                 }
             }
         }
-        else if (kind == ProfileSaves.Ppsspp && Directory.Exists(Path.Combine(ProfileSaves.PpssppPspFolder(folder), SaveData)))
+        else if (kind == ProfileSaves.Ppsspp)
         {
-            foreach (var save in new DirectoryInfo(Path.Combine(ProfileSaves.PpssppPspFolder(folder), SaveData)).EnumerateDirectories())
-            {
-                if (save.EnumerateFiles("*", SearchOption.AllDirectories).Any(f => f.LastWriteTimeUtc >= since.UtcDateTime))
-                {
-                    learned.Add(SaveData + "/" + save.Name);
-                }
-            }
+            learned.AddRange(PspWritten(folder, since));
+            learned.AddRange(SyncedStates.PpssppWritten(folder, since));
         }
 
         return learned;
+    }
+
+    /// <summary>The PSP save folders (<c>SAVEDATA/&lt;name&gt;</c>) with a file written since <paramref name="since"/>.</summary>
+    private static List<string> PspWritten(string folder, DateTimeOffset since)
+    {
+        var root = Path.Combine(ProfileSaves.PpssppPspFolder(folder), SaveData);
+        if (!Directory.Exists(root))
+        {
+            return [];
+        }
+
+        return [.. new DirectoryInfo(root).EnumerateDirectories()
+            .Where(save => save.EnumerateFiles("*", SearchOption.AllDirectories).Any(f => f.LastWriteTimeUtc >= since.UtcDateTime))
+            .Select(save => SaveData + "/" + save.Name)];
     }
 
     /// <summary>
