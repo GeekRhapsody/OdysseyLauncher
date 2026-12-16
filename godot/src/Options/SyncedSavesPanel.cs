@@ -49,13 +49,33 @@ public abstract partial class SyncedSavesPanel : ListPanel
         return (status, kept);
     }
 
-    /// <summary>Where the saves stand with RomM, in a line, then each save's state.</summary>
+    /// <summary>
+    /// Where the saves stand with RomM, in a line, then each save's state, then each savestate's under Savestates (R4,
+    /// R5), named as its emulator's menu names its slot.
+    /// </summary>
     protected void AddSyncStatus(GameSaveStatus status)
     {
         AddNote(DetailsFormatter.Saves(status, DateTimeOffset.Now), status.State is SaveSyncState.Conflict or SaveSyncState.NotLinked ? UiStyle.Warning : UiStyle.Dim);
+        var states = new List<SaveSlotStatus>();
         foreach (var slot in status.Saves)
         {
-            AddRow(slot.Name, State(slot.State), slot.SyncedAt is { } at ? "Synced " + DetailsFormatter.MidSentence(DetailsFormatter.Relative(at, DateTimeOffset.Now)) : null);
+            if (SyncedStates.IsState(slot.Slot))
+            {
+                states.Add(slot);
+                continue;
+            }
+
+            AddRow(slot.Name, State(slot.State), Synced(slot));
+        }
+
+        if (states.Count > 0)
+        {
+            AddSection("Savestates");
+        }
+
+        foreach (var state in states)
+        {
+            AddRow(SyncedStates.MenuName(state.Slot), $"{state.Name} · {State(state.State)}", Synced(state));
         }
     }
 
@@ -75,15 +95,20 @@ public abstract partial class SyncedSavesPanel : ListPanel
 
         foreach (var save in kept)
         {
-            AddNote(save.Save.Name, UiStyle.Dim);
+            var state = SyncedStates.IsState(save.Save.Slot);
+            AddNote(state ? $"{save.Save.Name} (savestate, {SyncedStates.MenuName(save.Save.Slot)})" : save.Save.Name, UiStyle.Dim);
+            var what = state ? "state" : "save";
             foreach (var copy in save.Copies)
             {
                 var captured = copy;
-                AddRow(copy.At.ToLocalTime().ToString("d MMMM yyyy, HH:mm", Uk), copy.From == KeptFrom.Here ? "This computer's save" : "The server's save", "Put back",
+                AddRow(copy.At.ToLocalTime().ToString("d MMMM yyyy, HH:mm", Uk), copy.From == KeptFrom.Here ? $"This computer's {what}" : $"The server's {what}", "Put back",
                     () => AskToRestore(save, captured));
             }
         }
     }
+
+    private static string? Synced(SaveSlotStatus slot) =>
+        slot.SyncedAt is { } at ? "Synced " + DetailsFormatter.MidSentence(DetailsFormatter.Relative(at, DateTimeOffset.Now)) : null;
 
     private static string State(SaveSyncState state) => state switch
     {

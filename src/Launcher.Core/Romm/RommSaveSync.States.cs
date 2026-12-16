@@ -23,12 +23,12 @@ public sealed partial class RommSaveSync
     /// </summary>
     private async Task SyncStatesAsync(Target target, Session session, IReadOnlyDictionary<string, StoredRecord> records, Outcome outcome, CancellationToken cancellationToken)
     {
-        if (StatesOf(target) is not { } rules || SyncFile is not { } syncFile)
+        if (StatesOf(target.Kind, target.Core) is not { } rules || SyncFile is not { } syncFile)
         {
             return;
         }
 
-        var here = await Task.Run(() => StatesHere(target, rules.Emulator), cancellationToken).ConfigureAwait(false);
+        var here = await Task.Run(() => StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned), cancellationToken).ConfigureAwait(false);
         if ((session.Mode == Mode.Pass && here.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
         {
             return;
@@ -55,22 +55,48 @@ public sealed partial class RommSaveSync
 
     /// <summary>Whether a pass should look at the target's states: a game with some here (R4, R5).</summary>
     private bool HasStatesHere(Target target) =>
-        StatesOf(target) is { } rules && SyncFile is not null && StatesHere(target, rules.Emulator).Count > 0;
+        StatesOf(target.Kind, target.Core) is { } rules && SyncFile is not null && StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned).Count > 0;
 
     /// <summary>
-    /// Whose states a target's are, and the bank they go in: RetroArch's, in its core's (R4; a target has a core only
-    /// when RetroArch runs the game, its saves perhaps another kind's: PPSSPP's core, R5), or standalone PPSSPP's, in a
-    /// bank of their own (R5); null for a kind whose states don't sync.
+    /// Whose states a game's are, and the bank they go in: RetroArch's, in its core's (R4; a game has a core only when
+    /// RetroArch runs it, its saves perhaps another kind's: PPSSPP's core, R5), or standalone PPSSPP's, in a bank of
+    /// their own (R5); null for a kind whose states don't sync.
     /// </summary>
-    private static (string Emulator, string Bank)? StatesOf(Target target) =>
-        target.Core is { } core ? (ProfileSaves.RetroArch, core)
-        : target.Kind == ProfileSaves.Ppsspp ? (ProfileSaves.Ppsspp, SyncedStates.PpssppBank)
+    /// <param name="kind">The kind its saves sync as (<see cref="SavesKind"/>).</param>
+    /// <param name="core">Its libretro core (<see cref="LibretroCore"/>).</param>
+    private static (string Emulator, string Bank)? StatesOf(string kind, string? core) =>
+        core is not null ? (ProfileSaves.RetroArch, core)
+        : kind == ProfileSaves.Ppsspp ? (ProfileSaves.Ppsspp, SyncedStates.PpssppBank)
         : null;
 
-    /// <summary>The target's states here, by <paramref name="emulator"/>'s rules. Reads the folder.</summary>
-    private static IReadOnlyList<SyncedSave> StatesHere(Target target, string emulator) => emulator == ProfileSaves.Ppsspp
-        ? SyncedStates.OfPpsspp(target.Folder, target.Game.RomPath, target.Learned)
-        : SyncedStates.Of(target.Folder, target.Game.RomPath);
+    /// <summary>The game's states here, by <paramref name="emulator"/>'s rules. Reads the folder.</summary>
+    private static IReadOnlyList<SyncedSave> StatesHere(string emulator, string folder, string romPath, IReadOnlyCollection<string> learned) =>
+        emulator == ProfileSaves.Ppsspp ? SyncedStates.OfPpsspp(folder, romPath, learned) : SyncedStates.Of(folder, romPath);
+
+    /// <summary>
+    /// The game's states for its status and kept copies (R4 and R5's Saves page): those here, and those its records name
+    /// that aren't (one deleted since, or newer on RomM); none when its states don't sync. Reads the folder.
+    /// </summary>
+    private List<SyncedSave> AllStates(string kind, string? core, string folder, string romPath, IReadOnlyCollection<string> learned, IReadOnlyDictionary<string, StoredRecord> records)
+    {
+        if (StatesOf(kind, core) is not { } rules || SyncFile is null)
+        {
+            return [];
+        }
+
+        var states = StatesHere(rules.Emulator, folder, romPath, learned).ToList();
+        foreach (var (slot, record) in records)
+        {
+            if (!states.Any(s => s.Slot == slot) && SyncedStates.ForRecord(rules.Emulator, folder, romPath, slot, record.LocalName) is { } recorded)
+            {
+                states.Add(recorded);
+            }
+        }
+
+        // As the emulators list them: the auto state, then the slots by number.
+        return [.. states.OrderBy(s => SyncedStates.RommSlotOf(s) == SyncedStates.AutoSlot ? -1
+            : int.TryParse(SyncedStates.RommSlotOf(s), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : int.MaxValue)];
+    }
 
     /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot; empty for none.</summary>
     private static Dictionary<string, RommSnapshotState> BankOf(RommSnapshotInfo? snapshot, string core)

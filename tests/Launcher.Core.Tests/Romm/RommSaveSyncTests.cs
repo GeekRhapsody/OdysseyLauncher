@@ -353,6 +353,24 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_Saves_page_lists_standalone_PPSSPP_s_states_and_not_the_core_s_of_a_game_moved_from_it()
+    {
+        UseStates();
+        _a.Use(psp: "ra-psp");
+        _a.WritePsp("Lumines [ULUS10041].state", Bytes(1));
+        await _a.AfterGameAsync(Lumines);
+        _a.Use();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(2));
+        await _a.AfterGameAsync(Lumines);
+
+        var status = await _a.StatusAsync(Lumines);
+        var kept = await _a.Sync.KeptCopiesAsync(await _a.GameAsync(Lumines), _a.Ana, Ct);
+
+        Assert.Equal([("state:ppsspp-standalone:0", "ULUS10041_1.00_0.ppst", SaveSyncState.UpToDate)], status.Saves.Select(s => (s.Slot, s.Name, s.State)));
+        Assert.Equal(["ULUS10041_1.00_0.ppst"], kept.Select(k => k.Save.Name));
+    }
+
+    [Fact]
     public async Task A_pass_sends_a_standalone_PPSSPP_state_made_offline()
     {
         UseStates();

@@ -189,8 +189,10 @@ public sealed partial class RommSaveSync
         var (folder, backups) = Places(profile.Id, game.Key.SystemId);
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
-        var saves = await Task.Run(() => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned), kind, game.RomPath, records), cancellationToken)
-            .ConfigureAwait(false);
+        var saves = await Task.Run(
+            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned), kind, game.RomPath, records)
+                .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records)).ToList(),
+            cancellationToken).ConfigureAwait(false);
         return (folder, backups, saves);
     }
 
@@ -256,13 +258,22 @@ public sealed partial class RommSaveSync
         return present;
     }
 
-    /// <summary>Each save's state, from its files and records (the server as it was at the last negotiation).</summary>
-    private static GameSaveStatus Status(Target target)
+    /// <summary>
+    /// Each save's and state's state, from its files and records (the server as it was at the last negotiation); a
+    /// state too big to sync is said so (R4).
+    /// </summary>
+    private static GameSaveStatus Status(Target target, IReadOnlyList<SyncedSave> states)
     {
         var slots = new List<SaveSlotStatus>();
-        foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records))
+        foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records).Concat(states))
         {
             target.Records.TryGetValue(save.Slot, out var record);
+            if (TooBig(target.Folder, save))
+            {
+                slots.Add(new SaveSlotStatus(save.Slot, save.Name, SaveSyncState.NotSynced, null));
+                continue;
+            }
+
             string? here;
             try
             {
@@ -292,5 +303,17 @@ public sealed partial class RommSaveSync
 
         var overall = slots.Count == 0 ? SaveSyncState.NoSave : slots.Max(s => s.State);
         return new GameSaveStatus(overall, null, target.Account.Username, slots);
+    }
+
+    /// <summary>Whether <paramref name="save"/> is a state over <see cref="SyncedStates.MaxBytes"/>, which doesn't sync (R4).</summary>
+    private static bool TooBig(string folder, SyncedSave save)
+    {
+        if (!SyncedStates.IsState(save.Slot))
+        {
+            return false;
+        }
+
+        var path = Path.Combine(folder, save.Paths[0]);
+        return File.Exists(path) && new FileInfo(path).Length > SyncedStates.MaxBytes;
     }
 }

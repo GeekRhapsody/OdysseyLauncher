@@ -553,7 +553,7 @@ Built (2026-12-14), but for the owner's manual test ([manual-tests.md](manual-te
 
 ## R4: Savestates with RomM
 
-Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; before P3): phase 1 done (settled, and RomM checked on the owner's server); phase 2 done the same day (the sync in Core, which launches and passes already run, as they share R2's: the app gives it the RomM link's `SyncFileAsync`); next, phase 3's launch benches and phase 4's Saves page. A profile's savestates follow it to another computer through its RomM user, as R2's saves do. Planned in R2 as a milestone of its own, checking a state's core before it replaces one: a state loads only in the core that wrote it, often only its version.
+Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; before P3): phase 1 done (settled, and RomM checked on the owner's server); phase 2 done the same day (the sync in Core, which launches and passes already run, as they share R2's: the app gives it the RomM link's `SyncFileAsync`); phase 4, the Saves page, on 2026-12-16 (with R5's PPSSPP states); next, phase 3's launch benches. A profile's savestates follow it to another computer through its RomM user, as R2's saves do. Planned in R2 as a milestone of its own, checking a state's core before it replaces one: a state loads only in the core that wrote it, often only its version.
 
 **Found (phase 1, 2026-12-14: the owner's server and RomM 5.5.2's source)** ([romm-api.md](romm-api.md#savestates-checked-2026-12-14-r4))
 - **States go in the game's sync channel, beside its save:** each snapshot of a channel is a save and a bank of states (core → slot → state). RomM's web player pushes them so (the owner's Hatris state: `fceumm` slot `0`, no save), into the `default` channel R2's `autosave` saves file into. So the launcher pushes states as snapshots too, which the web player then sees, and RomM keeps their history (unlike its plain states routes, which keep one copy a name).
@@ -575,7 +575,7 @@ Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; 
 1. The points above, settled; RomM checked on the owner's server.
 2. Core: RetroArch's state files and thumbnails as slots of the game's core; `RommClient`'s channel, snapshot and state routes (fixtures from the answers recorded); records (a migration); the core check against the bank's core; a push naming every slot, the save carried, and a stale push negotiated again; kept copies; the 128 MB limit.
 3. When it runs: with R2's pull before a launch (within its 2 s), its push after the game, and its passes.
-4. The app: a game's Saves page lists its states, their status and kept copies; its details.
+4. The app: a game's Saves page lists its states, their status and kept copies; its details (done 2026-12-16).
 5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
 
 **Acceptance** (to confirm)
@@ -585,7 +585,7 @@ Started (2026-12-14, the owner's request, while R2's and R3's manual tests run; 
 
 ## R5: PSP saves and savestates with RomM
 
-Started (2026-12-16, the owner's request; after R4, sharing its Saves page): phase 1 done (RomM checked on the owner's server, [romm-api.md](romm-api.md#psp-checked-2026-12-16-r5)), and phases 2 and 3 the same day (the sync in Core, which launches and passes already run, as R4's do); next, phase 4 with R4's Saves page, and the launch benches. A PSP game's states follow its profile to another computer through RomM whichever PPSSPP runs it, and its in-game saves carry on from RetroArch's PPSSPP core to standalone PPSSPP and back.
+Started (2026-12-16, the owner's request; after R4, sharing its Saves page): phase 1 done (RomM checked on the owner's server, [romm-api.md](romm-api.md#psp-checked-2026-12-16-r5)), and phases 2 and 3 the same day (the sync in Core, which launches and passes already run, as R4's do); phase 4 on the same day, with R4's Saves page; next, the launch benches. A PSP game's states follow its profile to another computer through RomM whichever PPSSPP runs it, and its in-game saves carry on from RetroArch's PPSSPP core to standalone PPSSPP and back.
 
 **Found (2026-12-16: PPSSPP's and RomM 5.5.2's source, the owner's server)**
 - **RetroArch's PPSSPP core,** PSP's default emulator, already syncs its states (R4, the `ppsspp` core's bank), but **not its in-game saves:** its memory stick is RetroArch's save folder (`memStickDirectory = retro_save_dir`), the profile's `psp` folder, which PPSSPP takes for its PSP folder, so it writes the same `SAVEDATA` folders as standalone PPSSPP, and R2's `retroarch` kind looked only for an `.srm`.
@@ -601,7 +601,7 @@ Started (2026-12-16, the owner's request; after R4, sharing its Saves page): pha
 1. RomM checked on the owner's server (a bank of its own, a `.jpg` screenshot, a `ppsspp` zip with and without a core), and the web player's and other clients' handling read.
 2. Core, the core's saves (done 2026-12-16): a RetroArch game on PPSSPP's core syncs its saves as the `ppsspp` kind (`SAVEDATA` as one zip, `emulator` `ppsspp`, no `core`), its states R4's.
 3. Core, standalone PPSSPP's states (done 2026-12-16): each numbered slot of the game (by its id, or by the files it wrote in a session when its id can't be read: a CSO, CHD or PBP) with its `.jpg` as its screenshot, in a bank of its own (`ppsspp-standalone`, never `ppsspp`, which RetroArch's core and the web player load), records under `state:ppsspp-standalone:<N>` (R4's `state:<N>` shipped in 1.6.0 and stay); a server state placed under its own name when it's a slot of the game; undo files, `load_undo.ppst`, `.name.txt` and `.tmp` left. Windows only: standalone PPSSPP on Linux has no `saves` kind.
-4. The app: R4's Saves page and details list PPSSPP's states.
+4. The app: R4's Saves page and details list PPSSPP's states (done 2026-12-16, with R4's).
 5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles, the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
 
 **Acceptance**

@@ -180,7 +180,8 @@ public sealed partial class RommSaveSync : IDisposable
             return new GameSaveStatus(state, why, null, []);
         }
 
-        return await Task.Run(() => Status(target), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => Status(target, AllStates(target.Kind, target.Core, target.Folder, target.Game.RomPath, target.Learned, target.Records)), cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>The kept copies of the game's saves for <paramref name="profile"/>, those it has any of.</summary>

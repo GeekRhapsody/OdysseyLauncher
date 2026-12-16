@@ -207,6 +207,56 @@ public sealed class RommStateSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_Saves_page_lists_the_states_after_the_save_by_slot_with_their_kept_copies()
+    {
+        _a.WriteSave(Bytes(8));
+        _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        _a.WriteState("F-Zero (USA).state.auto", Bytes(9));
+        await _a.AfterGameAsync();
+        _a.WriteState("F-Zero (USA).state", Bytes(3));
+
+        var status = await _a.Sync.StatusAsync(await _a.GameAsync(), _a.Ana, Ct);
+        var kept = await _a.Sync.KeptCopiesAsync(await _a.GameAsync(), _a.Ana, Ct);
+
+        Assert.Equal(SaveSyncState.ToSend, status.State);
+        Assert.Equal(
+            [("autosave", SaveSyncState.UpToDate), ("state:auto", SaveSyncState.UpToDate), ("state:0", SaveSyncState.ToSend), ("state:2", SaveSyncState.UpToDate)],
+            status.Saves.Select(s => (s.Slot, s.State)));
+        Assert.Contains(kept, k => k.Save.Name == "F-Zero (USA).state.auto");
+    }
+
+    [Fact]
+    public async Task A_state_s_kept_copy_is_put_back_and_sent_at_the_next_sync()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        await _a.AfterGameAsync();
+        _a.WriteState("F-Zero (USA).state", Bytes(2));
+        await _a.AfterGameAsync();
+        var save = (await _a.Sync.KeptCopiesAsync(await _a.GameAsync(), _a.Ana, Ct)).Single(k => k.Save.Name == "F-Zero (USA).state");
+
+        await _a.Sync.RestoreAsync(await _a.GameAsync(), _a.Ana, save, save.Copies.Single(c => c.Md5 == SaveFiles.Md5(Bytes(1))), Ct);
+        await _a.AfterGameAsync();
+
+        Assert.Equal(Bytes(1), _a.ReadState("F-Zero (USA).state"));
+        Assert.Equal(Bytes(1), OnServer("0"));
+    }
+
+    [Fact]
+    public async Task A_state_too_big_to_sync_is_said_so_on_the_Saves_page()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        using (var file = File.OpenWrite(_a.StatePath("F-Zero (USA).state")))
+        {
+            file.SetLength(SyncedStates.MaxBytes + 1);
+        }
+
+        var status = await _a.Sync.StatusAsync(await _a.GameAsync(), _a.Ana, Ct);
+
+        Assert.Equal(SaveSyncState.NotSynced, status.Saves.Single(s => s.Slot == "state:0").State);
+    }
+
+    [Fact]
     public async Task Without_a_way_to_find_the_game_s_file_states_don_t_sync()
     {
         _a.Sync.SyncFile = null;

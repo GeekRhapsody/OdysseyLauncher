@@ -8,7 +8,7 @@ using Launcher.Core.Library;
 namespace Launcher.App.Options;
 
 /// <summary>
-/// An emulator game's options, Saves (R2; ARCHITECTURE.md A5 RomM, "Save sync"): the current profile's saves of it,
+/// An emulator game's options, Saves (R2, R4, R5; ARCHITECTURE.md A5 RomM, "Save sync"): the current profile's saves and states of it,
 /// where each stands with RomM, and their kept copies, which A puts back (<see cref="SyncedSavesPanel"/>).
 /// </summary>
 public sealed partial class RommSavesPanel : SyncedSavesPanel
@@ -18,7 +18,7 @@ public sealed partial class RommSavesPanel : SyncedSavesPanel
     public RommSavesPanel(ItemOptions options, GameDetails game, Profile profile)
         : base("Saves", options, game, profile)
     {
-        Subtitle = $"{game.Title}: {profile.Name}'s saves, and the copies kept of them";
+        Subtitle = $"{game.Title}: {profile.Name}'s saves and savestates, and the copies kept of them";
         AddNote("Reading…");
         SetHints(CommonHints.ChooseBack);
         Reload();

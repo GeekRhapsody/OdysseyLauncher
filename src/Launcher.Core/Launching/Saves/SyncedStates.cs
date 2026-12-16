@@ -130,6 +130,56 @@ public static partial class SyncedStates
             .Distinct(StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// The state a game's record names (its slot, and its name here: <paramref name="localName"/>), by
+    /// <paramref name="emulator"/>'s rules; null for a record that isn't one of that emulator's states (a save's, or the
+    /// other PPSSPP's state of a game moved between RetroArch's core and standalone PPSSPP).
+    /// </summary>
+    public static SyncedSave? ForRecord(string emulator, string folder, string romPath, string slot, string localName)
+    {
+        if (!IsState(slot))
+        {
+            return null;
+        }
+
+        var rest = slot[SlotPrefix.Length..];
+        if (emulator == ProfileSaves.Ppsspp)
+        {
+            return rest.StartsWith(PpssppBank + ":", StringComparison.Ordinal) ? ForPpssppSlot(folder, rest[(PpssppBank.Length + 1)..], localName) : null;
+        }
+
+        return rest.Contains(':', StringComparison.Ordinal) ? null : ForSlot(romPath, rest);
+    }
+
+    /// <summary>
+    /// A state's slot as its emulator's menu names it, for the Saves page: RetroArch's <c>Auto</c> and <c>Slot N</c> (its
+    /// menu counts from 0, as its files do), PPSSPP's <c>Slot N+1</c> (its menu counts from 1: file 0 is its slot 1).
+    /// </summary>
+    public static string MenuName(string slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        var romm = slot[(slot.LastIndexOf(':') + 1)..];
+        if (romm == AutoSlot)
+        {
+            return "Auto";
+        }
+
+        if (!int.TryParse(romm, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+        {
+            return romm;
+        }
+
+        var ppsspp = slot.StartsWith(SlotPrefix + PpssppBank + ":", StringComparison.Ordinal);
+        return string.Create(CultureInfo.InvariantCulture, $"Slot {(ppsspp ? number + 1 : number)}");
+    }
+
+    /// <summary>Whether a record's or a status's slot is a state's, not a save's.</summary>
+    public static bool IsState(string slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        return slot.StartsWith(SlotPrefix, StringComparison.Ordinal);
+    }
+
     /// <summary>RomM's slot of a state: its <see cref="SyncedSave.Slot"/>'s last part (<c>state:3</c>, <c>state:ppsspp-standalone:3</c>).</summary>
     public static string RommSlotOf(SyncedSave state)
     {

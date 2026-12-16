@@ -13,6 +13,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 ### New
 
 - Standalone PPSSPP's savestates sync with RomM, on Windows: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
+- A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
 
 ### Fixed
 

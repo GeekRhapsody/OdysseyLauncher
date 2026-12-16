@@ -1105,6 +1105,20 @@ This checks R3 (ARCHITECTURE.md A5 RomM, "Save sync", "PC games"; ROADMAP.md R3)
 - Step 9: whether the renamed shortcut kept its entry (a second Dave the Diver on RomM, or `which it added` again in the log, means it didn't).
 - The log's `ms to prepare` for a PC game, with the server up and stopped.
 
+## RomM save sync: savestates
+
+This checks R4 (ARCHITECTURE.md A5 RomM, "Save sync", "RetroArch's savestates"; ROADMAP.md R4) on your RomM server (about 20 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), and a RetroArch game on RomM whose core RomM's web player also runs (a SNES game in Snes9x, a GBA game in mGBA).
+
+1. **A state carried over** (about 5 minutes). In A, play the game, save a state in slot 0 (F2) and in slot 3 (F7 to change slot, then F2), and quit. The log has `….state of <game> sent to RomM` and `….state3`; in RomM, the game's Save data shows both under the core. In B, launch it: the log has `brought from RomM` before RetroArch starts, and both slots load (F4).
+2. **The Saves page** (about 5 minutes). In A, X on the game, Saves: under Savestates, Slot 0 and Slot 3, each "The same here and on RomM", synced just now. Save slot 0 again in A without syncing (stop the server first), and the page says Slot 0 is changed here. Its kept copies, "<game>.state (savestate, Slot 0)", list This computer's state; Put back one, and the next launch's push sends it.
+3. **RomM's web player** (about 5 minutes). In RomM, play the game in the browser and save a state there; in A, launch it: the browser's state comes down into slot 0 before the game, and loads.
+4. **A conflict** (about 5 minutes). Change slot 0 in A and, with the server stopped, in B; start the server and launch it in B: "Which save?" names the state. Keep this computer's: B's goes up, and the server's is kept under the page's kept copies.
+
+### Send back
+
+- Anything not carried over, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^Launch saves'`.
+- A capture of the Saves page from step 2.
+
 ## RomM save sync: PSP
 
 This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Standalone PPSSPP's savestates"; ROADMAP.md R5) on your RomM server, on Windows (about 35 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), a PSP game that's on RomM, and both RetroArch's PPSSPP core (PSP's default, RetroArch: PPSSPP) and standalone PPSSPP. The launcher keeps a copy of every save it replaces.
@@ -1114,7 +1128,7 @@ This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Sta
 3. **And back in the core** (about 5 minutes). In A, launch it with RetroArch: PPSSPP: B's progress is there.
 4. **The core's states as before** (about 5 minutes). In A, make a savestate in RetroArch (F2) and quit. In RomM, the game's Save data shows it under the `ppsspp` core. In B, with the game on RetroArch: PPSSPP too, launch it and load the state (F4).
 5. **A standalone PPSSPP state** (about 5 minutes). In B (the game on PPSSPP), save a state in slot 2 (the pause menu's Save State, slot 2) and quit. The log has `ULUS…_1.00_1.ppst of <game> sent to RomM` (PPSSPP's slot 2 is file 1); in RomM, the game's Save data shows it under `ppsspp-standalone`, with its screenshot. In A, set the game to PPSSPP and launch it: the log has `brought from RomM` before PPSSPP starts, and Load State, slot 2, has B's state and screenshot. A's RetroArch state from step 4 is still under `ppsspp` in RomM, and nothing of it is in A's `PPSSPP_STATE`.
-6. **A conflict** (about 5 minutes). Save slot 2 again in A, quit, with B closed; then in B, offline (stop the server), save slot 2 again, quit, and start the server. Launch it in B: "Which save?" names the slot's file. Keep the server's: A's state loads, and B's is kept (the game's options, Saves, when the Saves page lists states).
+6. **A conflict** (about 5 minutes). Save slot 2 again in A, quit, with B closed; then in B, offline (stop the server), save slot 2 again, quit, and start the server. Launch it in B: "Which save?" names the slot's file. Keep the server's: A's state loads, and B's is kept: the game's options, Saves, Savestates, Slot 2 says it's the same here and on RomM, and its kept copies ("This computer's state") put B's back.
 7. **A CSO game** (about 5 minutes, if you have one whose file name has no `[ULUS…]` tag). Play it in PPSSPP in A, save a state, quit: it goes up (the first session learns its file names). In B, it comes down before the game.
 
 ### Send back

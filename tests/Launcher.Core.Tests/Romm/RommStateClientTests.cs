@@ -165,6 +165,30 @@ public sealed class RommStateClientTests
         Assert.Equal(name is null ? null : "PPSSPP_STATE/" + name, state?.Paths[0]);
     }
 
+    [Theory]
+    [InlineData("state:auto", "Auto")]
+    [InlineData("state:0", "Slot 0")]
+    [InlineData("state:12", "Slot 12")]
+    [InlineData("state:ppsspp-standalone:0", "Slot 1")]
+    [InlineData("state:ppsspp-standalone:4", "Slot 5")]
+    public void A_state_is_named_as_its_emulator_s_menu_names_its_slot(string slot, string name)
+    {
+        Assert.Equal(name, SyncedStates.MenuName(slot));
+    }
+
+    [Fact]
+    public void A_record_is_a_state_of_its_own_emulator_s_only()
+    {
+        const string Folder = "C:/saves/ana/psp";
+        const string Rom = "C:/roms/Lumines [ULUS10041].cso";
+
+        Assert.Equal("Lumines [ULUS10041].state3", SyncedStates.ForRecord(ProfileSaves.RetroArch, Folder, Rom, "state:3", "Lumines [ULUS10041].state3")?.Name);
+        Assert.Equal("ULUS10041_1.00_3.ppst", SyncedStates.ForRecord(ProfileSaves.Ppsspp, Folder, Rom, "state:ppsspp-standalone:3", "ULUS10041_1.00_3.ppst")?.Name);
+        Assert.Null(SyncedStates.ForRecord(ProfileSaves.RetroArch, Folder, Rom, "state:ppsspp-standalone:3", "ULUS10041_1.00_3.ppst"));
+        Assert.Null(SyncedStates.ForRecord(ProfileSaves.Ppsspp, Folder, Rom, "state:3", "Lumines [ULUS10041].state3"));
+        Assert.Null(SyncedStates.ForRecord(ProfileSaves.Ppsspp, Folder, Rom, "autosave", "ULUS10041.zip"));
+    }
+
     [Fact]
     public void Another_system_s_PPSSPP_states_are_in_its_folder_s_PSP_folder()
     {
