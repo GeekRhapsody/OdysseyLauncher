@@ -13,15 +13,34 @@ public sealed partial class RommSaveSync
     private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp];
 
     /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
-    /// <param name="Kind">The emulator's saves kind, sent as each save's <c>emulator</c>: the same on every device.</param>
-    /// <param name="Core">The libretro core a RetroArch game runs (<see cref="LibretroCore"/>), whose saves from RomM's web player are its own too.</param>
+    /// <param name="Kind">The kind its saves sync as (<see cref="SavesKind"/>), sent as each save's <c>emulator</c>: the same on every device.</param>
+    /// <param name="Core">The libretro core a RetroArch game runs (<see cref="LibretroCore"/>): its states' bank (R4), and its saves' core when they're RetroArch's (<see cref="SaveCore"/>).</param>
     private sealed record Target(
         GameDetails Game, Profile Profile, RommAccount Account, Uri Server, string Token, string Kind, string? Core, string Folder, string Backups, int RomId,
         IReadOnlyList<SyncedSave> Saves, IReadOnlyDictionary<string, StoredRecord> Records)
     {
         /// <summary>A pass leaves the server's saves for the pull before the game's launch (a PC game whose folders hold the profile's saves: R3).</summary>
         public bool DeferDownloads { get; init; }
+
+        /// <summary>
+        /// The core a save names on RomM, besides its <c>emulator</c>: a RetroArch save's (so a save from RomM's web player
+        /// with the same core is the game's); none for the other kinds, a PSP game's zip from PPSSPP's core too (R5), so
+        /// it's the same save whichever PPSSPP wrote it.
+        /// </summary>
+        public string? SaveCore => Kind == ProfileSaves.RetroArch ? Core : null;
     }
+
+    /// <summary>PPSSPP's libretro core, whose saves are PPSSPP's (<see cref="SavesKind"/>).</summary>
+    private const string PpssppCore = "ppsspp";
+
+    /// <summary>
+    /// The kind a game's saves sync as: its emulator's, but <c>ppsspp</c> for a RetroArch game on PPSSPP's core (R5).
+    /// The core's memory stick is RetroArch's save folder (PPSSPP's libretro.cpp), the profile's <c>psp</c> folder, which
+    /// PPSSPP takes for its PSP folder, so its saves are the <c>SAVEDATA</c> folders standalone PPSSPP writes there, not
+    /// a RetroArch <c>.srm</c>. Its states stay RetroArch's (R4, <see cref="Target.Core"/>).
+    /// </summary>
+    private static string? SavesKind(EmulatorConfig? emulator) =>
+        string.Equals(LibretroCore(emulator), PpssppCore, StringComparison.OrdinalIgnoreCase) ? ProfileSaves.Ppsspp : emulator?.Saves;
 
     /// <summary>
     /// The libretro core a RetroArch profile runs, by its file's name without <c>_libretro</c> (<c>mgba_libretro.dll</c>
@@ -102,7 +121,7 @@ public sealed partial class RommSaveSync
         var card = emulator?.Saves == ProfileSaves.Pcsx2
             ? await new MemoryCards(_library).GetAsync(game.Key, cancellationToken).ConfigureAwait(false) ?? system.MemoryCard
             : system.MemoryCard;
-        if (emulator?.Saves is not { } kind || !SyncedSaves.Supports(kind, card))
+        if (SavesKind(emulator) is not { } kind || !SyncedSaves.Supports(kind, card))
         {
             return (null, SaveSyncState.NotSynced, $"{emulator?.Name ?? "Its emulator"}'s saves don't sync with RomM yet.");
         }
@@ -159,7 +178,7 @@ public sealed partial class RommSaveSync
             return await PcPlaceAsync(game, profile, cancellationToken).ConfigureAwait(false);
         }
 
-        if (emulator?.Saves is not { } kind || !Kinds.Contains(kind))
+        if (SavesKind(emulator) is not { } kind || !Kinds.Contains(kind))
         {
             return null;
         }

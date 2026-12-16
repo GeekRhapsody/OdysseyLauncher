@@ -108,7 +108,7 @@ public sealed partial class RommSaveSync
         foreach (var operation in negotiation.Operations)
         {
             if (operation is { SaveId: { } id, Slot: { } slot } && operation.RomId == target.RomId
-                && (operation.Emulator is null || operation.Emulator == target.Kind || string.Equals(operation.Emulator, target.Core, StringComparison.OrdinalIgnoreCase)))
+                && (operation.Emulator is null || operation.Emulator == target.Kind || string.Equals(operation.Emulator, target.SaveCore, StringComparison.OrdinalIgnoreCase)))
             {
                 saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName);
             }
@@ -290,7 +290,7 @@ public sealed partial class RommSaveSync
         }
 
         var sent = await session.Client.UploadSaveAsync(
-            new RommSaveUpload(target.RomId, save.Slot, target.Kind, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true, target.Core), cancellationToken)
+            new RommSaveUpload(target.RomId, save.Slot, target.Kind, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true, target.SaveCore), cancellationToken)
             .ConfigureAwait(false);
         if (sent is null)
         {

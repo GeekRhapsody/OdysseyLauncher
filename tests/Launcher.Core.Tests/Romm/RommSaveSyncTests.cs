@@ -21,10 +21,12 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     private const int Ana = 7;
     private const int FZero = 1;
     private const int Lumines = 2;
+    private const int LuminesFile = 102;
 
     private readonly TempDir _dir = new();
     private readonly FakeHttpHandler _handler = new();
     private readonly FakeRommSaves _server;
+    private readonly FakeRommStates _states;
     private Computer _a = null!;
     private Computer _b = null!;
 
@@ -32,6 +34,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     {
         _server = new FakeRommSaves(_handler);
         _server.UserOf[AnaToken] = Ana;
+        _states = new FakeRommStates(_handler, _server);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -269,6 +272,38 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
         Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/PARAM.SFO")));
         Assert.Equal(SaveSyncState.UpToDate, (await _b.StatusAsync(Lumines)).State);
+    }
+
+    [Fact]
+    public async Task A_PSP_game_on_RetroArch_s_core_syncs_PPSSPP_s_save_folders_and_carries_on_in_PPSSPP()
+    {
+        // R5: PPSSPP's core keeps its memory stick in RetroArch's save folder, the profile's psp folder, which PPSSPP
+        // takes for its PSP folder, so its saves are the same SAVEDATA folders as standalone PPSSPP's, and the same zip.
+        _a.Use(psp: "ra-psp");
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1));
+        await _a.AfterGameAsync(Lumines);
+
+        var zip = _server.Current(Ana, Lumines, "autosave")!;
+        Assert.Equal(("ULUS10041.zip", "ppsspp", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
+        await _b.BeforeLaunchAsync(Lumines);
+        Assert.Equal(Bytes(1), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
+
+        _b.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(2));
+        await _b.AfterGameAsync(Lumines);
+        await _a.BeforeLaunchAsync(Lumines);
+        Assert.Equal(Bytes(2), File.ReadAllBytes(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
+    }
+
+    [Fact]
+    public async Task A_PSP_game_on_RetroArch_s_core_keeps_its_states_in_the_core_s_bank()
+    {
+        _a.Use(psp: "ra-psp");
+        _a.Sync.SyncFile = (romId, _) => Task.FromResult<int?>(romId == Lumines ? LuminesFile : null);
+        _a.WritePsp("Lumines [ULUS10041].state", Bytes(3));
+
+        await _a.AfterGameAsync(Lumines);
+
+        Assert.Equal(Bytes(3), _states.Current(Ana, LuminesFile, "ppsspp", "0")?.Bytes);
     }
 
     [Fact]
@@ -602,7 +637,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
             }
 
             File.WriteAllText(Path.Combine(root, "emu.exe"), "exe");
-            var library = await LibraryService.OpenAsync(Load(root, true, true), Path.Combine(root, "data"), null, Ct);
+            var library = await LibraryService.OpenAsync(Load(root, true, true, "psp"), Path.Combine(root, "data"), null, Ct);
             foreach (var system in (string[])["snes", "psp", "gc"])
             {
                 await library.RescanAsync(system, null, Ct);
@@ -619,7 +654,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         public RommSaveSync NewSync(Func<RommState>? state) =>
             new(Library, id => id == "ana" ? AnaToken : null, (_, _) => new HttpClient(_handler, disposeHandler: false)) { ServerState = state };
 
-        public void Use(bool syncSaves = true, bool systemSync = true) => Library.Config = Load(_root, syncSaves, systemSync);
+        public void Use(bool syncSaves = true, bool systemSync = true, string psp = "psp") => Library.Config = Load(_root, syncSaves, systemSync, psp);
 
         public async Task<GameDetails> GameAsync(int rom = FZero) =>
             (await Library.GetGameAsync(rom == FZero ? new GameKey("snes", "f-zero (usa).sfc") : new GameKey("psp", "lumines [ulus10041].cso"), Ct))!;
@@ -657,7 +692,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
             Library.Dispose();
         }
 
-        private static AppConfig Load(string root, bool syncSaves, bool systemSync)
+        private static AppConfig Load(string root, bool syncSaves, bool systemSync, string psp)
         {
             var exe = Path.Combine(root, "emu.exe");
             var result = new ConfigLoader().Load(new ConfigSources
@@ -688,7 +723,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
                     romm_sync = {(systemSync ? "true" : "false")}
 
                     [systems.psp]
-                    emulator = "psp"
+                    emulator = "{psp}"
 
                     [systems.gc]
                     emulator = "dolphin"
@@ -706,6 +741,13 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
                     executable = '{exe}'
                     args = ["{"{rom}"}"]
                     saves = "ppsspp"
+
+                    [emulators.ra-psp]
+                    name = "RetroArch: PPSSPP"
+                    executable = '{exe}'
+                    core = '{Path.Combine(root, "cores", "ppsspp_libretro.dll")}'
+                    args = ["{"{rom}"}"]
+                    saves = "retroarch"
 
                     [emulators.dolphin]
                     name = "Dolphin"

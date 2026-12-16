@@ -1105,6 +1105,20 @@ This checks R3 (ARCHITECTURE.md A5 RomM, "Save sync", "PC games"; ROADMAP.md R3)
 - Step 9: whether the renamed shortcut kept its entry (a second Dave the Diver on RomM, or `which it added` again in the log, means it didn't).
 - The log's `ms to prepare` for a PC game, with the server up and stopped.
 
+## RomM save sync: PSP
+
+This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line; ROADMAP.md R5) on your RomM server, on Windows (about 20 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), a PSP game that's on RomM, and both RetroArch's PPSSPP core (PSP's default, RetroArch: PPSSPP) and standalone PPSSPP. The launcher keeps a copy of every save it replaces.
+
+1. **The core's in-game save goes up** (about 5 minutes). In A, play the PSP game with RetroArch: PPSSPP as Ana, save in the game (not a savestate), quit. The log has `Saves: … sent to RomM`; in RomM, the game's saves list `<id> [<time>].zip`, emulator ppsspp, slot autosave. Its folders are in A's `saves/ana/psp/SAVEDATA/<id>…`.
+2. **Carried on in standalone PPSSPP** (about 5 minutes). In B, set the game's emulator to PPSSPP (X, Emulator). Launch it: the log has `brought from RomM` before PPSSPP starts, and the game loads A's save. Save again and quit.
+3. **And back in the core** (about 5 minutes). In A, launch it with RetroArch: PPSSPP: B's progress is there.
+4. **The core's states as before** (about 5 minutes). In A, make a savestate in RetroArch (F2) and quit. In RomM, the game's Save data shows it under the `ppsspp` core. In B, with the game on RetroArch: PPSSPP too, launch it and load the state (F4).
+
+### Send back
+
+- Steps 1 to 3: anything not carried over, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^Launch saves'`; and the folders in `saves\ana\psp\SAVEDATA\` in each user folder.
+- Step 4: whether the state loaded in B.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

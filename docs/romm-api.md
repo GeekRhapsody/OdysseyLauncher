@@ -174,6 +174,20 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's device token
 - **The plain states routes** (`GET /api/states?rom_id=`, `POST /api/states`, `PUT /api/states/{id}`) list every version a channel's snapshots hold (`channel_id` set) and write states outside any channel (one a file name, replaced by an upload of the same name, no version kept); not used by the launcher.
 - **Deleting a channel** drops the states only its older snapshots held, and leaves its current snapshot's (and pinned ones') as archival states, `channel_id` null, which `POST /api/states/delete` `{ "states": [ids] }` and `POST /api/saves/delete` then delete (the probe's clean-up only).
 
+## PSP (checked 2026-12-16, R5)
+
+Checked against the owner's server (RomM 5.5.2) with the launcher's device token through `odyssey-scrape romm probe` (from the export's portable user folder), on Amida (Japan) (Game Boy, id 17871, its file 100605) in a test channel, `odyssey-r5-test`, and a test slot, `odyssey-r5-zip`, with made-up states and zips and two test devices, all deleted afterwards (channels, states, saves, devices). Read with RomM's source at tag `5.5.2` (`endpoints/snapshots.py`, `handler/snapshots/manifest.py`, `handler/snapshots/write.py`, `handler/asset_store.py`, `utils/uploads.py`, `utils/emulatorjs_cores.py`; the frontend's `views/Player/EmulatorJS.vue`, `utils/assets.ts`, `composables/useSaveStateTabs/index.ts`, `utils/saveSync/snapshotSession.ts`, `components/GameDetails/SaveChannels/SnapshotViewer.vue`). The raw answers are in `artifacts/romm/r5/` (gitignored).
+
+- **A PSP zip is the same save whatever names its core.** Three `ppsspp` zips uploaded in turn into a channel with a current snapshot (`overwrite=true`), with `core=ppsspp`, without a core, then with it again, each became the channel's current, its banks kept. A second device negotiating with `emulators: ["ppsspp"]` was offered the latest in each slot (a channel's current, and a plain slot's newest). So a RetroArch game on PPSSPP's core sends its zip as standalone PPSSPP does, without a core.
+- **An upload into a channel with no snapshot makes none:** `odyssey-r5-zip`'s first uploads made the channel (`current_snapshot_id` null, `snapshot_count` 0) and stayed plain versions.
+- **A bank of any core name:** a push with bank `ppsspp-standalone` (`emulator` `ppsspp`, `core` `ppsspp-standalone`) was 201, its states read back under it. RomM checks a core name only against `^[^:]+$`, at most 50 characters (`CoreName`), with no list of known cores; bank keys keep their case in the manifest. A state's file is stored in a folder named by the manifest's `emulator`; its `core_version` is kept only when the manifest's `core` is the bank's.
+- **Banks of two cores live side by side:** a push of the `ppsspp` core's bank (`emulator` `retroarch`) onto it kept `ppsspp-standalone`'s, and the reverse.
+- **A push the same as the current makes nothing:** it answered 200 (not 201) with the current snapshot.
+- **A `.jpg` screenshot** (`state:<core>:<slot>:screenshot`, named `….jpg`) is kept as `.jpg`: RomM takes the extension from the uploaded name and checks no type.
+- **Time tags go before the last extension:** `ULUS99999_1.00_0 [2026-12-16_16-37-36-616].ppst`.
+- **The web player** runs PSP on EmulatorJS's `ppsspp` core (`"psp": ["ppsspp"]`; it needs a cross-origin isolated page). It boots a snapshot's state only from the bank whose key is its core's, compared case-insensitively (`emulatorKey`), and lists other cores' states disabled. RomM's game page lists every bank under its raw key, so standalone PPSSPP's shows as `ppsspp-standalone`. A web player push names only its own core's bank, so the others are carried.
+- **Other clients:** Argosy (RomM's Android client) sends standalone PPSSPP's `.ppst` states through the plain `POST /api/states` with `emulator` `ppsspp`, the name of EmulatorJS's and libretro's core, outside any channel; it pushes banks only for its built-in libretro core. No naming rule for standalone emulators' banks was found in RomM's docs or issues.
+
 ## Still to check
 
 

@@ -22,7 +22,8 @@ public sealed partial class RommSaveSync
     /// </summary>
     private async Task SyncStatesAsync(Target target, Session session, IReadOnlyDictionary<string, StoredRecord> records, Outcome outcome, CancellationToken cancellationToken)
     {
-        if (target.Kind != ProfileSaves.RetroArch || target.Core is not { } core || SyncFile is not { } syncFile)
+        // A target has a core only when RetroArch runs the game; its saves may still be another kind's (PPSSPP's core: R5).
+        if (target.Core is not { } core || SyncFile is not { } syncFile)
         {
             return;
         }
@@ -54,7 +55,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>Whether a pass should look at the target's states: a RetroArch game with some here (R4).</summary>
     private bool HasStatesHere(Target target) =>
-        target.Kind == ProfileSaves.RetroArch && target.Core is not null && SyncFile is not null && SyncedStates.Of(target.Folder, target.Game.RomPath).Count > 0;
+        target.Core is not null && SyncFile is not null && SyncedStates.Of(target.Folder, target.Game.RomPath).Count > 0;
 
     /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot; empty for none.</summary>
     private static Dictionary<string, RommSnapshotState> BankOf(RommSnapshotInfo? snapshot, string core)
