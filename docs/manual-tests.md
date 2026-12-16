@@ -649,6 +649,20 @@ This checks what only a reboot can: the launcher coming back after a full-screen
 
 - Anything that differed, and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Launch|error|warning'`. `the launcher window is shown again, <n> ms after the game ended` means the shell had hidden it and the minimise and restore showed it; `Launch window (...)` lines describe the windows when it didn't come back cleanly.
 
+## The controller in another app
+
+This checks that a pad used in another app doesn't move the launcher behind it, and works in the launcher again as soon as it has the focus (2026-12-16 in ARCHITECTURE.md's decisions log). It needs a gamepad, and no game running.
+
+1. **Game Bar.** In the systems grid, open Game Bar (the Xbox button or Win+G) and move around it with the pad: the launcher doesn't move. Close it with B: the pad moves the launcher at once, and that B didn't also go back.
+2. **Settings.** Open Windows Settings over the launcher (in a system's games, with a settings panel of the launcher's open too) and use the pad in it: neither the grid nor the panel moves. Click the launcher: the pad works in it.
+3. **After a game.** Launch a game and quit it: the pad works in the launcher without a click.
+4. **The full screen experience.** Repeat steps 1 and 3 there, and start the launcher at sign-in: the pad works straight away.
+5. **Linux** (if one is to hand). On KDE, Alt+Tab to another window and use the pad: the launcher doesn't move; Alt+Tab back: it does. On a Steam Deck in game mode, the same with the Steam button's menu open.
+
+### Send back
+
+- Any step where the launcher moved behind another app, or the pad did nothing in the launcher while it was in front.
+
 ## Auto-configured controllers in Eden
 
 This checks what the fake emulator can't: Eden playing with the pads the launcher set up for it (A5, "Eden's controllers"). It uses the M3 set-up (`C:\OdysseyTest`), RetroBat's Eden (`C:\RetroBat\emulators\eden`, which is portable, so its config is `user\config\qt-config.ini` beside it), a Switch game of your own, and the export: `& .\artifacts\export\windows\OdysseyLauncher.exe ++ --user-dir=C:\OdysseyTest`.

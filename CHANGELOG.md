@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Fixed
+
+- A controller used in another app, such as Game Bar or Windows Settings, no longer moves around the launcher behind it.
+
 ## 1.6.0 (2026-12-15)
 
 ### New

@@ -43,6 +43,10 @@ enabled=PackedStringArray("res://addons/odyssey_export/plugin.cfg")
 
 theme/lcd_subpixel_layout=0
 
+[input_devices]
+
+joypads/ignore_joypad_on_unfocused_application=true
+
 [rendering]
 
 rendering_device/staging_buffer/max_size_mb=16
