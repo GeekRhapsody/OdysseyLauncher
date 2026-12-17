@@ -73,7 +73,8 @@ PLAYED = [("megadrive", "Stormfist", 7, 4.2, 20), ("snes", "Mooncrest Chronicle"
           ("n64", "Apex Circuit 64", 5, 2.1, 74), ("arcade", "Bubble Barrage", 12, 1.6, 97),
           ("megadrive", "Tidecaller Saga", 4, 9.3, 122), ("n64", "Whirligig Karts", 9, 3.4, 145)]
 
-SETTINGS = {"paths": {"rom_root": f"{DRIVE}\\ROMs"}, "display": {"screen_mode": "windowed"}}
+# Made-up games only: none of this machine's Steam games (find_steam_games).
+SETTINGS = {"paths": {"rom_root": f"{DRIVE}\\ROMs"}, "display": {"screen_mode": "windowed"}, "scanning": {"find_steam_games": False}}
 NO_CLOCK = {"ui": {"show_clock": False}}
 
 # The systems screen starts on the first system, the 3DO, the fourth card of the first row (Favourites, Recently played

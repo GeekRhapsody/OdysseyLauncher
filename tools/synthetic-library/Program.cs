@@ -69,6 +69,9 @@ File.WriteAllText(Path.Combine(root, ConfigSources.SettingsFileName), $"""
 
     [display]
     screen_mode = "windowed"
+
+    [scanning]
+    find_steam_games = false   # the library is this tool's alone: none of this machine's Steam games
     """);
 
 var extra = new (string Id, string Name, string Model)[]

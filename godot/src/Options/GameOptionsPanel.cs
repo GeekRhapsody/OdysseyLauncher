@@ -732,7 +732,12 @@ public sealed partial class GameOptionsPanel : ListPanel
             text += $"\n\nIt also lists {string.Join(", ", plan.Missing)}, which {(plan.Missing.Count == 1 ? "isn't" : "aren't")} there.";
         }
 
-        if (IsShortcut(plan.Files[0].RelPath))
+        if (plan.FoundInSteam)
+        {
+            text += "\n\nIt's a shortcut found in Steam: the game stays installed, and comes back at the next scan while Settings > Library > " +
+                "Find installed Steam games is on. Uninstall it in Steam to take it away for good.";
+        }
+        else if (IsShortcut(plan.Files[0].RelPath))
         {
             text += $"\n\nIt's a shortcut: the game it starts stays installed. Uninstall that from {(OperatingSystem.IsWindows() ? "Windows or its store" : "its store")}.";
         }

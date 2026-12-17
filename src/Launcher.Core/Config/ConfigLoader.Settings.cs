@@ -167,7 +167,10 @@ public sealed partial class ConfigLoader
                     AllGames = allGamesView,
                 },
                 new ScrapingSettings(provider, fallback, regions, languages, media, hashLimitMb * 1024 * 1024) { MinMatch = minMatch },
-                new ScanningSettings(_globalExcludes, SettingBool(tree, defaults, "scanning", "scan_at_launch") ?? false),
+                new ScanningSettings(
+                    _globalExcludes,
+                    SettingBool(tree, defaults, "scanning", "scan_at_launch") ?? false,
+                    SettingBool(tree, defaults, "scanning", "find_steam_games") ?? true),
                 uiSettings)
             {
                 MediaDir = mediaDir,

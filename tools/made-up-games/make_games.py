@@ -113,7 +113,9 @@ def write_library(root, made):
     roms = root / "ROMs"
     root.mkdir(parents=True, exist_ok=True)
     (root / "settings.toml").write_text(
-        f"[paths]\nrom_root = '{roms}'\n\n[display]\nscreen_mode = \"windowed\"\n", encoding="utf-8", newline="\n")
+        f"[paths]\nrom_root = '{roms}'\n\n[display]\nscreen_mode = \"windowed\"\n\n"
+        # Made-up games only: none of this machine's Steam games.
+        "[scanning]\nfind_steam_games = false\n", encoding="utf-8", newline="\n")
     systems = sorted({g["system"] for g in made}, key=SYSTEMS.index)
     for system in systems:
         members = [g for g in made if g["system"] == system]

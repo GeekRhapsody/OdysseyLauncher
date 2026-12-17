@@ -263,6 +263,7 @@ public sealed class AppServices : IDisposable
 
         var library = await LibraryService.OpenAsync(config.Config, paths.DataDir, null, cancellationToken).ConfigureAwait(false);
         library.IndexMedia = true;
+        library.Steam = PlatformServices.CreateSteamClient();
         var libraryMs = stopwatch.Elapsed.TotalMilliseconds;
         DebugHooks.Timeline.Mark(BootMarks.LibraryOpened);
         try

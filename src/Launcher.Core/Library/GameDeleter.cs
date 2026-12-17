@@ -1,3 +1,4 @@
+using Launcher.Core.Launching;
 using Launcher.Core.Scanning;
 
 namespace Launcher.Core.Library;
@@ -16,6 +17,10 @@ public sealed record GameFile(string RelPath, string FullPath, long SizeBytes);
 /// <param name="Missing">Files it lists that aren't on disk.</param>
 /// <param name="IsFolder">The game is a folder (<see cref="FolderGame"/>): it isn't deleted from the app, as ES-DE doesn't, so a
 /// controller can't wipe a whole game dump. <see cref="GameDeleter.Delete"/> refuses it.</param>
+/// <param name="FoundInSteam">
+/// The game's file is a shortcut found in Steam's libraries (<see cref="SteamLibrarySync.IsManaged"/>), which the next
+/// scan writes again while the game is installed and <c>find_steam_games</c> is on.
+/// </param>
 public sealed record GameDeletePlan(
     GameKey Game,
     string Title,
@@ -23,7 +28,8 @@ public sealed record GameDeletePlan(
     IReadOnlyList<GameFile> Files,
     IReadOnlyList<string> Shared,
     IReadOnlyList<string> Missing,
-    bool IsFolder = false)
+    bool IsFolder = false,
+    bool FoundInSteam = false)
 {
     public long TotalBytes => Files.Sum(f => f.SizeBytes);
 
@@ -149,7 +155,7 @@ internal static class GameDeleter
 
         var shared = files.Where(f => kept.Contains(PathKeys.ToPathKey(f.RelPath))).Select(f => f.RelPath).ToList();
         files.RemoveAll(f => kept.Contains(PathKeys.ToPathKey(f.RelPath)));
-        return new GameDeletePlan(game.Key, game.Title, romDir, files, shared, missing);
+        return new GameDeletePlan(game.Key, game.Title, romDir, files, shared, missing, FoundInSteam: SteamLibrarySync.IsManaged(root.FullPath));
     }
 
     /// <summary>

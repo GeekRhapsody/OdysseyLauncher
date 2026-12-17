@@ -255,6 +255,7 @@ Console.CancelKeyPress += (_, e) =>
 
 using var library = await LibraryService.OpenAsync(loaded.Config, paths.DataDir, null, CancellationToken.None);
 library.IndexMedia = true;
+library.Steam = PlatformServices.CreateSteamClient();
 var log = new ConsoleLog();
 var service = new ScrapeService(new ScrapeServiceOptions
 {

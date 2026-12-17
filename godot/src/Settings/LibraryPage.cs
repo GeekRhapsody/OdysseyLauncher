@@ -1,6 +1,7 @@
 using System.Linq;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
+using Launcher.Core.Launching;
 using Launcher.Core.Files;
 using Launcher.Core.Library;
 
@@ -8,7 +9,8 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// Settings, Library (2026-11-07): the ROM root and the media folder, the players' profiles (2026-12-03), a RomM server
-/// (2026-12-09), the rescans, and whether the library is scanned at launch. Changing the root rescans every system that uses it. A running scan's row, to cancel it, is at the top of
+/// (2026-12-09), the rescans, whether the library is scanned at launch, and whether Steam's installed games are found
+/// (2026-12-17). Changing the root rescans every system that uses it. A running scan's row, to cancel it, is at the top of
 /// <see cref="SettingsHome"/>.
 /// </summary>
 public sealed partial class LibraryPage : ListPanel
@@ -21,6 +23,8 @@ public sealed partial class LibraryPage : ListPanel
     private readonly SettingRow _rescan;
     private readonly SettingRow _rescanMedia;
     private readonly SettingRow _scanAtLaunch;
+    private readonly SettingRow _findSteamGames;
+    private readonly SettingRow _findSteamNow;
 
     public LibraryPage(SettingsController settings)
         : base("Library")
@@ -51,6 +55,11 @@ public sealed partial class LibraryPage : ListPanel
         _scanAtLaunch = AddRow("Rescan when the launcher starts", "Look for new and removed games in the ROM folders, in the background, each time the launcher starts",
             activated: () => SetScanAtLaunch(null));
         _scanAtLaunch.Adjuster = direction => SetScanAtLaunch(direction > 0);
+        _findSteamGames = AddRow("Find installed Steam games", "At each rescan, add the games Steam has installed to Steam, and take away the ones you uninstall",
+            activated: () => SetFindSteamGames(null));
+        _findSteamGames.Adjuster = direction => SetFindSteamGames(direction > 0);
+        _findSteamNow = AddRow("Find Steam games now", "Look for games installed or uninstalled in Steam since the last rescan",
+            activated: FindSteamGamesNow);
 
         SetHints(CommonHints.ChooseChangeBack);
         _settings.ConfigApplied += OnConfigApplied;
@@ -90,7 +99,9 @@ public sealed partial class LibraryPage : ListPanel
         var on = config.Settings.Scanning.ScanAtLaunch;
         _scanAtLaunch.Value = on ? "Yes" : "No";
         _scanAtLaunch.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
-    }
+        var steam = config.Settings.Scanning.FindSteamGames;
+        _findSteamGames.Value = steam ? "Yes" : "No";
+        _findSteamGames.ValueColour = steam ? UiStyle.Good : UiStyle.Faint;    }
 
     private void ShowJobs()
     {
@@ -149,5 +160,45 @@ public sealed partial class LibraryPage : ListPanel
 
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["scanning", "scan_at_launch"], wanted)],
             wanted ? "The library is rescanned each time the launcher starts." : "The library isn't rescanned when the launcher starts (only systems never scanned are).");
+    }
+
+    /// <summary>A rescan of the Steam system alone, which finds Steam's games first (A5, "Finding Steam's games").</summary>
+    private void FindSteamGamesNow()
+    {
+        if (!_settings.Services.Config.Settings.Scanning.FindSteamGames)
+        {
+            ShowStatus("Turn on Find installed Steam games first.", UiStyle.Dim, 4);
+            return;
+        }
+
+        if (_settings.Jobs.Scanning)
+        {
+            ShowStatus("A scan is already running: it's at the top of the settings.", UiStyle.Dim, 4);
+            return;
+        }
+
+        _settings.Rescan?.Invoke([SteamLibrarySync.SystemId], RescanMedia.SystemsWithNewGames);
+    }
+
+    /// <param name="on">Found or not; null turns it the other way. It's saved as <c>[scanning] find_steam_games</c>.</param>
+    private void SetFindSteamGames(bool? on)
+    {
+        var current = _settings.Services.Config.Settings.Scanning.FindSteamGames;
+        var wanted = on ?? !current;
+        if (current == wanted)
+        {
+            return;
+        }
+
+        // Turned on, Steam's games are scanned at once (with the setting applied); turned off, the shortcuts found stay, as ordinary files.
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["scanning", "find_steam_games"], wanted)],
+            wanted ? "Steam's installed games are added to Steam: looking for them now…" : "Steam's games aren't looked for any more. The ones already found stay: delete any you don't want.",
+            then: _ =>
+            {
+                if (wanted && !_settings.Jobs.Scanning)
+                {
+                    _settings.Rescan?.Invoke([SteamLibrarySync.SystemId], RescanMedia.SystemsWithNewGames);
+                }
+            });
     }
 }

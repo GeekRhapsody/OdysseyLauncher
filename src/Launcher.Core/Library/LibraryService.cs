@@ -4,7 +4,9 @@ using System.Runtime.ExceptionServices;
 using Launcher.Core.Config;
 using Launcher.Core.Data;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Launching;
 using Launcher.Core.Media;
+using Launcher.Core.Platform;
 using Launcher.Core.Scanning;
 using Launcher.Core.Scraping;
 using Microsoft.Data.Sqlite;
@@ -99,6 +101,12 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
     /// models). Off indexes nothing and leaves existing rows alone. Set it before scanning.
     /// </summary>
     public bool IndexMedia { get; set; }
+
+    /// <summary>
+    /// The Steam client, whose installed games a scan of the Steam system first keeps shortcuts for while
+    /// <c>[scanning] find_steam_games</c> is on (<see cref="SteamLibrarySync"/>); null never does. Set it before scanning.
+    /// </summary>
+    public ISteamClient? Steam { get; set; }
 
     /// <summary>
     /// A game's media rows changed: a rescan indexed new or changed media files, a scrape saved media, a game
@@ -782,6 +790,7 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
         var next = -1;
         var done = 0;
         var mediaDir = MediaDir;
+        var steam = Config.Settings.Scanning.FindSteamGames ? Steam : null;
         Exception? failure = null;
         var threadCount = Math.Clamp(ScanParallelism, 1, Math.Max(count, 1));
         progress?.Report(new JobProgress("scan", 0, count));
@@ -803,6 +812,11 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
                     // Names the system for the progress card; Done and Total are the finished reports' to give.
                     progress?.Report(new JobProgress("scanning", 0, count, systems[i].Name));
                     var started = Stopwatch.GetTimestamp();
+                    if (systems[i].Id == SteamLibrarySync.SystemId && steam is not null)
+                    {
+                        SteamLibrarySync.Sync(systems[i], steam, _scanLog);
+                    }
+
                     results[i] = _scanner.Scan(systems[i], caches?[i].Playlists, cancellationToken);
                     var listed = Stopwatch.GetElapsedTime(started);
                     if (indexMedia)

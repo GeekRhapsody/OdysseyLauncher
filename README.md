@@ -61,7 +61,7 @@ Odyssey Launcher runs on Windows and Linux, and performance is its headline feat
 
 - Emulator profiles for RetroArch cores, standalone emulators, and games that are their own program or shortcut.
 - Give a single game a different emulator when it needs one.
-- Steam games count their play time too.
+- Your installed Steam games appear on their own, and count their play time too.
 - The launcher steps aside while you play and takes the foreground back when you quit.
 
 ### Made for the sofa

@@ -383,6 +383,24 @@ This checks what the scripts can't: a real Steam game handed to Steam and follow
 - Anything that differed, especially the launcher coming back while the game still ran (or staying away after it ended), and the log lines: `Select-String -Path "$env:APPDATA\Godot\app_userdata\Odyssey Launcher\logs\godot.log" -Pattern '^Launch|error|warning'`.
 - If a game ended too early or too late: run `Get-ItemProperty HKCU:\Software\Valve\Steam | Select RunningAppID` and `Get-ItemProperty HKCU:\Software\Valve\Steam\Apps\<app id>` while the game runs and after it ends (the app id is the number in the `.url`).
 
+## Finding installed Steam games
+
+This checks what the fake Steam folders in the tests can't: the shortcuts made from a real Steam's libraries, and their games played. It uses the M3 set-up (`C:\OdysseyTest`, whose ROM root must exist) and the export full screen: `& .\artifacts\export\windows\OdysseyLauncher.exe --fullscreen ++ --user-dir=C:\OdysseyTest`. Steam must be installed and signed in, with a few games installed, ideally in two libraries (Steam, Settings, Storage).
+
+1. **Found at a rescan.** Start the launcher and rescan (F5; a first start scans by itself): within a few seconds a Steam card has every game Steam has installed, and no Proton or Steamworks Common Redistributables. `Get-ChildItem <ROM root>\steam` lists a `.url` named after each game, which opens the game in Steam from Explorer too. Settings, Library, Find installed Steam games says Yes.
+2. **Your own shortcut.** If you had already put a Steam-made `.url` in `steam\` (Windows and Steam games, step 1), that game is there once, under your file's name.
+3. **Play one.** Launch a found game: it's handed to Steam and followed as in Windows and Steam games, step 2.
+4. **Installed and uninstalled.** Install a small free game in Steam, wait for it to finish, then rescan (F5): it's on the Steam card. Uninstall it in Steam, then use Settings, Library, Find Steam games now instead: it's gone, and so is its `.url`. Restart the launcher (with Rescan when the launcher starts off): Steam isn't scanned at start, so nothing changes until the next rescan.
+5. **A library out of reach (optional).** With a game on an external drive's library, unplug the drive and rescan: the game is still on the Steam card (launching it, Steam says it can't be found). Plug the drive back in.
+6. **Deleting one.** X on a found game, Delete: the question says Steam brings it back at the next scan. Cancel.
+7. **Off.** Turn Find installed Steam games off and rescan: the games stay (their shortcuts are ordinary files now); delete one, rescan, and it stays gone. Find Steam games now says to turn it on first. Turn it back on: it's back after a few seconds.
+8. **A read-only ROM root (optional).** With a ROM root on a share you can only read, rescan: no Steam card appears, nothing fails, and `C:\OdysseyTest\logs\scan.log` has a warning starting `Steam:`.
+
+### Send back
+
+- Any game missing or extra (a tool you'd rather not see, say), with its app id, and what `Get-Content "<library>\steamapps\appmanifest_<id>.acf"` says about its `StateFlags`.
+- The scan log's Steam lines: `Select-String -Path C:\OdysseyTest\logs\scan.log -Pattern 'Steam'`.
+
 ## Scraped media kinds
 
 This checks what the fixtures can't: that ScreenScraper really names its media as the scraper expects (`box-2D-back`, `box-2D-side`, `ss`, `wheel-hd`, `fanart`, `support-texture`, `video-normalized`, `manuel`), and the Media page on a real pad. It uses the M3 set-up (`C:\OdysseyTest`) with the M5 Mega Drive ROMs and your credentials from M7 part 1, and the export full screen: `& .\artifacts\export\windows\OdysseyLauncher.exe --fullscreen ++ --user-dir=C:\OdysseyTest`.
@@ -825,12 +843,12 @@ This checks L3b (ROADMAP.md) in a VM: Steam games followed through Steam's `regi
 **Set-up (once).**
 - Make a new AppImage on the PC (`dotnet build`, then `.\tools\linux\make-appimage.ps1`) and copy `artifacts/linux/OdysseyLauncher-<version>-linux-x86_64.AppImage` and its `.sha256` across as in the AppImage test above.
 - Steam from the distribution (CachyOS: `sudo pacman -S steam`; Mint: `sudo apt install steam-installer`, or Valve's own package), signed in, with one small free game installed that runs in the VM. Note its app id: its store page's URL has it (`store.steampowered.com/app/<id>/`).
-- In Steam, the game's Manage, Add desktop shortcut, then copy the shortcut from the desktop into the Steam system's folder: `mkdir -p ~/ROMs/steam; cp ~/Desktop/<game>.desktop ~/ROMs/steam/` (on Mint, `~/Desktop` may be `~/Bureau` or another name in your language). Rescan (F5).
+- Start the launcher once (with `~/ROMs` there; if it has scanned before, rescan with F5): the game is found (`find_steam_games`, Settings > Library), its shortcut in `~/ROMs/steam/`, marked `X-OdysseyLauncher-Managed=true`. To test a shortcut Steam made instead, turn that off, delete the found one, and in Steam use the game's Manage, Add desktop shortcut, then copy it from the desktop into the Steam system's folder: `cp ~/Desktop/<game>.desktop ~/ROMs/steam/` (on Mint, `~/Desktop` may be `~/Bureau` or another name in your language). Rescan (F5).
 
 1. **Steam open.** With Steam running, launch the game from the Steam card: Steam starts it, and the launcher's running screen stays while it runs. Play a minute, then quit the game from its own menu: within a few seconds the launcher comes back with the focus, and the game's details show one play with about the time you played.
 2. **Steam closed.** Quit Steam (its menu, Exit), wait for it to go, and launch the game again: Steam opens (it may update first), then starts the game, and the launcher waits for it as in step 1. Quit the game: the launcher comes back; Steam stays open.
 3. **A game that isn't installed.** In Steam, uninstall the game, launch it from the launcher, and close Steam's install dialog without installing: after two minutes the launcher says Steam didn't start the game, and that Steam says it isn't installed. Reinstall it afterwards if you like.
-4. **Flathub's Steam (optional, on one VM).** With only Flathub's Steam installed (`flatpak install flathub com.valvesoftware.Steam`), make the shortcut the same way and repeat step 1. Its shortcut runs `steam`, which only Steam's own package installs, so the launch should fail at once saying the program wasn't found; edit the copied shortcut's `Exec=` line to `flatpak run com.valvesoftware.Steam steam://rungameid/<id>` and launch it again: it should be followed as in step 1.
+4. **Flathub's Steam (optional, on one VM).** With only Flathub's Steam installed (`flatpak install flathub com.valvesoftware.Steam`), rescan (F5): the found game's shortcut runs `flatpak run com.valvesoftware.Steam steam://rungameid/<id>`, and step 1 should pass with it. A shortcut Steam made runs `steam`, which only Steam's own package installs, so launching one should fail at once saying the program wasn't found; edit its `Exec=` line to the found one's and launch it again: it should be followed as in step 1.
 
 **Vita3K's set-up.** Vita3K's AppImage from its GitHub releases (a build from 2026-10-09 or later, for `--frontend=sdl`) in `~/Applications` (`chmod +x` it). Start it once on its own, install the firmware it asks for, and quit it. Copy a small game's `.vpk` into `~/ROMs/psvita/` with its title id in its name (`Age of Zombies [PCSE00362].vpk`), and rescan (F5). Settings > Emulators shows the PlayStation Vita's Vita3K found in `~/Applications`.
 

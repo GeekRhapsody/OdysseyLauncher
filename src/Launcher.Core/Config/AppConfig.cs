@@ -182,7 +182,11 @@ public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Curre
 /// <c>scan_at_launch</c> (2026-10-08): every system is rescanned once the app is interactive, not only those never
 /// scanned. Off by default. Either is "Rescan the library" (<see cref="Library.RescanMedia.SystemsWithNewGames"/>, 2026-10-18).
 /// </param>
-public sealed record ScanningSettings(IReadOnlyList<string> Exclude, bool ScanAtLaunch = false);
+/// <param name="FindSteamGames">
+/// <c>find_steam_games</c> (2026-12-17): each scan of the <c>steam</c> system first keeps a shortcut in its folder for
+/// every game Steam has installed (<see cref="Launching.SteamLibrarySync"/>). On by default.
+/// </param>
+public sealed record ScanningSettings(IReadOnlyList<string> Exclude, bool ScanAtLaunch = false, bool FindSteamGames = true);
 
 /// <param name="ScreenMode"><c>screen_mode</c> (2026-10-08): fullscreen (exclusive), borderless fullscreen (the default) or a window.</param>
 /// <param name="HideEmptySystems">The systems grid leaves out systems with no games (like ES-DE), so the built-in catalogue only shows what the user has.</param>

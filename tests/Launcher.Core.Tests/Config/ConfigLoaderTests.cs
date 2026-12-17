@@ -1034,6 +1034,26 @@ public class ConfigLoaderTests
         Assert.False(bad.Config.Settings.Scanning.ScanAtLaunch);
     }
 
+    [Fact]
+    public void Finding_steam_games_is_on_unless_the_scanning_settings_turn_it_off()
+    {
+        Assert.True(Load().Config.Settings.Scanning.FindSteamGames);
+
+        var off = Load(settings: """
+            [scanning]
+            find_steam_games = false
+            """);
+        Assert.Empty(off.Diagnostics);
+        Assert.False(off.Config.Settings.Scanning.FindSteamGames);
+
+        var bad = Load(settings: """
+            [scanning]
+            find_steam_games = 0
+            """);
+        Assert.Single(bad.Diagnostics, d => d.IsError && d.Key == "scanning.find_steam_games");
+        Assert.True(bad.Config.Settings.Scanning.FindSteamGames);
+    }
+
     // ---- Graphics (2026-10-08) -------------------------------------------------------------------
 
     [Fact]

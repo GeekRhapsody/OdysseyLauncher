@@ -17,6 +17,10 @@ exclude = ["images", "manuals", "videos", "gamelist.xml"]
 # folders only for systems with new games). false scans only systems never scanned; Settings > Rescan the library
 # (or F5) scans the rest when you ask, and Rescan the library and media (or Shift+F5) every media folder too.
 scan_at_launch = false
+# Find the games Steam has installed: each scan of the Steam system first keeps a Steam shortcut in its folder
+# ({rom_root}/steam) for each one, and deletes the shortcuts it made for games since uninstalled. Shortcuts you put
+# there yourself are never touched. false leaves the folder as it is.
+find_steam_games = true
 
 [variables]
 # Expanded when config loads. Values may use {home} and other variables.

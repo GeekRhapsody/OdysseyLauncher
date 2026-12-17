@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Your installed Steam games now appear under Steam by themselves: the launcher adds a Steam shortcut for each one to the Steam folder in your ROM folder, and takes it away once the game is uninstalled, each time the library is rescanned. To pick up a change in Steam straight away, use Settings, Library, Find Steam games now. Shortcuts you put there yourself are left alone. Turn it off in Settings, Library, Find installed Steam games.
 - Standalone PPSSPP's savestates sync with RomM, on Windows: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
 - A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
 
