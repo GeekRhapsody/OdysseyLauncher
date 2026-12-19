@@ -23,6 +23,7 @@ public sealed partial class TabSidebar : VBoxContainer
 
     private readonly List<Button> _tabs = [];
     private readonly int _current;
+    private readonly string? _currentTitle;
 
     /// <param name="selected">The focus moved onto a tab (its index); null when the sidebar can't be focused.</param>
     /// <param name="entered">A, or a click, on a tab: into its page.</param>
@@ -31,6 +32,7 @@ public sealed partial class TabSidebar : VBoxContainer
     {
         ArgumentNullException.ThrowIfNull(tabs);
         _current = current;
+        _currentTitle = current >= 0 && current < tabs.Count ? tabs[current].Title : null;
         Focusable = selected is not null;
         CustomMinimumSize = new Vector2(Width, 0);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -70,6 +72,9 @@ public sealed partial class TabSidebar : VBoxContainer
 
     /// <summary>The sidebar takes the focus (a tab's own page); otherwise it only shows where the page is.</summary>
     public bool Focusable { get; }
+
+    /// <summary>The current tab's name, or null for none.</summary>
+    public string? CurrentTitle => _currentTitle;
 
     /// <summary>The current tab's button, where the focus comes back to the sidebar (a focusable sidebar always has one).</summary>
     public Control CurrentTab => _tabs[_current];

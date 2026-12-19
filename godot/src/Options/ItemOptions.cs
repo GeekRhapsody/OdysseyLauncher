@@ -99,25 +99,32 @@ public sealed class ItemOptions
     /// and Delete only for a game with a file here (one only on the RomM server has none, A5 RomM). Also for
     /// <c>--open</c>'s captures.
     /// </summary>
-    public UiPanel ShowGame(GameDetails game, GameTab first = GameTab.Launching)
+    public UiPanel ShowGame(GameDetails game, GameTab first = GameTab.Game)
     {
         ArgumentNullException.ThrowIfNull(game);
         var tabs = new List<ScreenTab>();
         var kinds = new List<GameTab>();
+
+        // The game's system and file, in each page's footer (spike), rather than under every tab's title.
+        var context = $"{SystemName(game.Key.SystemId)} · {game.RelPath}{(game.Remote ? " · On your RomM server" : string.Empty)}";
         void Add(GameTab kind, SidebarTab tab, Func<UiPanel> page)
         {
             kinds.Add(kind);
-            tabs.Add(new ScreenTab(tab, page));
+            tabs.Add(new ScreenTab(tab, () =>
+            {
+                var made = page();
+                made.FooterContext = context;
+                return made;
+            }));
         }
 
-        Add(GameTab.Launching, new("Launching", MenuIcon.Launching), () => new GameOptionsPanel(this, game, GameTab.Launching));
+        Add(GameTab.Game, new("Game", MenuIcon.Launching), () => new GameOptionsPanel(this, game, GameTab.Game));
         // HasSaves means SavesPanel has a page for it: a PC game's, or with a profile, the synced saves'.
         if (GameOptionsPanel.HasSaves(this, game))
         {
             Add(GameTab.Saves, new("Saves", MenuIcon.Saves), () => GameOptionsPanel.SavesPanel(this, game)!);
         }
 
-        Add(GameTab.Model, new("Model", MenuIcon.Model), () => new GameOptionsPanel(this, game, GameTab.Model));
         Add(GameTab.Media, new("Media", MenuIcon.Media), () => new GameMediaPanel(this, game));
         Add(GameTab.Metadata, new("Metadata", MenuIcon.Metadata), () => new GameMetadataPanel(this, game.Key, game.Title));
         Add(GameTab.Scraping, new("Scraping", MenuIcon.Scraping), () => new GameOptionsPanel(this, game, GameTab.Scraping));

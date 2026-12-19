@@ -165,6 +165,9 @@ public abstract partial class ListPanel : UiPanel
         var label = UiStyle.Label(text, UiStyle.Section);
         label.CustomMinimumSize = new Vector2(0, 30);
         label.VerticalAlignment = VerticalAlignment.Bottom;
+
+        // A tab's page whose first section is the tab's own name (a system's Emulator tab): the tab beside it says it.
+        label.Visible = !(Rows.GetChildCount() == 0 && Sidebar is { Focusable: true, CurrentTitle: { } tab } && tab == text);
         Rows.AddChild(label);
         _sections.Add(label);
         return label;

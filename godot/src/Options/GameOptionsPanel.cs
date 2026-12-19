@@ -26,8 +26,9 @@ namespace Launcher.App.Options;
 /// images and the model) and shows in the grid without a restart.
 /// <para>
 /// Spike (mkw-recomp's layout): the options are a <see cref="TabScreen"/> of their own (<c>ItemOptions.ShowGame</c>), and
-/// this page is one of its tabs (<see cref="GameTab"/>): Launching, Model (the choices themselves, Y removing its own model
-/// or its chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages.
+/// this page is one of its tabs (<see cref="GameTab"/>): Game (its emulator, memory card and model, Y removing its own model
+/// or its chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages. The
+/// game's system and file are the screen's footer's (<see cref="UiPanel.FooterContext"/>, set by <c>ItemOptions.ShowGame</c>).
 /// </para>
 /// </summary>
 public sealed partial class GameOptionsPanel : ListPanel
@@ -39,6 +40,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     private readonly GameTab _tab;
     private readonly SettingRow? _emulator;
     private readonly SettingRow? _memoryCard;
+    private readonly SettingRow? _model;
     private readonly SettingRow? _scrape;
     private GameDetails _game;
     private (string Path, ModelReport Report)? _ownModel;
@@ -53,16 +55,15 @@ public sealed partial class GameOptionsPanel : ListPanel
         _options = options;
         _game = game;
         _tab = tab;
-        Subtitle = $"{options.SystemName(game.Key.SystemId)} · {game.RelPath}{(game.Remote ? " · On your RomM server" : string.Empty)}";
-
-        // The Model tab's rows are its choices, built each time the game is shown (ShowModel).
         switch (tab)
         {
-            case GameTab.Launching:
+            case GameTab.Game:
                 _emulator = AddRow("Emulator", activated: ChooseEmulator);
                 _emulator.Opens = true;
                 _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
                 _memoryCard.Opens = true;
+                _model = AddRow("Model", activated: ChooseModel);
+                _model.Opens = true;
                 break;
             case GameTab.Scraping:
                 _scrape = AddRow("Scrape this game", activated: Scrape);
@@ -76,7 +77,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                 break;
         }
 
-        SetHints(tab == GameTab.Model ? CommonHints.ChooseRemoveBack : CommonHints.ChooseBack);
+        SetHints(tab == GameTab.Game ? CommonHints.ChooseRemoveBack : CommonHints.ChooseBack);
         _options.Jobs.GamesUpdated += OnGamesUpdated;
         _options.Library.MediaChanged += OnMediaChanged;
         ShowGame();
@@ -94,7 +95,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     public override bool Handle(NavCommand command)
     {
-        if (command == NavCommand.Secondary && _tab == GameTab.Model && Rows.IsAncestorOf(GetViewport().GuiGetFocusOwner()))
+        if (command == NavCommand.Secondary && _model is not null && GetViewport().GuiGetFocusOwner() == _model)
         {
             if (_ownModel is null && _game.TemplateOverride is not null)
             {
@@ -206,10 +207,8 @@ public sealed partial class GameOptionsPanel : ListPanel
         Heading = _game.Title;
         switch (_tab)
         {
-            case GameTab.Launching:
+            case GameTab.Game:
                 ShowLaunching();
-                break;
-            case GameTab.Model:
                 ShowModel();
                 break;
             case GameTab.Scraping:
@@ -249,40 +248,35 @@ public sealed partial class GameOptionsPanel : ListPanel
         }
     }
 
-    /// <summary>The Model tab: what it shows now, then every choice, the one in use marked; built again each time.</summary>
     private void ShowModel()
     {
-        ClearRows(out var focused);
-        var (now, colour) = ModelNow();
-        AddNote(now, colour);
-        var current = _ownModel is not null ? OwnModel : _game.TemplateOverride ?? SystemsTemplate;
-        foreach (var choice in ModelChoices())
+        if (_model is null)
         {
-            var id = choice.Id;
-            var row = AddRow(choice.Title, choice.Detail, id == current ? "In use" : null, () => ChooseModel(id));
-            row.ValueColour = UiStyle.Good;
+            return;
         }
 
-        FocusRow(focused);
-    }
-
-    /// <summary>What the game shows now, and what Y and a choice do.</summary>
-    private (string Text, Color Colour) ModelNow()
-    {
         if (_ownModel is { } model)
         {
-            return ($"Its own model, {ItemOptions.ModelsText(model.Report).Split('\n')[0]}. Y removes it; choosing a template deletes it.", UiStyle.Dim);
+            _model.Detail = $"Its own, {ItemOptions.ModelsText(model.Report).Split('\n')[0]} · Y removes it";
+            _model.DetailColour = UiStyle.Dim;
+            _model.Value = "Its own";
         }
-
-        if (_game.TemplateOverride is { } chosen)
+        else if (_game.TemplateOverride is { } chosen)
         {
             var resolver = _options.Theme.Plan.Resolver;
-            return resolver.TemplateOf(resolver.Active, chosen) is not null
-                ? ($"'{chosen}', chosen for this game. Y goes back to the system's.", UiStyle.Dim)
-                : ($"'{chosen}', which the theme doesn't have: it shows the system's template. Y goes back to it.", UiStyle.Warning);
+            var known = resolver.TemplateOf(resolver.Active, chosen) is not null;
+            _model.Detail = known
+                ? $"'{chosen}', chosen for this game · Y goes back to the system's"
+                : $"'{chosen}', which the theme doesn't have: it shows the system's template · Y goes back to it";
+            _model.DetailColour = known ? UiStyle.Dim : UiStyle.Warning;
+            _model.Value = "Chosen";
         }
-
-        return ($"The system's: {_options.Theme.GameModelInUse(_game.Key.SystemId, _game.Region)?.Description ?? "its template"}. Only this game changes; the others keep the system's.", UiStyle.Dim);
+        else
+        {
+            _model.Detail = $"The system's: {_options.Theme.GameModelInUse(_game.Key.SystemId, _game.Region)?.Description ?? "its template"} · A chooses a template or a .glb";
+            _model.DetailColour = UiStyle.Dim;
+            _model.Value = null;
+        }
     }
 
     private void ShowScraping()
@@ -401,7 +395,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     // ---- Model ---------------------------------------------------------------------------------------
 
     /// <summary>The system's template, the user's own model, or any template of the theme's or the base theme's.</summary>
-    private List<Choice> ModelChoices()
+    private void ChooseModel()
     {
         var choices = new List<Choice>
         {
@@ -409,18 +403,19 @@ public sealed partial class GameOptionsPanel : ListPanel
             new(OwnModel, "Your own model…", "A .glb, or a zip of an OBJ model, for this game only"),
         };
         choices.AddRange(ItemOptions.TemplateChoices(_options.Theme.Plan.Resolver));
-        return choices;
-    }
+        var current = _ownModel is not null ? OwnModel : _game.TemplateOverride ?? SystemsTemplate;
+        Layer.Push(new ChoicePanel($"Model for {_game.Title}",
+            _ownModel is null ? "Only this game; the others keep the system's" : "Only this game. Choosing a template deletes its own model",
+            choices, current, choice =>
+            {
+                if (choice.Id == OwnModel)
+                {
+                    PickModel();
+                    return;
+                }
 
-    private void ChooseModel(string id)
-    {
-        if (id == OwnModel)
-        {
-            PickModel();
-            return;
-        }
-
-        SetTemplate(id.Length == 0 ? null : id);
+                SetTemplate(choice.Id.Length == 0 ? null : choice.Id);
+            }));
     }
 
     /// <summary>
@@ -820,9 +815,9 @@ public sealed partial class GameOptionsPanel : ListPanel
 /// <summary>The tabs of a game's options (<c>ItemOptions.ShowGame</c>), in their order.</summary>
 public enum GameTab
 {
-    Launching,
+    /// <summary>How it launches and looks: its emulator, memory card and model.</summary>
+    Game,
     Saves,
-    Model,
     Media,
     Metadata,
     Scraping,
