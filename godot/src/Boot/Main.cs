@@ -864,7 +864,7 @@ public partial class Main : Node3D
         _ = Task.Run(() =>
         {
             var streams = UiSounds.LoadStreams();
-            if (streams.Tock is null || streams.Whoosh is null)
+            if (streams.Tock is null || streams.Whoosh is null || streams.Ok is null || streams.Back is null)
             {
                 GD.PushWarning("Boot: a navigation sound didn't load (res://sounds/), so it stays silent.");
             }
@@ -879,6 +879,7 @@ public partial class Main : Node3D
                 var sounds = new UiSounds(_services!, streams);
                 AddChild(sounds);
                 _navigator.Sounds = sounds;
+                _ui!.Sounds = sounds;
             });
         });
     }

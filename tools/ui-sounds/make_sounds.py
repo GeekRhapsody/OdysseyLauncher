@@ -1,6 +1,7 @@
-"""Synthesises the launcher's navigation sounds (godot/sounds/): a tock when the focus moves, a whoosh when a system is entered.
+"""Synthesises the launcher's navigation sounds (godot/sounds/): a tock when the focus moves, a whoosh when a system is entered,
+and in the menus (spike) a pop for OK and one for Back.
 
-Both are made from sines and seeded noise, so the output is the same on every run and every machine (the WAVs are
+All are made from sines and seeded noise, so the output is the same on every run and every machine (the WAVs are
 committed; run this only to change them). 48 kHz, mono, 16-bit PCM, which Godot imports as an AudioStreamWAV.
 
 - nav_tock.wav (45 ms): a soft key press on a mechanical keyboard, a damped "thock" rather than a click. The keycap's
@@ -13,6 +14,13 @@ committed; run this only to change them). 48 kHz, mono, 16-bit PCM, which Godot 
   dying away slowly, each sliding up a quarter-tone into its pitch. Under them, faint noise through a band-pass sweeping
   from 400 Hz to 1.8 kHz, peaking 150 ms in (with the systems grid sliding away). Everything is low-passed at 5 kHz.
   Peak -14 dBFS.
+- menu_ok.wav (90 ms): a soft, bright two-note pop for A in a menu, as the Switch's: C6 then G6, 28 ms apart, each a
+  sine with a touch of its second harmonic, swelling in over 2 ms and gone within about 40 ms. Low-passed at 6 kHz.
+  Peak -16 dBFS.
+- menu_back.wav (90 ms): its softer, falling twin for B: G5 then C5, a little longer and darker (low-passed at 4 kHz).
+  Peak -17 dBFS.
+
+They're made after the first two, so adding them left those byte for byte as they were.
 
 Needs numpy and scipy, and matplotlib for --preview. Run from the repo root:
 
@@ -126,6 +134,20 @@ def whoosh(rng):
     return normalise(fade(out, 2, 120), -14)
 
 
+def pop(notes, gap, decay, cutoff, peak_db):
+    """Two short sine notes, gap seconds apart: a menu's pop (OK rising, Back falling)."""
+    length = 0.090
+    t = np.arange(int(RATE * length)) / RATE
+    out = np.zeros_like(t)
+    for index, frequency in enumerate(notes):
+        local = np.clip(t - gap * index, 0, None)
+        on = t >= gap * index
+        envelope = (1 - np.exp(-local / 0.002)) * np.exp(-local / decay) * on
+        out += (1.0 - 0.25 * index) * (np.sin(2 * np.pi * frequency * local) + 0.15 * np.sin(4 * np.pi * frequency * local)) * envelope
+    out = filtered(filtered(out, 'highpass', 150), 'lowpass', cutoff)
+    return normalise(fade(out, 0.3, 15), peak_db)
+
+
 def preview(name, signal, folder):
     import matplotlib
     matplotlib.use('Agg')
@@ -151,6 +173,8 @@ def preview(name, signal, folder):
 def main():
     rng = np.random.default_rng(SEED)
     sounds = {'nav_tock': tock(rng), 'nav_whoosh': whoosh(rng)}
+    sounds['menu_ok'] = pop([1046.50, 1567.98], 0.028, 0.012, 6000, -16)
+    sounds['menu_back'] = pop([783.99, 523.25], 0.030, 0.015, 4000, -17)
     os.makedirs(TARGET, exist_ok=True)
     if PREVIEW:
         os.makedirs(PREVIEW, exist_ok=True)

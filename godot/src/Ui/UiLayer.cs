@@ -53,6 +53,9 @@ public sealed partial class UiLayer : CanvasLayer
 
     public UiPanel? Top => _stack.Count > 0 ? _stack[^1] : null;
 
+    /// <summary>The menus' sounds (spike, as the Switch's), once the warm-up has made them; null until then.</summary>
+    public UiSounds? Sounds { get; set; }
+
     /// <summary>True while input is blocked for the whole app (a game running).</summary>
     public Func<bool>? Blocked { get; set; }
 
@@ -236,6 +239,8 @@ public sealed partial class UiLayer : CanvasLayer
             focused = GetViewport().GuiGetFocusOwner();
         }
 
+        var before = focused;
+        var adjustable = focused is SettingRow { CanAdjust: true };
         switch (command)
         {
             case NavCommand.Up:
@@ -291,6 +296,37 @@ public sealed partial class UiLayer : CanvasLayer
                 break;
             case NavCommand.Menu:
                 CloseToPinned();
+                break;
+        }
+
+        PlaySound(command, before, adjustable);
+    }
+
+    /// <summary>
+    /// The command's sound (spike): OK for A on a button, Back for B and Menu, and the tock for a move that took the focus
+    /// somewhere or a value that was adjusted; nothing for a move blocked at an edge.
+    /// </summary>
+    private void PlaySound(NavCommand command, Control? before, bool adjustable)
+    {
+        if (Sounds is not { } sounds)
+        {
+            return;
+        }
+
+        switch (command)
+        {
+            case NavCommand.Accept when before is BaseButton { Disabled: false }:
+                sounds.Accept();
+                break;
+            case NavCommand.Back or NavCommand.Menu:
+                sounds.Back();
+                break;
+            case NavCommand.Left or NavCommand.Right when adjustable:
+                sounds.Tock();
+                break;
+            case NavCommand.Up or NavCommand.Down or NavCommand.Left or NavCommand.Right or NavCommand.PageUp or NavCommand.PageDown
+                or NavCommand.First or NavCommand.Last when GetViewport().GuiGetFocusOwner() != before:
+                sounds.Tock();
                 break;
         }
     }

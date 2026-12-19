@@ -60,7 +60,7 @@ public sealed partial class InterfacePage : ListPanel
         _buttonIcons.Adjuster = direction => Step(ButtonIconChoices, (int)Ui.ButtonIcons, direction, SaveButtonIcons);
 
         AddSection("Sound");
-        _sounds = AddToggleRow("Navigation sounds", "A tock when the focus moves, a whoosh when you enter a system", "navigation_sounds",
+        _sounds = AddToggleRow("Navigation sounds", "A tock when the focus moves, a whoosh when you enter a system, and a pop for OK and Back in the menus", "navigation_sounds",
             ui => ui.NavigationSounds, ("on", "off"));
 
         SetHints(CommonHints.ChooseChangeBack);
