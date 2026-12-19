@@ -49,6 +49,11 @@ public abstract partial class UiPanel : Control
     private Hint[] _pageHints = [];
     private bool _onSidebar;
 
+    /// <summary>The heading along the top of a <see cref="PanelPlacement.Screen"/> page; null elsewhere.</summary>
+    private Label? _screenHeading;
+    private string? _footerContext;
+    private bool _statusShown;
+
     /// <summary>The hints while the settings screen's tabs have the focus (spike).</summary>
     private static readonly Hint[] SidebarHints = [new("Open", Prompt.Accept), new("Close", Prompt.Back, Prompt.Menu)];
 
@@ -199,7 +204,7 @@ public abstract partial class UiPanel : Control
         Body.AddThemeConstantOverride("separation", 6);
 
         _status = UiStyle.Label(string.Empty, new LabelSettings { FontSize = UiStyle.DetailSize, FontColor = UiStyle.Text }, wrap: true);
-        _status.Visible = false;
+        _status.Visible = Screen;
         _hints = new HintBar(UiStyle.Hint);
         _hints.Visible = !FullScreen;
 
@@ -227,7 +232,9 @@ public abstract partial class UiPanel : Control
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, HeadingHeight) };
         top.AddThemeConstantOverride("separation", 14);
         top.AddChild(new MenuIconView(ScreenHeading.Icon, MenuRole.Text, HeadingIconSize));
-        var heading = UiStyle.Label(ScreenHeading.Text, UiStyle.Title);
+        // A tab's page has its tab beside it, so the heading is the screen's; a deeper page's is its own title (as Ozone's).
+        var heading = UiStyle.Label(IsDeeperPage ? _title.Text : ScreenHeading.Text, UiStyle.Title);
+        _screenHeading = heading;
         heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         heading.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -256,18 +263,26 @@ public abstract partial class UiPanel : Control
         var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         page.AddThemeConstantOverride("separation", 8);
         content.AddChild(page);
-        // A tab's page has its tab beside it, and a page alone the heading over it, saying its title.
-        _title.Visible = Sidebar is not { Focusable: true } && _title.Text != ScreenHeading.Text;
+        _title.Visible = false;
         page.AddChild(pageHeader);
         page.AddChild(Body);
-        page.AddChild(_status);
 
+        // The footer: the status line (or the page's context) at the left, the hints at the right.
         column.AddChild(ScreenRule(vertical: false));
-        var foot = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 52) };
+        var foot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 52) };
+        foot.AddThemeConstantOverride("separation", 24);
+        _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _status.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _status.MaxLinesVisible = 2;
+        _status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        foot.AddChild(_status);
         _hints.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         foot.AddChild(_hints);
         column.AddChild(foot);
     }
+
+    /// <summary>A <see cref="PanelPlacement.Screen"/> page that isn't a tab's own: its title is the heading.</summary>
+    private bool IsDeeperPage => Sidebar is not { Focusable: true };
 
     /// <summary>A 1-pixel rule in the faint text colour: along the screen, or down it between the tabs and the page.</summary>
     private static ColorRect ScreenRule(bool vertical) => new()
@@ -387,7 +402,31 @@ public abstract partial class UiPanel : Control
     public string Heading
     {
         get => _title.Text;
-        set => _title.Text = value;
+        set
+        {
+            _title.Text = value;
+            if (_screenHeading is { } heading && IsDeeperPage)
+            {
+                heading.Text = value;
+            }
+        }
+    }
+
+    /// <summary>
+    /// What the page is about, in the footer's left while there's no status (a game's system and file); on a
+    /// <see cref="PanelPlacement.Screen"/> page only.
+    /// </summary>
+    public string? FooterContext
+    {
+        get => _footerContext;
+        set
+        {
+            _footerContext = value;
+            if (!_statusShown)
+            {
+                ShowStatusLine(null, UiStyle.Text);
+            }
+        }
     }
 
     public string? Subtitle
@@ -410,7 +449,8 @@ public abstract partial class UiPanel : Control
         if (_statusClearAt >= 0 && _clock >= _statusClearAt)
         {
             _statusClearAt = -1;
-            _status.Visible = false;
+            _statusShown = false;
+            ShowStatusLine(null, UiStyle.Text);
         }
     }
 
@@ -446,13 +486,29 @@ public abstract partial class UiPanel : Control
         _hints.Show(onSidebar ? SidebarHints : _pageHints, padOnly: CapturesKeyboard);
     }
 
-    /// <summary>A line above the hints; cleared after <paramref name="seconds"/> (0 keeps it).</summary>
+    /// <summary>
+    /// A line above the hints (on a <see cref="PanelPlacement.Screen"/> page, at the footer's left); cleared after
+    /// <paramref name="seconds"/> (0 keeps it).
+    /// </summary>
     public void ShowStatus(string? text, Color? colour = null, double seconds = 0)
     {
-        _status.Visible = !string.IsNullOrEmpty(text);
-        _status.Text = text ?? string.Empty;
-        _status.LabelSettings.FontColor = colour ?? UiStyle.Text;
+        _statusShown = !string.IsNullOrEmpty(text);
+        ShowStatusLine(text, colour ?? UiStyle.Text);
         _statusClearAt = seconds > 0 ? _clock + seconds : -1;
+    }
+
+    /// <summary>The status, or with none the page's <see cref="FooterContext"/>, dim.</summary>
+    private void ShowStatusLine(string? text, Color colour)
+    {
+        if (string.IsNullOrEmpty(text) && _footerContext is { } context)
+        {
+            (text, colour) = (context, UiStyle.Dim);
+        }
+
+        // On a Screen page the line stays, empty, so it keeps the hints at the footer's right.
+        _status.Visible = Screen || !string.IsNullOrEmpty(text);
+        _status.Text = text ?? string.Empty;
+        _status.LabelSettings.FontColor = colour;
     }
 
     /// <summary>From <see cref="Sidebar"/> into the page: where the focus was in it, else its default.</summary>
