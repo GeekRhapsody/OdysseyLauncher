@@ -17,8 +17,10 @@ namespace Launcher.App.Screens;
 /// <see cref="DeviceStatusMonitor"/> (only when it changes); the clock is checked once a second in <see cref="Tick"/>,
 /// and its text is made only when the minute changes.
 /// <para>
-/// Spike: their text is in the theme's font (<see cref="UiStyle.OverlayTheme"/>, as the text over the grids is), and
-/// while a tabbed screen is open (<see cref="MatchScreenHeading"/>) they're its heading's size, in line with it.
+/// Spike: their text is in the theme's font (<see cref="UiStyle.OverlayTheme"/>, as the text over the grids is), at
+/// the size of a tabbed screen's heading, and in the colour of the heading shown: over the grids the focused title's
+/// (<see cref="UiStyle.HeadingTitle"/>, with its shadow), and while a tabbed screen is open (<see cref="MatchScreenHeading"/>)
+/// its heading's (the menus' text colour), in line with it.
 /// </para>
 /// </summary>
 public sealed partial class StatusBar : CanvasLayer
@@ -27,13 +29,11 @@ public sealed partial class StatusBar : CanvasLayer
     public const int CanvasLayerIndex = 5;
 
     private const float Margin = 44;
-    private const float IconSize = 22;
-    private const int TextSize = 18;
-    private const float Top = 18;
-    private const float Height = 26;
-    private const string IconFolder = "res://icons/status/";
 
-    private static readonly Color TextColour = new("#B8C4E6");
+    /// <summary>Over the grids, centred on the focused title (InfoOverlay's: 34 px, 26 from the top).</summary>
+    private const float Top = 21;
+
+    private const string IconFolder = "res://icons/status/";
 
     /// <summary>The avatar's rim, as a share of its side: about as wide as the icons' strokes.</summary>
     private const float AvatarBorder = 0.09f;
@@ -41,8 +41,8 @@ public sealed partial class StatusBar : CanvasLayer
     /// <summary>No network: the menus' faint text before themes could set it (the indicators aren't a menu, A6 Menus).</summary>
     private static readonly Color OffColour = new("#5E6894");
 
-    /// <summary>The Wi-Fi arcs a weak signal doesn't reach, drawn faintly behind its bars (as phones do).</summary>
-    private static readonly Color UnlitColour = new(TextColour, 0.3f);
+    /// <summary>How faintly the Wi-Fi arcs a weak signal doesn't reach are drawn behind its bars (as phones do).</summary>
+    private const float UnlitAlpha = 0.3f;
 
     /// <summary>Indexed by <see cref="BatteryLevel"/>, then the Wi-Fi bars 0–3, then off and the cable, then the profile.</summary>
     private static readonly string[] IconFiles =
@@ -59,8 +59,9 @@ public sealed partial class StatusBar : CanvasLayer
 
     private readonly HBoxContainer _row;
     private readonly LabelSettings _text;
-    private readonly TextureRect[] _sized;
     private bool _onScreen;
+    private Color _colour = UiStyle.HeadingTitle;
+    private Texture2D? _avatar;
     private readonly HBoxContainer _profile;
     private readonly Label _profileName;
     private readonly TextureRect _profileIcon;
@@ -98,7 +99,7 @@ public sealed partial class StatusBar : CanvasLayer
         root.AddChild(row);
         _row = row;
 
-        var text = new LabelSettings { FontSize = TextSize, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
+        var text = new LabelSettings { FontSize = UiStyle.TitleSize, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
         _text = text;
         _profile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _profile.AddThemeConstantOverride("separation", 5);
@@ -106,7 +107,7 @@ public sealed partial class StatusBar : CanvasLayer
         _profileIcon.Texture = icons[ProfileIcon];
         _profileIcon.Visible = _profileIcon.Texture is not null;
         _profile.AddChild(_profileIcon);
-        _profileName = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _profileName = new Label { LabelSettings = text, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         _profile.AddChild(_profileName);
         row.AddChild(_profile);
 
@@ -122,19 +123,22 @@ public sealed partial class StatusBar : CanvasLayer
         _batteryIcon = Icon();
         _batteryIcon.Visible = true;
         _battery.AddChild(_batteryIcon);
-        _batteryText = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        _batteryText = new Label { LabelSettings = text, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
         _battery.AddChild(_batteryText);
         row.AddChild(_battery);
 
-        _clock = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Visible = false };
+        _clock = new Label { LabelSettings = text, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Visible = false };
         row.AddChild(_clock);
-        _sized = [_profileIcon, _networkIcon, _batteryIcon];
         Place();
     }
 
+    public override void _EnterTree() => UiStyle.PaletteChanged += Place;
+
+    public override void _ExitTree() => UiStyle.PaletteChanged -= Place;
+
     /// <summary>
     /// Main thread: a tabbed screen (the settings, a game's or a system's options) is open, or not. While one is, the
-    /// indicators are its heading's size, centred on its row and as far from the right edge as its rule ends.
+    /// indicators are its heading's colour, centred on its row and as far from the right edge as its rule ends.
     /// </summary>
     public void MatchScreenHeading(bool onScreen)
     {
@@ -147,19 +151,20 @@ public sealed partial class StatusBar : CanvasLayer
         Place();
     }
 
+    /// <summary>Where the row is and its colour: a tabbed screen's heading's (no shadow, as it has none), or the title's over the grids.</summary>
     private void Place()
     {
-        var icon = _onScreen ? UiPanel.HeadingIconSize : IconSize;
-        foreach (var rect in _sized)
-        {
-            rect.CustomMinimumSize = new Vector2(icon, icon);
-        }
-
-        _text.FontSize = _onScreen ? UiStyle.TitleSize : TextSize;
         var top = _onScreen ? UiPanel.ScreenTop : Top;
         _row.OffsetRight = -(_onScreen ? UiPanel.ScreenMargin : Margin);
         _row.OffsetTop = top;
-        _row.OffsetBottom = top + (_onScreen ? UiPanel.HeadingHeight : Height);
+        _row.OffsetBottom = top + UiPanel.HeadingHeight;
+        _text.ShadowSize = _onScreen ? 0 : 4;
+
+        _colour = _onScreen ? UiStyle.Text : UiStyle.HeadingTitle;
+        _profileName.Modulate = _batteryText.Modulate = _clock.Modulate = _colour;
+        _avatarMaterial = null;
+        ShowAvatar(_avatar);
+        Refresh();
     }
 
     /// <summary>Any thread but the main one: the icons, for the constructor (a missing one is null, and doesn't show).</summary>
@@ -200,9 +205,10 @@ public sealed partial class StatusBar : CanvasLayer
     /// </summary>
     public void ShowAvatar(Texture2D? avatar)
     {
-        _avatarMaterial ??= AvatarTextures.Bordered(TextColour, AvatarBorder);
+        _avatar = avatar;
+        _avatarMaterial ??= AvatarTextures.Bordered(_colour, AvatarBorder);
         _profileIcon.Texture = avatar ?? _icons[ProfileIcon];
-        _profileIcon.Modulate = avatar is null ? TextColour : Colors.White;
+        _profileIcon.Modulate = avatar is null ? _colour : Colors.White;
         _profileIcon.Material = avatar is null ? null : _avatarMaterial;
         _profileIcon.Visible = _profileIcon.Texture is not null;
     }
@@ -261,7 +267,7 @@ public sealed partial class StatusBar : CanvasLayer
             {
                 BatteryLevel.Warning => UiStyle.Bad,
                 BatteryLevel.Charging => UiStyle.Good,
-                _ => TextColour,
+                _ => _colour,
             };
             _batteryText.Visible = battery.Percent >= 0;
             if (battery.Percent >= 0)
@@ -285,10 +291,11 @@ public sealed partial class StatusBar : CanvasLayer
                 NetworkKind.Wireless => WifiFullIcon,
                 _ => WifiOffIcon,
             });
-            _networkIcon.SelfModulate = partial ? UnlitColour : network.Kind == NetworkKind.Disconnected ? OffColour : TextColour;
+            _networkIcon.SelfModulate = partial ? new Color(_colour, UnlitAlpha) : network.Kind == NetworkKind.Disconnected ? OffColour : _colour;
             if (partial)
             {
                 SetIcon(_networkBars, WifiIcons + bars);
+                _networkBars.Modulate = _colour;
             }
 
             _networkBars.Visible = partial && _networkBars.Texture is not null;
@@ -308,13 +315,12 @@ public sealed partial class StatusBar : CanvasLayer
 
     private static TextureRect Icon() => new()
     {
-        CustomMinimumSize = new Vector2(IconSize, IconSize),
+        CustomMinimumSize = new Vector2(UiPanel.HeadingIconSize, UiPanel.HeadingIconSize),
         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
         StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         TextureFilter = CanvasItem.TextureFilterEnum.LinearWithMipmaps,
         SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
         MouseFilter = Control.MouseFilterEnum.Ignore,
-        Modulate = TextColour,
         Visible = false,
     };
 }

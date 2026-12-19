@@ -173,6 +173,12 @@ public static class UiStyle
         return resource;
     }
 
+    /// <summary>
+    /// Main thread: <see cref="Apply"/> changed the palette, after repainting the menus. For what takes a menu colour
+    /// some other way than a label's or a frame's (the status indicators' tint on a tabbed screen).
+    /// </summary>
+    public static event Action? PaletteChanged;
+
     /// <summary>A node whose menus <see cref="Apply"/> repaints when the palette changes (the UI layer, the job cards).</summary>
     public static void Follow(Node root) => Roots.Add(root);
 
@@ -222,6 +228,8 @@ public static class UiStyle
                 Roots.RemoveAt(i);
             }
         }
+
+        PaletteChanged?.Invoke();
     }
 
     /// <summary>
