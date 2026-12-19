@@ -21,9 +21,20 @@ public sealed partial class TabSidebar : VBoxContainer
     private const float IconSize = 22;
     private const float BarWidth = 3;
 
+    private static readonly StringName FocusStyle = "focus";
+    private static readonly StyleBoxEmpty NoFocus = new();
+
     private readonly List<Button> _tabs = [];
     private readonly int _current;
     private readonly string? _currentTitle;
+    private readonly Callable _hideIfLeft;
+
+    // The gliding highlight (spike, as a tabbed screen's list has: UiMotion): where it's drawn and where it set off from.
+    private Control? _cursorTarget;
+    private Rect2 _cursorFrom;
+    private Rect2 _cursorDrawn;
+    private double _cursorTime = -1;
+    private bool _cursorShown;
 
     /// <param name="selected">The focus moved onto a tab (its index); null when the sidebar can't be focused.</param>
     /// <param name="entered">A, or a click, on a tab: into its page.</param>
@@ -37,6 +48,8 @@ public sealed partial class TabSidebar : VBoxContainer
         CustomMinimumSize = new Vector2(Width, 0);
         MouseFilter = MouseFilterEnum.Ignore;
         AddThemeConstantOverride("separation", 4);
+        _hideIfLeft = Callable.From(HideIfLeft);
+        SetProcess(false);
 
         for (var i = 0; i < tabs.Count; i++)
         {
@@ -51,6 +64,9 @@ public sealed partial class TabSidebar : VBoxContainer
             {
                 var index = i;
                 button.FocusEntered += () => selected(index);
+                button.FocusEntered += () => Aim(button);
+                button.FocusExited += () => _hideIfLeft.CallDeferred();
+                button.AddThemeStyleboxOverride(FocusStyle, NoFocus);
             }
 
             if (entered is not null)
@@ -67,6 +83,72 @@ public sealed partial class TabSidebar : VBoxContainer
 
             _tabs.Add(button);
             AddChild(button);
+        }
+    }
+
+    /// <summary>The highlight glides to <paramref name="tab"/> from where it's drawn, or appears there if it wasn't.</summary>
+    private void Aim(Control tab)
+    {
+        _cursorTarget = tab;
+        _cursorFrom = _cursorShown ? _cursorDrawn : tab.GetRect();
+        _cursorDrawn = _cursorFrom;
+        _cursorTime = _cursorShown ? 0 : -1;
+        _cursorShown = true;
+        SetProcess(true);
+        QueueRedraw();
+    }
+
+    /// <summary>After a tab lost the focus: hidden unless another tab took it in the same frame.</summary>
+    private void HideIfLeft()
+    {
+        foreach (var tab in _tabs)
+        {
+            if (tab.HasFocus())
+            {
+                return;
+            }
+        }
+
+        _cursorTarget = null;
+        _cursorShown = false;
+        SetProcess(false);
+        QueueRedraw();
+    }
+
+    /// <summary>While the highlight shows: its next step toward its tab (only processing then).</summary>
+    public override void _Process(double delta)
+    {
+        if (_cursorTarget is not { } target)
+        {
+            SetProcess(false);
+            return;
+        }
+
+        var live = target.GetRect();
+        var drawn = live;
+        if (_cursorTime >= 0)
+        {
+            _cursorTime += delta;
+            var t = UiMotion.EaseOutQuad(_cursorTime / UiMotion.Duration);
+            drawn = new Rect2(_cursorFrom.Position.Lerp(live.Position, t), _cursorFrom.Size.Lerp(live.Size, t));
+            if (_cursorTime >= UiMotion.Duration)
+            {
+                _cursorTime = -1;
+            }
+        }
+
+        if (drawn != _cursorDrawn)
+        {
+            _cursorDrawn = drawn;
+            QueueRedraw();
+        }
+    }
+
+    public override void _Draw()
+    {
+        if (_cursorShown)
+        {
+            DrawStyleBox(UiStyle.Focused, _cursorDrawn);
         }
     }
 

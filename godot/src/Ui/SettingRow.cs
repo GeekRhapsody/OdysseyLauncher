@@ -17,6 +17,9 @@ namespace Launcher.App.Ui;
 /// </summary>
 public sealed partial class SettingRow : Button
 {
+    private static readonly StringName FocusStyle = "focus";
+    private static readonly StyleBoxEmpty NoFocus = new();
+
     /// <summary>The picture's frame: dark, a thin border, the picture a few pixels in.</summary>
     private static readonly StyleBoxFlat PictureFrame = UiStyle.Keep(MakePictureFrame());
 
@@ -173,6 +176,12 @@ public sealed partial class SettingRow : Button
             if (node is UiPanel panel)
             {
                 _rules = panel.Screen;
+                if (panel is ListPanel list && list.GlidesFocusOf(this))
+                {
+                    // Its page draws the focus itself, gliding from row to row (spike).
+                    AddThemeStyleboxOverride(FocusStyle, NoFocus);
+                }
+
                 break;
             }
         }

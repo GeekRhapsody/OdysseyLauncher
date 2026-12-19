@@ -71,7 +71,9 @@ public sealed partial class UiLayer : CanvasLayer
         }
 
         panel.Layer = this;
+        // A tabbed screen's pages are opaque: black under them, and no dimming, which one frame of a tab switch drew over the page.
         _backdrop.Visible = UiPanel.ScreenChrome is not null;
+        _dim.Visible = !_backdrop.Visible;
         _stack.Add(panel);
         AddChild(panel);
         if (!Visible)
@@ -98,11 +100,15 @@ public sealed partial class UiLayer : CanvasLayer
 
         panel.Layer = this;
         _stack[index] = panel;
-        AddChild(panel);
-        MoveChild(panel, old.GetIndex());
+        var at = old.GetIndex();
         RemoveChild(old);
         old.OnClosed();
         old.QueueFree();
+        AddChild(panel);
+        if (panel.GetIndex() != at)
+        {
+            MoveChild(panel, at);
+        }
         if (Top == panel)
         {
             // The input isn't reset: a held direction goes on through the tabs.

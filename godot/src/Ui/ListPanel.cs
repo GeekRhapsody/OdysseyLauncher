@@ -12,6 +12,11 @@ namespace Launcher.App.Ui;
 /// page up or down is six) each added their own scroll and overshot, the column jumping about. The scroll kept is
 /// worked out from the row's place in the column, which scrolling doesn't change. The same scroll runs when the column's
 /// height changes (the status line under it coming or going), which would otherwise leave a row at the bottom half hidden.
+/// <para>
+/// Spike (Ozone's motion, <see cref="UiMotion"/>): on a tabbed screen's page the focused row's highlight is one fill
+/// drawn under the rows, gliding from row to row and following a relayout, and the list scrolls smoothly to keep the
+/// focused row in the middle. A scroll by the wheel or a drag stops the glide where it is.
+/// </para>
 /// </summary>
 public abstract partial class ListPanel : UiPanel
 {
@@ -25,6 +30,19 @@ public abstract partial class ListPanel : UiPanel
     private int _scrollFrom;
     private ulong _scrollFromFrame = ulong.MaxValue;
     private int _rebuildScroll;
+
+    // The gliding highlight (Screen only): where it's drawn, where it set off from, and how far into its glide it is.
+    private Control? _cursorTarget;
+    private Rect2 _cursorFrom;
+    private Rect2 _cursorDrawn;
+    private double _cursorTime = -1;
+    private bool _cursorShown;
+
+    // The smooth scroll (Screen only): from, to, how far in, and the value last set (another means a scroll by hand).
+    private int _scrollStart;
+    private int _scrollEnd;
+    private double _scrollTime = -1;
+    private int _scrollSet;
 
     /// <param name="scrolls">
     /// False for a short, fixed list (the power menu): the column never scrolls and the panel grows to fit every row,
@@ -47,6 +65,23 @@ public abstract partial class ListPanel : UiPanel
         Rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         Rows.AddThemeConstantOverride("separation", Screen ? 0 : 4);
         _scroll.AddChild(Rows);
+        if (Screen)
+        {
+            Rows.Draw += DrawCursor;
+        }
+    }
+
+    /// <summary>The page draws <paramref name="control"/>'s focus itself, gliding (a row on a tabbed screen's page).</summary>
+    internal bool GlidesFocusOf(Control control) => Screen && Rows.IsAncestorOf(control);
+
+    public override void Tick(double delta)
+    {
+        base.Tick(delta);
+        if (Screen)
+        {
+            GlideCursor(delta);
+            GlideScroll(delta);
+        }
     }
 
     protected VBoxContainer Rows { get; }
@@ -70,6 +105,11 @@ public abstract partial class ListPanel : UiPanel
 
     private void OnFocusChanged(Control focused)
     {
+        if (Screen)
+        {
+            AimCursor(focused);
+        }
+
         if (!Rows.IsAncestorOf(focused))
         {
             return;
@@ -140,6 +180,14 @@ public abstract partial class ListPanel : UiPanel
         }
 
         var view = _scroll.Size.Y;
+        if (Screen)
+        {
+            // The focused row in the middle, as far as the list goes (Ozone's), glided to from where it was.
+            var middle = ((top + bottom) / 2) - (view / 2);
+            StartScroll(from, Math.Clamp(middle, 0, Math.Max(0, Rows.Size.Y - view)));
+            return;
+        }
+
         double scroll = from;
         if (top < scroll || bottom - top > view)
         {
@@ -151,6 +199,109 @@ public abstract partial class ListPanel : UiPanel
         }
 
         _scroll.ScrollVertical = (int)Math.Round(scroll);
+    }
+
+    private void StartScroll(int from, double to)
+    {
+        _scroll.ScrollVertical = from;
+        _scrollStart = _scroll.ScrollVertical;
+        _scrollEnd = (int)Math.Round(to);
+        _scrollSet = _scrollStart;
+        _scrollTime = _scrollEnd == _scrollStart ? -1 : 0;
+    }
+
+    /// <summary>Once a frame: the scroll's next step, unless something else scrolled the list meanwhile.</summary>
+    private void GlideScroll(double delta)
+    {
+        if (_scrollTime < 0)
+        {
+            return;
+        }
+
+        if (_scroll.ScrollVertical != _scrollSet)
+        {
+            _scrollTime = -1;
+            return;
+        }
+
+        _scrollTime += delta;
+        var t = UiMotion.EaseOutQuad(_scrollTime / UiMotion.Duration);
+        _scroll.ScrollVertical = (int)Math.Round(Mathf.Lerp(_scrollStart, _scrollEnd, t));
+        _scrollSet = _scroll.ScrollVertical;
+        if (_scrollTime >= UiMotion.Duration)
+        {
+            _scrollTime = -1;
+        }
+    }
+
+    /// <summary>
+    /// The focus moved: the highlight glides to a row of the list from where it's drawn, or appears there when it wasn't
+    /// drawn (the page's first focus, or coming back from the tabs); anything else (the tabs, a control of its own) hides it.
+    /// </summary>
+    private void AimCursor(Control focused)
+    {
+        if (focused is not SettingRow || !Rows.IsAncestorOf(focused))
+        {
+            _cursorTarget = null;
+            _cursorShown = false;
+            Rows.QueueRedraw();
+            return;
+        }
+
+        _cursorTarget = focused;
+        _cursorFrom = _cursorShown ? _cursorDrawn : RectOf(focused);
+        _cursorDrawn = _cursorFrom;
+        _cursorTime = _cursorShown ? 0 : -1;
+        _cursorShown = true;
+        Rows.QueueRedraw();
+    }
+
+    /// <summary>Once a frame: the highlight's next step toward its row, wherever the row is now.</summary>
+    private void GlideCursor(double delta)
+    {
+        if (_cursorTarget is not { } target)
+        {
+            return;
+        }
+
+        if (!IsInstanceValid(target) || !target.IsVisibleInTree())
+        {
+            _cursorTarget = null;
+            _cursorShown = false;
+            Rows.QueueRedraw();
+            return;
+        }
+
+        var live = RectOf(target);
+        var drawn = live;
+        if (_cursorTime >= 0)
+        {
+            _cursorTime += delta;
+            var t = UiMotion.EaseOutQuad(_cursorTime / UiMotion.Duration);
+            drawn = new Rect2(_cursorFrom.Position.Lerp(live.Position, t), _cursorFrom.Size.Lerp(live.Size, t));
+            if (_cursorTime >= UiMotion.Duration)
+            {
+                _cursorTime = -1;
+            }
+        }
+
+        if (drawn != _cursorDrawn)
+        {
+            _cursorDrawn = drawn;
+            Rows.QueueRedraw();
+        }
+    }
+
+    /// <summary>A control's rectangle in the column's own space, which scrolls with it.</summary>
+    private Rect2 RectOf(Control control) => new(Rows.GetGlobalTransform().AffineInverse() * control.GlobalPosition, control.Size);
+
+    /// <summary>The column's draw, under its rows: the highlight.</summary>
+    private void DrawCursor()
+    {
+        if (_cursorShown)
+        {
+            Rows.DrawStyleBox(UiStyle.Focused, _cursorDrawn);
+        }
     }
 
     protected SettingRow AddRow(string title, string? detail = null, string? value = null, Action? activated = null)
