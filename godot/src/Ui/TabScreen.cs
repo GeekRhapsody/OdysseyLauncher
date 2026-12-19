@@ -1,10 +1,14 @@
 using System;
 using System.Collections.Generic;
+using Godot;
 
 namespace Launcher.App.Ui;
 
-/// <summary>One tab of a <see cref="TabScreen"/>: its place down the side, and its page, built when it's shown.</summary>
-public sealed record ScreenTab(SidebarTab Tab, Func<UiPanel> Page);
+/// <summary>
+/// One tab of a <see cref="TabScreen"/>: its place down the side, its page, built when it's shown, and whether the page
+/// has the screen's panel at its right (<see cref="TabScreen"/>'s aside: a game's cover).
+/// </summary>
+public sealed record ScreenTab(SidebarTab Tab, Func<UiPanel> Page, bool Aside = false);
 
 /// <summary>
 /// A full-screen page with tabs down its left side (spike: mkw-recomp's layout): the settings, a system's options, a
@@ -24,21 +28,26 @@ public sealed class TabScreen
     private readonly MenuIcon _icon;
     private readonly List<SidebarTab> _tabs = [];
     private readonly List<Func<UiPanel>> _pages = [];
+    private readonly List<bool> _withAside = [];
+    private readonly Func<Control>? _aside;
     private int _current;
     private bool _makingTabPage;
     private UiPanel? _page;
     private int _selection;
 
-    public TabScreen(UiLayer layer, string heading, MenuIcon icon, IReadOnlyList<ScreenTab> tabs)
+    /// <param name="aside">A panel for the right of the tabs' pages that ask for it (<see cref="ScreenTab.Aside"/>), one each.</param>
+    public TabScreen(UiLayer layer, string heading, MenuIcon icon, IReadOnlyList<ScreenTab> tabs, Func<Control>? aside = null)
     {
         ArgumentNullException.ThrowIfNull(tabs);
         _layer = layer;
         _heading = heading;
         _icon = icon;
+        _aside = aside;
         foreach (var tab in tabs)
         {
             _tabs.Add(tab.Tab);
             _pages.Add(tab.Page);
+            _withAside.Add(tab.Aside);
         }
     }
 
@@ -86,8 +95,10 @@ public sealed class TabScreen
     private UiPanel MakeTabPage(int index)
     {
         _makingTabPage = true;
+        UiPanel.ScreenAside = _withAside[index] ? _aside : null;
         var page = _pages[index]();
         _makingTabPage = false;
+        UiPanel.ScreenAside = null;
         page.LastFocus = page.Sidebar?.CurrentTab;
         return page;
     }

@@ -110,12 +110,14 @@ public sealed class ItemOptions
         void Add(GameTab kind, SidebarTab tab, Func<UiPanel> page)
         {
             kinds.Add(kind);
+
+            // The cover panel on every tab but Media, whose grid of cards needs the width.
             tabs.Add(new ScreenTab(tab, () =>
             {
                 var made = page();
                 made.FooterContext = context;
                 return made;
-            }));
+            }, Aside: kind != GameTab.Media));
         }
 
         Add(GameTab.Game, new("Game", MenuIcon.Launching), () => new GameOptionsPanel(this, game, GameTab.Game));
@@ -133,7 +135,8 @@ public sealed class ItemOptions
             Add(GameTab.Delete, new("Delete", MenuIcon.Delete, GroupStart: true), () => new GameOptionsPanel(this, game, GameTab.Delete));
         }
 
-        return new TabScreen(Layer, game.Title, MenuIcon.Systems, tabs).Open(Math.Max(0, kinds.IndexOf(first)));
+        var cover = GameCover.Load(this, game);
+        return new TabScreen(Layer, game.Title, MenuIcon.Systems, tabs, () => new GameCoverAside(cover)).Open(Math.Max(0, kinds.IndexOf(first)));
     }
 
     /// <summary>

@@ -84,6 +84,12 @@ public abstract partial class UiPanel : Control
     public const float HeadingHeight = 56;
     public const float HeadingIconSize = 26;
 
+    /// <summary>
+    /// While a <see cref="TabScreen"/> builds a tab's page that asks for it: the panel at the page's right (a game's
+    /// cover, spike: Ozone's thumbnail bar). Null otherwise.
+    /// </summary>
+    public static Func<Control>? ScreenAside { get; set; }
+
     /// <summary>The settings screen's heading, which a page gets when no other screen set one.</summary>
     public static readonly (string Text, MenuIcon Icon) DefaultHeading = ("Settings", MenuIcon.Settings);
 
@@ -266,6 +272,15 @@ public abstract partial class UiPanel : Control
         _title.Visible = false;
         page.AddChild(pageHeader);
         page.AddChild(Body);
+        if (!IsDeeperPage && ScreenAside?.Invoke() is { } aside)
+        {
+            middle.AddChild(ScreenRule(vertical: true));
+            var right = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+            right.AddThemeConstantOverride("margin_left", 24);
+            right.AddThemeConstantOverride("margin_top", 18);
+            right.AddChild(aside);
+            middle.AddChild(right);
+        }
 
         // The footer: the status line (or the page's context) at the left, the hints at the right.
         column.AddChild(ScreenRule(vertical: false));
