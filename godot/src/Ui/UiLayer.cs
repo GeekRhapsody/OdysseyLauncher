@@ -149,6 +149,8 @@ public sealed partial class UiLayer : CanvasLayer
 
         Visible = false;
         GetViewport().GuiReleaseFocus();
+        UiPanel.ScreenChrome = null;
+        UiPanel.ScreenHeading = UiPanel.DefaultHeading;
         AllClosed?.Invoke();
         TopChanged?.Invoke();
     }

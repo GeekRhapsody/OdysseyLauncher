@@ -1209,7 +1209,7 @@ public partial class Main : Node3D
                 }
 
                 // The match panel a frame later, as when the options' row opens it.
-                _ui!.Push(new GameOptionsPanel(options, game));
+                options.ShowGame(game, GameTab.Scraping);
                 GetTree().CreateTimer(0).Timeout += () =>
                 {
                     _ui.Push(new GameMatchPanel(options, game,

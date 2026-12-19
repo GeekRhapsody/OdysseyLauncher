@@ -21,6 +21,12 @@ public enum PanelPlacement
     /// down the left beside the content, and the hints along the bottom (spike: the settings screen in mkw-recomp's layout).
     /// </summary>
     Screen,
+
+    /// <summary>
+    /// <see cref="Screen"/> without the tabs, its content the whole width: for a page of the settings screen that's a
+    /// grid of cards sized for it (a game's media, the art chooser).
+    /// </summary>
+    ScreenWide,
 }
 
 /// <summary>
@@ -65,13 +71,27 @@ public abstract partial class UiPanel : Control
     /// </summary>
     public static Func<UiPanel, TabSidebar?>? ScreenChrome { get; set; }
 
+    /// <summary>The settings screen's heading, which a page gets when no other screen set one.</summary>
+    public static readonly (string Text, MenuIcon Icon) DefaultHeading = ("Settings", MenuIcon.Settings);
+
+    /// <summary>The heading along the top of a <see cref="PanelPlacement.Screen"/> page: the open <see cref="TabScreen"/>'s.</summary>
+    public static (string Text, MenuIcon Icon) ScreenHeading { get; set; } = DefaultHeading;
+
+    /// <summary>
+    /// A page's placement that isn't a list (spike): on the tabbed screen while one is open (<paramref name="wide"/>, a
+    /// grid that needs the whole width, without the tabs), else centred.
+    /// </summary>
+    protected static PanelPlacement PagePlacement(bool wide = false) => ScreenChrome is null
+        ? PanelPlacement.Centre
+        : wide ? PanelPlacement.ScreenWide : PanelPlacement.Screen;
+
     protected UiPanel(string title, Vector2 size, PanelPlacement placement = PanelPlacement.Centre, bool dimBelow = false)
     {
         Name = GetType().Name;
         Theme = UiStyle.Theme;
         IsDialog = dimBelow;
         FullScreen = placement == PanelPlacement.FullScreen;
-        Screen = placement == PanelPlacement.Screen;
+        Screen = placement is PanelPlacement.Screen or PanelPlacement.ScreenWide;
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -96,10 +116,12 @@ public abstract partial class UiPanel : Control
             var black = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Stop };
             black.SetAnchorsPreset(LayoutPreset.FullRect);
             AddChild(black);
+            // Not anchored: FitScreen sizes it to the window, or larger and scaled down when its content needs it.
             Frame = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
-            Frame.SetAnchorsPreset(LayoutPreset.FullRect);
             Frame.AddThemeStyleboxOverride("panel", ScreenBox);
             AddChild(Frame);
+            Resized += FitFrame;
+            Frame.MinimumSizeChanged += FitFrame;
         }
         else
         {
@@ -175,7 +197,7 @@ public abstract partial class UiPanel : Control
 
         if (Screen)
         {
-            Sidebar = ScreenChrome?.Invoke(this);
+            Sidebar = placement == PanelPlacement.Screen ? ScreenChrome?.Invoke(this) : null;
             BuildScreen(column, header);
             return;
         }
@@ -196,9 +218,11 @@ public abstract partial class UiPanel : Control
         column.AddThemeConstantOverride("separation", 0);
         var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 56) };
         top.AddThemeConstantOverride("separation", 14);
-        top.AddChild(new MenuIconView(MenuIcon.Settings, MenuRole.Text, 26));
-        var heading = UiStyle.Label("Settings", UiStyle.Title);
+        top.AddChild(new MenuIconView(ScreenHeading.Icon, MenuRole.Text, 26));
+        var heading = UiStyle.Label(ScreenHeading.Text, UiStyle.Title);
         heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        heading.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         top.AddChild(heading);
         column.AddChild(top);
         column.AddChild(ScreenRule(vertical: false));
@@ -224,7 +248,8 @@ public abstract partial class UiPanel : Control
         var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         page.AddThemeConstantOverride("separation", 8);
         content.AddChild(page);
-        _title.Visible = Sidebar is not { Focusable: true };
+        // A tab's page has its tab beside it, and a page alone the heading over it, saying its title.
+        _title.Visible = Sidebar is not { Focusable: true } && _title.Text != ScreenHeading.Text;
         page.AddChild(pageHeader);
         page.AddChild(Body);
         page.AddChild(_status);
@@ -263,6 +288,7 @@ public abstract partial class UiPanel : Control
     {
         if (Screen)
         {
+            FitScreen();
             return;
         }
 
@@ -279,6 +305,23 @@ public abstract partial class UiPanel : Control
         var grown = new Vector2(Math.Max(Size.X, needed.X + (2 * UiStyle.ScreenEdge)), Math.Max(Size.Y, needed.Y + (2 * UiStyle.ScreenEdge)));
         _holder.Scale = new Vector2(scale, scale);
         _holder.PivotOffset = new Vector2(grown.X / 2, _bottom ? grown.Y : grown.Y / 2);
+    }
+
+    /// <summary>
+    /// <see cref="PanelPlacement.Screen"/>'s page at the window's size, or drawn smaller where what can't shrink is wider
+    /// or taller than the window (a grid of cards at the large UI size), as a centred frame is.
+    /// </summary>
+    private void FitScreen()
+    {
+        if (Size.X <= 0 || Size.Y <= 0)
+        {
+            return;
+        }
+
+        var needed = Frame.GetCombinedMinimumSize();
+        var scale = Math.Min(1, Math.Min(Size.X / Math.Max(needed.X, 1), Size.Y / Math.Max(needed.Y, 1)));
+        Frame.Scale = new Vector2(scale, scale);
+        Frame.Size = Size / scale;
     }
 
     /// <summary>

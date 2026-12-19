@@ -39,7 +39,7 @@ public sealed partial class GameMediaPanel : UiPanel
     private bool _closed;
 
     public GameMediaPanel(ItemOptions options, GameDetails game)
-        : base($"Media for {game.Title}", new Vector2(1180, 720))
+        : base($"Media for {game.Title}", new Vector2(1180, 720), PagePlacement())
     {
         _options = options;
         _game = game;
@@ -354,7 +354,8 @@ public sealed partial class GameMediaPanel : UiPanel
             Kind = kind;
             Name = "Slot_" + kind;
             FocusMode = FocusModeEnum.All;
-            CustomMinimumSize = new Vector2(210, 268);
+            // Five to a row beside the tabs of a game's options (spike): the cards' text is cut short to fit.
+            CustomMinimumSize = new Vector2(160, 268);
             SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
             var margins = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };

@@ -29,6 +29,10 @@ namespace Launcher.App.Settings;
 /// or not scraped in the last 30 days), "import gamelist.xml" (ES-DE's metadata and media, copied in; 2026-10-04) and "clean up unused media" (2026-12-01). The settings screen opens it from ROM
 /// folders, and X on a system in the grid opens it too. Saving folders rescans the system; a model change reloads the
 /// theme, so the grid shows it without a restart.
+/// <para>
+/// Spike (mkw-recomp's layout): from the settings it's one page of all its sections; from the grid it's a
+/// <see cref="TabScreen"/> of its own (<see cref="OpenTabs"/>), a page for each <see cref="SystemTab"/>.
+/// </para>
 /// </summary>
 public sealed partial class SystemPage : GamesViewPanel
 {
@@ -40,6 +44,7 @@ public sealed partial class SystemPage : GamesViewPanel
 
     private readonly SettingsController _settings;
     private readonly string _systemId;
+    private readonly SystemTab? _tab;
     private readonly List<(SettingRow Row, int Index)> _folderRows = [];
     private SettingRow? _card;
     private SettingRow? _template;
@@ -50,11 +55,13 @@ public sealed partial class SystemPage : GamesViewPanel
     private SystemScrapeCount? _count;
     private int _infoGeneration;
 
-    public SystemPage(SettingsController settings, string systemId)
+    /// <param name="tab">The sections of one tab of <see cref="OpenTabs"/>; null for all of them, as the settings show it.</param>
+    public SystemPage(SettingsController settings, string systemId, SystemTab? tab = null)
         : base(settings.Services.Config.FindSystem(systemId)?.Name ?? systemId, settings, ConfigFileKind.Systems, ["systems", systemId])
     {
         _settings = settings;
         _systemId = systemId;
+        _tab = tab;
         Build();
         SetHints(Hints);
         _settings.ConfigApplied += Rebuild;
@@ -64,6 +71,32 @@ public sealed partial class SystemPage : GamesViewPanel
     }
 
     private ItemOptions? Options => _settings.Options;
+
+    /// <summary>
+    /// Main thread: the system's options from the grid (X on its card, or Menu in its games) as a screen of their own,
+    /// with a tab for each part (Models and Scraping only with the item options, which the grid always has).
+    /// </summary>
+    public static UiPanel OpenTabs(SettingsController settings, string systemId)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        var name = settings.Services.Config.FindSystem(systemId)?.Name ?? systemId;
+        var tabs = new List<ScreenTab>
+        {
+            new(new("ROM folders", MenuIcon.Folder), () => new SystemPage(settings, systemId, SystemTab.Folders)),
+            new(new("Emulator", MenuIcon.Emulators), () => new SystemPage(settings, systemId, SystemTab.Emulator)),
+            new(new("Games view", MenuIcon.GamesView), () => new SystemPage(settings, systemId, SystemTab.GamesView)),
+        };
+        if (settings.Options is not null)
+        {
+            tabs.Add(new(new("Models", MenuIcon.Model), () => new SystemPage(settings, systemId, SystemTab.Models)));
+            tabs.Add(new(new("Scraping", MenuIcon.Scraping), () => new SystemPage(settings, systemId, SystemTab.Scraping)));
+        }
+
+        tabs.Add(new(new("Media", MenuIcon.Media), () => new SystemPage(settings, systemId, SystemTab.Media)));
+        return new TabScreen(settings.Layer, name, MenuIcon.Systems, tabs).Open();
+    }
+
+    private bool Shows(SystemTab tab) => _tab is null || _tab == tab;
 
     public override void OnClosed()
     {
@@ -84,13 +117,64 @@ public sealed partial class SystemPage : GamesViewPanel
     private void Build()
     {
         var config = _settings.Services.Config;
+        _card = _template = _import = null;
         if (config.FindSystem(_systemId) is not { } system)
         {
-            _card = _template = _import = null;
             AddNote("This system isn't enabled any more.", UiStyle.Warning);
             return;
         }
 
+        if (Shows(SystemTab.Folders))
+        {
+            AddFolderRows(config, system);
+        }
+
+        if (Shows(SystemTab.Emulator))
+        {
+            AddEmulatorRows(config, system);
+        }
+
+        if (Shows(SystemTab.GamesView))
+        {
+            AddSection("Games view");
+            AddGroupRows(config, system);
+            AddGamesViewRows($"{system.Name}'s", system.View);
+            if (config.Settings.Romm.Url is not null)
+            {
+                AddShowRemoteRow(system);
+            }
+        }
+
+        if (Options is not null && Shows(SystemTab.Models))
+        {
+            AddSection("Models");
+            _card = AddRow("System model", activated: PickCard);
+            _template = AddRow("Game template", activated: ChooseTemplate);
+            _template.Opens = true;
+            AddNote("A game with a model of its own (X on the game, then Model) shows it instead of the template.");
+        }
+
+        if (Options is not null && Shows(SystemTab.Scraping))
+        {
+            AddSection("Scraping");
+            foreach (var filter in ScrapeFilters)
+            {
+                var captured = filter;
+                _scrapeRows.Add((AddRow(ScrapeTitle(filter), "Counting its games…", activated: () => ScrapeSystem(captured)), filter));
+            }
+        }
+
+        if (Shows(SystemTab.Media))
+        {
+            AddImportAndMedia();
+        }
+
+        ShowModels();
+        ShowScrapeState();
+    }
+
+    private void AddFolderRows(AppConfig config, SystemConfig system)
+    {
         AddSection("ROM folders");
         if (system.RomDirSource == RomDirSource.Default)
         {
@@ -111,7 +195,10 @@ public sealed partial class SystemPage : GamesViewPanel
             AddRow("Add another folder", "Scanned after the ones above", null, () => Pick(system.RomDirs.Count));
             AddRow("Use the default folder", $"{config.Settings.RomRoot}{System.IO.Path.DirectorySeparatorChar}{system.Id} (or an alias's folder)", null, UseDefault);
         }
+    }
 
+    private void AddEmulatorRows(AppConfig config, SystemConfig system)
+    {
         AddSection("Emulator");
         var emulator = config.Emulators.TryGetValue(system.Emulator, out var profile) ? profile.Name : system.Emulator;
         AddRow("Emulator", emulator, null, ChooseEmulator).Opens = true;
@@ -153,38 +240,6 @@ public sealed partial class SystemPage : GamesViewPanel
         {
             AddRommSyncRow(system);
         }
-
-        AddSection("Games view");
-        AddGroupRows(config, system);
-        AddGamesViewRows($"{system.Name}'s", system.View);
-        if (config.Settings.Romm.Url is not null)
-        {
-            AddShowRemoteRow(system);
-        }
-
-        if (Options is null)
-        {
-            _card = _template = null;
-            AddImportAndMedia();
-            return;
-        }
-
-        AddSection("Models");
-        _card = AddRow("System model", activated: PickCard);
-        _template = AddRow("Game template", activated: ChooseTemplate);
-        _template.Opens = true;
-        AddNote("A game with a model of its own (X on the game, then Model) shows it instead of the template.");
-
-        AddSection("Scraping");
-        foreach (var filter in ScrapeFilters)
-        {
-            var captured = filter;
-            _scrapeRows.Add((AddRow(ScrapeTitle(filter), "Counting its games…", activated: () => ScrapeSystem(captured)), filter));
-        }
-
-        AddImportAndMedia();
-        ShowModels();
-        ShowScrapeState();
     }
 
     private void AddImportAndMedia()
@@ -1191,4 +1246,17 @@ public sealed partial class SystemPage : GamesViewPanel
     }
 
     private string SystemName() => _settings.Services.Config.FindSystem(_systemId)?.Name ?? _systemId;
+}
+
+/// <summary>The tabs of a system's options from the grid (<see cref="SystemPage.OpenTabs"/>), each a part of the page.</summary>
+public enum SystemTab
+{
+    Folders,
+    Emulator,
+    GamesView,
+    Models,
+    Scraping,
+
+    /// <summary>Importing a gamelist, and cleaning up unused media.</summary>
+    Media,
 }

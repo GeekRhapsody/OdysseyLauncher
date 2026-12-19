@@ -60,7 +60,7 @@ public sealed partial class GameArtPanel : UiPanel
 
     private GameArtPanel(ItemOptions options, GameDetails game, string providerName, IReadOnlyList<Step> steps, IReadOnlyDictionary<string, string> current,
         Action<IReadOnlyList<ArtChoice>> done, bool madeUp)
-        : base(string.Empty, new Vector2(1180, 720))
+        : base(string.Empty, new Vector2(1180, 720), PagePlacement(wide: true))
     {
         _options = options;
         _game = game;

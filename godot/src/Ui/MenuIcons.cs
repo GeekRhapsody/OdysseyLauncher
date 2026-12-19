@@ -2,7 +2,7 @@ using Godot;
 
 namespace Launcher.App.Ui;
 
-/// <summary>The settings screen's icons (<c>icons/menu/</c>, Lucide's, as the status indicators' are).</summary>
+/// <summary>The tabbed screens' icons (<c>icons/menu/</c>, Lucide's, as the status indicators' are).</summary>
 public enum MenuIcon
 {
     Settings,
@@ -16,10 +16,18 @@ public enum MenuIcon
     About,
     Profiles,
     Chevron,
+    Folder,
+    GamesView,
+    Model,
+    Media,
+    Launching,
+    Saves,
+    Metadata,
+    Delete,
 }
 
 /// <summary>
-/// The settings screen's icons, white, for tinting with <c>Modulate</c>. They're read on the thread pool at boot
+/// The tabbed screens' icons, white, for tinting with <c>Modulate</c>. They're read on the thread pool at boot
 /// (<see cref="Load"/>), never on the main thread; until then, and for one that's missing, <see cref="Get"/> is null and
 /// nothing shows in its place.
 /// </summary>
@@ -29,7 +37,8 @@ public static class MenuIcons
 
     /// <summary>The files, in <see cref="MenuIcon"/>'s order.</summary>
     private static readonly string[] Files =
-        ["settings", "library-big", "gamepad-2", "cpu", "image-down", "palette", "panels-top-left", "monitor", "info", "users", "chevron-right"];
+        ["settings", "library-big", "gamepad-2", "cpu", "image-down", "palette", "panels-top-left", "monitor", "info", "users", "chevron-right",
+            "folder", "layout-grid", "box", "images", "play", "save", "file-text", "trash-2"];
 
     private static volatile Texture2D?[]? _icons;
 

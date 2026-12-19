@@ -81,8 +81,8 @@ public partial class Main
                 }
                 else if (target == "saves")
                 {
-                    _ui!.Push(new GameOptionsPanel(settings.Options!, game));
-                    GetTree().CreateTimer(0).Timeout += () => _ui.Push(GameOptionsPanel.SavesPanel(settings.Options!, game)!);
+                    // The Saves tab, the focus on it: a nav script's accept goes into it.
+                    settings.Options!.ShowGame(game, GameTab.Saves);
                 }
                 else
                 {

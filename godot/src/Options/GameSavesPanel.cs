@@ -123,8 +123,8 @@ public sealed partial class GameSavesPanel : SyncedSavesPanel
         if (rule.Shared?.Contains("Steam Cloud", StringComparison.Ordinal) == true || _settings.SteamCloudOff)
         {
             var row = AddRow("Steam Cloud is off for this game", "Turn it off in Steam first (the game's Properties, General): Steam Cloud would bring back the last player's saves",
-                _settings.SteamCloudOff ? "Yes" : "No", () => Save(_settings with { SteamCloudOff = !_settings.SteamCloudOff }, "Saved."));
-            row.ValueColour = _settings.SteamCloudOff ? UiStyle.Good : UiStyle.Faint;
+                null, () => Save(_settings with { SteamCloudOff = !_settings.SteamCloudOff }, "Saved."));
+            row.Switch = _settings.SteamCloudOff;
         }
 
         AddKeptCopies(_sync, _kept);
