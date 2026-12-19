@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Godot;
 using Launcher.App.Navigation;
@@ -17,6 +18,7 @@ namespace Launcher.App.Launching;
 public sealed partial class SaveConflictPrompt : ListPanel
 {
     private static readonly Hint[] Hints = [new("Choose", Prompt.Accept), new("Don't play", Prompt.Back)];
+    private static readonly CultureInfo Uk = CultureInfo.GetCultureInfo("en-GB");
 
     private readonly Action<SaveSide?> _done;
     private bool _answered;
@@ -26,8 +28,11 @@ public sealed partial class SaveConflictPrompt : ListPanel
     {
         _done = done;
         Subtitle = $"{player}'s save of {game.Title} changed here and on RomM";
-        AddRow("Keep this computer's save", "It goes to your RomM server, and the server's is kept on this computer", activated: () => Answer(SaveSide.Here));
-        AddRow("Keep the server's save", "It replaces this computer's, which is kept", activated: () => Answer(SaveSide.Server));
+
+        // Each side's newest change, when a save and its states are in conflict together.
+        AddRow("Keep this computer's save", "It goes to your RomM server, and the server's is kept on this computer", Changed(conflicts.Max(c => c.ChangedHere)),
+            () => Answer(SaveSide.Here));
+        AddRow("Keep the server's save", "It replaces this computer's, which is kept", Changed(conflicts.Max(c => c.ChangedOnServer)), () => Answer(SaveSide.Server));
         AddRow("Don't play now", "Nothing changes", activated: () => Answer(null));
         AddNote("Both changed since they last synced. Either way, the other one is kept: put it back from the game's options, Saves." +
             (conflicts.Count > 1 ? " Changed on both sides: " + string.Join(", ", conflicts.Select(c => c.Name)) + "." : string.Empty));
@@ -35,6 +40,10 @@ public sealed partial class SaveConflictPrompt : ListPanel
     }
 
     public override void GoBack() => Answer(null);
+
+    /// <summary>A side's row value: when it changed, in local time; none when it isn't known.</summary>
+    private static string? Changed(DateTimeOffset? at) =>
+        at is { } time ? "Changed\n" + time.ToLocalTime().ToString("d MMMM yyyy, HH:mm", Uk) : null;
 
     public override void OnClosed()
     {

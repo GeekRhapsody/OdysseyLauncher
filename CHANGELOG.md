@@ -18,6 +18,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- When a save or savestate changed both on this computer and on RomM, the question before the game starts shows when each one last changed, so you can tell which is newer.
 - PS2 games now each get a memory card of their own by default, when you use profiles, instead of the two cards every game shared, so a game's saves can sync with RomM. Saves already on the shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings > Systems), or for one game, in its options (X, Memory card).
 
 ### Fixed

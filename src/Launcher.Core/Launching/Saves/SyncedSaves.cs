@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Launcher.Core.Config;
 using Launcher.Core.Scanning;
@@ -156,6 +157,17 @@ public static partial class SyncedSaves
     /// <summary>A name from RomM without the time tag it adds to a slot's upload: <c>Game (Japan) [2026-12-13_22-08-14-872].srm</c> is <c>Game (Japan).srm</c>.</summary>
     public static string WithoutTimeTag(string name) => TimeTag().Replace(name, string.Empty);
 
+    /// <summary>
+    /// When RomM stored a file, from the time tag in its name (in UTC, as its <c>updated_at</c>: docs/romm-api.md,
+    /// "Savestates"); null for a name without one.
+    /// </summary>
+    public static DateTimeOffset? TimeOfTag(string? name) =>
+        name is not null && TimeTag().Match(name) is { Success: true } tag
+        && DateTimeOffset.TryParseExact(tag.Groups["at"].Value, ["yyyy-MM-dd_HH-mm-ss-fff", "yyyy-MM-dd_HH-mm-ss"], CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)
+            ? at
+            : null;
+
     /// <summary>What RetroArch names a game's files after: its launch target's name without the extension (a folder game's file, a playlist's).</summary>
     internal static string Stem(string romPath) => Path.GetFileNameWithoutExtension(FolderGame.LaunchTarget(romPath));
 
@@ -299,7 +311,7 @@ public static partial class SyncedSaves
     private static bool IsPlainName(string name) =>
         name.Length > 0 && name == Path.GetFileName(name) && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0;
 
-    [GeneratedRegex(@" \[\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d{3})?\](?=\.[^.]*$|$)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@" \[(?<at>\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d{3})?)\](?=\.[^.]*$|$)", RegexOptions.CultureInvariant)]
     private static partial Regex TimeTag();
 
     [GeneratedRegex(@"^[0-9a-fA-F]{32}\.(.+)$", RegexOptions.CultureInvariant)]

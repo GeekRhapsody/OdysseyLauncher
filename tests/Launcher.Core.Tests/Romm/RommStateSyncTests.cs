@@ -124,12 +124,15 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         _b.WriteState("F-Zero (USA).state", Bytes(2));
         await _b.AfterGameAsync();
         _a.WriteState("F-Zero (USA).state", Bytes(3));
+        File.SetLastWriteTimeUtc(_a.StatePath("F-Zero (USA).state"), new DateTime(2026, 12, 19, 14, 32, 5, DateTimeKind.Utc));
 
         var pulled = await _a.BeforeLaunchAsync();
         var conflict = Assert.Single(pulled.Conflicts);
         await _a.Sync.ResolveAsync(await _a.GameAsync(), _a.Ana, SaveSide.Server, Ct);
 
         Assert.Equal("F-Zero (USA).state", conflict.Name);
+        Assert.Equal(new DateTimeOffset(2026, 12, 19, 14, 32, 5, TimeSpan.Zero), conflict.ChangedHere);
+        Assert.Equal(new DateTimeOffset(2026, 12, 14, 16, 1, 0, TimeSpan.Zero), conflict.ChangedOnServer);
         Assert.Equal(Bytes(2), _a.ReadState("F-Zero (USA).state"));
         Assert.NotNull(_a.Kept("F-Zero (USA).state", Bytes(3)));
     }

@@ -122,7 +122,9 @@ internal sealed class FakeRommSaves
         foreach (var save in current)
         {
             var mine = client.FirstOrDefault(c => c.Rom == save.RomId && c.Slot == save.Slot);
-            operations.Add(Operation(mine.Name is null ? "download" : mine.Hash == save.Md5 ? "no_op" : "upload", save.RomId, save.Id, save.FileName, save.Slot, save.Emulator, save.Md5));
+            var operation = Operation(mine.Name is null ? "download" : mine.Hash == save.Md5 ? "no_op" : "upload", save.RomId, save.Id, save.FileName, save.Slot, save.Emulator, save.Md5);
+            operation["server_updated_at"] = SyncedSaves.TimeOfTag(save.FileName)?.ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
+            operations.Add(operation);
         }
 
         foreach (var (rom, slot, name, _) in client.Where(c => !current.Any(s => s.RomId == c.Rom && s.Slot == c.Slot)))

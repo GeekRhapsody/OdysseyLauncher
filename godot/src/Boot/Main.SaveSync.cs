@@ -86,7 +86,9 @@ public partial class Main
                 }
                 else
                 {
-                    AskSaveConflict(game, [new SaveConflict(game.Key, profile.Id, Launcher.Core.Launching.Saves.SyncedSaves.Autosave, $"{System.IO.Path.GetFileNameWithoutExtension(game.RelPath)}.srm")],
+                    var now = DateTimeOffset.Now;
+                    AskSaveConflict(game, [new SaveConflict(game.Key, profile.Id, Launcher.Core.Launching.Saves.SyncedSaves.Autosave, $"{System.IO.Path.GetFileNameWithoutExtension(game.RelPath)}.srm",
+                            now.AddMinutes(-12), now.AddDays(-1).AddHours(-3))],
                         keep => GD.Print($"Save conflict: {(keep is { } side ? $"keep {side}" : "don't play")}."));
                 }
             });

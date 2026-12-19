@@ -51,9 +51,9 @@ public sealed record RommNegotiation
 
 /// <summary>
 /// One save's operation. The launcher reads only the server's side of it (<see cref="SaveId"/>,
-/// <see cref="ServerContentHash"/>, <see cref="FileName"/>): RomM 5.5.2 decides <see cref="Action"/> by the times
-/// when the device has no record of the slot's current save, which would replace another device's save
-/// (docs/romm-api.md, "Save sync"), so the launcher decides by its own MD5s.
+/// <see cref="ServerContentHash"/>, <see cref="FileName"/>, and <see cref="ServerUpdatedAt"/> to show a conflict):
+/// RomM 5.5.2 decides <see cref="Action"/> by the times when the device has no record of the slot's current save,
+/// which would replace another device's save (docs/romm-api.md, "Save sync"), so the launcher decides by its own MD5s.
 /// </summary>
 public sealed record RommSyncOperation
 {
@@ -72,6 +72,9 @@ public sealed record RommSyncOperation
     public string? Reason { get; init; }
 
     public string? ServerContentHash { get; init; }
+
+    /// <summary>When the server's save was stored: ISO 8601 with an offset (<c>2026-12-13T22:08:35+00:00</c>), read leniently.</summary>
+    public string? ServerUpdatedAt { get; init; }
 }
 
 /// <summary>A save on the server (<c>POST /api/saves</c>'s answer, <c>GET /api/saves</c>'s items).</summary>

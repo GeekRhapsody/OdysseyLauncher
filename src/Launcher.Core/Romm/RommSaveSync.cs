@@ -45,7 +45,9 @@ public enum SaveSide
 }
 
 /// <summary>A save changed on both sides, to ask about before a launch.</summary>
-public sealed record SaveConflict(GameKey Game, string Profile, string Slot, string Name);
+/// <param name="ChangedHere">When the save here was last written; null when it isn't here.</param>
+/// <param name="ChangedOnServer">When RomM stored its current one; null when RomM didn't say.</param>
+public sealed record SaveConflict(GameKey Game, string Profile, string Slot, string Name, DateTimeOffset? ChangedHere, DateTimeOffset? ChangedOnServer);
 
 /// <summary>A save's status: its slot, its name, and where it stands.</summary>
 public sealed record SaveSlotStatus(string Slot, string Name, SaveSyncState State, DateTimeOffset? SyncedAt);

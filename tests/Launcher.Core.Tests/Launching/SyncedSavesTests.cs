@@ -202,6 +202,15 @@ public sealed class SyncedSavesTests : IDisposable
     [InlineData("Game [b1].srm", "Game [b1].srm")]
     public void RomM_s_time_tag_is_taken_off_a_name(string server, string local) => Assert.Equal(local, SyncedSaves.WithoutTimeTag(server));
 
+    [Theory]
+    [InlineData("Amida (Japan) [2026-12-14_16-30-09-441].state", "2026-12-14T16:30:09.4410000+00:00")]
+    [InlineData("Amida (Japan).state [2026-12-14_16-29-55-715].auto", "2026-12-14T16:29:55.7150000+00:00")]
+    [InlineData("Game [2026-12-13_22-08-14].srm", "2026-12-13T22:08:14.0000000+00:00")]
+    [InlineData("Game [b1].srm", null)]
+    [InlineData("Game [2026-13-40_22-08-14].srm", null)]
+    public void RomM_s_time_tag_is_when_it_stored_the_file_in_UTC(string server, string? at) =>
+        Assert.Equal(at, SyncedSaves.TimeOfTag(server)?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+
     [Fact]
     public void A_server_save_s_name_is_used_only_when_it_could_be_the_game_s()
     {

@@ -146,7 +146,9 @@ public sealed partial class RommSaveSync
             case Step.Upload:
                 return here;
             case Step.Ask:
-                outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, state.Slot, state.Name));
+                // A snapshot's state has no time of its own but the one RomM tags its file name with.
+                var written = here is null ? (DateTimeOffset?)null : await Task.Run(() => SaveFiles.Stat(target.Folder, state).Written, cancellationToken).ConfigureAwait(false);
+                outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, state.Slot, state.Name, written, SyncedSaves.TimeOfTag(server?.FileName)));
                 break;
         }
 

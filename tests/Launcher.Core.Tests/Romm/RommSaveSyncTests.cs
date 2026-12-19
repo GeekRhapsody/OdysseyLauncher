@@ -151,12 +151,15 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         _a.WriteSave(Bytes(1));
         await _a.AfterGameAsync();
         _a.WriteSave(Bytes(6));
+        File.SetLastWriteTimeUtc(_a.SavePath(), new DateTime(2026, 12, 19, 14, 32, 5, DateTimeKind.Utc));
         _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(7));
 
         var report = await _a.BeforeLaunchAsync();
 
         var conflict = Assert.Single(report.Conflicts);
         Assert.Equal(("ana", "autosave", "F-Zero (USA).srm"), (conflict.Profile, conflict.Slot, conflict.Name));
+        Assert.Equal(new DateTimeOffset(2026, 12, 19, 14, 32, 5, TimeSpan.Zero), conflict.ChangedHere);
+        Assert.Equal(new DateTimeOffset(2026, 12, 13, 22, 1, 0, TimeSpan.Zero), conflict.ChangedOnServer);
         Assert.Equal(Bytes(6), _a.ReadSave());
         Assert.Equal(Bytes(7), OnServer()!.Bytes);
         Assert.Equal(SaveSyncState.Conflict, (await _a.StatusAsync()).State);

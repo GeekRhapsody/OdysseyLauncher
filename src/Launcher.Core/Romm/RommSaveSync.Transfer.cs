@@ -1,3 +1,4 @@
+using System.Globalization;
 using Launcher.Core.Diagnostics;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Scraping;
@@ -8,8 +9,8 @@ namespace Launcher.Core.Romm;
 // answer is read), each save's step, and the session's end.
 public sealed partial class RommSaveSync
 {
-    /// <summary>The server's current save in a slot, from a negotiation.</summary>
-    private sealed record ServerSave(int SaveId, string? Md5, string FileName);
+    /// <summary>The server's current save in a slot, from a negotiation, and when it was stored (null when RomM didn't say).</summary>
+    private sealed record ServerSave(int SaveId, string? Md5, string FileName, DateTimeOffset? UpdatedAt);
 
     /// <summary>A negotiated session, and when it was negotiated (Unix ms).</summary>
     private sealed record Session(RommClient Client, string DeviceId, int SessionId, Mode Mode, long NegotiatedAt);
@@ -110,7 +111,8 @@ public sealed partial class RommSaveSync
             if (operation is { SaveId: { } id, Slot: { } slot } && operation.RomId == target.RomId
                 && (operation.Emulator is null || operation.Emulator == target.Kind || string.Equals(operation.Emulator, target.SaveCore, StringComparison.OrdinalIgnoreCase)))
             {
-                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName);
+                var updated = DateTimeOffset.TryParse(operation.ServerUpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null;
+                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, updated);
             }
         }
 
@@ -203,7 +205,8 @@ public sealed partial class RommSaveSync
             default:
                 if (step == Step.Ask)
                 {
-                    outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, save.Slot, save.Name));
+                    var written = here is null ? (DateTimeOffset?)null : await Task.Run(() => SaveFiles.Stat(target.Folder, save).Written, cancellationToken).ConfigureAwait(false);
+                    outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, save.Slot, save.Name, written, server?.UpdatedAt));
                 }
 
                 if (server?.Md5 != record?.SeenServerMd5)
