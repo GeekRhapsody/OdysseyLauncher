@@ -854,6 +854,7 @@ public partial class Main : Node3D
         if (_statusBar is { } bar)
         {
             bar.Visible = !_options.NoOverlay && _ui?.Top is not { FullScreen: true };
+            bar.MatchScreenHeading(UiPanel.ScreenChrome is not null);
         }
     }
 

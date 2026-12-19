@@ -71,6 +71,14 @@ public abstract partial class UiPanel : Control
     /// </summary>
     public static Func<UiPanel, TabSidebar?>? ScreenChrome { get; set; }
 
+    /// <summary>A <see cref="PanelPlacement.Screen"/> page's margin at its sides, and above its heading.</summary>
+    public const float ScreenMargin = 40;
+    public const float ScreenTop = 16;
+
+    /// <summary>The height of the heading's row along the top, and its icon's size (the status indicators match them).</summary>
+    public const float HeadingHeight = 56;
+    public const float HeadingIconSize = 26;
+
     /// <summary>The settings screen's heading, which a page gets when no other screen set one.</summary>
     public static readonly (string Text, MenuIcon Icon) DefaultHeading = ("Settings", MenuIcon.Settings);
 
@@ -216,9 +224,9 @@ public abstract partial class UiPanel : Control
     private void BuildScreen(VBoxContainer column, HBoxContainer pageHeader)
     {
         column.AddThemeConstantOverride("separation", 0);
-        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 56) };
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, HeadingHeight) };
         top.AddThemeConstantOverride("separation", 14);
-        top.AddChild(new MenuIconView(ScreenHeading.Icon, MenuRole.Text, 26));
+        top.AddChild(new MenuIconView(ScreenHeading.Icon, MenuRole.Text, HeadingIconSize));
         var heading = UiStyle.Label(ScreenHeading.Text, UiStyle.Title);
         heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         heading.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -272,8 +280,8 @@ public abstract partial class UiPanel : Control
     private static StyleBoxFlat MakeScreenBox()
     {
         var box = new StyleBoxFlat { BgColor = UiStyle.PanelColour };
-        box.ContentMarginLeft = box.ContentMarginRight = 40;
-        box.ContentMarginTop = 16;
+        box.ContentMarginLeft = box.ContentMarginRight = ScreenMargin;
+        box.ContentMarginTop = ScreenTop;
         box.ContentMarginBottom = 4;
         return box;
     }

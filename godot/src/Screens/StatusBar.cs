@@ -16,6 +16,10 @@ namespace Launcher.App.Screens;
 /// layout: whatever is shown sits together against the right edge. The device's state comes from a
 /// <see cref="DeviceStatusMonitor"/> (only when it changes); the clock is checked once a second in <see cref="Tick"/>,
 /// and its text is made only when the minute changes.
+/// <para>
+/// Spike: their text is in the theme's font (<see cref="UiStyle.OverlayTheme"/>, as the text over the grids is), and
+/// while a tabbed screen is open (<see cref="MatchScreenHeading"/>) they're its heading's size, in line with it.
+/// </para>
 /// </summary>
 public sealed partial class StatusBar : CanvasLayer
 {
@@ -24,6 +28,9 @@ public sealed partial class StatusBar : CanvasLayer
 
     private const float Margin = 44;
     private const float IconSize = 22;
+    private const int TextSize = 18;
+    private const float Top = 18;
+    private const float Height = 26;
     private const string IconFolder = "res://icons/status/";
 
     private static readonly Color TextColour = new("#B8C4E6");
@@ -50,6 +57,10 @@ public sealed partial class StatusBar : CanvasLayer
     private const int WiredIcon = 10;
     private const int ProfileIcon = 11;
 
+    private readonly HBoxContainer _row;
+    private readonly LabelSettings _text;
+    private readonly TextureRect[] _sized;
+    private bool _onScreen;
     private readonly HBoxContainer _profile;
     private readonly Label _profileName;
     private readonly TextureRect _profileIcon;
@@ -75,7 +86,8 @@ public sealed partial class StatusBar : CanvasLayer
         Layer = CanvasLayerIndex;
         _icons = icons;
 
-        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        // The theme's font, as the text over the grids has it: a Godot theme holding only that (UiStyle.SetFont keeps it current).
+        var root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = UiStyle.OverlayTheme };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(root);
 
@@ -83,12 +95,11 @@ public sealed partial class StatusBar : CanvasLayer
         row.AddThemeConstantOverride("separation", 16);
         row.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight);
         row.GrowHorizontal = Control.GrowDirection.Begin;
-        row.OffsetRight = -Margin;
-        row.OffsetTop = 18;
-        row.OffsetBottom = 44;
         root.AddChild(row);
+        _row = row;
 
-        var text = new LabelSettings { FontSize = 18, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
+        var text = new LabelSettings { FontSize = TextSize, FontColor = Colors.White, ShadowColor = new Color(0, 0, 0, 0.6f), ShadowSize = 4, ShadowOffset = Vector2.Zero };
+        _text = text;
         _profile = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false };
         _profile.AddThemeConstantOverride("separation", 5);
         _profileIcon = Icon();
@@ -117,6 +128,38 @@ public sealed partial class StatusBar : CanvasLayer
 
         _clock = new Label { LabelSettings = text, Modulate = TextColour, MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, Visible = false };
         row.AddChild(_clock);
+        _sized = [_profileIcon, _networkIcon, _batteryIcon];
+        Place();
+    }
+
+    /// <summary>
+    /// Main thread: a tabbed screen (the settings, a game's or a system's options) is open, or not. While one is, the
+    /// indicators are its heading's size, centred on its row and as far from the right edge as its rule ends.
+    /// </summary>
+    public void MatchScreenHeading(bool onScreen)
+    {
+        if (onScreen == _onScreen)
+        {
+            return;
+        }
+
+        _onScreen = onScreen;
+        Place();
+    }
+
+    private void Place()
+    {
+        var icon = _onScreen ? UiPanel.HeadingIconSize : IconSize;
+        foreach (var rect in _sized)
+        {
+            rect.CustomMinimumSize = new Vector2(icon, icon);
+        }
+
+        _text.FontSize = _onScreen ? UiStyle.TitleSize : TextSize;
+        var top = _onScreen ? UiPanel.ScreenTop : Top;
+        _row.OffsetRight = -(_onScreen ? UiPanel.ScreenMargin : Margin);
+        _row.OffsetTop = top;
+        _row.OffsetBottom = top + (_onScreen ? UiPanel.HeadingHeight : Height);
     }
 
     /// <summary>Any thread but the main one: the icons, for the constructor (a missing one is null, and doesn't show).</summary>
