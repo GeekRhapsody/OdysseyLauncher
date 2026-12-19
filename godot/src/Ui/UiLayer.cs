@@ -59,6 +59,8 @@ public sealed partial class UiLayer : CanvasLayer
     /// <summary>Shows <paramref name="panel"/> on top, focused. Main thread.</summary>
     public void Push(UiPanel panel)
     {
+        // A page of a tabbed screen comes in from the right over another of its pages, and fades in as the screen opens.
+        panel.PlayEntrance(Top is { Screen: true } && !panel.IsDialog ? 1 : 0);
         if (Top is { } below)
         {
             below.LastFocus = GetViewport().GuiGetFocusOwner() is { } owner && below.IsAncestorOf(owner) ? owner : below.LastFocus;
@@ -111,6 +113,8 @@ public sealed partial class UiLayer : CanvasLayer
         }
         if (Top == panel)
         {
+            panel.PlayEntrance(0);
+
             // The input isn't reset: a held direction goes on through the tabs.
             Callable.From(panel.FocusDefault).CallDeferred();
             TopChanged?.Invoke();
@@ -132,6 +136,8 @@ public sealed partial class UiLayer : CanvasLayer
             return;
         }
 
+        // Only a page closing over a page slides the one under back in; a dialog closing leaves it where it is.
+        var closingPage = !panel.IsDialog;
         for (var i = _stack.Count - 1; i >= index; i--)
         {
             var closing = _stack[i];
@@ -144,6 +150,11 @@ public sealed partial class UiLayer : CanvasLayer
         _input.Reset();
         if (Top is { } top)
         {
+            if (top.Screen && !top.IsDialog && closingPage)
+            {
+                top.PlayEntrance(-1);
+            }
+
             top.Visible = true;
             top.FocusBehaviorRecursive = Control.FocusBehaviorRecursiveEnum.Inherited;
             top.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Inherited;

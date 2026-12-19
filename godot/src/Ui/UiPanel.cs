@@ -49,6 +49,14 @@ public abstract partial class UiPanel : Control
     private Hint[] _pageHints = [];
     private bool _onSidebar;
 
+    /// <summary>A <see cref="PanelPlacement.Screen"/> page's column (its heading, body), which slides in; null elsewhere.</summary>
+    private Control? _page;
+    private double _entranceTime = -1;
+    private int _entranceDirection;
+
+    /// <summary>How far a page slides in from, in the UI's units.</summary>
+    private const float EntranceDistance = 24;
+
     /// <summary>The heading along the top of a <see cref="PanelPlacement.Screen"/> page; null elsewhere.</summary>
     private Label? _screenHeading;
     private string? _footerContext;
@@ -266,9 +274,16 @@ public abstract partial class UiPanel : Control
         content.AddThemeConstantOverride("margin_top", 12);
         content.AddThemeConstantOverride("margin_bottom", 8);
         middle.AddChild(content);
+        // The page's column in a plain control, so it can slide in (PlayEntrance) without its container putting it back;
+        // the holder keeps the column's minimum size, which FitScreen measures.
+        var holder = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        content.AddChild(holder);
         var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        page.SetAnchorsPreset(LayoutPreset.FullRect);
         page.AddThemeConstantOverride("separation", 8);
-        content.AddChild(page);
+        holder.AddChild(page);
+        page.MinimumSizeChanged += () => holder.CustomMinimumSize = page.GetCombinedMinimumSize();
+        _page = page;
         _title.Visible = false;
         page.AddChild(pageHeader);
         page.AddChild(Body);
@@ -461,6 +476,12 @@ public abstract partial class UiPanel : Control
     public virtual void Tick(double delta)
     {
         _clock += delta;
+        if (_entranceTime >= 0)
+        {
+            _entranceTime += delta;
+            ShowEntrance();
+        }
+
         if (_statusClearAt >= 0 && _clock >= _statusClearAt)
         {
             _statusClearAt = -1;
@@ -524,6 +545,42 @@ public abstract partial class UiPanel : Control
         _status.Visible = Screen || !string.IsNullOrEmpty(text);
         _status.Text = text ?? string.Empty;
         _status.LabelSettings.FontColor = colour;
+    }
+
+    /// <summary>
+    /// Main thread: a <see cref="PanelPlacement.Screen"/> page's column fades in, sliding from the right
+    /// (<paramref name="direction"/> 1: a page opened over another), the left (-1: one shown again as the page over it
+    /// closed) or not at all (0: a tab switched to, or a screen's first page), as Ozone's list does (<see cref="UiMotion"/>).
+    /// The heading, the tabs and the footer stay still.
+    /// </summary>
+    public void PlayEntrance(int direction)
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        _entranceDirection = direction;
+        _entranceTime = 0;
+        ShowEntrance();
+    }
+
+    private void ShowEntrance()
+    {
+        if (_page is null)
+        {
+            return;
+        }
+
+        var t = _entranceTime / UiMotion.Duration;
+        var offset = EntranceDistance * _entranceDirection * (1 - UiMotion.EaseOutQuad(t));
+        _page.Modulate = new Color(1, 1, 1, UiMotion.EaseOutCirc(t));
+        _page.OffsetLeft = offset;
+        _page.OffsetRight = offset;
+        if (t >= 1)
+        {
+            _entranceTime = -1;
+        }
     }
 
     /// <summary>From <see cref="Sidebar"/> into the page: where the focus was in it, else its default.</summary>
