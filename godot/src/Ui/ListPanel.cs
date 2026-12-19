@@ -30,8 +30,9 @@ public abstract partial class ListPanel : UiPanel
     /// False for a short, fixed list (the power menu): the column never scrolls and the panel grows to fit every row,
     /// since a disabled scroll's minimum height is its content's.
     /// </param>
+    /// <remarks>A page (not a dialog) opened while the settings screen is open is one of its pages (<see cref="PanelPlacement.Screen"/>).</remarks>
     protected ListPanel(string title, Vector2? size = null, bool dimBelow = false, bool scrolls = true)
-        : base(title, size ?? PageSize, PanelPlacement.Centre, dimBelow)
+        : base(title, size ?? PageSize, ScreenChrome is not null && !dimBelow ? PanelPlacement.Screen : PanelPlacement.Centre, dimBelow)
     {
         _scroll = new ScrollContainer
         {
@@ -44,7 +45,7 @@ public abstract partial class ListPanel : UiPanel
         _scroll.Resized += OnScrollResized;
         _scrollToFocus = Callable.From(ScrollToFocus);
         Rows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
-        Rows.AddThemeConstantOverride("separation", 4);
+        Rows.AddThemeConstantOverride("separation", Screen ? 0 : 4);
         _scroll.AddChild(Rows);
     }
 

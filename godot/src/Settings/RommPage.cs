@@ -58,6 +58,7 @@ public sealed partial class RommPage : ListPanel
         _show = AddRow("Show RomM games", "While the server answers. Off, only the games on this computer show", activated: () => SetShow(null));
         _show.Adjuster = direction => SetShow(direction > 0);
         _platforms = AddRow("Platforms", activated: () => Layer.Push(new RommPlatformsPage(_settings)));
+        _platforms.Opens = true;
         _sync = AddRow("Sync now", activated: Sync);
 
         AddSection("Saves");
@@ -154,11 +155,8 @@ public sealed partial class RommPage : ListPanel
             ? detail
             : $"{detail.TrimEnd('.')}. A checks again.";
 
-        _show.Value = settings.ShowRemote ? "Yes" : "No";
-        _show.ValueColour = settings.ShowRemote ? UiStyle.Good : UiStyle.Faint;
-
-        _saves.Value = settings.SyncSaves ? "Yes" : "No";
-        _saves.ValueColour = settings.SyncSaves ? UiStyle.Good : UiStyle.Faint;
+        _show.Switch = settings.ShowRemote;
+        _saves.Switch = settings.SyncSaves;
         _saves.Detail = settings.SyncSaves
             ? "Linked profiles' saves sync before and after each game (link one on its edit screen)"
             : "Off: every profile's saves stay on this computer";

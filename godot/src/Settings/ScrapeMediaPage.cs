@@ -84,8 +84,8 @@ public sealed partial class ScrapeMediaPage : ListPanel
         {
             var on = media.Contains(kind);
             var about = AboutOf(kind);
-            var row = AddRow(GameMediaPanel.SlotName(kind), (about.Length > 0 ? about + " · " : string.Empty) + SourcesOf(kind), on ? "Yes" : "No", () => Set(kind, !media.Contains(kind)));
-            row.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
+            var row = AddRow(GameMediaPanel.SlotName(kind), (about.Length > 0 ? about + " · " : string.Empty) + SourcesOf(kind), null, () => Set(kind, !media.Contains(kind)));
+            row.Switch = on;
             row.Adjuster = direction => Set(kind, direction > 0);
         }
     }

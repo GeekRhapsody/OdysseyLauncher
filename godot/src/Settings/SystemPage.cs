@@ -114,7 +114,7 @@ public sealed partial class SystemPage : GamesViewPanel
 
         AddSection("Emulator");
         var emulator = config.Emulators.TryGetValue(system.Emulator, out var profile) ? profile.Name : system.Emulator;
-        AddRow("Emulator", emulator, "Change", ChooseEmulator);
+        AddRow("Emulator", emulator, null, ChooseEmulator).Opens = true;
         var others = system.OfferedEmulators().Where(id => id != system.Emulator).ToList();
         if (others.Count > 0)
         {
@@ -126,8 +126,8 @@ public sealed partial class SystemPage : GamesViewPanel
         // Only for an emulator the firmware list knows (F1): read on a worker after the warm-up, so this is a lookup.
         if (profile is not null && Launcher.Core.Firmware.FirmwareList.BuiltIn.Knows(profile))
         {
-            AddRow("Firmware", "The BIOS and firmware files its emulator uses, and getting them from your RomM server", "Open",
-                () => Layer.Push(new FirmwarePage(_settings, system.Id)));
+            AddRow("Firmware", "The BIOS and firmware files its emulator uses, and getting them from your RomM server", null,
+                () => Layer.Push(new FirmwarePage(_settings, system.Id))).Opens = true;
         }
 
         // With profiles (A5 Profiles), an emulator the launcher can't point at a profile's folder shares its saves.
@@ -172,6 +172,7 @@ public sealed partial class SystemPage : GamesViewPanel
         AddSection("Models");
         _card = AddRow("System model", activated: PickCard);
         _template = AddRow("Game template", activated: ChooseTemplate);
+        _template.Opens = true;
         AddNote("A game with a model of its own (X on the game, then Model) shows it instead of the template.");
 
         AddSection("Scraping");
@@ -478,8 +479,7 @@ public sealed partial class SystemPage : GamesViewPanel
 
     private static void ShowYesNo(SettingRow row, bool on)
     {
-        row.Value = on ? "Yes" : "No";
-        row.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
+        row.Switch = on;
     }
 
     /// <param name="on">Wanted on or off; null turns it the other way.</param>
@@ -648,7 +648,7 @@ public sealed partial class SystemPage : GamesViewPanel
             : system?.GameModel is { } chosen
                 ? $"'{chosen}', chosen from the theme"
                 : $"The theme's choice: {InUse(options.Theme.GameModelInUse(_systemId)?.Description)}";
-        _template.Value = _ownTemplate is not null ? "Yours" : system?.GameModel is not null ? "Chosen" : "Change";
+        _template.Value = _ownTemplate is not null ? "Yours" : system?.GameModel is not null ? "Chosen" : null;
     }
 
     private static string InUse(string? description) => description ?? "none could be loaded";

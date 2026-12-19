@@ -15,6 +15,12 @@ public enum PanelPlacement
 
     /// <summary>The whole window, on black, with no header or hints (the game details screen's image and video viewer).</summary>
     FullScreen,
+
+    /// <summary>
+    /// The whole window, opaque, in the menus' colours: a heading along the top, <see cref="UiPanel.ScreenChrome"/>'s tabs
+    /// down the left beside the content, and the hints along the bottom (spike: the settings screen in mkw-recomp's layout).
+    /// </summary>
+    Screen,
 }
 
 /// <summary>
@@ -34,6 +40,30 @@ public abstract partial class UiPanel : Control
     private readonly Control? _holder;
     private double _statusClearAt = -1;
     private double _clock;
+    private Hint[] _pageHints = [];
+    private bool _onSidebar;
+
+    /// <summary>The hints while the settings screen's tabs have the focus (spike).</summary>
+    private static readonly Hint[] SidebarHints = [new("Open", Prompt.Accept), new("Close", Prompt.Back, Prompt.Menu)];
+
+    /// <summary>The page's own frame in <see cref="PanelPlacement.Screen"/>: the panel colour, square, edge to edge.</summary>
+    private static readonly StyleBoxFlat ScreenBox = UiStyle.Keep(MakeScreenBox());
+
+    /// <summary>Black, in a panel's shape, under a dialog's frame on the settings screen.</summary>
+    private static readonly StyleBoxFlat DialogBacking = new()
+    {
+        BgColor = Colors.Black,
+        CornerRadiusTopLeft = 6,
+        CornerRadiusTopRight = 6,
+        CornerRadiusBottomLeft = 6,
+        CornerRadiusBottomRight = 6,
+    };
+
+    /// <summary>
+    /// While the settings screen is open (spike): the tabs a page in <see cref="PanelPlacement.Screen"/> shows down its
+    /// left, made for each page as it's built. Null otherwise, and then no page is placed so.
+    /// </summary>
+    public static Func<UiPanel, TabSidebar?>? ScreenChrome { get; set; }
 
     protected UiPanel(string title, Vector2 size, PanelPlacement placement = PanelPlacement.Centre, bool dimBelow = false)
     {
@@ -41,6 +71,7 @@ public abstract partial class UiPanel : Control
         Theme = UiStyle.Theme;
         IsDialog = dimBelow;
         FullScreen = placement == PanelPlacement.FullScreen;
+        Screen = placement == PanelPlacement.Screen;
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
@@ -57,6 +88,17 @@ public abstract partial class UiPanel : Control
             Frame = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
             Frame.SetAnchorsPreset(LayoutPreset.FullRect);
             Frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Colors.Black });
+            AddChild(Frame);
+        }
+        else if (Screen)
+        {
+            // Black under the panel colour, which is a little translucent in every palette, so nothing shows through.
+            var black = new ColorRect { Color = Colors.Black, MouseFilter = MouseFilterEnum.Stop };
+            black.SetAnchorsPreset(LayoutPreset.FullRect);
+            AddChild(black);
+            Frame = new PanelContainer { MouseFilter = MouseFilterEnum.Stop };
+            Frame.SetAnchorsPreset(LayoutPreset.FullRect);
+            Frame.AddThemeStyleboxOverride("panel", ScreenBox);
             AddChild(Frame);
         }
         else
@@ -83,7 +125,23 @@ public abstract partial class UiPanel : Control
                 SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
                 SizeFlagsVertical = placement == PanelPlacement.Bottom ? SizeFlags.ShrinkEnd : SizeFlags.ShrinkCenter,
             };
-            holder.AddChild(Frame);
+            if (dimBelow && ScreenChrome is not null)
+            {
+                // A dialog over a settings page (spike): black under its translucent frame, so the page's text doesn't show through.
+                var backing = new PanelContainer
+                {
+                    MouseFilter = MouseFilterEnum.Ignore,
+                    SizeFlagsHorizontal = Frame.SizeFlagsHorizontal,
+                    SizeFlagsVertical = Frame.SizeFlagsVertical,
+                };
+                backing.AddThemeStyleboxOverride("panel", DialogBacking);
+                holder.AddChild(backing);
+                backing.AddChild(Frame);
+            }
+            else
+            {
+                holder.AddChild(Frame);
+            }
             _size = size;
             _bottom = placement == PanelPlacement.Bottom;
             FitFrame();
@@ -96,11 +154,10 @@ public abstract partial class UiPanel : Control
         Frame.AddChild(column);
 
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = !FullScreen };
-        column.AddChild(header);
         var headings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         headings.AddThemeConstantOverride("separation", 0);
         header.AddChild(headings);
-        _title = UiStyle.Label(title, UiStyle.Title);
+        _title = UiStyle.Label(title, Screen ? UiStyle.PageHeading : UiStyle.Title);
         _title.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         headings.AddChild(_title);
         _subtitle = UiStyle.Label(string.Empty, UiStyle.Subtitle);
@@ -110,14 +167,90 @@ public abstract partial class UiPanel : Control
 
         Body = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         Body.AddThemeConstantOverride("separation", 6);
-        column.AddChild(Body);
 
         _status = UiStyle.Label(string.Empty, new LabelSettings { FontSize = UiStyle.DetailSize, FontColor = UiStyle.Text }, wrap: true);
         _status.Visible = false;
-        column.AddChild(_status);
         _hints = new HintBar(UiStyle.Hint);
         _hints.Visible = !FullScreen;
+
+        if (Screen)
+        {
+            Sidebar = ScreenChrome?.Invoke(this);
+            BuildScreen(column, header);
+            return;
+        }
+
+        column.AddChild(header);
+        column.AddChild(Body);
+        column.AddChild(_status);
         column.AddChild(_hints);
+    }
+
+    /// <summary>
+    /// <see cref="PanelPlacement.Screen"/>'s layout: "Settings" along the top over a rule; the tabs, a rule and the
+    /// page's own heading, body and status line; a rule; the hints. A tab's own page leaves its title out, as the tab
+    /// beside it says it, and keeps its subtitle as a caption.
+    /// </summary>
+    private void BuildScreen(VBoxContainer column, HBoxContainer pageHeader)
+    {
+        column.AddThemeConstantOverride("separation", 0);
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 56) };
+        top.AddThemeConstantOverride("separation", 14);
+        top.AddChild(new MenuIconView(MenuIcon.Settings, MenuRole.Text, 26));
+        var heading = UiStyle.Label("Settings", UiStyle.Title);
+        heading.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        top.AddChild(heading);
+        column.AddChild(top);
+        column.AddChild(ScreenRule(vertical: false));
+
+        var middle = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        middle.AddThemeConstantOverride("separation", 0);
+        column.AddChild(middle);
+        if (Sidebar is not null)
+        {
+            var side = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+            side.AddThemeConstantOverride("margin_top", 18);
+            side.AddThemeConstantOverride("margin_right", 20);
+            side.AddChild(Sidebar);
+            middle.AddChild(side);
+            middle.AddChild(ScreenRule(vertical: true));
+        }
+
+        var content = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        content.AddThemeConstantOverride("margin_left", Sidebar is null ? 0 : 24);
+        content.AddThemeConstantOverride("margin_top", 12);
+        content.AddThemeConstantOverride("margin_bottom", 8);
+        middle.AddChild(content);
+        var page = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        page.AddThemeConstantOverride("separation", 8);
+        content.AddChild(page);
+        _title.Visible = Sidebar is not { Focusable: true };
+        page.AddChild(pageHeader);
+        page.AddChild(Body);
+        page.AddChild(_status);
+
+        column.AddChild(ScreenRule(vertical: false));
+        var foot = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 52) };
+        _hints.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        foot.AddChild(_hints);
+        column.AddChild(foot);
+    }
+
+    /// <summary>A 1-pixel rule in the faint text colour: along the screen, or down it between the tabs and the page.</summary>
+    private static ColorRect ScreenRule(bool vertical) => new()
+    {
+        Color = UiStyle.Faint,
+        CustomMinimumSize = vertical ? new Vector2(1, 0) : new Vector2(0, 1),
+        MouseFilter = MouseFilterEnum.Ignore,
+    };
+
+    private static StyleBoxFlat MakeScreenBox()
+    {
+        var box = new StyleBoxFlat { BgColor = UiStyle.PanelColour };
+        box.ContentMarginLeft = box.ContentMarginRight = 40;
+        box.ContentMarginTop = 16;
+        box.ContentMarginBottom = 4;
+        return box;
     }
 
     /// <summary>
@@ -128,6 +261,11 @@ public abstract partial class UiPanel : Control
     /// </summary>
     private void FitFrame()
     {
+        if (Screen)
+        {
+            return;
+        }
+
         var room = Size - new Vector2(2 * UiStyle.ScreenEdge, 2 * UiStyle.ScreenEdgeY);
         if (_holder is null || room.X <= 0 || room.Y <= 0)
         {
@@ -167,6 +305,18 @@ public abstract partial class UiPanel : Control
 
     /// <summary>The panel fills the window (<see cref="PanelPlacement.FullScreen"/>): the status indicators step aside for it.</summary>
     public bool FullScreen { get; }
+
+    /// <summary>The panel is a page of the settings screen (<see cref="PanelPlacement.Screen"/>).</summary>
+    public bool Screen { get; }
+
+    /// <summary>The settings screen's tabs beside the page (<see cref="PanelPlacement.Screen"/>), or null.</summary>
+    public TabSidebar? Sidebar { get; }
+
+    /// <summary>Where the page's own focusable controls are: everything but <see cref="Sidebar"/>.</summary>
+    internal Control ContentRoot => Body;
+
+    /// <summary>The focus in the page when it left for <see cref="Sidebar"/>, given back when it returns.</summary>
+    internal Control? ContentFocus { get; set; }
 
     /// <summary>The layer showing this panel; set when it's pushed.</summary>
     public UiLayer Layer { get; internal set; } = null!;
@@ -229,7 +379,21 @@ public abstract partial class UiPanel : Control
     public void Close() => Layer?.Pop(this);
 
     /// <summary>The controls' hints; a pad's buttons while the panel takes typing from the keyboard (<see cref="CapturesKeyboard"/>).</summary>
-    protected void SetHints(Hint[] hints) => _hints.Show(hints, padOnly: CapturesKeyboard);
+    protected void SetHints(Hint[] hints)
+    {
+        _pageHints = hints;
+        if (!_onSidebar)
+        {
+            _hints.Show(hints, padOnly: CapturesKeyboard);
+        }
+    }
+
+    /// <summary>The settings screen's tabs took the focus (true) or gave it back to the page: their hints, or the page's.</summary>
+    public void ShowSidebarHints(bool onSidebar)
+    {
+        _onSidebar = onSidebar;
+        _hints.Show(onSidebar ? SidebarHints : _pageHints, padOnly: CapturesKeyboard);
+    }
 
     /// <summary>A line above the hints; cleared after <paramref name="seconds"/> (0 keeps it).</summary>
     public void ShowStatus(string? text, Color? colour = null, double seconds = 0)
@@ -238,6 +402,12 @@ public abstract partial class UiPanel : Control
         _status.Text = text ?? string.Empty;
         _status.LabelSettings.FontColor = colour ?? UiStyle.Text;
         _statusClearAt = seconds > 0 ? _clock + seconds : -1;
+    }
+
+    /// <summary>From <see cref="Sidebar"/> into the page: where the focus was in it, else its default.</summary>
+    public void FocusContent()
+    {
+        (ContentFocus is { } last && IsInstanceValid(last) && last.IsVisibleInTree() && Body.IsAncestorOf(last) ? last : DefaultFocus)?.GrabFocus();
     }
 
     public void FocusDefault()

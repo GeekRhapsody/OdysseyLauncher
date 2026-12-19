@@ -93,6 +93,9 @@ public static class UiStyle
 
     public static LabelSettings Subtitle { get; } = Keep(new LabelSettings { FontSize = DetailSize, FontColor = Dim });
 
+    /// <summary>A deeper page's title on the settings screen, under its "Settings" heading (<see cref="PanelPlacement.Screen"/>).</summary>
+    public static LabelSettings PageHeading { get; } = Keep(new LabelSettings { FontSize = 22, FontColor = Text });
+
     /// <summary>The focused system's or game's title over the grids (<c>InfoOverlay</c>): the same in every theme (A6 Menus).</summary>
     public static readonly Color HeadingTitle = Colors.White;
 

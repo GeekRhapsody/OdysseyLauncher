@@ -211,13 +211,13 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
 
     public bool IsOpen => Layer.IsOpen;
 
-    /// <summary>Opens the settings screen on its main page.</summary>
-    public SettingsHome Open()
-    {
-        var home = new SettingsHome(this);
-        Layer.Push(home);
-        return home;
-    }
+    /// <summary>Opens the settings screen on its first tab.</summary>
+    public UiPanel Open() => Screen.Open();
+
+    /// <summary>The settings screen, for a page opened on it by itself (a system's options from the grids).</summary>
+    public SettingsScreen Screen => _screen ??= new SettingsScreen(this);
+
+    private SettingsScreen? _screen;
 
     public ConfigWriter Writer() =>
         new(Services.Paths.ConfigDir, Services.Paths.HomeDir) { CheckInstallsFor = Services.SystemsWithGames() };

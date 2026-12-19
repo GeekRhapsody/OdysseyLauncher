@@ -50,16 +50,11 @@ public sealed class ItemOptions
     /// <summary>The theme the grids show, to say which model a system and its games use.</summary>
     public Theming.ThemeRuntime Theme => _navigator.Theme;
 
-    /// <summary>Opens a system's options. Main thread.</summary>
-    public SystemPage OpenSystem(string systemId)
-    {
-        var page = new SystemPage(Settings, systemId);
-        Layer.Push(page);
-        return page;
-    }
+    /// <summary>Opens a system's options, on the settings screen with its Systems tab marked. Main thread.</summary>
+    public SystemPage OpenSystem(string systemId) => Settings.Screen.OpenPage(() => new SystemPage(Settings, systemId), MenuIcon.Systems);
 
-    /// <summary>Opens Favourites' or All games' options (their view and order). Main thread.</summary>
-    public void OpenList(string id) => Layer.Push(new VirtualListPage(Settings, id));
+    /// <summary>Opens Favourites' or All games' options (their view and order), as a system's are. Main thread.</summary>
+    public void OpenList(string id) => Settings.Screen.OpenPage(() => new VirtualListPage(Settings, id), MenuIcon.Systems);
 
     /// <summary>Opens a game's options once its details are read (off the main thread). Main thread.</summary>
     public void OpenGame(long gameId)

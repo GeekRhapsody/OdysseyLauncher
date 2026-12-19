@@ -23,11 +23,17 @@ public sealed partial class UiLayer : CanvasLayer
     private readonly NavInput _input = new();
     private readonly ColorRect _dim;
 
+    /// <summary>Black under the dimming while the settings screen is open (spike), so no page of it shows the grid.</summary>
+    private readonly ColorRect _backdrop;
+
     public UiLayer()
     {
         Name = "Ui";
         Layer = 4;
         Visible = false;
+        _backdrop = new ColorRect { Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Stop, Visible = false };
+        _backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        AddChild(_backdrop);
         _dim = new ColorRect { Color = UiStyle.Colour(MenuRole.Scrim), MouseFilter = Control.MouseFilterEnum.Stop };
         _dim.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(_dim);
@@ -65,6 +71,7 @@ public sealed partial class UiLayer : CanvasLayer
         }
 
         panel.Layer = this;
+        _backdrop.Visible = UiPanel.ScreenChrome is not null;
         _stack.Add(panel);
         AddChild(panel);
         if (!Visible)
@@ -75,6 +82,39 @@ public sealed partial class UiLayer : CanvasLayer
         _input.Reset();
         Callable.From(panel.FocusDefault).CallDeferred();
         TopChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Puts <paramref name="panel"/> in <paramref name="old"/>'s place on the stack and frees <paramref name="old"/>, with
+    /// no Opened or AllClosed between them: the settings screen's tabs swapping their pages (spike). Main thread.
+    /// </summary>
+    public void Replace(UiPanel old, UiPanel panel)
+    {
+        var index = _stack.IndexOf(old);
+        if (index < 0)
+        {
+            return;
+        }
+
+        panel.Layer = this;
+        _stack[index] = panel;
+        AddChild(panel);
+        MoveChild(panel, old.GetIndex());
+        RemoveChild(old);
+        old.OnClosed();
+        old.QueueFree();
+        if (Top == panel)
+        {
+            // The input isn't reset: a held direction goes on through the tabs.
+            Callable.From(panel.FocusDefault).CallDeferred();
+            TopChanged?.Invoke();
+        }
+        else
+        {
+            panel.Visible = false;
+            panel.FocusBehaviorRecursive = Control.FocusBehaviorRecursiveEnum.Disabled;
+            panel.MouseBehaviorRecursive = Control.MouseBehaviorRecursiveEnum.Disabled;
+        }
     }
 
     /// <summary>Takes <paramref name="panel"/> (and anything above it) off the stack and frees it.</summary>
@@ -215,10 +255,10 @@ public sealed partial class UiLayer : CanvasLayer
 
                 break;
             case NavCommand.First:
-                UiPanel.FirstFocusable(top)?.GrabFocus();
+                UiPanel.FirstFocusable(Region(top, focused))?.GrabFocus();
                 break;
             case NavCommand.Last:
-                UiPanel.LastFocusable(top)?.GrabFocus();
+                UiPanel.LastFocusable(Region(top, focused))?.GrabFocus();
                 break;
             case NavCommand.Accept:
                 if (focused is BaseButton { Disabled: false } button)
@@ -228,12 +268,25 @@ public sealed partial class UiLayer : CanvasLayer
 
                 break;
             case NavCommand.Back:
-                top.GoBack();
+                GoBack(top, focused);
                 break;
             case NavCommand.Menu:
                 CloseToPinned();
                 break;
         }
+    }
+
+    /// <summary>B or Escape: in a settings tab's page (spike), back to its tab first, which closes the settings from there.</summary>
+    private static void GoBack(UiPanel top, Control? focused)
+    {
+        if (top.Sidebar is { Focusable: true } sidebar && focused is not null && !sidebar.IsAncestorOf(focused))
+        {
+            top.ContentFocus = focused;
+            sidebar.FocusTab();
+            return;
+        }
+
+        top.GoBack();
     }
 
     /// <summary>Moves the focus to the neighbour on <paramref name="side"/> inside the top panel; returns the new focus.</summary>
@@ -250,7 +303,43 @@ public sealed partial class UiLayer : CanvasLayer
             return from;
         }
 
+        if (top.Sidebar is { Focusable: true } sidebar && sidebar.IsAncestorOf(from) != sidebar.IsAncestorOf(next))
+        {
+            return CrossSidebar(top, sidebar, from, side);
+        }
+
         next.GrabFocus();
         return next;
     }
+
+    /// <summary>
+    /// A move between a tab's page and the tabs beside it (spike): only sideways, onto the current tab (the tab nearest
+    /// the focus would select another) or back where the focus was in the page; up and down stay on their side.
+    /// </summary>
+    private static Control? CrossSidebar(UiPanel top, TabSidebar sidebar, Control from, Side side)
+    {
+        if (side == Side.Left && !sidebar.IsAncestorOf(from))
+        {
+            top.ContentFocus = from;
+            sidebar.FocusTab();
+        }
+        else if (side == Side.Right && sidebar.IsAncestorOf(from))
+        {
+            top.FocusContent();
+        }
+        else
+        {
+            return from;
+        }
+
+        return top.GetViewport().GuiGetFocusOwner();
+    }
+
+    /// <summary>Where First and Last go: the tabs while they have the focus, the page's own controls on a settings page, else the panel.</summary>
+    private static Control Region(UiPanel top, Control? focused) => top.Sidebar switch
+    {
+        { } sidebar when focused is not null && sidebar.IsAncestorOf(focused) => sidebar,
+        not null => top.ContentRoot,
+        _ => top,
+    };
 }

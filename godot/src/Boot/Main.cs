@@ -841,17 +841,9 @@ public partial class Main : Node3D
         _ui!.Blocked = () => _launch?.IsInputBlocked ?? false;
 
         // The overlay's text is about the grid (its controls, the focused game), so it steps aside for the settings.
-        // The progress cards too: the settings screen lists the jobs itself, where a pad can cancel them.
-        _ui.Opened += () =>
-        {
-            _overlay!.Visible = false;
-            hud.Visible = false;
-        };
-        _ui.AllClosed += () =>
-        {
-            _overlay!.Visible = !_options.NoOverlay;
-            hud.Visible = true;
-        };
+        // The progress cards stay (spike: the settings screen has no list of jobs since its tabs replaced its main page).
+        _ui.Opened += () => _overlay!.Visible = false;
+        _ui.AllClosed += () => _overlay!.Visible = !_options.NoOverlay;
 
         // A full-screen image or video has the whole window: the status indicators step aside for it.
         _ui.TopChanged += ShowStatusBar;
@@ -921,6 +913,7 @@ public partial class Main : Node3D
         {
             _ = DateTime.Now.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
             var icons = StatusBar.LoadIcons();
+            MenuIcons.Load();
             var monitor = new DeviceStatusMonitor(fake is { } status ? new FixedDeviceStatus(status) : PlatformServices.CreateDeviceStatus());
             _queue.Post(() =>
             {

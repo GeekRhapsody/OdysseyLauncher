@@ -48,8 +48,9 @@ public sealed partial class AppearancePage : ListPanel
 
         AddSection("Theme");
         _theme = AddRow("Theme", "Its system cards, game boxes, background and menus", activated: ChooseTheme);
+        _theme.Opens = true;
         AddRow("Download themes", "Themes made for Odyssey Launcher: get them, keep them up to date, or remove them",
-            activated: () => Layer.Push(new ThemeDownloaderPage(_settings)));
+            activated: () => Layer.Push(new ThemeDownloaderPage(_settings))).Opens = true;
 
         AddSection("Systems");
         _emptySystems = AddRow("Show systems without games", "A card for every system, even one with nothing in its ROM folders",
@@ -471,8 +472,7 @@ public sealed partial class AppearancePage : ListPanel
 
     private static void ShowToggle(SettingRow row, bool on)
     {
-        row.Value = on ? "Yes" : "No";
-        row.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
+        row.Switch = on;
     }
 
     /// <param name="on">Shown or not; null turns it the other way. It's saved the other way round, as <c>[display] hide_empty_systems</c>.</param>
