@@ -29,6 +29,7 @@ public sealed partial class SettingRow : Button
     private readonly RowSlider _slider = new() { Visible = false };
     private readonly RowSwitch _switch = new() { Visible = false };
     private readonly MenuIconView _chevron = new(MenuIcon.Chevron, MenuRole.Dim, 20) { Visible = false };
+    private readonly MenuIconView _check = new(MenuIcon.Check, MenuRole.Accent, 20) { Visible = false };
     private TextureRect? _picture;
     private Label? _pictureCaption;
     private float _pictureHeight;
@@ -77,6 +78,7 @@ public sealed partial class SettingRow : Button
         row.AddChild(_value);
         row.AddChild(_switch);
         row.AddChild(_chevron);
+        row.AddChild(_check);
 
         Detail = detail;
         Value = value;
@@ -140,6 +142,13 @@ public sealed partial class SettingRow : Button
         _slider.Show(step, steps);
         _slider.Visible = true;
         UpdateChevron();
+    }
+
+    /// <summary>The choice in use, in a list of them: a tick at the right (spike, as Ozone's lists mark theirs).</summary>
+    public bool Checked
+    {
+        get => _check.Visible;
+        set => _check.Visible = value;
     }
 
     /// <summary>A, or a click, opens a choice or a page: a chevron shows at the right.</summary>
