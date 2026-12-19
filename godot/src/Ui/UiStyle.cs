@@ -106,6 +106,13 @@ public static class UiStyle
     /// </summary>
     public static LabelSettings Hint { get; } = new() { FontSize = ControlsSize, FontColor = HeadingTitle, OutlineSize = 4, OutlineColor = new Color(0, 0, 0, 0.85f) };
 
+    /// <summary>
+    /// The controls' hints on a tabbed screen (<see cref="PanelPlacement.Screen"/>): the menus' text colour and no outline,
+    /// as its heading and the status indicators there are (spike). Kept, so <see cref="Apply"/> recolours it, and the hint
+    /// bar tints its glyphs to follow.
+    /// </summary>
+    public static LabelSettings ScreenHint { get; } = Keep(new LabelSettings { FontSize = ControlsSize, FontColor = Text });
+
     public static LabelSettings Body { get; } = Keep(new LabelSettings { FontSize = 18, FontColor = Text });
 
     public static LabelSettings Detail { get; } = Keep(new LabelSettings { FontSize = DetailSize, FontColor = Dim });

@@ -205,7 +205,7 @@ public abstract partial class UiPanel : Control
 
         _status = UiStyle.Label(string.Empty, new LabelSettings { FontSize = UiStyle.DetailSize, FontColor = UiStyle.Text }, wrap: true);
         _status.Visible = Screen;
-        _hints = new HintBar(UiStyle.Hint);
+        _hints = new HintBar(Screen ? UiStyle.ScreenHint : UiStyle.Hint);
         _hints.Visible = !FullScreen;
 
         if (Screen)
