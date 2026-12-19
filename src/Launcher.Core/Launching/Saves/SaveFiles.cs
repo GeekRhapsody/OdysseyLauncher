@@ -23,6 +23,9 @@ public static class SaveFiles
 
     private const string Part = ".odyssey-part";
 
+    /// <summary>A whole folder's last version while the server's takes its place, when it isn't kept (a Switch game's).</summary>
+    private const string Replaced = ".odyssey-replaced";
+
     /// <summary>
     /// Each file's MD5 by its path, size and time, for this run: a pass hashes every save, and a PC game's copy can be
     /// many files (R3). A file written again has another time, so it's read again.
@@ -126,9 +129,9 @@ public static class SaveFiles
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         var root = ZipRoot(folder, save);
-        var whole = save.PcCopy is not null;
+        var whole = save.Whole is not null;
 
-        // A PC game's files go into a folder beside its copy, which then replaces it.
+        // A whole folder's files (a PC game's copy, a Switch game's title folder) go into a folder beside it, which then replaces it.
         var into = whole ? root + PcSaves.Writing : root;
         var within = whole ? into : Path.Combine(root, SyncedSaves.SaveData);
         var targets = Targets(Entries(zip), into, within, save.Name);
@@ -144,7 +147,7 @@ public static class SaveFiles
 
         if (whole)
         {
-            ReplaceFolder(root, into);
+            ReplaceFolder(root, into, save.KeepPrevious);
         }
     }
 
@@ -168,13 +171,16 @@ public static class SaveFiles
         return targets;
     }
 
-    /// <summary><paramref name="written"/> becomes <paramref name="folder"/>, whose last version is kept as <c>.previous</c>.</summary>
-    private static void ReplaceFolder(string folder, string written)
+    /// <summary>
+    /// <paramref name="written"/> becomes <paramref name="folder"/>, whose last version is kept as <c>.previous</c> with
+    /// <paramref name="keepPrevious"/>, else deleted once the new one is in place.
+    /// </summary>
+    private static void ReplaceFolder(string folder, string written, bool keepPrevious)
     {
         Directory.CreateDirectory(written);
+        var previous = folder + (keepPrevious ? PcSaves.Previous : Replaced);
         if (Directory.Exists(folder))
         {
-            var previous = folder + PcSaves.Previous;
             if (Directory.Exists(previous))
             {
                 Directory.Delete(previous, recursive: true);
@@ -184,14 +190,18 @@ public static class SaveFiles
         }
 
         Directory.Move(written, folder);
+        if (!keepPrevious && Directory.Exists(previous))
+        {
+            Directory.Delete(previous, recursive: true);
+        }
     }
 
     /// <summary>
-    /// The folder a zipped save's names are relative to: a PC game's copy (R3), or PPSSPP's PSP folder in the profile's
-    /// system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
+    /// The folder a zipped save's names are relative to: its whole folder (a PC game's copy, R3; a Switch game's title
+    /// folder), or PPSSPP's PSP folder in the profile's system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
     /// </summary>
     private static string ZipRoot(string folder, SyncedSave save) =>
-        save.PcCopy is { } copy ? Path.Combine(folder, copy) : ProfileSaves.PpssppPspFolder(folder);
+        save.Whole is { } whole ? Path.Combine(folder, whole) : ProfileSaves.PpssppPspFolder(folder);
 
     /// <summary>A file's MD5, read again only when its size or time changed since it was last hashed.</summary>
     private static string FileMd5(string path)

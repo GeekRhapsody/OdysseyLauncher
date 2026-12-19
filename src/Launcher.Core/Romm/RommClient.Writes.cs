@@ -113,6 +113,24 @@ public sealed partial class RommClient
         return reply.Status == 409 ? null : Parse(reply, RommJsonContext.Default.RommRomEdit, "adding the game").Id;
     }
 
+    /// <summary>
+    /// Tells RomM a ROM's title id (<c>PUT /api/roms/{id}/identity</c>, A5 RomM "Title ids"), which RomM folds to a
+    /// Switch game's base id and takes as its save target too. False when RomM no longer has the ROM.
+    /// </summary>
+    public async Task<bool> SetTitleIdAsync(int romId, string titleId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(titleId);
+        var body = JsonSerializer.Serialize(new RommIdentityRequest(titleId), RommJsonContext.Default.RommIdentityRequest);
+        var reply = await RequestAsync(
+            HttpMethod.Put,
+            Path(romId) + "/identity",
+            () => new StringContent(body, Encoding.UTF8, "application/json"),
+            null,
+            "saving the title id",
+            cancellationToken).ConfigureAwait(false);
+        return reply is not null;
+    }
+
     private static string Path(int romId) => string.Create(CultureInfo.InvariantCulture, $"api/roms/{romId}");
 
     /// <summary>

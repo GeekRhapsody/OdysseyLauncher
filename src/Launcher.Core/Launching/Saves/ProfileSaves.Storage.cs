@@ -123,10 +123,30 @@ public static partial class ProfileSaves
             return Path.GetFullPath(set);
         }
 
+        return Path.Combine(EdenHome(context), which);
+    }
+
+    /// <summary>
+    /// Eden's own folder, where its NAND, SD card and keys are by default: its <c>user</c> folder when it's portable,
+    /// else <c>eden</c> in the roaming folder (Windows) or <c>$XDG_DATA_HOME</c> (Linux).
+    /// </summary>
+    internal static string EdenHome(SaveContext context)
+    {
+        var file = EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData);
         var portable = Path.GetDirectoryName(Path.GetDirectoryName(file)!)!;
-        return Path.GetFileName(portable) == "user" ? Path.Combine(portable, which)
-            : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "eden", which)
-            : Path.Combine(context.LocalApplicationData, "eden", which);
+        return Path.GetFileName(portable) == "user" ? portable
+            : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "eden")
+            : Path.Combine(context.LocalApplicationData, "eden");
+    }
+
+    /// <summary>
+    /// The <c>prod.keys</c> Eden reads (<c>keys</c> in its own folder: a profile's NAND doesn't move it), whose header
+    /// key a Switch game's title id is read with (<see cref="TitleId.SwitchFromFile"/>).
+    /// </summary>
+    public static string EdenKeysFile(SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return Path.Combine(EdenHome(context), "keys", "prod.keys");
     }
 
     /// <summary>Azahar's <c>qt-config.ini</c>: in a <c>user</c> folder beside it when it's portable, else <c>Azahar/config</c> (Windows) or <c>azahar-emu</c> (Linux) in the config folder.</summary>

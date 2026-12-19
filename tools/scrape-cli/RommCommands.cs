@@ -206,6 +206,8 @@ internal static class RommCommands
                 : null,
             AddEntry = romm.EntryForSavesAsync,
             SyncFile = romm.SyncFileAsync,
+            RommTitleId = romm.TitleIdAsync,
+            SendTitleId = romm.SendTitleIdAsync,
         };
         if (command == "pass")
         {

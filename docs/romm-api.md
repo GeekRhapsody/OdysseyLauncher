@@ -188,7 +188,16 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's device token
 - **The web player** runs PSP on EmulatorJS's `ppsspp` core (`"psp": ["ppsspp"]`; it needs a cross-origin isolated page). It boots a snapshot's state only from the bank whose key is its core's, compared case-insensitively (`emulatorKey`), and lists other cores' states disabled. RomM's game page lists every bank under its raw key, so standalone PPSSPP's shows as `ppsspp-standalone`. A web player push names only its own core's bank, so the others are carried.
 - **Other clients:** Argosy (RomM's Android client) sends standalone PPSSPP's `.ppst` states through the plain `POST /api/states` with `emulator` `ppsspp`, the name of EmulatorJS's and libretro's core, outside any channel; it pushes banks only for its built-in libretro core. No naming rule for standalone emulators' banks was found in RomM's docs or issues.
 
+## Title ids (read 2026-12-19 in RomM's source, tag `5.5.2` and `master`; not yet sent to the owner's server)
+
+- **The field:** `title_id` on a ROM (`models/rom.py`, Alembic `0116_sigil_title_ids`, at most 100 characters), in `SimpleRomSchema` and `DetailedRomSchema`, with `save_target` (the name an emulator gives the game's saves: a Switch game's is its title id) and `save_target_layout`. Not in a file's schema, nor in any `*_metadata`. RomM's Metadata tab shows it, and for a Switch game without one, a hint that a "client holding your keys" can supply it.
+- **Filled by RomM** only from files it can read, at a scan (`sigil`, `rom-converto`; PSP, PSX, PS2, Vita, PS3, Switch, Switch 2, 3DS, Wii, Wii U, GameCube, Dreamcast, Xbox, Xbox 360, N64, GB, GBC, GBA): never an encrypted Switch dump. File-name tags are used only to match games with Switch titledb, never stored. No scraper writes it. `filesystem.skip_title_id_extraction` turns it off.
+- **Set by a client:** `PUT /api/roms/{id}/identity`, JSON `title_id`, `save_target`, `save_target_layout` (each optional: only those sent change), scope `roms.write`; on a Switch platform, the id is folded to the base game's and becomes the save target too (`utils/switch.py`); answers `DetailedRomSchema`, 404 for a ROM the caller can't see. `PUT /api/roms/{id}` has no field for it. The launcher sends `{"title_id": "<id>"}` alone, with the device's token (A5 RomM, "Title ids").
+- **Save sync** doesn't read it; RomM's save conversion (`GET /api/saves/{id}/content?core=`) and snapshots' `save_target` do.
+
 ## Still to check
+
+- The identity route on the owner's server: the first `PUT /api/roms/{id}/identity` a sync sends is logged (`RomM: ROM <id> now has title id <id>`), and RomM's Metadata tab shows it (manual-tests.md, "RomM save sync: Switch").
 
 
 - Signing in with a username and password to make a profile's client token (R2), on the owner's server: the owner's run of `odyssey-scrape romm link --username=<name>` (manual-tests.md, "RomM save sync"). Not tried here: it needs the owner's password.

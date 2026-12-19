@@ -103,6 +103,13 @@ public sealed record RommRom
 
     public int? SgdbId { get; init; }
 
+    /// <summary>
+    /// The game's id on its own platform (a Switch game's <c>0100ABCD12340000</c>), which RomM reads from a file it can
+    /// read (never an encrypted Switch dump) or a client tells it (<see cref="RommClient.SetTitleIdAsync"/>); null when
+    /// it has none (A5 RomM, "Title ids").
+    /// </summary>
+    public string? TitleId { get; init; }
+
     public RommMetadatum? Metadatum { get; init; }
 
     /// <summary>Starts with <c>/assets/romm/resources/</c> and ends in a <c>?ts=</c> cache-buster.</summary>
@@ -225,6 +232,9 @@ public sealed record RommRomEdit
 
 internal sealed record RommPhysicalRequest(int PlatformId, string Name);
 
+/// <summary><c>PUT /api/roms/{id}/identity</c>'s body: the title id alone, from which RomM works out a Switch game's save target.</summary>
+internal sealed record RommIdentityRequest(string TitleId);
+
 /// <summary>
 /// A firmware file on the server (<c>GET /api/firmware</c>, F1; docs/romm-api.md, "Firmware"): RomM's hashes are of the
 /// file as stored, a zip's of the zip. <see cref="IsVerified"/> is RomM's own check, against its own list.
@@ -260,6 +270,7 @@ public sealed record RommFirmware
 [JsonSerializable(typeof(RommExchangeRequest))]
 [JsonSerializable(typeof(RommRomEdit))]
 [JsonSerializable(typeof(RommPhysicalRequest))]
+[JsonSerializable(typeof(RommIdentityRequest))]
 [JsonSerializable(typeof(JsonObject))]
 [JsonSerializable(typeof(List<RommFirmware>))]
 [JsonSerializable(typeof(RommUser))]

@@ -50,6 +50,16 @@ RomM 5.5.0 added save sync on the server. The older routes still work, with one 
 - **Play time survives a crash** (`services/game/game_session_manager.dart`): a session's time is written as it goes and recovered after the OS kills the app.
 - **Status a game:** no save, local only, cloud only, up to date, sync off for this game, quota full.
 
+## NeoStation's Switch saves (read 2026-12-19 at commit `c6d2bc0`)
+
+Read for the launcher's Switch save sync (ARCHITECTURE.md A5 RomM, "Save sync", `eden`, and "Title ids"). Ideas only, as before.
+
+- **Where:** a folder the user picks per emulator, `nand/user/save` for Eden or Citron; a detector for Eden's and Citron's `[Data Storage]` exists but nothing calls it. No Ryujinx, nothing for the Switch 2.
+- **The title id:** read at scan time from an NSP's ticket names, then its `.cnmt.xml`, then its NCAs' headers decrypted with Nintendo's header key written into its source (a legal risk, not taken here: the launcher reads the user's own `prod.keys`). An XCI's is 8 bytes at 0x118, which is the card's end-of-data address, not an id. Update and DLC ids are folded to the base game's. Kept locally; never sent to RomM.
+- **The user folder:** `profiles.dat` is never read; a save is matched by its path containing the title id, so every user folder is taken, and the UUID folder above the title becomes part of the save's identity: two computers with different Eden users never pair.
+- **What goes up:** each file of a title's save as a RomM save of its own, by its bare name (`emulator` `neostation`, `autosave`), no zip, no limits; one the device lacks comes back at the save folder's root, outside any title folder. Its own notes call it a known limit ("never pairs") and leave syncing the folder whole for later.
+- **Lessons:** a save that's a folder travels as one zip of it, named so another computer can place it; the user's own folder is chosen on each computer; never the key in the source.
+
 ## Lessons, merged
 
 1. **Talk to RomM 5.5's sync API**: register a device, negotiate, upload with the `autosave` slot, a constant `emulator` value and `device_id`/`content_hash`, then complete the session. Not the legacy routes.

@@ -25,7 +25,8 @@ public sealed class SyncedSavesTests : IDisposable
         Assert.True(SyncedSaves.Supports(ProfileSaves.Pcsx2, MemoryCardMode.File));
         Assert.False(SyncedSaves.Supports(ProfileSaves.Pcsx2, MemoryCardMode.Folder));
         Assert.False(SyncedSaves.Supports(ProfileSaves.Dolphin, MemoryCardMode.Folder));
-        Assert.False(SyncedSaves.Supports(ProfileSaves.Eden, MemoryCardMode.Folder));
+        Assert.True(SyncedSaves.Supports(ProfileSaves.Eden, MemoryCardMode.Folder));
+        Assert.False(SyncedSaves.Supports(ProfileSaves.Azahar, MemoryCardMode.Folder));
         Assert.False(SyncedSaves.Supports(null, MemoryCardMode.Folder));
     }
 

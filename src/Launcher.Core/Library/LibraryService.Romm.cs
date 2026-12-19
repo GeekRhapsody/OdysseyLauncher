@@ -6,6 +6,16 @@ using Microsoft.Data.Sqlite;
 
 namespace Launcher.Core.Library;
 
+/// <summary>A game's title id (16 hex digits, the base game's) and where it was learned: <see cref="GameTitleId.FromRomm"/>, the file's name or contents, a session, or a server's save.</summary>
+public sealed record GameTitleId(string TitleId, string Source)
+{
+    public const string FromRomm = "romm";
+    public const string FromName = "name";
+    public const string FromFile = "file";
+    public const string FromSession = "session";
+    public const string FromServerSave = "server-save";
+}
+
 /// <summary>What applying the RomM catalogue did, with the platforms no system took.</summary>
 /// <param name="Waited">How long it waited for another library job (a scan, say) to finish first.</param>
 /// <param name="Media">How long indexing the media of <see cref="RemoteApplyResult.Written"/> took.</param>
@@ -163,6 +173,21 @@ public sealed partial class LibraryService
     {
         ArgumentNullException.ThrowIfNull(server);
         return _readers.RunAsync(c => LibraryStore.GetRommLink(c, game, server.AbsoluteUri), cancellationToken);
+    }
+
+    /// <summary>The game's title id, once it's known (A5 RomM, "Title ids"); null when it isn't yet.</summary>
+    public Task<GameTitleId?> GetTitleIdAsync(GameKey game, CancellationToken cancellationToken) =>
+        _readers.RunAsync(c => LibraryStore.GetTitleId(c, game), cancellationToken);
+
+    /// <summary>Keeps the game's title id, and where it came from.</summary>
+    public Task SetTitleIdAsync(GameKey game, GameTitleId id, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        return _writer.RunAsync(c =>
+        {
+            LibraryStore.SetTitleId(c, game, id);
+            return true;
+        }, cancellationToken);
     }
 
     /// <summary>Links <paramref name="game"/> to the RomM ROM it was saved to, or with null unlinks it.</summary>

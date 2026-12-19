@@ -10,7 +10,7 @@ namespace Launcher.Core.Romm;
 public sealed partial class RommSaveSync
 {
     /// <summary>The kinds whose saves sync (<see cref="SyncedSaves.Supports"/>), each save's <c>emulator</c> on the server.</summary>
-    private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp];
+    private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp, ProfileSaves.Eden];
 
     /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
     /// <param name="Kind">The kind its saves sync as (<see cref="SavesKind"/>), sent as each save's <c>emulator</c>: the same on every device.</param>
@@ -24,6 +24,12 @@ public sealed partial class RommSaveSync
 
         /// <summary>What the game wrote in its sessions (<see cref="SyncedSaves.Learn"/>): PPSSPP's states' prefixes among them (R5).</summary>
         public IReadOnlyCollection<string> Learned { get; init; } = [];
+
+        /// <summary>A Switch game's title id and Eden user (<see cref="SwitchGameAsync"/>); null for another kind.</summary>
+        public SwitchGame? Switch { get; init; }
+
+        /// <summary>Whether RomM has the Switch game's title id already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
+        public bool RommHasTitleId { get; init; }
 
         /// <summary>
         /// The core a save names on RomM, besides its <c>emulator</c>: a RetroArch save's (so a save from RomM's web player
@@ -133,9 +139,17 @@ public sealed partial class RommSaveSync
         var (folder, backups) = Places(id, game.Key.SystemId);
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, id, game.Key), RommSaveStore.Records(c, id, game.Key)), cancellationToken).ConfigureAwait(false);
-        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned), cancellationToken).ConfigureAwait(false);
+        var (switchGame, rommHasIt) = kind == ProfileSaves.Eden
+            ? await SwitchGameAsync(game, emulator!, link.RomId, folder, learned, cancellationToken).ConfigureAwait(false)
+            : (null, false);
+        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
+        if (switchGame is { User: null } && saves.Count == 0)
+        {
+            return (null, SaveSyncState.NotSynced, $"{emulator!.Name} has no user in this profile yet: start a game once, then its saves sync.");
+        }
+
         return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records)
-            { Learned = learned }, SaveSyncState.UpToDate, null);
+            { Learned = learned, Switch = switchGame, RommHasTitleId = rommHasIt }, SaveSyncState.UpToDate, null);
     }
 
     /// <summary>
@@ -189,8 +203,11 @@ public sealed partial class RommSaveSync
         var (folder, backups) = Places(profile.Id, game.Key.SystemId);
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
+        var switchGame = kind == ProfileSaves.Eden
+            ? (await SwitchGameAsync(game, emulator!, game.RommId is { } rom ? (int)rom : 0, folder, learned, cancellationToken).ConfigureAwait(false)).Game
+            : null;
         var saves = await Task.Run(
-            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned), kind, game.RomPath, records)
+            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), kind, game.RomPath, records)
                 .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records)).ToList(),
             cancellationToken).ConfigureAwait(false);
         return (folder, backups, saves);
@@ -228,8 +245,9 @@ public sealed partial class RommSaveSync
             return true;
         }, cancellationToken).ConfigureAwait(false);
         var learned = known.Concat(fresh).ToList();
-        var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned), cancellationToken).ConfigureAwait(false);
-        return target with { Saves = saves, Learned = learned };
+        var switchGame = await TitleFromSessionAsync(target, learned).ConfigureAwait(false);
+        var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
+        return target with { Saves = saves, Learned = learned, Switch = switchGame };
     }
 
     /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits is left out, and logged.</summary>

@@ -412,7 +412,7 @@ internal static partial class LibraryStore
         {
             foreach (var alias in system.Aliases)
             {
-                foreach (var table in (ReadOnlySpan<string>)["favourites", "play_stats", "manual_matches", "game_overrides", "romm_links"])
+                foreach (var table in (ReadOnlySpan<string>)["favourites", "play_stats", "manual_matches", "game_overrides", "romm_links", "game_title_ids"])
                 {
                     // OR IGNORE: a row that already exists under the canonical id wins; the alias row stays as an orphan.
                     Execute(connection, transaction, $"UPDATE OR IGNORE user.{table} SET system_id = $id WHERE system_id = $alias", system.Id, alias);

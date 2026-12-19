@@ -1155,6 +1155,23 @@ This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Sta
 - Step 4: whether the state loaded in B.
 - Steps 5 to 7: whether each state loaded, with the log's `Saves:` lines and the files in `saves\ana\psp\PPSSPP_STATE\` in each user folder.
 
+## RomM save sync: Switch
+
+This checks the Switch's and Switch 2's save sync and title ids (ARCHITECTURE.md A5 RomM, "Save sync", the `eden` line, and "Title ids") on your RomM server, on Windows (about 50 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), on two computers if you can (each Eden has a user of its own there; on one computer, both folders' profiles have the same Eden user, which tests less). You need a Switch game that's on RomM whose file name has a `[0100…]` tag, an NSP and an XCI that have none, and a Switch 2 game for Lichii. The launcher keeps a copy of every save it replaces.
+
+1. **A save goes up, and RomM learns the Title ID** (about 10 minutes). In A, play the tagged game as Ana, save in the game, quit. The log has `Saves: <game> is title 0100… (from name)` and `… sent to RomM`; in RomM, the game's saves list `0100… [<time>].zip`, emulator eden, slot autosave, and its Metadata tab shows the Title ID (if RomM had none: the log has `RomM: ROM <id> now has title id 0100…`).
+2. **And comes down on the other computer** (about 5 minutes). In B, launch it: the log has `brought from RomM` before Eden starts, and the game loads A's save. In B's `saves\ana\switch\nand\user\save\0000000000000000\`, the title's folder is under B's own Eden user. Save again and quit; in A, launch it: B's progress is there.
+3. **An untagged NSP and XCI** (about 10 minutes). Play each in A and save: the log has `is title 0100… (from file)`, the id Eden shows in the game's Properties. Then rename Eden's `keys\prod.keys` for a moment, play an untagged game never played in A, save and quit: the log has `(from session)`. Put the keys back.
+4. **A Switch 2 game on Lichii** (about 10 minutes). Steps 1 and 2 with it: its id starts `04`.
+5. **A conflict** (about 5 minutes). Save in A, quit; then in B, offline (stop the server), save, quit, start the server. Launch it in B: "Which save?" names `<id>.zip`. Keep the server's: A's save loads, and B's is kept (the game's options, Saves).
+6. **Regressions** (about 10 minutes). A PSP game's and a PC game's save each go up and come down once, as in their own tests.
+
+### Send back
+
+- Any step that failed, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^RomM|^Launch saves'`.
+- Step 2: the folders in `saves\ana\switch\nand\user\save\0000000000000000\` in each user folder.
+- Step 3: each game's id from the log, and Eden's for it.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

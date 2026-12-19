@@ -141,6 +141,7 @@ public sealed partial class RommSaveSync
                 return outcome;
             }
 
+            target = await TitleFromServerAsync(target, server).ConfigureAwait(false);
             foreach (var save in Slots(target, server))
             {
                 server.TryGetValue(save.Slot, out var serverSave);
@@ -148,6 +149,7 @@ public sealed partial class RommSaveSync
             }
 
             await SyncStatesAsync(target, session, records, outcome, cancellationToken).ConfigureAwait(false);
+            await SendTitleIdAsync(target, session.Mode, cancellationToken).ConfigureAwait(false);
             return outcome;
         }
         finally
@@ -162,7 +164,10 @@ public sealed partial class RommSaveSync
         var saves = target.Saves.ToList();
         foreach (var (slot, serverSave) in server)
         {
-            if (!saves.Any(s => s.Slot == slot) && SyncedSaves.ForServer(target.Kind, target.Game.RomPath, slot, serverSave.FileName) is { } named)
+            var named = target.Kind == ProfileSaves.Eden
+                ? SyncedSaves.ForServerSwitch(slot, serverSave.FileName, target.Switch?.User)
+                : SyncedSaves.ForServer(target.Kind, target.Game.RomPath, slot, serverSave.FileName);
+            if (!saves.Any(s => s.Slot == slot) && named is not null)
             {
                 saves.Add(named);
             }

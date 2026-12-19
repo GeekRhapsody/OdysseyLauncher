@@ -19,11 +19,19 @@ namespace Launcher.Core.Launching.Saves;
 public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> Paths, bool Zipped)
 {
     /// <summary>
-    /// A PC game's save (R3): its copy's folder in the profile's system folder, which its zip's names are relative to,
-    /// and which a zip from the server replaces whole. Null for a PSP game's, whose zip's names are relative to PPSSPP's
-    /// PSP folder and which only adds files under <see cref="SyncedSaves.SaveData"/>.
+    /// A save that's one folder, relative to the profile's system folder with '/', which its zip's names are relative to
+    /// and which a zip from the server replaces whole: a PC game's copy (R3), a Switch game's title folder in Eden's NAND.
+    /// Null for a PSP game's, whose zip's names are relative to PPSSPP's PSP folder and which only adds files under
+    /// <see cref="SyncedSaves.SaveData"/>.
     /// </summary>
-    public string? PcCopy { get; init; }
+    public string? Whole { get; init; }
+
+    /// <summary>
+    /// Whether a <see cref="Whole"/> folder replaced by the server's keeps its last version beside it as
+    /// <c>.previous</c> (a PC game's, R3). A Switch game's doesn't: a folder left among the title folders would be read
+    /// as a title, and the kept copies have it.
+    /// </summary>
+    public bool KeepPrevious { get; init; }
 }
 
 /// <summary>
@@ -51,7 +59,7 @@ public static partial class SyncedSaves
     /// <summary>The kinds whose saves sync, with a PCSX2 game's only when it has a card of its own.</summary>
     public static bool Supports(string? kind, MemoryCardMode card) => kind switch
     {
-        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp => true,
+        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden => true,
         ProfileSaves.Pcsx2 => card == MemoryCardMode.File,
         _ => false,
     };
@@ -62,7 +70,8 @@ public static partial class SyncedSaves
     /// by the game's id. Reads the folder.
     /// </summary>
     /// <param name="romPath">The game's file or folder, as the library has it.</param>
-    public static IReadOnlyList<SyncedSave> Of(string kind, string folder, string romPath, IReadOnlyCollection<string> learned)
+    /// <param name="switchGame">A Switch game's title id and Eden user (<see cref="ProfileSaves.Eden"/>), when they're known.</param>
+    public static IReadOnlyList<SyncedSave> Of(string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(learned);
@@ -74,6 +83,7 @@ public static partial class SyncedSaves
             ProfileSaves.Mednafen => Mednafen(folder, stem),
             ProfileSaves.DuckStation => DuckStation(folder, stem, learned),
             ProfileSaves.Ppsspp => Psp(folder, Launching.TitleId.ReadPsp(FolderGame.LaunchTarget(romPath)), learned),
+            ProfileSaves.Eden => Eden(folder, switchGame, learned),
             _ => [],
         };
     }
@@ -107,6 +117,27 @@ public static partial class SyncedSaves
     }
 
     /// <summary>
+    /// A Switch game's save the server has, when the rules named none (its title id or its Eden user wasn't known):
+    /// <c>&lt;title id&gt;.zip</c> in the main slot, into <paramref name="user"/>'s folder for that title. Null for another
+    /// name or slot, or without a user.
+    /// </summary>
+    public static SyncedSave? ForServerSwitch(string slot, string serverName, string? user)
+    {
+        ArgumentNullException.ThrowIfNull(serverName);
+        return slot == Autosave && user is not null && SwitchZipTitle(WithoutTimeTag(serverName)) is { } title ? EdenSave(title, $"{EdenSaveFolders}/{user}/{title}") : null;
+    }
+
+    /// <summary>The title id a Switch save's zip is named after (<c>0100ABCD12340000.zip</c>), or null.</summary>
+    public static string? SwitchZipTitle(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.Length == 20 && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && Launching.TitleId.SwitchBase(name[..16]) is { } title
+            && title.Equals(name[..16], StringComparison.OrdinalIgnoreCase)
+            ? title
+            : null;
+    }
+
+    /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
     /// named beforehand: DuckStation's cards (named by title or serial), and PSP save folders and PPSSPP's states'
     /// prefixes (a game whose id can't be read: R5). Relative paths, with '/'.
@@ -130,6 +161,10 @@ public static partial class SyncedSaves
             learned.AddRange(PspWritten(folder, since));
             learned.AddRange(SyncedStates.PpssppWritten(folder, since));
         }
+        else if (kind == ProfileSaves.Eden)
+        {
+            learned.AddRange(EdenWritten(folder, since));
+        }
 
         return learned;
     }
@@ -152,7 +187,7 @@ public static partial class SyncedSaves
     /// A PC game's saves (R3): the profile's copy of them, <paramref name="copy"/> in its system folder, as one zip in
     /// the main slot.
     /// </summary>
-    public static SyncedSave PcGame(string copy) => new(Autosave, copy + ".zip", ["."], Zipped: true) { PcCopy = copy };
+    public static SyncedSave PcGame(string copy) => new(Autosave, copy + ".zip", ["."], Zipped: true) { Whole = copy, KeepPrevious = true };
 
     /// <summary>A name from RomM without the time tag it adds to a slot's upload: <c>Game (Japan) [2026-12-13_22-08-14-872].srm</c> is <c>Game (Japan).srm</c>.</summary>
     public static string WithoutTimeTag(string name) => TimeTag().Replace(name, string.Empty);
