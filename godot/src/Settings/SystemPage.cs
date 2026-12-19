@@ -202,12 +202,6 @@ public sealed partial class SystemPage : GamesViewPanel
         AddSection("Emulator");
         var emulator = config.Emulators.TryGetValue(system.Emulator, out var profile) ? profile.Name : system.Emulator;
         AddRow("Emulator", emulator, null, ChooseEmulator).Opens = true;
-        var others = system.OfferedEmulators().Where(id => id != system.Emulator).ToList();
-        if (others.Count > 0)
-        {
-            AddNote($"Also offered for {system.Name}: {string.Join(", ", others.Select(id => config.Emulators.TryGetValue(id, out var e) ? e.Name : id))}.");
-        }
-
         AddControllersRow(config, system);
 
         // Only for an emulator the firmware list knows (F1): read on a worker after the warm-up, so this is a lookup.

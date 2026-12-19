@@ -1212,7 +1212,7 @@ public partial class Main : Node3D
                 options.ShowGame(game, GameTab.Scraping);
                 GetTree().CreateTimer(0).Timeout += () =>
                 {
-                    _ui.Push(new GameMatchPanel(options, game,
+                    _ui!.Push(new GameMatchPanel(options, game,
                         (provider, id, _) => GD.Print($"Match: would scrape with {provider} {id}."),
                         GameMatchPanel.MadeUpResults(game, options.SystemName(game.Key.SystemId))));
                     if (art)
