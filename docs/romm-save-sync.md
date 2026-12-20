@@ -60,6 +60,14 @@ Read for the launcher's Switch save sync (ARCHITECTURE.md A5 RomM, "Save sync", 
 - **What goes up:** each file of a title's save as a RomM save of its own, by its bare name (`emulator` `neostation`, `autosave`), no zip, no limits; one the device lacks comes back at the save folder's root, outside any title folder. Its own notes call it a known limit ("never pairs") and leave syncing the folder whole for later.
 - **Lessons:** a save that's a folder travels as one zip of it, named so another computer can place it; the user's own folder is chosen on each computer; never the key in the source.
 
+## NeoStation's Dolphin saves (read 2026-12-20 at commit `c6d2bc0`)
+
+Read for R7 (ROADMAP.md, "R7: GameCube and Wii saves with RomM"). Ideas only, as before.
+
+- **Nothing of Dolphin's own:** no GCI header, game code, region folder, NAND title folder, disc id, RomM `title_id` or `save_target`. A standalone emulator's saves come from a folder the user picks; a file is a game's when its name holds the ROM's name, which a `01-GALE-….gci` never does, so a GameCube or Wii save never reaches RomM (only its own cloud, file by file, as a folder's file of no game). RetroArch's Dolphin core's `User/` tree doesn't match either; its RetroArch states sync as any core's, checked by the `MEM` block's first bytes.
+- **Raw cards** go up as ordinary files (it warns of "Dolphin's 16 MB memory card" as a large one); its shared cards are the PS2's and the Dreamcast's only.
+- **Worth noting:** downloads wait while a launched game may still be open (the launcher's `Playing` does the same), and a user-picked folder with many or large files is questioned, in case it's the wrong one.
+
 ## Lessons, merged
 
 1. **Talk to RomM 5.5's sync API**: register a device, negotiate, upload with the `autosave` slot, a constant `emulator` value and `device_id`/`content_hash`, then complete the session. Not the legacy routes.
