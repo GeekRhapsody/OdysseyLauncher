@@ -11,7 +11,7 @@ using Launcher.Core.Theming;
 namespace Launcher.App.Screens;
 
 /// <summary>
-/// One of a game's images or its video at the window's full size, on black (A on a card of its details screen). Left
+/// One of a game's images or its video at the window's full size, on black (a theme's screenshot in the theme downloader). Left
 /// and right go to the previous and next; A pauses and plays a video (and plays it again once it's ended); B or Y
 /// goes back. An image is decoded on a worker to fit the window (never enlarged in the decode; the screen scales it);
 /// a video plays through <see cref="VideoPlayback"/>. The caption fades after a few seconds and comes back with any

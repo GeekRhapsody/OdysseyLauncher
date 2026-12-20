@@ -211,13 +211,8 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
 
     public bool IsOpen => Layer.IsOpen;
 
-    /// <summary>Opens the settings screen on its main page.</summary>
-    public SettingsHome Open()
-    {
-        var home = new SettingsHome(this);
-        Layer.Push(home);
-        return home;
-    }
+    /// <summary>Opens the settings screen on its first tab.</summary>
+    public UiPanel Open() => SettingsScreen.Open(this);
 
     public ConfigWriter Writer() =>
         new(Services.Paths.ConfigDir, Services.Paths.HomeDir) { CheckInstallsFor = Services.SystemsWithGames() };

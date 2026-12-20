@@ -60,7 +60,7 @@ public sealed partial class InterfacePage : ListPanel
         _buttonIcons.Adjuster = direction => Step(ButtonIconChoices, (int)Ui.ButtonIcons, direction, SaveButtonIcons);
 
         AddSection("Sound");
-        _sounds = AddToggleRow("Navigation sounds", "A tock when the focus moves, a whoosh when you enter a system", "navigation_sounds",
+        _sounds = AddToggleRow("Navigation sounds", "A tock when the focus moves, a whoosh when you enter a system, and a pop for OK and Back in the menus", "navigation_sounds",
             ui => ui.NavigationSounds, ("on", "off"));
 
         SetHints(CommonHints.ChooseChangeBack);
@@ -89,6 +89,7 @@ public sealed partial class InterfacePage : ListPanel
         ShowToggle(_profile, ui.ShowProfile);
         ShowToggle(_sounds, ui.NavigationSounds);
         _uiSize.Value = UiSizeChoices[(int)ui.Size].Title;
+        _uiSize.ShowSlider((int)ui.Size, UiSizeChoices.Length);
         _buttonIcons.Value = ButtonIconChoices[(int)ui.ButtonIcons].Title;
         if (_settings.DeviceStatus?.Current is { Battery.Present: false })
         {
@@ -110,8 +111,7 @@ public sealed partial class InterfacePage : ListPanel
 
     private static void ShowToggle(SettingRow row, bool on)
     {
-        row.Value = on ? "Yes" : "No";
-        row.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
+        row.Switch = on;
     }
 
     /// <param name="wanted">On or not; null turns it the other way.</param>

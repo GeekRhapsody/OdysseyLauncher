@@ -9,6 +9,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
 using Launcher.Core.Models;
+using Launcher.Core.Profiles;
 
 namespace Launcher.App.Options;
 
@@ -50,16 +51,15 @@ public sealed class ItemOptions
     /// <summary>The theme the grids show, to say which model a system and its games use.</summary>
     public Theming.ThemeRuntime Theme => _navigator.Theme;
 
-    /// <summary>Opens a system's options. Main thread.</summary>
-    public SystemPage OpenSystem(string systemId)
-    {
-        var page = new SystemPage(Settings, systemId);
-        Layer.Push(page);
-        return page;
-    }
+    /// <summary>Opens a system's options, a screen of tabs of their own (spike). Main thread.</summary>
+    public UiPanel OpenSystem(string systemId) => SystemPage.OpenTabs(Settings, systemId);
 
-    /// <summary>Opens Favourites' or All games' options (their view and order). Main thread.</summary>
-    public void OpenList(string id) => Layer.Push(new VirtualListPage(Settings, id));
+    /// <summary>
+    /// Opens Favourites' or All games' options (their view and order), full screen as a system's are, but alone: one
+    /// short list needs no tabs (spike). Main thread.
+    /// </summary>
+    public void OpenList(string id) =>
+        TabScreen.OpenAlone(Layer, id == Navigator.FavouritesId ? "Favourites" : "All games", MenuIcon.GamesView, () => new VirtualListPage(Settings, id));
 
     /// <summary>Opens a game's options once its details are read (off the main thread). Main thread.</summary>
     public void OpenGame(long gameId)
@@ -88,10 +88,75 @@ public sealed class ItemOptions
                 _opening = false;
                 if (game is not null && !Layer.IsOpen)
                 {
-                    Layer.Push(new GameOptionsPanel(this, game));
+                    ShowGame(game);
                 }
             });
         });
+    }
+
+    /// <summary>
+    /// Main thread: <paramref name="game"/>'s screen (spike), a screen of tabs of its own, on <paramref name="first"/> (or
+    /// the first tab, for one it hasn't): Game (its screenshot or video, and description) and Details (every fact, and its
+    /// manual), which replaced its details screen; Options, Saves (where a game has them, <see cref="GameOptionsPanel.HasSaves"/>);
+    /// RetroAchievements (a placeholder); Media, Metadata, Scraping, and Delete (only for a game with a file here: one only
+    /// on the RomM server has none, A5 RomM). A User (P2) changes nothing of a game, so it has only Game, Details and
+    /// RetroAchievements. Also for <c>--open</c>'s captures.
+    /// </summary>
+    public UiPanel ShowGame(GameDetails game, GameTab first = GameTab.Game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var info = GameInfo.Load(this, game);
+        var editing = Settings.Services.Config.Settings.Profiles.Rules.Allows(AdminRight.Editing);
+        var tabs = new List<ScreenTab>();
+        var kinds = new List<GameTab>();
+
+        // The game's system and file, in each page's footer, rather than under every tab's title.
+        var context = $"{SystemName(game.Key.SystemId)} · {game.RelPath}{(game.Remote ? " · On your RomM server" : string.Empty)}";
+        void Add(GameTab kind, SidebarTab tab, Func<UiPanel> page)
+        {
+            kinds.Add(kind);
+
+            // The cover panel on every tab but Media, whose grid of cards needs the width.
+            tabs.Add(new ScreenTab(tab, () =>
+            {
+                var made = page();
+                made.FooterContext = context;
+                return made;
+            }, Aside: kind != GameTab.Media));
+        }
+
+        Add(GameTab.Game, new("Game", MenuIcon.Launching), () => new GameOverviewPanel(Ui, info));
+        Add(GameTab.Details, new("Details", MenuIcon.About), () => new GameFactsPanel(Ui, info));
+        if (editing)
+        {
+            Add(GameTab.Options, new("Options", MenuIcon.Options, GroupStart: true), () => new GameOptionsPanel(this, game, GameTab.Options));
+        }
+
+        // HasSaves means SavesPanel has a page for it: a PC game's, or with a profile, the synced saves'.
+        if (editing && GameOptionsPanel.HasSaves(this, game))
+        {
+            Add(GameTab.Saves, new("Saves", MenuIcon.Saves), () => GameOptionsPanel.SavesPanel(this, game)!);
+        }
+
+        Add(GameTab.RetroAchievements, new("RetroAchievements", MenuIcon.Achievements), () => new RetroAchievementsPanel(game.Title));
+        if (editing)
+        {
+            AddEditingTabs(game, Add);
+        }
+
+        return new TabScreen(Layer, game.Title, MenuIcon.Systems, tabs, () => new GameCoverAside(info)).Open(Math.Max(0, kinds.IndexOf(first)));
+    }
+
+    /// <summary>The tabs that change the game: Media, Metadata, Scraping and, for one with a file here, Delete.</summary>
+    private void AddEditingTabs(GameDetails game, Action<GameTab, SidebarTab, Func<UiPanel>> add)
+    {
+        add(GameTab.Media, new("Media", MenuIcon.Media), () => new GameMediaPanel(this, game));
+        add(GameTab.Metadata, new("Metadata", MenuIcon.Metadata), () => new GameMetadataPanel(this, game.Key, game.Title));
+        add(GameTab.Scraping, new("Scraping", MenuIcon.Scraping), () => new GameOptionsPanel(this, game, GameTab.Scraping));
+        if (!game.Remote)
+        {
+            add(GameTab.Delete, new("Delete", MenuIcon.Delete, GroupStart: true), () => new GameOptionsPanel(this, game, GameTab.Delete));
+        }
     }
 
     /// <summary>

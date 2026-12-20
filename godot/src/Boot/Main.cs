@@ -807,19 +807,12 @@ public partial class Main : Node3D
         _jobs.GamesUpdated += navigator.OnGamesUpdated;
         _jobs.GameDeleted += navigator.OnGameDeleted;
 
-        // Y on a game: its details, with its images and video full size, and its manual. The focused system card plays its
-        // theme's video (A6 Card videos), in the grid and on its details' view, and the focused game its own on a template
-        // that shows it (A6 Game videos), with the same decoder.
+        // The focused system card plays its theme's video (A6 Card videos), in the grid and on its details' view, and the
+        // focused game its own on a template that shows it (A6 Game videos), with the same decoder. A game's details are
+        // on its screen's Game and Details tabs (X, spike); Y on a game is kept for a save-state picker.
         _systemsGrid!.VideoDecoder = _videoDecoder;
         _gamesGrid!.VideoDecoder = _videoDecoder;
         ModelView.VideoDecoder = _videoDecoder;
-        navigator.GameDetailsRequested += id =>
-        {
-            if (!_ui!.IsOpen)
-            {
-                GameDetailsPanel.Open(context, services, _videoDecoder, id, navigator.RefreshDetails);
-            }
-        };
 
         // Y on a system: its details, with its card's model large.
         navigator.SystemDetailsRequested += entry =>
@@ -841,17 +834,9 @@ public partial class Main : Node3D
         _ui!.Blocked = () => _launch?.IsInputBlocked ?? false;
 
         // The overlay's text is about the grid (its controls, the focused game), so it steps aside for the settings.
-        // The progress cards too: the settings screen lists the jobs itself, where a pad can cancel them.
-        _ui.Opened += () =>
-        {
-            _overlay!.Visible = false;
-            hud.Visible = false;
-        };
-        _ui.AllClosed += () =>
-        {
-            _overlay!.Visible = !_options.NoOverlay;
-            hud.Visible = true;
-        };
+        // The progress cards stay (spike: the settings screen has no list of jobs since its tabs replaced its main page).
+        _ui.Opened += () => _overlay!.Visible = false;
+        _ui.AllClosed += () => _overlay!.Visible = !_options.NoOverlay;
 
         // A full-screen image or video has the whole window: the status indicators step aside for it.
         _ui.TopChanged += ShowStatusBar;
@@ -862,6 +847,7 @@ public partial class Main : Node3D
         if (_statusBar is { } bar)
         {
             bar.Visible = !_options.NoOverlay && _ui?.Top is not { FullScreen: true };
+            bar.MatchScreenHeading(UiPanel.ScreenChrome is not null);
         }
     }
 
@@ -871,7 +857,7 @@ public partial class Main : Node3D
         _ = Task.Run(() =>
         {
             var streams = UiSounds.LoadStreams();
-            if (streams.Tock is null || streams.Whoosh is null)
+            if (streams.Tock is null || streams.Whoosh is null || streams.Ok is null || streams.Back is null)
             {
                 GD.PushWarning("Boot: a navigation sound didn't load (res://sounds/), so it stays silent.");
             }
@@ -886,6 +872,7 @@ public partial class Main : Node3D
                 var sounds = new UiSounds(_services!, streams);
                 AddChild(sounds);
                 _navigator.Sounds = sounds;
+                _ui!.Sounds = sounds;
             });
         });
     }
@@ -921,6 +908,7 @@ public partial class Main : Node3D
         {
             _ = DateTime.Now.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
             var icons = StatusBar.LoadIcons();
+            MenuIcons.Load();
             var monitor = new DeviceStatusMonitor(fake is { } status ? new FixedDeviceStatus(status) : PlatformServices.CreateDeviceStatus());
             _queue.Post(() =>
             {
@@ -1106,8 +1094,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// <c>--open=details</c>: the details screen of the game at <c>--start-index</c> of <c>--start-system</c>, as Y opens
-    /// it (its id read off the main thread).
+    /// <c>--open=details</c>: the screen of the game at <c>--start-index</c> of <c>--start-system</c> on its Game tab, as X
+    /// opens it (its id read off the main thread). The game's details screen it opened before is its Game and Details tabs now (spike).
     /// </summary>
     private void OpenDetailsForDebug()
     {
@@ -1135,7 +1123,7 @@ public partial class Main : Node3D
                     return;
                 }
 
-                GameDetailsPanel.Open(context, services, _videoDecoder, id.Value, () => _navigator?.RefreshDetails());
+                _settings!.Options?.OpenGame(id.Value);
             });
         });
     }
@@ -1216,10 +1204,10 @@ public partial class Main : Node3D
                 }
 
                 // The match panel a frame later, as when the options' row opens it.
-                _ui!.Push(new GameOptionsPanel(options, game));
+                options.ShowGame(game, GameTab.Scraping);
                 GetTree().CreateTimer(0).Timeout += () =>
                 {
-                    _ui.Push(new GameMatchPanel(options, game,
+                    _ui!.Push(new GameMatchPanel(options, game,
                         (provider, id, _) => GD.Print($"Match: would scrape with {provider} {id}."),
                         GameMatchPanel.MadeUpResults(game, options.SystemName(game.Key.SystemId))));
                     if (art)

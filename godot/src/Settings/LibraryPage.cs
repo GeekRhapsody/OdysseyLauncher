@@ -10,8 +10,8 @@ namespace Launcher.App.Settings;
 /// <summary>
 /// Settings, Library (2026-11-07): the ROM root and the media folder, the players' profiles (2026-12-03), a RomM server
 /// (2026-12-09), the rescans, whether the library is scanned at launch, and whether Steam's installed games are found
-/// (2026-12-17). Changing the root rescans every system that uses it. A running scan's row, to cancel it, is at the top of
-/// <see cref="SettingsHome"/>.
+/// (2026-12-17). Changing the root rescans every system that uses it. Running jobs show on their cards, top right (spike:
+/// the settings' main page, which listed them to cancel, made way for the settings screen's tabs).
 /// </summary>
 public sealed partial class LibraryPage : ListPanel
 {
@@ -35,17 +35,20 @@ public sealed partial class LibraryPage : ListPanel
         AddSection("Folders");
         _root = AddRow("ROM root", value: "Change", activated: ChooseRoot);
         _media = AddRow("Media folder", activated: () => Layer.Push(new MediaFolderPage(_settings)));
+        _media.Opens = true;
         AddNote("Each system's games are in a folder named after it under the ROM root (megadrive, snes…). A system can have folders of its own: Settings > Systems, then the system.");
 
         AddSection("Players");
         _profiles = AddRow("Profiles", activated: () => Layer.Push(new ProfilesPage(_settings)));
+        _profiles.Opens = true;
 
         AddSection("RomM");
         _romm = AddRow("RomM server", activated: () => Layer.Push(new RommPage(_settings)));
+        _romm.Opens = true;
 
         AddSection("Firmware");
         AddRow("Firmware", "Each system's BIOS and firmware files: what's there, what's missing, and getting them from your RomM server",
-            activated: () => Layer.Push(new FirmwareOverviewPage(_settings)));
+            activated: () => Layer.Push(new FirmwareOverviewPage(_settings))).Opens = true;
 
         AddSection("Scanning");
         _rescan = AddRow("Rescan the library", "Look for new, moved and removed games in every ROM folder, and for media only where there are new games",
@@ -96,12 +99,9 @@ public sealed partial class LibraryPage : ListPanel
             ? $"Playing as {current.Name} · {profiles.List.Count} profile{(profiles.List.Count == 1 ? string.Empty : "s")}, each with their own saves"
             : "None: everyone shares the saves, favourites and play history";
         (_romm.Value, _romm.ValueColour, _romm.Detail) = RommPage.Describe(_settings.Romm!);
-        var on = config.Settings.Scanning.ScanAtLaunch;
-        _scanAtLaunch.Value = on ? "Yes" : "No";
-        _scanAtLaunch.ValueColour = on ? UiStyle.Good : UiStyle.Faint;
-        var steam = config.Settings.Scanning.FindSteamGames;
-        _findSteamGames.Value = steam ? "Yes" : "No";
-        _findSteamGames.ValueColour = steam ? UiStyle.Good : UiStyle.Faint;    }
+        _scanAtLaunch.Switch = config.Settings.Scanning.ScanAtLaunch;
+        _findSteamGames.Switch = config.Settings.Scanning.FindSteamGames;
+    }
 
     private void ShowJobs()
     {

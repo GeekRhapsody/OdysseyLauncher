@@ -12,6 +12,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- The settings have a new look: full screen, with their pages as tabs down the left side. Switches and sliders sit in the rows, choosing a value opens the choices in place with a tick on the current one, and the highlight glides from row to row while the list scrolls smoothly to keep it in the middle.
+- Each game has its own screen (X on the game): its screenshot, which its video replaces after a few seconds, above its description; every detail and its manual; then its options, saves, media, metadata and scraping, each on a tab, with its cover beside them. A RetroAchievements tab is there, ready for what's to come.
+- A system's options (X on its card) have tabs of their own too.
+- The menus make soft sounds as you move and when you press A or B, as on the Switch. Settings, Interface, Navigation sounds turns them off with the rest.
 - Switch and Switch 2 saves now sync with RomM, with Eden, Lichii, Eglantine and Anka: each game's save follows your profile to another computer and goes into that computer's own Eden user. If a save changed in both places, you're asked which to keep, and the other is kept.
 - The launcher works out each Switch game's Title ID, from its file name or, with the keys Eden already uses, from the game file itself, and fills it in on your RomM server when RomM has none. RomM's own Title ID is never changed.
 - Your installed Steam games now appear under Steam by themselves: the launcher adds a Steam shortcut for each one to the Steam folder in your ROM folder, and takes it away once the game is uninstalled, each time the library is rescanned. To pick up a change in Steam straight away, use Settings, Library, Find Steam games now. Shortcuts you put there yourself are left alone. Turn it off in Settings, Library, Find installed Steam games.
@@ -20,6 +24,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- Y on a game no longer opens its details: they're on the game's screen (X), on its Game and Details tabs. Pictures no longer open full screen from there.
+- If you're not an Admin, X on a game shows its screen, with its picture, description and details.
+- The clock, battery, network and profile name at the top right use your theme's font, and match the size and colour of the title beside them.
+- Running jobs show on their cards while the settings are open, instead of in a list at the top of the settings.
 - When a save or savestate changed both on this computer and on RomM, the question before the game starts shows when each one last changed, so you can tell which is newer.
 - PS2 games now each get a memory card of their own by default, when you use profiles, instead of the two cards every game shared, so a game's saves can sync with RomM. Saves already on the shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings > Systems), or for one game, in its options (X, Memory card).
 

@@ -8,7 +8,7 @@ using Launcher.Core.Theming;
 namespace Launcher.App.Screens;
 
 /// <summary>
-/// A game's manual at the window's full size, on black (A on its card on the details screen), a page at a time through
+/// A game's manual at the window's full size, on black ("Read the manual" on a game's Details tab), a page at a time through
 /// <see cref="ManualPages"/>. Left and right (or up and down) turn the page, the shoulders ten pages, the triggers (or
 /// Home and End) go to the first and last; A or R3 zooms the page to the window's width, where up and down, the right
 /// stick and the mouse wheel scroll it, and scrolling on past its end turns the page. B or Y goes back. Until a page's

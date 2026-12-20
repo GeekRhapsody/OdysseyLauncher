@@ -107,15 +107,16 @@ public sealed partial class ScrapingPage : ListPanel
             SetProvider(DefaultChoices[(index + direction + DefaultChoices.Length) % DefaultChoices.Length]);
         };
         AddRow("Fallbacks", scraping.Fallback.Count == 0 ? "None: only the default provider is asked" : string.Join(", then ", scraping.Fallback.Select(NameOf)),
-            null, () => Layer.Push(new FallbackPage(_settings)));
+            null, () => Layer.Push(new FallbackPage(_settings))).Opens = true;
 
         AddSection("Media");
-        AddRow("Media to scrape", ScrapeMediaPage.Summary(scraping.Media), null, () => Layer.Push(new ScrapeMediaPage(_settings)));
-        AddRow("Preferred regions", RegionsPage.Summary(scraping.Regions), null, () => Layer.Push(new RegionsPage(_settings)));
+        AddRow("Media to scrape", ScrapeMediaPage.Summary(scraping.Media), null, () => Layer.Push(new ScrapeMediaPage(_settings))).Opens = true;
+        AddRow("Preferred regions", RegionsPage.Summary(scraping.Regions), null, () => Layer.Push(new RegionsPage(_settings))).Opens = true;
 
         AddSection("Matching");
         var minMatch = AddRow("Minimum match", "When you search for a game, names less like the search than this are hidden",
             MinMatchTitle(scraping.MinMatch), ChooseMinMatch);
+        minMatch.ShowSlider(Math.Max(0, Array.IndexOf(MinMatchLevels, scraping.MinMatch)), MinMatchLevels.Length);
         minMatch.Adjuster = direction =>
         {
             var next = direction > 0
@@ -132,6 +133,7 @@ public sealed partial class ScrapingPage : ListPanel
         {
             var captured = id;
             _credentialRows[id] = AddRow(NameOf(id), AboutOf(id), "Checking…", () => Layer.Push(new ProviderPage(_settings, captured)));
+            _credentialRows[id].Opens = true;
         }
 
         CheckCredentials();

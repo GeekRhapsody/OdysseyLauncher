@@ -78,6 +78,6 @@ public sealed partial class SystemsPage : ListPanel
         var detail = system.RomDirSource == RomDirSource.Configured ? $"{emulator} · ROM folders of its own" : emulator;
         var value = games == 0 ? null : games == 1 ? "1 game" : games.ToString("N0", CultureInfo.CurrentCulture) + " games";
         var id = system.Id;
-        AddRow(system.Name, detail, value, () => Layer.Push(new SystemPage(_settings, id)));
+        AddRow(system.Name, detail, value, () => Layer.Push(new SystemPage(_settings, id))).Opens = true;
     }
 }

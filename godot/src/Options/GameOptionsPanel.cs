@@ -24,6 +24,12 @@ namespace Launcher.App.Options;
 /// the theme's or the base theme's, from 2026-10-07, or its own), its title and metadata, its images (one per media slot, the user's own or scraped), "scrape this game", "clear
 /// metadata" and, last, "delete this game" (its file, and a playlist's files, from the ROM folder). Every change is saved at once (userdata.db for edits and the emulator, files in the media folder for
 /// images and the model) and shows in the grid without a restart.
+/// <para>
+/// Spike (mkw-recomp's layout): the options are a <see cref="TabScreen"/> of their own (<c>ItemOptions.ShowGame</c>), and
+/// this page is one of its tabs (<see cref="GameTab"/>): Options (its emulator, memory card and model, Y removing its own model
+/// or its chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages. The
+/// game's system and file are the screen's footer's (<see cref="UiPanel.FooterContext"/>, set by <c>ItemOptions.ShowGame</c>).
+/// </para>
 /// </summary>
 public sealed partial class GameOptionsPanel : ListPanel
 {
@@ -31,57 +37,47 @@ public sealed partial class GameOptionsPanel : ListPanel
     private const string SystemsTemplate = "";
 
     private readonly ItemOptions _options;
-    private readonly SettingRow _emulator;
-    private readonly SettingRow _saves;
-    private readonly SettingRow _memoryCard;
-    private readonly SettingRow _model;
-    private readonly SettingRow _metadata;
-    private readonly SettingRow _media;
-    private readonly SettingRow _scrape;
-    private readonly SettingRow _clear;
+    private readonly GameTab _tab;
+    private readonly SettingRow? _emulator;
+    private readonly SettingRow? _memoryCard;
+    private readonly SettingRow? _model;
+    private readonly SettingRow? _scrape;
     private GameDetails _game;
     private (string Path, ModelReport Report)? _ownModel;
-    private IReadOnlyList<GameMediaInfo> _mediaRows = [];
     private MemoryCardMode? _card;
     private int _generation;
     private bool _scraping;
     private bool _deleting;
 
-    public GameOptionsPanel(ItemOptions options, GameDetails game)
+    public GameOptionsPanel(ItemOptions options, GameDetails game, GameTab tab)
         : base(game.Title)
     {
         _options = options;
         _game = game;
-        Subtitle = $"{options.SystemName(game.Key.SystemId)} · {game.RelPath}{(game.Remote ? " · On your RomM server" : string.Empty)}";
-
-        AddSection("Launching");
-        _emulator = AddRow("Emulator", activated: ChooseEmulator);
-        _saves = AddRow("Saves", "Where this game keeps its saves, so each profile has its own", "Open", OpenSaves);
-        _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
-
-        AddSection("Look");
-        _model = AddRow("Model", activated: ChooseModel);
-        _media = AddRow("Media", "Reading…", "Open", () => Layer.Push(new GameMediaPanel(_options, _game)));
-
-        AddSection("Title and metadata");
-        _metadata = AddRow("Edit the title and metadata", activated: () => Layer.Push(new GameMetadataPanel(_options, _game.Key, _game.Title)));
-
-        AddSection("Scraping");
-        _scrape = AddRow("Scrape this game", activated: Scrape);
-        _clear = AddRow("Reset this game", "Removes what was scraped, every image (yours too), its model and your edits", activated: AskToClear);
-        _clear.DetailColour = UiStyle.Warning;
-
-        AddRommRows();
-
-        // A game only on the RomM server has no file here to delete (A5 RomM).
-        if (!game.Remote)
+        _tab = tab;
+        switch (tab)
         {
-            AddSection("Delete");
-            var delete = AddRow("Delete this game", DeleteDetail(game), activated: AskToDelete);
-            delete.DetailColour = UiStyle.Bad;
+            case GameTab.Options:
+                _emulator = AddRow("Emulator", activated: ChooseEmulator);
+                _emulator.Opens = true;
+                _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
+                _memoryCard.Opens = true;
+                _model = AddRow("Model", activated: ChooseModel);
+                _model.Opens = true;
+                break;
+            case GameTab.Scraping:
+                _scrape = AddRow("Scrape this game", activated: Scrape);
+                _scrape.Opens = true;
+                AddRow("Reset this game", "Removes what was scraped, every image (yours too), its model and your edits", activated: AskToClear)
+                    .DetailColour = UiStyle.Warning;
+                AddRommRows();
+                break;
+            case GameTab.Delete:
+                AddRow("Delete this game", DeleteDetail(game), activated: AskToDelete).DetailColour = UiStyle.Bad;
+                break;
         }
 
-        SetHints(CommonHints.ChooseRemoveBack);
+        SetHints(tab == GameTab.Options ? CommonHints.ChooseRemoveBack : CommonHints.ChooseBack);
         _options.Jobs.GamesUpdated += OnGamesUpdated;
         _options.Library.MediaChanged += OnMediaChanged;
         ShowGame();
@@ -99,7 +95,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     public override bool Handle(NavCommand command)
     {
-        if (command == NavCommand.Secondary && GetViewport().GuiGetFocusOwner() == _model)
+        if (command == NavCommand.Secondary && _model is not null && GetViewport().GuiGetFocusOwner() == _model)
         {
             if (_ownModel is null && _game.TemplateOverride is not null)
             {
@@ -157,7 +153,6 @@ public sealed partial class GameOptionsPanel : ListPanel
                 }
 
                 var model = await options.Models.GetGameModelAsync(key, CancellationToken.None).ConfigureAwait(false);
-                var media = await options.Library.GetGameMediaInfoAsync(game.GameId, CancellationToken.None).ConfigureAwait(false);
                 var card = await options.Settings.Services.MemoryCards.GetAsync(key, CancellationToken.None).ConfigureAwait(false);
                 var rommTarget = await ReadRommTargetAsync(romm, key).ConfigureAwait(false);
                 options.Ui.Queue.Post(() =>
@@ -167,7 +162,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                         return;
                     }
 
-                    (_game, _ownModel, _mediaRows, _card, _rommTarget) = (game, model, media, card, rommTarget);
+                    (_game, _ownModel, _card, _rommTarget) = (game, model, card, rommTarget);
                     ShowGame();
                 });
             }
@@ -194,28 +189,45 @@ public sealed partial class GameOptionsPanel : ListPanel
         return config.Settings.Profiles.Current is { } profile ? new RommSavesPanel(options, game, profile) : null;
     }
 
-    private void OpenSaves()
+    /// <summary>
+    /// Whether the game has a Saves tab: a game that runs its own file (A5 Profiles, "PC games") saves in its own
+    /// folders, and an emulator's whose saves sync with RomM has the profile's saves and their kept copies (R2).
+    /// </summary>
+    public static bool HasSaves(ItemOptions options, GameDetails game)
     {
-        if (SavesPanel(_options, _game) is { } saves)
-        {
-            Layer.Push(saves);
-        }
+        var config = options.Settings.Services.Config;
+        var system = config.FindSystem(game.Key.SystemId);
+        config.Emulators.TryGetValue(game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
+        return runs is { RunFile: true }
+            || (config.Settings.Profiles.Current is not null && !game.Remote && SyncedSaves.Supports(runs?.Saves, MemoryCardMode.File));
     }
 
     private void ShowGame()
     {
         Heading = _game.Title;
+        switch (_tab)
+        {
+            case GameTab.Options:
+                ShowLaunching();
+                ShowModel();
+                break;
+            case GameTab.Scraping:
+                ShowScraping();
+                break;
+        }
+    }
+
+    private void ShowLaunching()
+    {
+        if (_emulator is null || _memoryCard is null)
+        {
+            return;
+        }
+
         var config = _options.Settings.Services.Config;
         var system = config.FindSystem(_game.Key.SystemId);
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var e) ? e.Name : id;
-
-        // A game that runs its own file (A5 Profiles, "PC games") saves in its own folders; an emulator's whose saves sync
-        // with RomM has the profile's saves and their kept copies (R2).
         config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
-        var synced = config.Settings.Profiles.Current is not null && !_game.Remote && SyncedSaves.Supports(runs?.Saves, MemoryCardMode.File);
-        _saves.Visible = runs is { RunFile: true } || synced;
-        _saves.Detail = runs is { RunFile: true } ? "Where this game keeps its saves, so each profile has its own"
-            : "Your saves of it with RomM, and the copies kept of them";
 
         // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
         _memoryCard.Visible = config.Settings.Profiles.Current is not null && runs?.Saves == ProfileSaves.Pcsx2;
@@ -232,7 +244,15 @@ public sealed partial class GameOptionsPanel : ListPanel
         {
             _emulator.Detail = system is null ? "The system's" : $"The system's: {NameOf(system.Emulator)}";
             _emulator.DetailColour = UiStyle.Dim;
-            _emulator.Value = "Change";
+            _emulator.Value = null;
+        }
+    }
+
+    private void ShowModel()
+    {
+        if (_model is null)
+        {
+            return;
         }
 
         if (_ownModel is { } model)
@@ -255,20 +275,16 @@ public sealed partial class GameOptionsPanel : ListPanel
         {
             _model.Detail = $"The system's: {_options.Theme.GameModelInUse(_game.Key.SystemId, _game.Region)?.Description ?? "its template"} · A chooses a template or a .glb";
             _model.DetailColour = UiStyle.Dim;
-            _model.Value = "Change";
+            _model.Value = null;
         }
+    }
 
-        var images = _mediaRows.Count(m => m.Kind != MediaKinds.Model);
-        _media.Detail = images == 0
-            ? "None yet: scrape it, or choose your own"
-            : images.ToString(CultureInfo.InvariantCulture) + " · " + string.Join(", ", MediaKinds.Images.Append(MediaKinds.Video).Append(MediaKinds.Manual).Where(k => _mediaRows.Any(m => m.Kind == k)).Select(GameMediaPanel.SlotName));
-
-        var metadata = _game.Metadata;
-        var filled = metadata is null ? 0 : new[] { metadata.Description, metadata.ReleaseDate, metadata.Developer, metadata.Publisher, metadata.Genre, metadata.Players }
-            .Count(v => v is not null) + (metadata.Rating is null ? 0 : 1);
-        _metadata.Detail = (_game.TitleOverride is null ? "Title from " + (_game.Scrape is { Status: "ok" or "partial" } ? "scraping" : "the file name") : "Your title")
-            + string.Create(CultureInfo.InvariantCulture, $" · {filled} of 7 fields filled")
-            + (metadata?.Source.Contains("user", StringComparison.Ordinal) == true || _game.TitleOverride is not null ? ", some by you" : string.Empty);
+    private void ShowScraping()
+    {
+        if (_scrape is null)
+        {
+            return;
+        }
 
         _scrape.Detail = _game.Scrape switch
         {
@@ -564,7 +580,10 @@ public sealed partial class GameOptionsPanel : ListPanel
         }
 
         _scraping = true;
-        _scrape.Value = "Running";
+        if (_scrape is not null)
+        {
+            _scrape.Value = "Running";
+        }
         ShowStatus($"Scraping {_game.Title}…", UiStyle.Dim);
     }
 
@@ -791,4 +810,25 @@ public sealed partial class GameOptionsPanel : ListPanel
             });
         });
     }
+}
+
+/// <summary>The tabs of a game's options (<c>ItemOptions.ShowGame</c>), in their order.</summary>
+public enum GameTab
+{
+    /// <summary>Its screenshot or video, and its description (<see cref="GameOverviewPanel"/>).</summary>
+    Game,
+
+    /// <summary>Every fact of it, and its manual (<see cref="GameFactsPanel"/>).</summary>
+    Details,
+
+    /// <summary>How it launches and looks: its emulator, memory card and model.</summary>
+    Options,
+    Saves,
+
+    /// <summary>A placeholder (<see cref="RetroAchievementsPanel"/>).</summary>
+    RetroAchievements,
+    Media,
+    Metadata,
+    Scraping,
+    Delete,
 }

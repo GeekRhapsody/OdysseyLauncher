@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Godot;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
@@ -145,6 +146,7 @@ public sealed partial class GraphicsPage : ListPanel
 
         var anisotropy = Anisotropy;
         _anisotropy.Value = AnisotropyTitle(anisotropy);
+        _anisotropy.ShowSlider(Math.Max(0, DisplaySettings.AnisotropicLevels.ToList().IndexOf(anisotropy)), DisplaySettings.AnisotropicLevels.Count);
         _anisotropy.Detail = "Sharper textures on surfaces seen at an angle; 16× is the most graphics cards support";
     }
 

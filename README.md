@@ -53,8 +53,7 @@ Odyssey Launcher runs on Windows and Linux, and performance is its headline feat
 
 ### Details and media
 
-- A game's details show its description, release date, genre, developer, players, rating and play history.
-- View images full screen, play videos with sound and read manuals page by page.
+- A game's screen shows its screenshot (its video, with sound, after a moment), description, cover, every fact from release date to play history, and its manual, page by page.
 - A system's details show its model, ready to turn, beside its history and settings.
 
 ### Launching

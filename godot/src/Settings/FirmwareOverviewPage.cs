@@ -70,7 +70,7 @@ public sealed partial class FirmwareOverviewPage : ListPanel
         ClearRows(out var focused);
         foreach (var (id, name, summary) in systems)
         {
-            AddRow(name, summary, activated: () => Layer.Push(new FirmwarePage(_settings, id)));
+            AddRow(name, summary, activated: () => Layer.Push(new FirmwarePage(_settings, id))).Opens = true;
         }
 
         AddNote(systems.Count == 0

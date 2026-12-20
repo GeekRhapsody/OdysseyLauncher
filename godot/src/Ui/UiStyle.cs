@@ -93,6 +93,9 @@ public static class UiStyle
 
     public static LabelSettings Subtitle { get; } = Keep(new LabelSettings { FontSize = DetailSize, FontColor = Dim });
 
+    /// <summary>A deeper page's title on the settings screen, under its "Settings" heading (<see cref="PanelPlacement.Screen"/>).</summary>
+    public static LabelSettings PageHeading { get; } = Keep(new LabelSettings { FontSize = 22, FontColor = Text });
+
     /// <summary>The focused system's or game's title over the grids (<c>InfoOverlay</c>): the same in every theme (A6 Menus).</summary>
     public static readonly Color HeadingTitle = Colors.White;
 
@@ -102,6 +105,13 @@ public static class UiStyle
     /// and <see cref="Apply"/> leaves the hints alone.
     /// </summary>
     public static LabelSettings Hint { get; } = new() { FontSize = ControlsSize, FontColor = HeadingTitle, OutlineSize = 4, OutlineColor = new Color(0, 0, 0, 0.85f) };
+
+    /// <summary>
+    /// The controls' hints on a tabbed screen (<see cref="PanelPlacement.Screen"/>): the menus' text colour and no outline,
+    /// as its heading and the status indicators there are (spike). Kept, so <see cref="Apply"/> recolours it, and the hint
+    /// bar tints its glyphs to follow.
+    /// </summary>
+    public static LabelSettings ScreenHint { get; } = Keep(new LabelSettings { FontSize = ControlsSize, FontColor = Text });
 
     public static LabelSettings Body { get; } = Keep(new LabelSettings { FontSize = 18, FontColor = Text });
 
@@ -170,6 +180,12 @@ public static class UiStyle
         return resource;
     }
 
+    /// <summary>
+    /// Main thread: <see cref="Apply"/> changed the palette, after repainting the menus. For what takes a menu colour
+    /// some other way than a label's or a frame's (the status indicators' tint on a tabbed screen).
+    /// </summary>
+    public static event Action? PaletteChanged;
+
     /// <summary>A node whose menus <see cref="Apply"/> repaints when the palette changes (the UI layer, the job cards).</summary>
     public static void Follow(Node root) => Roots.Add(root);
 
@@ -219,6 +235,8 @@ public static class UiStyle
                 Roots.RemoveAt(i);
             }
         }
+
+        PaletteChanged?.Invoke();
     }
 
     /// <summary>
@@ -309,8 +327,10 @@ public static class UiStyle
 
         var grabber = Keep(RowBox(Colour(MenuRole.Grabber)));
         grabber.ContentMarginLeft = grabber.ContentMarginRight = 3;
+        // No padding at the track's ends: a scroll bar keeps its grabber inside it, so it could reach neither end.
         var scrollTrack = Keep(RowBox(Colour(MenuRole.ScrollTrack)));
         scrollTrack.ContentMarginLeft = scrollTrack.ContentMarginRight = 3;
+        scrollTrack.ContentMarginTop = scrollTrack.ContentMarginBottom = 0;
         foreach (var type in (string[])["VScrollBar", "HScrollBar"])
         {
             theme.SetStylebox("scroll", type, scrollTrack);
