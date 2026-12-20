@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
 using Launcher.Core.Media;
 
 namespace Launcher.Core.Scraping;
@@ -288,7 +289,10 @@ public sealed partial class LaunchBoxScraper : IScraper
             List(game.Str("genres")),
             players,
             rating,
-            media);
+            media)
+        {
+            AgeRatings = AgeRatings.From([(AgeRatings.Esrb, game.Str("esrb"))]),
+        };
     }
 
     /// <summary>LaunchBox's lists ("Action; Platform") as the other providers write them ("Action, Platform").</summary>

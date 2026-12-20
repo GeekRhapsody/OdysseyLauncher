@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
 using Launcher.Core.Media;
 
 namespace Launcher.Core.Scraping;
@@ -62,7 +63,7 @@ public sealed class SteamStoreScraper : IScraper
     /// <summary>What this provider can supply (its capability map). No genre (tag ids only) and no players.</summary>
     public static ScraperCapabilities Supplies { get; } = new(
         new HashSet<MetadataField>([MetadataField.Title, MetadataField.Description, MetadataField.ReleaseDate,
-            MetadataField.Developer, MetadataField.Publisher, MetadataField.Rating]),
+            MetadataField.Developer, MetadataField.Publisher, MetadataField.Rating, MetadataField.AgeRating]),
         new HashSet<string>([MediaKinds.Cover, MediaKinds.Hero, MediaKinds.Logo, MediaKinds.Screenshot], StringComparer.Ordinal));
 
     public int MaxConcurrency => _gate.MaxConcurrency;
@@ -241,6 +242,11 @@ public sealed class SteamStoreScraper : IScraper
             : null;
         var description = basics?.Str("short_description") is { } summary ? WebUtility.HtmlDecode(summary).Trim() : null;
 
+        // One rating, the US store's (Country): its board is named only by a number, and by the folder of its image
+        // (public/shared/images/game_ratings/ESRB/m.png).
+        var ageRating = item.Obj("game_rating");
+        var folders = ageRating?.Str("image_url")?.Split('/');
+
         return new ScrapedGame(
             id,
             item.Str("name"),
@@ -249,7 +255,10 @@ public sealed class SteamStoreScraper : IScraper
             Names(basics, "developers"),
             Names(basics, "publishers"),
             Rating: rating,
-            Media: media);
+            Media: media)
+        {
+            AgeRatings = AgeRatings.From([(folders is { Length: >= 2 } ? folders[^2] : null, ageRating?.Str("rating"))]),
+        };
     }
 
     /// <summary>The store item a search answer holds whose name is closest to <paramref name="term"/>, Steam's order breaking ties.</summary>
@@ -379,6 +388,7 @@ public sealed class SteamStoreScraper : IScraper
         ["include_release"] = true,
         ["include_reviews"] = true,
         ["include_screenshots"] = true,
+        ["include_ratings"] = true,
     };
 
     /// <summary>The common mapping, except that a refusal isn't about credentials (there are none): this game only.</summary>

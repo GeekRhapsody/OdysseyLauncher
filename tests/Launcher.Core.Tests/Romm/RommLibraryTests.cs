@@ -179,6 +179,23 @@ public sealed class RommLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_remote_games_age_ratings_are_stored_even_when_they_come_with_no_change_to_the_ROM()
+    {
+        // A catalogue from before RomFields 4 had none; the ROM's next copy has them, with the same time.
+        await Apply(File(1, "F-Zero (USA).sfc"));
+        Assert.Empty((await Details("f-zero (usa).sfc")).Metadata!.AgeRatings);
+        var rated = File(1, "F-Zero (USA).sfc") with
+        {
+            IgdbMetadata = new RommMediaPaths { AgeRatings = [new RommAgeRating { Category = "ESRB", Rating = "E" }] },
+            LaunchboxMetadata = new RommMediaPaths { Esrb = "T - Teen" },
+        };
+
+        Assert.Equal(1, (await Apply(rated)).Library.Updated);
+        Assert.Equal([new AgeRating("esrb", "E")], (await Details("f-zero (usa).sfc")).Metadata!.AgeRatings);   // IGDB's before LaunchBox's
+        Assert.Equal(0, (await Apply(rated)).Library.Updated);
+    }
+
+    [Fact]
     public async Task A_system_with_show_remote_off_shows_none_of_the_servers_games_but_keeps_its_own_linked()
     {
         Rom("snes/F-Zero (USA).sfc");

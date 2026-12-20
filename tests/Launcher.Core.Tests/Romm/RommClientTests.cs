@@ -3,6 +3,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using Launcher.Core.Library;
 using Launcher.Core.Romm;
 using Launcher.Core.Scraping;
 using Launcher.Core.Tests.Scraping;
@@ -88,6 +89,12 @@ public class RommClientTests
         Assert.Equal("3587c8a3", skulls.CrcHash);
         Assert.True(page.Items[1].HasMultipleFiles);
         Assert.True(page.Items[1].Files is null or { Count: 0 });
+
+        // The age ratings with their boards are the providers' blobs': IGDB's, then ScreenScraper's, then LaunchBox's ESRB.
+        Assert.Equal([new AgeRating("usk", "6")], RommScraper.AgeRatingsOf(skulls));              // LaunchBox's "Not Rated" left out
+        Assert.Equal([new AgeRating("pegi", "12"), new AgeRating("esrb", "M"), new AgeRating("usk", "12"), new AgeRating("classind", "16")],
+            RommScraper.AgeRatingsOf(page.Items.Single(r => r.Id == 1619)));
+        Assert.Equal([new AgeRating("esrb", "E"), new AgeRating("cero", "A")], RommScraper.AgeRatingsOf(page.Items.Single(r => r.Id == 40)));   // KA is E; ELSPA left out
 
         var query = Assert.Single(handler.Requests);
         Assert.Equal(("1000", "0", "false", "true", null),

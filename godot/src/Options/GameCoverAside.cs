@@ -5,17 +5,23 @@ namespace Launcher.App.Options;
 
 /// <summary>
 /// The panel at the right of a game's options' tab pages (spike: Ozone's thumbnail bar): its cover in a frame (or "No
-/// cover"), its title, and a few facts, from the <see cref="GameInfo"/> the screen's pages share.
+/// cover"), its title, a few facts, and at the bottom its age rating marks, from the <see cref="GameInfo"/> the screen's
+/// pages share.
 /// </summary>
 public sealed partial class GameCoverAside : VBoxContainer
 {
     private const float Width = 250;
     private const float CoverHeight = 310;
 
+    /// <summary>Each age rating mark's height (its width follows its shape), and the gap below them, as the panel's top margin.</summary>
+    private const float MarkHeight = 56;
+    private const float BottomGap = 18;
+
     private readonly GameInfo _cover;
     private readonly TextureRect _image;
     private readonly Label _caption;
     private readonly VBoxContainer _fields;
+    private readonly HFlowContainer _marks;
 
     public GameCoverAside(GameInfo cover)
     {
@@ -45,6 +51,12 @@ public sealed partial class GameCoverAside : VBoxContainer
         _fields = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _fields.AddThemeConstantOverride("separation", 6);
         AddChild(_fields);
+        AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        _marks = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _marks.AddThemeConstantOverride("h_separation", 10);
+        _marks.AddThemeConstantOverride("v_separation", 10);
+        AddChild(_marks);
+        AddChild(new Control { CustomMinimumSize = new Vector2(0, BottomGap), MouseFilter = MouseFilterEnum.Ignore });
         Refresh();
     }
 
@@ -71,6 +83,25 @@ public sealed partial class GameCoverAside : VBoxContainer
             var text = UiStyle.Label(value, new LabelSettings { FontSize = UiStyle.DetailSize, FontColor = UiStyle.Text }, wrap: true);
             line.AddChild(text);
             _fields.AddChild(line);
+        }
+
+        foreach (var child in _marks.GetChildren())
+        {
+            _marks.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        foreach (var mark in _cover.AgeRatingMarks)
+        {
+            _marks.AddChild(new TextureRect
+            {
+                Texture = mark,
+                CustomMinimumSize = new Vector2(0, MarkHeight),
+                ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
         }
     }
 }

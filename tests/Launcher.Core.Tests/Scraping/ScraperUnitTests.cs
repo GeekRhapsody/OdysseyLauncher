@@ -188,6 +188,7 @@ public sealed class ScraperUnitTests
         Assert.Equal("Texte en français.", game.Description);
         Assert.Equal("Plateforme", game.Genre);
         Assert.Equal(0.8, game.Rating!.Value, 3);
+        Assert.Equal([new AgeRating("pegi", "3"), new AgeRating("esrb", "E")], game.AgeRatings);   // its own "SS" left out; KA is E
         var kinds = game.MediaOrEmpty.Select(m => m.Kind).Order(StringComparer.Ordinal).ToList();
         Assert.Equal(["back", "cover", "hero", "label", "logo", "manual", "screenshot", "spine", "video"], kinds);   // no box_texture
         Assert.EndsWith("media=wheel-hd(wor)", game.MediaOrEmpty.Single(m => m.Kind == "logo").Url, StringComparison.Ordinal);
@@ -219,6 +220,8 @@ public sealed class ScraperUnitTests
         Assert.Equal("Sonic Team", sonic.Developer);
         Assert.Equal("Sega", sonic.Publisher);
         Assert.Equal(0.845, sonic.Rating!.Value, 3);
+        Assert.Equal([new AgeRating("pegi", "3"), new AgeRating("esrb", "E"), new AgeRating("classind", "L")], sonic.AgeRatings);  // GRAC's "Testing" left out
+        Assert.Null(ecco.AgeRatings);
         Assert.Equal("https://images.igdb.com/igdb/image/upload/t_1080p/co1abc.jpg", sonic.MediaOrEmpty.Single(m => m.Kind == "cover").Url);
         Assert.Equal("1992", ecco.ReleaseDate);             // year only, as IGDB knows it
         Assert.Equal("1", ecco.Players);
@@ -282,6 +285,7 @@ public sealed class ScraperUnitTests
         Assert.StartsWith("The \"Perpetual Testing Initiative\"", game.Description, StringComparison.Ordinal);
         Assert.Equal("2011-04-19", game.ReleaseDate);                                   // steam_release_date 1303186800
         Assert.Equal(0.98, game.Rating!.Value, 3);                                       // percent_positive
+        Assert.Null(game.AgeRatings);                                                   // the US store has no rating for it
         Assert.Null(game.Genre);
         Assert.Null(game.Players);
         Assert.Equal(Base + "library_600x900_2x.jpg?t=1790187113", Url(game, "cover"));     // a bare name, the 2x first
@@ -376,6 +380,41 @@ public sealed class ScraperUnitTests
         Assert.Equal(("A", "D", "Dev"), (metadata.Title, metadata.Description, metadata.Developer));
         Assert.Equal(["screenscraper", "igdb"], metadata.Sources);
         Assert.Equal("igdb", merge.MediaCandidates()["cover"].Single().Provider);
+        Assert.Empty(metadata.AgeRatings);
+    }
+
+    [Fact]
+    public void Age_ratings_merge_board_by_board_each_from_the_first_provider_with_that_board()
+    {
+        var merge = new ScrapeMerge(new HashSet<string>());
+        merge.Add("screenscraper", new ScrapedGame("1", Title: "A") { AgeRatings = [new("pegi", "7")] }, ScreenScraperScraper.Supplies);
+        var ratingsOnly = new ScraperCapabilities(new HashSet<MetadataField>([MetadataField.AgeRating]), new HashSet<string>());
+        Assert.False(merge.CouldUse(ratingsOnly));                                     // a game with a rating asks no one for more
+
+        merge.Add("steamgriddb", new ScrapedGame("9") { AgeRatings = [new("cero", "A")] }, SteamGridDbScraper.Supplies);   // it can't supply ratings
+        merge.Add("igdb", new ScrapedGame("2") { AgeRatings = [new("pegi", "12"), new("esrb", "E10"), new("cero", "B")] }, IgdbScraper.Supplies);
+
+        var metadata = merge.Metadata();
+        Assert.Equal([new AgeRating("pegi", "7"), new AgeRating("esrb", "E10"), new AgeRating("cero", "B")], metadata.AgeRatings);
+        Assert.Equal(["screenscraper", "igdb"], metadata.Sources);
+    }
+
+    [Fact]
+    public void Steam_store_reads_its_one_rating_by_the_folder_of_its_image()
+    {
+        // Recorded from IStoreBrowseService/GetItems with include_ratings (2026-12-20): the board only by number and image.
+        const string Item = """
+            {"appid":1245620,"name":"ELDEN RING","game_rating":{"rating":"m","descriptors":["Blood and Gore","Language"],"agency":1,
+             "required_age":17,"use_age_gate":true,"agency_rating":6,"image_url":"public/shared/images/game_ratings/ESRB/m.png"}}
+            """;
+
+        var game = SteamStoreScraper.Parse($$"""{"id":"1245620","item":{{Item}}}""")!;
+        var odd = SteamStoreScraper.Parse("""{"id":"7","item":{"appid":7,"game_rating":{"rating":"m","image_url":"m.png"}}}""")!;
+
+        Assert.Equal([new AgeRating("esrb", "M")], game.AgeRatings);
+        Assert.True(game.Has(MetadataField.AgeRating));
+        Assert.Null(odd.AgeRatings);                                                    // no folder, no board
+        Assert.False(odd.Has(MetadataField.AgeRating));
     }
 
     [Fact]

@@ -31,7 +31,10 @@ public sealed record RemoteGame(
 
 /// <summary>A remote game's metadata, as the library stores a scrape's (release date ISO 8601, rating 0 to 1).</summary>
 public sealed record RemoteMetadata(
-    string? Description, string? ReleaseDate, string? Developer, string? Publisher, string? Genre, string? Players, double? Rating);
+    string? Description, string? ReleaseDate, string? Developer, string? Publisher, string? Genre, string? Players, double? Rating)
+{
+    public IReadOnlyList<AgeRating> AgeRatings { get; init; } = [];
+}
 
 /// <summary>What applying the RomM catalogue to the library did.</summary>
 /// <param name="Linked">Local games found to be a server's ROM.</param>

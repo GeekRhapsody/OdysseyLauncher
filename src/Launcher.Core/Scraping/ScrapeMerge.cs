@@ -1,3 +1,5 @@
+using Launcher.Core.Library;
+
 namespace Launcher.Core.Scraping;
 
 /// <summary>A game's metadata merged from its providers: each field from the first provider, in config order, that has it.</summary>
@@ -14,6 +16,9 @@ public sealed record MergedMetadata(
     IReadOnlyList<string> Sources)
 {
     public bool IsEmpty => Sources.Count == 0;
+
+    /// <summary>Board by board, each from the first provider that has one of that board, in <see cref="Library.AgeRatings.Boards"/>' order.</summary>
+    public IReadOnlyList<AgeRating> AgeRatings { get; init; } = [];
 }
 
 /// <summary>
@@ -102,9 +107,38 @@ public sealed class ScrapeMerge
             }
         }
 
+        var ageRatings = AgeRatingsByBoard(sources);
+
         // Keep the config order in Sources, whatever order the fields were picked in.
         var ordered = _results.Select(r => r.Provider).Where(sources.Contains).Distinct(StringComparer.Ordinal).ToList();
-        return new MergedMetadata(title, description, releaseDate, developer, publisher, genre, players, rating, ordered);
+        return new MergedMetadata(title, description, releaseDate, developer, publisher, genre, players, rating, ordered) { AgeRatings = ageRatings };
+    }
+
+    /// <summary>
+    /// Age ratings are merged board by board, not taken whole from one provider: providers often know different
+    /// boards (ScreenScraper a game's PEGI, IGDB its ESRB and CERO).
+    /// </summary>
+    private IReadOnlyList<AgeRating> AgeRatingsByBoard(List<string> sources)
+    {
+        var merged = new List<AgeRating>();
+        foreach (var board in AgeRatings.Boards)
+        {
+            foreach (var (provider, game, capabilities) in _results)
+            {
+                if (capabilities.Fields.Contains(MetadataField.AgeRating) && game.AgeRatings?.FirstOrDefault(r => r.Board == board) is { } found)
+                {
+                    merged.Add(found);
+                    if (!sources.Contains(provider))
+                    {
+                        sources.Add(provider);
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        return merged.Count == 0 ? [] : merged;
     }
 
     /// <summary>Each wanted kind's candidates, in provider order: if a download fails, the next provider's is tried.</summary>

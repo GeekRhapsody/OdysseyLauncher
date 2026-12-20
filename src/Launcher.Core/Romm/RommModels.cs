@@ -128,6 +128,9 @@ public sealed record RommRom
 
     public RommMediaPaths? LaunchboxMetadata { get; init; }
 
+    /// <summary>Only its age ratings are read: its art is in <see cref="PathCoverLarge"/> and <see cref="MergedScreenshots"/>.</summary>
+    public RommMediaPaths? IgdbMetadata { get; init; }
+
     /// <summary>Only with <c>with_files=true</c>.</summary>
     public IReadOnlyList<RommFile>? Files { get; init; }
 }
@@ -153,9 +156,18 @@ public sealed record RommMetadatum
     public double? AverageRating { get; init; }
 }
 
-/// <summary>The art a provider's blob (<c>ss_metadata</c>, <c>launchbox_metadata</c>) has on the server, relative to <c>/assets/romm/resources/</c>.</summary>
+/// <summary>
+/// A provider's blob (<c>ss_metadata</c>, <c>launchbox_metadata</c>, <c>igdb_metadata</c>): the art it has on the
+/// server, relative to <c>/assets/romm/resources/</c>, and its age ratings.
+/// </summary>
 public sealed record RommMediaPaths
 {
+    /// <summary>ScreenScraper's and IGDB's, with their boards (<c>metadatum</c>'s are the ratings alone, so not read).</summary>
+    public IReadOnlyList<RommAgeRating>? AgeRatings { get; init; }
+
+    /// <summary>LaunchBox's, as it writes it (<c>M - Mature</c>, <c>Not Rated</c>).</summary>
+    public string? Esrb { get; init; }
+
     /// <summary>The box's front, whatever RomM's cover art is (its <c>cover_priority</c> may make that a 3D box or a mix image).</summary>
     [JsonPropertyName("box2d_path")]
     public string? Box2dPath { get; init; }
@@ -171,6 +183,14 @@ public sealed record RommMediaPaths
     public string? LogoPath { get; init; }
 
     public string? FanartPath { get; init; }
+}
+
+/// <summary>An age rating in a provider's blob: <c>{"rating": "12", "category": "PEGI"}</c>.</summary>
+public sealed record RommAgeRating
+{
+    public string? Rating { get; init; }
+
+    public string? Category { get; init; }
 }
 
 /// <summary>One file of a ROM.</summary>

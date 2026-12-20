@@ -247,7 +247,20 @@ public sealed class RommScraper : IScraper, IDisposable
             media)
         {
             OtherIds = OtherIds(rom),
+            AgeRatings = AgeRatingsOf(rom),
         };
+    }
+
+    /// <summary>
+    /// A ROM's age ratings, from its providers' blobs: IGDB's, then ScreenScraper's, then LaunchBox's ESRB, the first
+    /// of each board kept. Null when it has none.
+    /// </summary>
+    internal static IReadOnlyList<AgeRating>? AgeRatingsOf(RommRom rom)
+    {
+        IEnumerable<(string?, string?)> Of(RommMediaPaths? blob) =>
+            blob?.AgeRatings?.Select(r => (r.Category, r.Rating)) ?? [];
+
+        return AgeRatings.From(Of(rom.IgdbMetadata).Concat(Of(rom.SsMetadata)).Append((AgeRatings.Esrb, rom.LaunchboxMetadata?.Esrb)));
     }
 
     /// <summary>A saved answer read back (a rebuild restoring scrapes): the ROM's JSON, as the catalogue keeps it; null when it doesn't read.</summary>

@@ -121,7 +121,20 @@ public sealed record GameMetadata(
     string? Genre,
     string? Players,
     double? Rating,
-    string Source);
+    string Source)
+{
+    /// <summary>Scraped only (the user has no override for them), in <see cref="Library.AgeRatings.Boards"/>' order.</summary>
+    public IReadOnlyList<AgeRating> AgeRatings { get; init; } = [];
+
+    // A record compares a list by reference: two reads of one game's metadata must still be equal.
+    public bool Equals(GameMetadata? other) =>
+        other is not null
+        && (Description, ReleaseDate, Developer, Publisher, Genre, Players, Rating, Source)
+            == (other.Description, other.ReleaseDate, other.Developer, other.Publisher, other.Genre, other.Players, other.Rating, other.Source)
+        && AgeRatings.SequenceEqual(other.AgeRatings);
+
+    public override int GetHashCode() => HashCode.Combine(Description, ReleaseDate, Developer, Publisher, Genre, Players, Rating, Source);
+}
 
 /// <summary>One of a game's media rows, for the game options panel (M7).</summary>
 /// <param name="Width">From the image's header; null for a model, a video or an image whose header wasn't read.</param>

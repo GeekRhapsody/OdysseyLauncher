@@ -26,6 +26,7 @@
       "developpeur": { "id": "12", "text": "Sonic Team" },
       "joueurs": { "text": "1-2" },
       "note": { "text": "16" },
+      "classifications": [ { "type": "PEGI", "text": "3" }, { "type": "ESRB", "text": "KA" }, { "type": "SS", "text": "3" } ],
       "synopsis": [
         { "langue": "fr", "text": "Texte en fran&ccedil;ais." },
         { "langue": "en", "text": "Sonic and Tails race to stop Dr. Robotnik&#039;s Death Egg." }

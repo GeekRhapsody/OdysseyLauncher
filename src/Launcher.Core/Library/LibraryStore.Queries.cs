@@ -263,7 +263,8 @@ internal static partial class LibraryStore
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT g.title, o.title, o.sort_name, mt.source, mt.description, mt.release_date, mt.developer, mt.publisher, mt.genre,
-                   mt.players, mt.rating, o.description, o.release_date, o.developer, o.publisher, o.genre, o.players, o.rating
+                   mt.players, mt.rating, o.description, o.release_date, o.developer, o.publisher, o.genre, o.players, o.rating,
+                   mt.age_ratings
             FROM games g
             LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
             LEFT JOIN metadata mt ON mt.game_id = g.game_id
@@ -279,7 +280,10 @@ internal static partial class LibraryStore
 
         var scraped = reader.IsDBNull(3) ? null : new GameMetadata(
             NullableString(reader, 4), NullableString(reader, 5), NullableString(reader, 6), NullableString(reader, 7),
-            NullableString(reader, 8), NullableString(reader, 9), reader.IsDBNull(10) ? null : reader.GetDouble(10), reader.GetString(3));
+            NullableString(reader, 8), NullableString(reader, 9), reader.IsDBNull(10) ? null : reader.GetDouble(10), reader.GetString(3))
+        {
+            AgeRatings = AgeRatings.Parse(NullableString(reader, 18)),
+        };
         var overrides = new MetadataOverride(
             NullableString(reader, 11), NullableString(reader, 12), NullableString(reader, 13), NullableString(reader, 14),
             NullableString(reader, 15), NullableString(reader, 16), reader.IsDBNull(17) ? null : reader.GetDouble(17));
@@ -415,7 +419,7 @@ internal static partial class LibraryStore
                COALESCE(o.description, mt.description), COALESCE(o.release_date, mt.release_date),
                COALESCE(o.developer, mt.developer), COALESCE(o.publisher, mt.publisher), COALESCE(o.genre, mt.genre),
                COALESCE(o.players, mt.players), COALESCE(o.rating, mt.rating),
-               ss.status, ss.providers, ss.scraped_at, o.template, g.remote, g.romm_id
+               ss.status, ss.providers, ss.scraped_at, o.template, g.remote, g.romm_id, mt.age_ratings
         FROM games g
         JOIN rom_dirs d ON d.dir_id = g.dir_id
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
@@ -479,7 +483,10 @@ internal static partial class LibraryStore
                 NullableString(reader, 21),
                 NullableString(reader, 22),
                 reader.IsDBNull(23) ? null : reader.GetDouble(23),
-                reader.GetString(16)),
+                reader.GetString(16))
+            {
+                AgeRatings = AgeRatings.Parse(NullableString(reader, 30)),
+            },
             reader.IsDBNull(24) ? null : new ScrapeInfo(
                 reader.GetString(24),
                 NullableString(reader, 25) is { } providers ? providers.Split(',') : [],

@@ -677,6 +677,7 @@ async Task<int> Show(GameKey key)
     if (game.Metadata is { } m)
     {
         Console.WriteLine($"  Released {m.ReleaseDate}; developer {m.Developer}; publisher {m.Publisher}; genre {m.Genre}; players {m.Players}; rating {m.Rating:0.00} (from {m.Source})");
+        Console.WriteLine($"  Age ratings: {AgeRatings.Format(m.AgeRatings) ?? "none"}");
         Console.WriteLine($"  {m.Description}");
     }
 

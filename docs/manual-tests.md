@@ -1188,3 +1188,18 @@ This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own back
 - Step 2: any option that didn't apply, with how you'd saved it (core, game or folder), and any file that changed.
 - Step 3: the log lines, as in "RomM save sync".
 - Step 5: `retroarch.cfg`'s `game_specific_options`, `global_core_options` and `core_options_path` lines afterwards.
+
+## Age ratings
+
+This checks that scrapes store a game's age ratings and that its screen shows their marks (ARCHITECTURE.md A4, "Age ratings"), with your credentials and library (about 15 minutes). Have Settings, Scraping, Regions start with Europe (`eu`).
+
+1. **ScreenScraper** (about 3 minutes). Scrape a game released in Europe in the last twenty years (X on the game, Scraping, Scrape this game). Its screen (X) shows its PEGI mark under its cover, at the bottom. Start the app once with `--save-responses` for this scrape: `DataDir\scraped\responses\screenscraper\<system>\<game>.json` has `classifications`, each with a `type` and a `text`.
+2. **IGDB and LaunchBox** (about 5 minutes). With IGDB first in Scraping, then LaunchBox first, scrape a game ScreenScraper doesn't rate: each brings a mark (LaunchBox's is ESRB's only). With `--save-responses`, IGDB's response has `age_ratings` with `organization` and `rating_category`. The first LaunchBox scrape downloads its database again (about 110 MB).
+3. **Regions** (about 3 minutes). Put USA (`us`) first: the screen shows the ESRB mark instead; a game with neither shows every mark it has.
+4. **RomM** (about 4 minutes). Sync the server: a remote game RomM has rated (its IGDB or ScreenScraper data) shows its marks.
+5. **The look** (on the way). The marks at Settings, Interface, UI size small, medium and large, and on a 4K screen if you have one: sharp, each 56 px high at the UI's base size, none cut off.
+
+### Send back
+
+- Any game whose marks are missing or wrong, with its saved response (`--save-responses`) and its age ratings as stored (`odyssey-scrape show <system>/<rel path>` prints them).
+- A photo or capture of the marks if they look wrong.

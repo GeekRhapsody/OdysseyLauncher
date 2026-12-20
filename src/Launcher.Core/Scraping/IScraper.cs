@@ -28,6 +28,9 @@ public enum MetadataField
     Genre,
     Players,
     Rating,
+
+    /// <summary>Age ratings (<see cref="AgeRating"/>), merged board by board.</summary>
+    AgeRating,
 }
 
 /// <summary>What a provider can supply: the fallback order only asks a provider for what it has.</summary>
@@ -104,6 +107,9 @@ public sealed record ScrapedGame(
     /// </summary>
     public IReadOnlyDictionary<string, string>? OtherIds { get; init; }
 
+    /// <summary>The game's age ratings, at most one a board (<see cref="Library.AgeRatings.Normalise"/>); null or empty for none.</summary>
+    public IReadOnlyList<AgeRating>? AgeRatings { get; init; }
+
     public bool Has(MetadataField field) => field switch
     {
         MetadataField.Title => Title is not null,
@@ -114,6 +120,7 @@ public sealed record ScrapedGame(
         MetadataField.Genre => Genre is not null,
         MetadataField.Players => Players is not null,
         MetadataField.Rating => Rating is not null,
+        MetadataField.AgeRating => AgeRatings is { Count: > 0 },
         _ => false,
     };
 }

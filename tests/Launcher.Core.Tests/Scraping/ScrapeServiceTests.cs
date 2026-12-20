@@ -111,6 +111,25 @@ public sealed class ScrapeServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Age_ratings_are_stored_with_the_metadata_and_a_rebuild_reads_them_back_from_the_saved_response()
+    {
+        _bed.Rom(Sonic);
+        await _bed.ScanAsync();
+        using var service = _bed.Service(saveResponses: true);
+        IReadOnlyList<AgeRating> expected = [new("pegi", "3"), new("esrb", "E")];
+
+        await service.ScrapeGameAsync(Key(Sonic), Ct);
+
+        Assert.Equal("pegi:3;esrb:E", _bed.Query<string>("SELECT age_ratings FROM metadata"));
+        Assert.Equal(expected, (await _bed.Game("megadrive", "Sonic the Hedgehog 3 (Europe).md")).Metadata!.AgeRatings);
+        Assert.Equal(expected, (await _bed.Library.GetMetadataEditAsync(Key(Sonic), Ct))!.Scraped!.AgeRatings);
+
+        _bed.Http.Offline = true;
+        await _bed.Library.RebuildAsync(null, Ct);
+        Assert.Equal(expected, (await _bed.Game("megadrive", "Sonic the Hedgehog 3 (Europe).md")).Metadata!.AgeRatings);
+    }
+
+    [Fact]
     public async Task A_lookup_that_finds_nothing_saves_what_ScreenScraper_said()
     {
         _bed.Rom(Ecco);

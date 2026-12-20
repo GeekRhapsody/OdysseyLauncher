@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
 using Launcher.Core.Media;
 
 namespace Launcher.Core.Scraping;
@@ -470,7 +471,10 @@ public sealed partial class ScreenScraperScraper : IScraper
             genreNames.Count == 0 ? null : string.Join(", ", genreNames),
             jeu.Obj("joueurs")?.Str("text"),
             rating,
-            media);
+            media)
+        {
+            AgeRatings = AgeRatings.From(jeu.Arr("classifications").Select(c => (c.Str("type"), c.Str("text")))),
+        };
     }
 
     private string[] Regions() => RegionOrder(_settings);

@@ -8,7 +8,11 @@ namespace Launcher.Core.Library;
 // by a rebuild. Scans keep them (ApplyOne); only this replaces or deletes them.
 internal static partial class LibraryStore
 {
-    private sealed record Row(long GameId, string RelPath, bool Remote, long? RommId, long DirId, long SizeBytes, long MtimeMs, string? Region);
+    /// <param name="RommMetadata">Its <c>metadata</c> row is RomM's own, not a scrape's.</param>
+    /// <param name="AgeRatingsText">Its <c>metadata.age_ratings</c>.</param>
+    private sealed record Row(
+        long GameId, string RelPath, bool Remote, long? RommId, long DirId, long SizeBytes, long MtimeMs, string? Region, bool RommMetadata,
+        string? AgeRatingsText);
 
     /// <summary>
     /// Makes each of <paramref name="systems"/>' remote rows <paramref name="games"/>' (theirs only), in one
@@ -76,7 +80,8 @@ internal static partial class LibraryStore
             }
             else if (row.RommId != game.RommId || row.MtimeMs != game.UpdatedMs || row.SizeBytes != game.SizeBytes
                 || row.DirId != dir || !string.Equals(row.RelPath, game.RelPath, StringComparison.Ordinal)
-                || !string.Equals(row.Region, game.Region, StringComparison.Ordinal))
+                || !string.Equals(row.Region, game.Region, StringComparison.Ordinal)
+                || (row.RommMetadata && !string.Equals(row.AgeRatingsText, AgeRatings.Format(game.Metadata.AgeRatings), StringComparison.Ordinal)))
             {
                 // RomM changed it (new art, say): the next RomM art batch asks again (ScrapeStore.RommGames).
                 Execute(connection, transaction, "DELETE FROM scrape_log WHERE game_id = $id AND scraper = 'romm'", ("$id", row.GameId));
@@ -211,16 +216,17 @@ internal static partial class LibraryStore
         using var upsert = connection.CreateCommand();
         upsert.Transaction = transaction;
         upsert.CommandText = """
-            INSERT INTO metadata (game_id, title, description, release_date, developer, publisher, genre, players, rating, source)
-            VALUES ($id, $title, $description, $release, $developer, $publisher, $genre, $players, $rating, 'romm')
+            INSERT INTO metadata (game_id, title, description, release_date, developer, publisher, genre, players, rating, age_ratings, source)
+            VALUES ($id, $title, $description, $release, $developer, $publisher, $genre, $players, $rating, $ages, 'romm')
             ON CONFLICT (game_id) DO UPDATE SET title = excluded.title, description = excluded.description,
                 release_date = excluded.release_date, developer = excluded.developer, publisher = excluded.publisher,
-                genre = excluded.genre, players = excluded.players, rating = excluded.rating
+                genre = excluded.genre, players = excluded.players, rating = excluded.rating, age_ratings = excluded.age_ratings
             WHERE metadata.source = 'romm'
             """;
         foreach (var (name, value) in (ReadOnlySpan<(string, object?)>)[
             ("$id", gameId), ("$title", game.Title), ("$description", m.Description), ("$release", m.ReleaseDate),
-            ("$developer", m.Developer), ("$publisher", m.Publisher), ("$genre", m.Genre), ("$players", m.Players), ("$rating", m.Rating)])
+            ("$developer", m.Developer), ("$publisher", m.Publisher), ("$genre", m.Genre), ("$players", m.Players), ("$rating", m.Rating),
+            ("$ages", AgeRatings.Format(m.AgeRatings))])
         {
             upsert.Parameters.AddWithValue(name, value ?? DBNull.Value);
         }
@@ -268,7 +274,14 @@ internal static partial class LibraryStore
     {
         using var select = connection.CreateCommand();
         select.Transaction = transaction;
-        select.CommandText = "SELECT path_key, game_id, rel_path, remote, romm_id, dir_id, size_bytes, mtime_ms, region FROM games WHERE system_id = $system";
+        // The age ratings too: catalogues of RomFields 4 (2026-12-20) brought them with no change to a ROM's time, and a
+        // remote game's are stored without waiting for RomM to change it.
+        select.CommandText = """
+            SELECT g.path_key, g.game_id, g.rel_path, g.remote, g.romm_id, g.dir_id, g.size_bytes, g.mtime_ms, g.region,
+                   COALESCE(mt.source = 'romm', 0), mt.age_ratings
+            FROM games g LEFT JOIN metadata mt ON mt.game_id = g.game_id
+            WHERE g.system_id = $system
+            """;
         select.Parameters.AddWithValue("$system", systemId);
         using var reader = select.ExecuteReader();
         var rows = new Dictionary<string, Row>(StringComparer.Ordinal);
@@ -276,7 +289,8 @@ internal static partial class LibraryStore
         {
             rows[reader.GetString(0)] = new Row(
                 reader.GetInt64(1), reader.GetString(2), reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetInt64(4),
-                reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7), reader.IsDBNull(8) ? null : reader.GetString(8));
+                reader.GetInt64(5), reader.GetInt64(6), reader.GetInt64(7), reader.IsDBNull(8) ? null : reader.GetString(8),
+                reader.GetBoolean(9), reader.IsDBNull(10) ? null : reader.GetString(10));
         }
 
         return rows;

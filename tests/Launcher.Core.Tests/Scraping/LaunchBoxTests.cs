@@ -257,6 +257,7 @@ public sealed class LaunchBoxTests : IAsyncLifetime
         Assert.Equal("Beat 'em Up, Action", europe.Genre);
         Assert.Equal("1-2", europe.Players);
         Assert.Equal(0.9, europe.Rating!.Value, 3);
+        Assert.Equal([new AgeRating("esrb", "T")], europe.AgeRatings);                 // "T - Teen"
     }
 
     [Fact]
@@ -272,6 +273,7 @@ public sealed class LaunchBoxTests : IAsyncLifetime
         Assert.Equal("1", gunstar.Players);
         Assert.Null(gunstar.Rating);
         Assert.False(gunstar.Has(MetadataField.Rating));
+        Assert.False(gunstar.Has(MetadataField.AgeRating));
     }
 
     // ---- In a scrape -------------------------------------------------------------------------------

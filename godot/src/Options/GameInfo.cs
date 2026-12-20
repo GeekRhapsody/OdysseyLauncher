@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Launcher.App.Boot;
 using Launcher.App.Screens;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
@@ -26,6 +27,9 @@ public sealed class GameInfo
 
     /// <summary>The screenshot's longest side, decoded: the Game tab shows it about 600 wide at 1280×800.</summary>
     private const int ScreenshotSide = 1280;
+
+    /// <summary>The age rating marks (tools/age-ratings/): <c>&lt;board&gt;/&lt;rating&gt;.png</c>, as <see cref="AgeRatings"/> names them.</summary>
+    private const string RatingsFolder = "res://ratings/";
 
     /// <summary>The longest the screen waits for a RomM game's art (A5 RomM, "Art on demand"), as the details screen did.</summary>
     private static readonly TimeSpan RommArtWait = TimeSpan.FromSeconds(3);
@@ -59,6 +63,9 @@ public sealed class GameInfo
     /// <summary>The few the cover panel shows.</summary>
     public IReadOnlyList<(string Label, string Value)> KeyFields { get; private set; } = [];
 
+    /// <summary>The marks of its age ratings for the scraping regions' boards (<see cref="AgeRatings.ForRegions"/>), for the cover panel. Shared: never dispose one.</summary>
+    public IReadOnlyList<Texture2D> AgeRatingMarks { get; private set; } = [];
+
     /// <summary>Main thread: starts reading <paramref name="game"/>'s art, play history and saves.</summary>
     public static GameInfo Load(ItemOptions options, GameDetails game)
     {
@@ -89,6 +96,7 @@ public sealed class GameInfo
         {
             (Cover, Screenshot, VideoPath, ManualPath, Description) = (read.Cover, read.Screenshot, read.Video, read.Manual, read.Description);
             Fields = read.Fields;
+            AgeRatingMarks = read.AgeRatingMarks;
             KeyFields = read.Fields.Where(f => KeyFieldLabels.Contains(f.Label)).ToList();
         }
 
@@ -124,8 +132,24 @@ public sealed class GameInfo
         var cover = PathOf(MediaKinds.Cover) is { } coverPath ? Thumbnails.Load(coverPath, CoverSide, decoder, out _) : null;
         var shot = PathOf(MediaKinds.Screenshot) ?? PathOf(MediaKinds.Hero);
         var screenshot = shot is not null ? Thumbnails.Load(shot, ScreenshotSide, decoder, out _) : null;
+
+        // The owner's choice (2026-12-20): the marks of the regions' boards, else every one the game has.
+        var marks = new List<Texture2D>();
+        var ratings = AgeRatings.ForRegions(game.Metadata?.AgeRatings ?? [], config.Settings.Scraping.Regions);
+        if (ratings.Count > 0 && GodotWork.TryEnter())
+        {
+            try
+            {
+                marks.AddRange(ratings.Select(r => ResourceLoader.Load<Texture2D>($"{RatingsFolder}{r.Board}/{r.Rating}.png")).OfType<Texture2D>());
+            }
+            finally
+            {
+                GodotWork.Exit();
+            }
+        }
+
         return new Read(cover, screenshot, PathOf(MediaKinds.Video), PathOf(MediaKinds.Manual), game.Metadata?.Description,
-            DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves, elsewhere));
+            DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves, elsewhere), marks);
     }
 
     /// <summary>A game only on the RomM server: its art fetched now, for up to <see cref="RommArtWait"/> (the rest shows next time).</summary>
@@ -144,5 +168,5 @@ public sealed class GameInfo
 
     private sealed record Read(
         Texture2D? Cover, Texture2D? Screenshot, string? Video, string? Manual, string? Description,
-        IReadOnlyList<(string Label, string Value)> Fields);
+        IReadOnlyList<(string Label, string Value)> Fields, IReadOnlyList<Texture2D> AgeRatingMarks);
 }

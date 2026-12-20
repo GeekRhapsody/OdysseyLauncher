@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Library;
 using Launcher.Core.Media;
 
 namespace Launcher.Core.Scraping;
@@ -164,7 +165,8 @@ public sealed class IgdbScraper : IScraper
         "release_dates.date,release_dates.date_format,release_dates.platform,release_dates.release_region,release_dates.y,release_dates.m,release_dates.d," +
         "involved_companies.company.name,involved_companies.developer,involved_companies.publisher," +
         "genres.name,game_modes.name,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,multiplayer_modes.platform," +
-        "total_rating,aggregated_rating,rating,cover.image_id,screenshots.image_id,artworks.image_id,platforms";
+        "total_rating,aggregated_rating,rating,cover.image_id,screenshots.image_id,artworks.image_id,platforms," +
+        "age_ratings.organization.name,age_ratings.rating_category.rating";
 
     /// <summary>Our region codes (ScreenScraper's) to IGDB's release regions.</summary>
     private static readonly Dictionary<string, int> ReleaseRegions = new(StringComparer.Ordinal)
@@ -384,7 +386,11 @@ public sealed class IgdbScraper : IScraper
             Join(game.Arr("genres").Select(g => g.Str("name"))),
             Players(game, platforms),
             rating,
-            media);
+            media)
+        {
+            AgeRatings = AgeRatings.From(game.Arr("age_ratings")
+                .Select(a => (a.Obj("organization")?.Str("name"), a.Obj("rating_category")?.Str("rating")))),
+        };
     }
 
     /// <summary>

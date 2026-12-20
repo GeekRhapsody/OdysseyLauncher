@@ -63,8 +63,8 @@ public sealed class LaunchBoxDatabase : IDisposable
 
     public const string FileName = "launchbox.db";
 
-    /// <summary>The index's tables' version: an index of another one is rebuilt.</summary>
-    public const int SchemaVersion = 1;
+    /// <summary>The index's tables' version: an index of another one is rebuilt. 2: games' ESRB rating (2026-12-20).</summary>
+    public const int SchemaVersion = 2;
 
     /// <summary>How old the copy gets before LaunchBox is asked for a newer one.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(7);
@@ -293,7 +293,7 @@ public sealed class LaunchBoxDatabase : IDisposable
         using (var command = connection.CreateCommand())
         {
             command.CommandText = """
-                SELECT id, platform, name, release, year, overview, developer, publisher, genres, players, rating
+                SELECT id, platform, name, release, year, overview, developer, publisher, genres, players, rating, esrb
                 FROM games WHERE id = $id
                 """;
             command.Parameters.AddWithValue("$id", id);
@@ -316,6 +316,7 @@ public sealed class LaunchBoxDatabase : IDisposable
                 ["genres"] = Text(reader, 8),
                 ["players"] = reader.IsDBNull(9) ? null : reader.GetInt64(9),
                 ["rating"] = reader.IsDBNull(10) ? null : reader.GetDouble(10),
+                ["esrb"] = Text(reader, 11),
             };
         }
 
@@ -466,7 +467,7 @@ public sealed class LaunchBoxDatabase : IDisposable
             CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
             CREATE TABLE games (
                 id INTEGER PRIMARY KEY, platform TEXT NOT NULL, name TEXT NOT NULL, norm TEXT NOT NULL, release TEXT, year INTEGER,
-                overview TEXT, developer TEXT, publisher TEXT, genres TEXT, players INTEGER, rating REAL);
+                overview TEXT, developer TEXT, publisher TEXT, genres TEXT, players INTEGER, rating REAL, esrb TEXT);
             CREATE TABLE alt_names (game_id INTEGER NOT NULL, name TEXT NOT NULL, norm TEXT NOT NULL, region TEXT);
             CREATE TABLE images (game_id INTEGER NOT NULL, type TEXT NOT NULL, region TEXT, file TEXT NOT NULL);
             CREATE TABLE files (platform TEXT NOT NULL, file TEXT NOT NULL, game_name TEXT NOT NULL);
@@ -477,7 +478,7 @@ public sealed class LaunchBoxDatabase : IDisposable
         using (var transaction = connection.BeginTransaction())
         {
             using var insertGame = Command(connection, transaction,
-                "INSERT OR REPLACE INTO games VALUES ($id, $platform, $name, $norm, $release, $year, $overview, $developer, $publisher, $genres, $players, $rating)");
+                "INSERT OR REPLACE INTO games VALUES ($id, $platform, $name, $norm, $release, $year, $overview, $developer, $publisher, $genres, $players, $rating, $esrb)");
             using var insertName = Command(connection, transaction, "INSERT INTO alt_names VALUES ($id, $name, $norm, $region)");
             using var insertImage = Command(connection, transaction, "INSERT INTO images VALUES ($id, $type, $region, $file)");
             using var insertFile = Command(connection, transaction, "INSERT INTO files VALUES ($platform, $file, $name)");
@@ -501,7 +502,7 @@ public sealed class LaunchBoxDatabase : IDisposable
                         case "Game" when Long(fields, "DatabaseID") is { } id && Field(fields, "Name") is { } name && Field(fields, "Platform") is { } platform:
                             Run(insertGame, id, platform, name, TitleMatcher.Normalise(name), ReleaseDate(Field(fields, "ReleaseDate")), Long(fields, "ReleaseYear"),
                                 Field(fields, "Overview"), Field(fields, "Developer"), Field(fields, "Publisher"), Field(fields, "Genres"),
-                                Long(fields, "MaxPlayers"), Double(fields, "CommunityRating"));
+                                Long(fields, "MaxPlayers"), Double(fields, "CommunityRating"), Field(fields, "ESRB"));
                             games++;
                             break;
                         case "GameAlternateName" when Long(fields, "DatabaseID") is { } id && Field(fields, "AlternateName") is { } name:

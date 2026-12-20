@@ -124,7 +124,10 @@ public static class RommGames
             Join(metadatum?.Publishers),
             Join(metadatum?.Genres),
             Blank(metadatum?.PlayerCount),
-            metadatum?.AverageRating is { } rating and >= 0 and <= 100 ? rating / 100 : null);
+            metadatum?.AverageRating is { } rating and >= 0 and <= 100 ? rating / 100 : null)
+        {
+            AgeRatings = RommScraper.AgeRatingsOf(rom) ?? [],
+        };
         var updated = DateTimeOffset.TryParse(rom.UpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)
             ? time.ToUnixTimeMilliseconds()
             : 0;

@@ -272,11 +272,12 @@ internal static class ScrapeStore
             if (write.Metadata is { IsEmpty: false } m)
             {
                 using (var upsert = Command("""
-                    INSERT INTO metadata (game_id, title, description, release_date, developer, publisher, genre, players, rating, source)
-                    VALUES ($id, $title, $description, $release, $developer, $publisher, $genre, $players, $rating, $source)
+                    INSERT INTO metadata (game_id, title, description, release_date, developer, publisher, genre, players, rating, age_ratings, source)
+                    VALUES ($id, $title, $description, $release, $developer, $publisher, $genre, $players, $rating, $ages, $source)
                     ON CONFLICT (game_id) DO UPDATE SET title = excluded.title, description = excluded.description,
                         release_date = excluded.release_date, developer = excluded.developer, publisher = excluded.publisher,
-                        genre = excluded.genre, players = excluded.players, rating = excluded.rating, source = excluded.source
+                        genre = excluded.genre, players = excluded.players, rating = excluded.rating, age_ratings = excluded.age_ratings,
+                        source = excluded.source
                     """))
                 {
                     upsert.Parameters.AddWithValue("$id", gameId);
@@ -288,6 +289,7 @@ internal static class ScrapeStore
                     upsert.Parameters.AddWithValue("$genre", (object?)m.Genre ?? DBNull.Value);
                     upsert.Parameters.AddWithValue("$players", (object?)m.Players ?? DBNull.Value);
                     upsert.Parameters.AddWithValue("$rating", (object?)m.Rating ?? DBNull.Value);
+                    upsert.Parameters.AddWithValue("$ages", (object?)AgeRatings.Format(m.AgeRatings) ?? DBNull.Value);
                     upsert.Parameters.AddWithValue("$source", string.Join(',', m.Sources));
                     upsert.ExecuteNonQuery();
                 }
