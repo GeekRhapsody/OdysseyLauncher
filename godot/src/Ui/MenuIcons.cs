@@ -25,6 +25,8 @@ public enum MenuIcon
     Metadata,
     Delete,
     Check,
+    Achievements,
+    Options,
 }
 
 /// <summary>
@@ -39,7 +41,7 @@ public static class MenuIcons
     /// <summary>The files, in <see cref="MenuIcon"/>'s order.</summary>
     private static readonly string[] Files =
         ["settings", "library-big", "gamepad-2", "cpu", "image-down", "palette", "panels-top-left", "monitor", "info", "users", "chevron-right",
-            "folder", "layout-grid", "box", "images", "play", "save", "file-text", "trash-2", "check"];
+            "folder", "layout-grid", "box", "images", "play", "save", "file-text", "trash-2", "check", "trophy", "sliders-horizontal"];
 
     private static volatile Texture2D?[]? _icons;
 

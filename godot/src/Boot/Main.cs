@@ -807,19 +807,12 @@ public partial class Main : Node3D
         _jobs.GamesUpdated += navigator.OnGamesUpdated;
         _jobs.GameDeleted += navigator.OnGameDeleted;
 
-        // Y on a game: its details, with its images and video full size, and its manual. The focused system card plays its
-        // theme's video (A6 Card videos), in the grid and on its details' view, and the focused game its own on a template
-        // that shows it (A6 Game videos), with the same decoder.
+        // The focused system card plays its theme's video (A6 Card videos), in the grid and on its details' view, and the
+        // focused game its own on a template that shows it (A6 Game videos), with the same decoder. A game's details are
+        // on its screen's Game and Details tabs (X, spike); Y on a game is kept for a save-state picker.
         _systemsGrid!.VideoDecoder = _videoDecoder;
         _gamesGrid!.VideoDecoder = _videoDecoder;
         ModelView.VideoDecoder = _videoDecoder;
-        navigator.GameDetailsRequested += id =>
-        {
-            if (!_ui!.IsOpen)
-            {
-                GameDetailsPanel.Open(context, services, _videoDecoder, id, navigator.RefreshDetails);
-            }
-        };
 
         // Y on a system: its details, with its card's model large.
         navigator.SystemDetailsRequested += entry =>
@@ -1101,8 +1094,8 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// <c>--open=details</c>: the details screen of the game at <c>--start-index</c> of <c>--start-system</c>, as Y opens
-    /// it (its id read off the main thread).
+    /// <c>--open=details</c>: the screen of the game at <c>--start-index</c> of <c>--start-system</c> on its Game tab, as X
+    /// opens it (its id read off the main thread). The game's details screen it opened before is its Game and Details tabs now (spike).
     /// </summary>
     private void OpenDetailsForDebug()
     {
@@ -1130,7 +1123,7 @@ public partial class Main : Node3D
                     return;
                 }
 
-                GameDetailsPanel.Open(context, services, _videoDecoder, id.Value, () => _navigator?.RefreshDetails());
+                _settings!.Options?.OpenGame(id.Value);
             });
         });
     }

@@ -25,7 +25,7 @@ namespace Launcher.App.Screens;
 /// The screens (A1 Screens): Systems → Games → Launching, and back, with animated transitions between the two
 /// grids (each laid out as settings.toml's <c>[display]</c> says: a grid, a carousel, one system at a time, a list
 /// of games with the focused one's model beside it, a coverflow, or a showcase), each system's look cross-faded in (A6), focus memory per system, the focused item's title in the
-/// overlay (a system's and a game's details are on their details screens, Y), favourites, rescans, the power menu, launching, and themes (M6):
+/// overlay (a system's details are on its details screen, Y; a game's on its screen's Game and Details tabs, X), favourites, rescans, the power menu, launching, and themes (M6):
 /// switching one at run time, per-game models, and
 /// rebinding a game's media when it changes. Library calls run on the thread pool and their results come back
 /// through the <see cref="MainThreadQueue"/>.
@@ -52,7 +52,7 @@ public sealed partial class Navigator : Node
 
     private static readonly Hint[] GamesHints =
     [
-        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Options", Prompt.Alternate), new("Details", Prompt.Secondary),
+        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate),
         new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
     ];
 
@@ -64,7 +64,7 @@ public sealed partial class Navigator : Node
 
     private static readonly Hint[] UserGamesHints =
     [
-        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Details", Prompt.Secondary),
+        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate),
         new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
     ];
     private const double TitlesDelay = 0.4;
@@ -194,11 +194,8 @@ public sealed partial class Navigator : Node
     /// </summary>
     public event Action<string>? SystemOptionsRequested;
 
-    /// <summary>X on a game: its options panel should open (M7). The game's id.</summary>
+    /// <summary>X on a game: its screen should open (M7; its Game, Details and options tabs, spike). The game's id.</summary>
     public event Action<long>? GameOptionsRequested;
-
-    /// <summary>Y on a game: its details screen should open (every field of its metadata, and its images and videos). The game's id.</summary>
-    public event Action<long>? GameDetailsRequested;
 
     /// <summary>
     /// Y on a system, Favourites, Recently played or All games: its details screen should open (its description, every field, and
@@ -454,11 +451,7 @@ public sealed partial class Navigator : Node
 
                 break;
             case NavCommand.Secondary when _screen == Screen.Games:
-                if (_games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count)
-                {
-                    GameDetailsRequested?.Invoke(_games.Row(_gamesGrid.FocusIndex).GameId);
-                }
-
+                // Y on a game: its place for a save-state picker, to come. Its details moved to its screen (X), spike.
                 break;
             case NavCommand.Favourite when _screen == Screen.Games:
                 ToggleFavourite();
@@ -492,7 +485,10 @@ public sealed partial class Navigator : Node
         }
     }
 
-    /// <summary>X: the focused system's, Favourites', All games' or game's options. Recently played has none, nor a User (P2).</summary>
+    /// <summary>
+    /// X: the focused system's, Favourites', All games' or game's options. Recently played has none, and a User (P2) has
+    /// only a game's, read only.
+    /// </summary>
     private void RequestOptions()
     {
         if (_screen == Screen.Systems)
@@ -514,7 +510,8 @@ public sealed partial class Navigator : Node
             return;
         }
 
-        if (Allows(AdminRight.Editing) && _games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count)
+        // A User's too, read only (P2): only its Game, Details and RetroAchievements tabs.
+        if (_games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count)
         {
             GameOptionsRequested?.Invoke(_games.Row(_gamesGrid.FocusIndex).GameId);
         }
@@ -660,15 +657,6 @@ public sealed partial class Navigator : Node
         }
 
         _overlay.ShowFavourite(favourite);
-    }
-
-    /// <summary>The focused item's details are read again now (its favourite changed on its details screen).</summary>
-    public void RefreshDetails()
-    {
-        if (_focusKey >= 0)
-        {
-            _detailsDue = _clock;
-        }
     }
 
     // ---- Systems → games ------------------------------------------------------------------------

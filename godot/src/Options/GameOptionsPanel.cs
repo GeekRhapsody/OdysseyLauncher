@@ -26,7 +26,7 @@ namespace Launcher.App.Options;
 /// images and the model) and shows in the grid without a restart.
 /// <para>
 /// Spike (mkw-recomp's layout): the options are a <see cref="TabScreen"/> of their own (<c>ItemOptions.ShowGame</c>), and
-/// this page is one of its tabs (<see cref="GameTab"/>): Game (its emulator, memory card and model, Y removing its own model
+/// this page is one of its tabs (<see cref="GameTab"/>): Options (its emulator, memory card and model, Y removing its own model
 /// or its chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages. The
 /// game's system and file are the screen's footer's (<see cref="UiPanel.FooterContext"/>, set by <c>ItemOptions.ShowGame</c>).
 /// </para>
@@ -57,7 +57,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         _tab = tab;
         switch (tab)
         {
-            case GameTab.Game:
+            case GameTab.Options:
                 _emulator = AddRow("Emulator", activated: ChooseEmulator);
                 _emulator.Opens = true;
                 _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
@@ -77,7 +77,7 @@ public sealed partial class GameOptionsPanel : ListPanel
                 break;
         }
 
-        SetHints(tab == GameTab.Game ? CommonHints.ChooseRemoveBack : CommonHints.ChooseBack);
+        SetHints(tab == GameTab.Options ? CommonHints.ChooseRemoveBack : CommonHints.ChooseBack);
         _options.Jobs.GamesUpdated += OnGamesUpdated;
         _options.Library.MediaChanged += OnMediaChanged;
         ShowGame();
@@ -207,7 +207,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         Heading = _game.Title;
         switch (_tab)
         {
-            case GameTab.Game:
+            case GameTab.Options:
                 ShowLaunching();
                 ShowModel();
                 break;
@@ -815,9 +815,18 @@ public sealed partial class GameOptionsPanel : ListPanel
 /// <summary>The tabs of a game's options (<c>ItemOptions.ShowGame</c>), in their order.</summary>
 public enum GameTab
 {
-    /// <summary>How it launches and looks: its emulator, memory card and model.</summary>
+    /// <summary>Its screenshot or video, and its description (<see cref="GameOverviewPanel"/>).</summary>
     Game,
+
+    /// <summary>Every fact of it, and its manual (<see cref="GameFactsPanel"/>).</summary>
+    Details,
+
+    /// <summary>How it launches and looks: its emulator, memory card and model.</summary>
+    Options,
     Saves,
+
+    /// <summary>A placeholder (<see cref="RetroAchievementsPanel"/>).</summary>
+    RetroAchievements,
     Media,
     Metadata,
     Scraping,

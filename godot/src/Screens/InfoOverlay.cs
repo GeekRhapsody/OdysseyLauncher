@@ -8,8 +8,8 @@ namespace Launcher.App.Screens;
 
 /// <summary>
 /// The PS2-style text over the grid: the focused item's title top left and under it a subtitle (a game's system, then
-/// "Favourite" after a separator for a favourite), and the controls bottom right. A system's and a game's details are on their details
-/// screens (Y: <see cref="SystemDetailsPanel"/>, <see cref="GameDetailsPanel"/>). 2D, at the project's base size
+/// "Favourite" after a separator for a favourite), and the controls bottom right. A system's details are on its details
+/// screen (Y: <see cref="SystemDetailsPanel"/>), a game's on its screen's Game and Details tabs (X). 2D, at the project's base size
 /// (1280×800) and stretched, so it's native resolution at 4K. Its colours are the theme's (<see cref="OverlayPalette"/>,
 /// from <c>[ui.menu]</c>): the launcher's own blue unless the theme sets menu colours. Its font is the menus' (<see
 /// cref="UiStyle.OverlayTheme"/>): the launcher's own unless the theme has one.

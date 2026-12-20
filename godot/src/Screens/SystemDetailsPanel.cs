@@ -17,7 +17,7 @@ namespace Launcher.App.Screens;
 /// look), beside its whole description and every field the app has for it (<see cref="DetailsFormatter.SystemFields"/>).
 /// Favourites and Recently played show their description and how many games they hold. The right stick, or left and
 /// right, turn the model; up and down scroll the details; Y or B goes back. Read and formatted off the main thread
-/// before it opens, as a game's details are (<see cref="GameDetailsPanel"/>).
+/// before it opens.
 /// </summary>
 public sealed partial class SystemDetailsPanel : UiPanel
 {

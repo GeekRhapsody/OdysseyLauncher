@@ -39,6 +39,9 @@ public abstract partial class UiPanel : Control
 {
     private readonly Label _title;
     private readonly Label _subtitle;
+
+    /// <summary>The page's own heading row: its title and subtitle (on a Screen page, the subtitle alone).</summary>
+    private readonly HBoxContainer _header;
     private readonly Label _status;
     private readonly HintBar _hints;
     private Vector2 _size;
@@ -203,6 +206,7 @@ public abstract partial class UiPanel : Control
         Frame.AddChild(column);
 
         var header = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = !FullScreen };
+        _header = header;
         var headings = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         headings.AddThemeConstantOverride("separation", 0);
         header.AddChild(headings);
@@ -272,7 +276,7 @@ public abstract partial class UiPanel : Control
         var content = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         content.AddThemeConstantOverride("margin_left", Sidebar is null ? 0 : 24);
         content.AddThemeConstantOverride("margin_top", 12);
-        content.AddThemeConstantOverride("margin_bottom", 8);
+        content.AddThemeConstantOverride("margin_bottom", 12);
         middle.AddChild(content);
         // The page's column in a plain control, so it can slide in (PlayEntrance) without its container putting it back;
         // the holder keeps the column's minimum size, which FitScreen measures.
@@ -284,11 +288,15 @@ public abstract partial class UiPanel : Control
         holder.AddChild(page);
         page.MinimumSizeChanged += () => holder.CustomMinimumSize = page.GetCombinedMinimumSize();
         _page = page;
+        // The title is the heading along the top, so the row shows only with a subtitle, and takes no gap without one.
         _title.Visible = false;
+        pageHeader.Visible = false;
         page.AddChild(pageHeader);
         page.AddChild(Body);
         if (!IsDeeperPage && ScreenAside?.Invoke() is { } aside)
         {
+            // The page as far from the panel's rule as from the tabs' on its left.
+            content.AddThemeConstantOverride("margin_right", 24);
             middle.AddChild(ScreenRule(vertical: true));
             var right = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
             right.AddThemeConstantOverride("margin_left", 24);
@@ -466,6 +474,10 @@ public abstract partial class UiPanel : Control
         {
             _subtitle.Text = value ?? string.Empty;
             _subtitle.Visible = !string.IsNullOrEmpty(value);
+            if (Screen)
+            {
+                _header.Visible = _subtitle.Visible;
+            }
         }
     }
 
