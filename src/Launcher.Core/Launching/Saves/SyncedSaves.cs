@@ -32,6 +32,19 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// as a title, and the kept copies have it.
     /// </summary>
     public bool KeepPrevious { get; init; }
+
+    /// <summary>
+    /// The folder its zip's names are relative to, with '/', when that isn't its <see cref="Whole"/> folder: a Wii
+    /// game's title category, as its zip's names are <c>&lt;code in hex&gt;/data/…</c> and its <c>data/</c> folder alone is
+    /// replaced (R7); a GameCube game's card folder, where its <c>.gci</c> files are.
+    /// </summary>
+    public string? Root { get; init; }
+
+    /// <summary>
+    /// A GameCube game's code (R7): its save is the <c>.gci</c> files in <see cref="Root"/> that carry it, among every
+    /// other game's. A zip from the server holds only such files, and replaces the game's: one here it lacks is removed.
+    /// </summary>
+    public string? CardCode { get; init; }
 }
 
 /// <summary>
@@ -59,7 +72,7 @@ public static partial class SyncedSaves
     /// <summary>The kinds whose saves sync, with a PCSX2 game's only when it has a card of its own.</summary>
     public static bool Supports(string? kind, MemoryCardMode card) => kind switch
     {
-        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden => true,
+        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden or ProfileSaves.Dolphin => true,
         ProfileSaves.Pcsx2 => card == MemoryCardMode.File,
         _ => false,
     };
@@ -71,7 +84,9 @@ public static partial class SyncedSaves
     /// </summary>
     /// <param name="romPath">The game's file or folder, as the library has it.</param>
     /// <param name="switchGame">A Switch game's title id and Eden user (<see cref="ProfileSaves.Eden"/>), when they're known.</param>
-    public static IReadOnlyList<SyncedSave> Of(string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null)
+    /// <param name="dolphinGame">A GameCube or Wii game's save target (<see cref="ProfileSaves.Dolphin"/>, R7), when it's known.</param>
+    public static IReadOnlyList<SyncedSave> Of(
+        string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null, DolphinGame? dolphinGame = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(learned);
@@ -84,6 +99,7 @@ public static partial class SyncedSaves
             ProfileSaves.DuckStation => DuckStation(folder, stem, learned),
             ProfileSaves.Ppsspp => Psp(folder, Launching.TitleId.ReadPsp(FolderGame.LaunchTarget(romPath)), learned),
             ProfileSaves.Eden => Eden(folder, switchGame, learned),
+            ProfileSaves.Dolphin => Dolphin(folder, dolphinGame),
             _ => [],
         };
     }

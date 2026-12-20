@@ -48,6 +48,10 @@ const string Usage = """
                                   A PS2 disc image's serial as PCSX2 names its states (R6), read from its SYSTEM.CNF
                                   (ISO, BIN/CUE, gzip, CSO, ZSO, CHD); a folder's images each, then how many had none.
                                   Reads only the images. No network
+      titleid dolphin <file or folder>
+                                  A GameCube or Wii disc image's save target (R7): a GameCube game's code, a Wii game's
+                                  title from its game partition's ticket, else its code (ISO, GCM, CISO, GCZ, WBFS; RVZ
+                                  and WIA their code alone); a folder's images each. Reads only the images. No network
 
     Models (M6; no network):
       import-model --from=<file> <system>/<rel path>
@@ -440,8 +444,8 @@ try
                 return prepared.Processed?.Report.Accepted == true ? 0 : 1;
             }
 
-        case "titleid" when arguments.Count > 2 && arguments[1] == "ps2":
-            return TitleIdPs2(Path.GetFullPath(string.Join(' ', arguments.Skip(2))));
+        case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin":
+            return TitleIds(arguments[1], Path.GetFullPath(string.Join(' ', arguments.Skip(2))));
         case "firmware":
             return await FirmwareCommands.RunAsync(loaded.Config, library, paths, accounts.Accounts, [.. arguments.Skip(1)], stop.Token);
         case "import-gamelist":
@@ -733,20 +737,20 @@ async Task<int> ScreenScraperSystems()
 }
 
 /// <summary>Warnings and errors to stderr, already redacted by the service.</summary>
-// titleid ps2: each image's serial, timed, as the sync reads it (TitleId.ReadPs2).
-static int TitleIdPs2(string path)
+// titleid ps2|dolphin: each image's serial (TitleId.ReadPs2, R6) or save target (TitleId.ReadDolphin, R7), timed, as the sync reads it.
+static int TitleIds(string kind, string path)
 {
     var files = Directory.Exists(path) ? Directory.EnumerateFiles(path).Order(StringComparer.OrdinalIgnoreCase).ToList() : [path];
     var none = 0;
     foreach (var file in files)
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        var serial = Launcher.Core.Launching.TitleId.ReadPs2(file);
+        var serial = kind == "ps2" ? Launcher.Core.Launching.TitleId.ReadPs2(file) : Launcher.Core.Launching.TitleId.ReadDolphin(file);
         none += serial is null ? 1 : 0;
-        Console.WriteLine($"{serial ?? "-",-12} {timer.ElapsedMilliseconds,5} ms  {Path.GetFileName(file)}");
+        Console.WriteLine($"{serial ?? "-",-18} {timer.ElapsedMilliseconds,5} ms  {Path.GetFileName(file)}");
     }
 
-    Console.WriteLine($"{files.Count - none} of {files.Count} with a serial.");
+    Console.WriteLine($"{files.Count - none} of {files.Count} with {(kind == "ps2" ? "a serial" : "a save target")}.");
     return none == 0 ? 0 : 1;
 }
 

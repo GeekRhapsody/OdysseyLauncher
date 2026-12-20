@@ -64,6 +64,7 @@ public sealed class RommLink : IDisposable
         services.SaveSync.AddEntry = Service.EntryForSavesAsync;
         services.SaveSync.SyncFile = Service.SyncFileAsync;
         services.SaveSync.RommTitleId = Service.TitleIdAsync;
+        services.SaveSync.RommSaveTarget = Service.SaveTargetAsync;
         services.SaveSync.SendTitleId = Service.SendTitleIdAsync;
 
         // A sync that couldn't reach it checks it again, so the next launch knows it's offline without waiting (R2).

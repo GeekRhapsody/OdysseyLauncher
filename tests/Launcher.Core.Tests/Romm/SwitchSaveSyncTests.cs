@@ -97,7 +97,7 @@ public sealed class SwitchSaveSyncTests : IAsyncLifetime
         var sent = new List<(int, string)>();
         _a.Sync.SendTitleId = (rom, id, _) =>
         {
-            sent.Add((rom, id));
+            sent.Add((rom, id.TitleId));
             return Task.CompletedTask;
         };
         _a.WriteTitle(StarField, "data.bin", "a");

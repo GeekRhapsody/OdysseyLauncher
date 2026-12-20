@@ -29,10 +29,11 @@ public sealed partial class RommSaveSync
     public Func<int, CancellationToken, Task<string?>>? RommTitleId { get; set; }
 
     /// <summary>
-    /// Tells RomM a ROM's title id, which it had none of (<see cref="RommService.SendTitleIdAsync"/>, with the device's
-    /// token, as a profile's can't change ROMs). Never throws but for cancellation.
+    /// Tells RomM a ROM's title id (and a GameCube or Wii game's save target, R7), which it had none of
+    /// (<see cref="RommService.SendTitleIdAsync"/>, with the device's token, as a profile's can't change ROMs). Never
+    /// throws but for cancellation.
     /// </summary>
-    public Func<int, string, CancellationToken, Task>? SendTitleId { get; set; }
+    public Func<int, RommIdentity, CancellationToken, Task>? SendTitleId { get; set; }
 
     /// <summary>
     /// A Switch game's title id and the folder of its profile's NAND's current Eden user. The title id is the one kept,
@@ -129,12 +130,18 @@ public sealed partial class RommSaveSync
         return game with { TitleId = written[0] };
     }
 
-    /// <summary>After a game or in a pass, RomM is told a Switch game's title id, or a PS2 game's serial (R6), it has none of.</summary>
+    /// <summary>
+    /// After a game or in a pass, RomM is told a Switch game's title id, a PS2 game's serial (R6), or a GameCube or Wii
+    /// game's save target (R7), it has none of.
+    /// </summary>
     private async Task SendTitleIdAsync(Target target, Mode mode, CancellationToken cancellationToken)
     {
-        if (mode is Mode.AfterGame or Mode.Pass && target is { RommHasTitleId: false } && (target.Switch?.TitleId ?? target.Ps2Serial) is { } title && SendTitleId is { } send)
+        var identity = (target.Switch?.TitleId ?? target.Ps2Serial) is { } title ? new RommIdentity(title)
+            : target.Dolphin is { } dolphin ? DolphinIdentity(dolphin)
+            : null;
+        if (mode is Mode.AfterGame or Mode.Pass && target is { RommHasTitleId: false } && identity is not null && SendTitleId is { } send)
         {
-            await send(target.RomId, title, cancellationToken).ConfigureAwait(false);
+            await send(target.RomId, identity, cancellationToken).ConfigureAwait(false);
         }
     }
 }

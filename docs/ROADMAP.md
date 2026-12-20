@@ -647,7 +647,7 @@ Built (2026-12-20), but for the owner's manual test ([manual-tests.md](manual-te
 
 ## R7: GameCube and Wii saves with RomM
 
-Phase 1 done (2026-12-20): the owner's request, after R6. Dolphin's source, the libretro core's, RomM's and NeoStation's read, and RomM probed on the owner's server (with the owner's leave: test slots on two ROMs nobody plays, deleted afterwards), and the points below settled with the owner. RomM's side as checked: [romm-api.md](romm-api.md#gamecube-and-wii-checked-2026-12-20-r7). A GameCube or Wii game's saves follow its profile to another computer through RomM, whichever Dolphin runs it.
+Phases 1 and 2 done (2026-12-20): the owner's request, after R6. Phase 2 as built: ARCHITECTURE.md A5 RomM, "Save sync", `dolphin`, and "A GameCube or Wii game's save target"; its test images are made in the tests from Dolphin's layouts (`NintendoDiscs`, as no tool here writes RVZ, GCZ or WBFS), and the reader was checked on the owner's real ones instead: all 241 GameCube and 317 Wii RVZs' codes as RomM's, the 21 CISOs' titles read (`odyssey-scrape titleid dolphin`). Dolphin's source, the libretro core's, RomM's and NeoStation's read, and RomM probed on the owner's server (with the owner's leave: test slots on two ROMs nobody plays, deleted afterwards), and the points below settled with the owner. RomM's side as checked: [romm-api.md](romm-api.md#gamecube-and-wii-checked-2026-12-20-r7). A GameCube or Wii game's saves follow its profile to another computer through RomM, whichever Dolphin runs it.
 
 **Found (phase 1, 2026-12-20: Dolphin's `master` at `ff4754b`, the libretro core's at `e322f66` (Dolphin 2609 merged), RomM 5.5.2's and its sigil's at `a82df25`, the owner's server read only)**
 - **Neither system's saves sync now, and the Wii's say nothing.** The GameCube's default emulator is standalone Dolphin (the `dolphin` kind, not synced, and its Saves page says so). The Wii's is RetroArch's Dolphin core, synced as `retroarch`, which looks for `<stem>.srm`: the core never writes one (`retro_get_memory_size` is 0 for save RAM), so a Wii game looks as if it had no saves. Its states do sync (R4). The 3DS's RetroArch cores (Azahar, Citra) are the same.
@@ -676,7 +676,7 @@ Phase 1 done (2026-12-20): the owner's request, after R6. Dolphin's source, the 
 
 **Scope, in phases**
 1. The points above, settled; RomM probed on the owner's server (done 2026-12-20).
-2. Core: the game's code (RomM's, the disc's in each format, with committed test images); the GameCube's `.gci` files and the Wii's `data/` folder as kinds of `SyncedSaves` for standalone Dolphin and the core (`SavesKind`), zipped in sigil's shape; replacing a game's whole; fixtures from the probe.
+2. Core: the game's code (RomM's, the disc's in each format, with test images); the GameCube's `.gci` files and the Wii's `data/` folder as kinds of `SyncedSaves` for standalone Dolphin and the core (`SavesKind`), zipped in sigil's shape; replacing a game's whole; the probe's hash as a test (done 2026-12-20).
 3. When it runs: R2's, unchanged; the launch bench's Dolphin case.
 4. The app: the Saves page and details for both, the raw cards' reason, the 3DS cores' reason.
 5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles, the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.

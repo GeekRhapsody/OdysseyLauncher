@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Launcher.Core.Diagnostics;
+using Launcher.Core.Launching;
 using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Romm;
@@ -22,16 +23,26 @@ public sealed partial class RommService
                 cancellationToken),
             cancellationToken);
 
+    /// <summary>RomM's save target of a ROM, from the catalogue, without the network (<see cref="RommSaveSync.RommSaveTarget"/>, R7); null when it has none.</summary>
+    public Task<string?> SaveTargetAsync(int romId, CancellationToken cancellationToken) =>
+        LockedAsync(
+            () => Task.Run(
+                () => _library.Config.Settings.Romm.Url is { } server && File.Exists(CataloguePath) && FindRom(server, romId)?.Rom.SaveTarget is { Length: > 0 } target ? target : null,
+                cancellationToken),
+            cancellationToken);
+
     /// <summary>
-    /// Tells RomM a ROM's title id, only when RomM has none (never over its own), once a run (<see cref="RommSaveSync.SendTitleId"/>).
-    /// A refusal is logged and ends the tries for the run; any other failure is logged, and the next sync tries again.
-    /// Never throws but for cancellation.
+    /// Tells RomM a ROM's title id (and a GameCube or Wii game's save target, R7), only when RomM has none (never over its
+    /// own, but for the <c>CISO</c> it reads from a <c>.ciso</c>: <see cref="TitleId.RommCisoBug"/>), once a run
+    /// (<see cref="RommSaveSync.SendTitleId"/>). A refusal is logged and ends the tries for the run; any other failure is
+    /// logged, and the next sync tries again. Never throws but for cancellation.
     /// </summary>
-    public async Task SendTitleIdAsync(int romId, string titleId, CancellationToken cancellationToken)
+    public async Task SendTitleIdAsync(int romId, RommIdentity identity, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(identity);
         var token = _token();
         if (_titleIdsRefused || _titleIdsSent.ContainsKey(romId) || _library.Config.Settings.Romm.Url is not { } server || string.IsNullOrWhiteSpace(token)
-            || await TitleIdAsync(romId, cancellationToken).ConfigureAwait(false) is not null)
+            || await TitleIdAsync(romId, cancellationToken).ConfigureAwait(false) is { } has && !has.Equals(TitleId.RommCisoBug, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
@@ -39,10 +50,12 @@ public sealed partial class RommService
         try
         {
             using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
-            if (await Client(server, token, http).SetTitleIdAsync(romId, titleId, cancellationToken).ConfigureAwait(false))
+            if (await Client(server, token, http).SetTitleIdAsync(romId, identity, cancellationToken).ConfigureAwait(false))
             {
-                _titleIdsSent[romId] = titleId;
-                _log.Write(LogLevel.Info, $"RomM: ROM {romId} now has title id {titleId}.");
+                _titleIdsSent[romId] = identity.TitleId;
+                _log.Write(LogLevel.Info, identity.SaveTarget is { } target
+                    ? $"RomM: ROM {romId} now has title id {identity.TitleId} and save target {target}."
+                    : $"RomM: ROM {romId} now has title id {identity.TitleId}.");
             }
         }
         catch (ProviderException e) when (e.Failure is ProviderFailure.Rejected or ProviderFailure.AuthFailed)

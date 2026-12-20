@@ -225,7 +225,7 @@ public sealed class Pcsx2StateSyncTests : IAsyncLifetime
             var sent = new List<(int, string)>();
             Sync.SendTitleId = (rom, id, _) =>
             {
-                sent.Add((rom, id));
+                sent.Add((rom, id.TitleId));
                 return Task.CompletedTask;
             };
             return sent;
