@@ -222,6 +222,8 @@ Read on the owner's server (RomM 5.5.2) with the launcher's device token through
 
 ## Still to check
 
+- A save target sent with a title id (R7): the first `PUT /api/roms/{id}/identity` with `save_target` and `save_target_layout`, over the `CISO` RomM reads from a `.ciso`, is logged (`RomM: ROM <id> now has title id … and save target …`), RomM's Metadata tab shows both, and its conversion then places the game's save (manual-tests.md, "RomM save sync: GameCube and Wii", step 5).
+
 - The identity route on the owner's server: the first `PUT /api/roms/{id}/identity` a sync sends is logged (`RomM: ROM <id> now has title id <id>`), and RomM's Metadata tab shows it (manual-tests.md, "RomM save sync: Switch").
 
 
