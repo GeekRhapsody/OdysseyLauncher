@@ -143,7 +143,7 @@ public sealed partial class GameOptionsPanel
         var saved = outcome.Fields.Concat(outcome.Media.Select(MediaName));
         var left = outcome.FieldsLeft.Concat(outcome.MediaLeft.Select(MediaName)).ToList();
         var text = (outcome.Added ? "Added to RomM, with no file, and saved its " : "Saved its ") + List(saved) + ".";
-        return left.Count == 0 ? text : $"{text} RomM doesn't take its {List(left)} from apps: it gets those from its own scrapers.";
+        return left.Count == 0 ? text : $"{text} RomM takes its {List(left)} only from its own scrapers.";
     }
 
     private static string MediaName(string kind) => GameMediaPanel.SlotName(kind).ToLowerInvariant();

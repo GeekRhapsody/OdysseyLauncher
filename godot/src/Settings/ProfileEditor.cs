@@ -225,7 +225,7 @@ public static class ProfileEditor
         var last = profiles.List.Count == 1;
         var message = last
             ? $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}. With no profiles, emulators go back to their own save folders, and the favourites and play history become everyone's again."
-            : $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}, and their favourites and play history stay in the library: a profile named the same gets them back.";
+            : $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}, and their favourites and play history stay in the library, so a new profile with the same name gets them back.";
         ConfirmDialog.Ask(from.Layer, $"Remove {profile.Name}?", message, "Remove", "Keep", yes =>
         {
             if (!yes)

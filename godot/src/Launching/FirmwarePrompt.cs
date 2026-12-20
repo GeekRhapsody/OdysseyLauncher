@@ -50,7 +50,7 @@ public sealed partial class FirmwarePrompt : ListPanel
         AddRow("Cancel", "Nothing starts", activated: () => Answer(false));
         AddNote($"Missing in {report.Target.Folder}: " + string.Join("; ", missing.Select(m => Name(m.File))) + "."
             + (downloads.Count > 0 ? string.Empty
-                : rommSetUp ? " Your RomM server doesn't have it all, or can't be reached now: put it there yourself."
+                : rommSetUp ? " Your RomM server doesn't have it all, or can't be reached now, so put it there yourself."
                 : " Put it there yourself."));
         SetHints(Hints);
     }

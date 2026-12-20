@@ -141,7 +141,7 @@ public sealed partial class LibraryPage : ListPanel
     {
         if (_settings.Jobs.Scanning)
         {
-            ShowStatus("A scan is already running: it's at the top of the settings.", UiStyle.Dim, 4);
+            ShowStatus("A scan is already running: it's on the progress card.", UiStyle.Dim, 4);
             return;
         }
 
@@ -173,7 +173,7 @@ public sealed partial class LibraryPage : ListPanel
 
         if (_settings.Jobs.Scanning)
         {
-            ShowStatus("A scan is already running: it's at the top of the settings.", UiStyle.Dim, 4);
+            ShowStatus("A scan is already running: it's on the progress card.", UiStyle.Dim, 4);
             return;
         }
 
@@ -192,7 +192,7 @@ public sealed partial class LibraryPage : ListPanel
 
         // Turned on, Steam's games are scanned at once (with the setting applied); turned off, the shortcuts found stay, as ordinary files.
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["scanning", "find_steam_games"], wanted)],
-            wanted ? "Adding your installed Steam games to the Steam system…" : "Steam's games aren't looked for any more. The ones already found stay: delete any you don't want.",
+            wanted ? "Adding your installed Steam games to the Steam system…" : "Steam's games aren't looked for any more. The ones already found stay; delete any you don't want.",
             then: _ =>
             {
                 if (wanted && !_settings.Jobs.Scanning)
