@@ -182,7 +182,7 @@ public sealed partial class RommSaveSync : IDisposable
             return new GameSaveStatus(state, why, null, []);
         }
 
-        return await Task.Run(() => Status(target, AllStates(target.Kind, target.Core, target.Folder, target.Game.RomPath, target.Learned, target.Records)), cancellationToken)
+        return await Task.Run(() => Status(target, AllStates(target.Kind, target.Core, target.Folder, target.Game.RomPath, target.Learned, target.Records, target.Ps2Serial)), cancellationToken)
             .ConfigureAwait(false);
     }
 

@@ -129,10 +129,10 @@ public sealed partial class RommSaveSync
         return game with { TitleId = written[0] };
     }
 
-    /// <summary>After a game or in a pass, RomM is told a Switch game's title id it has none of.</summary>
+    /// <summary>After a game or in a pass, RomM is told a Switch game's title id, or a PS2 game's serial (R6), it has none of.</summary>
     private async Task SendTitleIdAsync(Target target, Mode mode, CancellationToken cancellationToken)
     {
-        if (mode is Mode.AfterGame or Mode.Pass && target is { Switch.TitleId: { } title, RommHasTitleId: false } && SendTitleId is { } send)
+        if (mode is Mode.AfterGame or Mode.Pass && target is { RommHasTitleId: false } && (target.Switch?.TitleId ?? target.Ps2Serial) is { } title && SendTitleId is { } send)
         {
             await send(target.RomId, title, cancellationToken).ConfigureAwait(false);
         }

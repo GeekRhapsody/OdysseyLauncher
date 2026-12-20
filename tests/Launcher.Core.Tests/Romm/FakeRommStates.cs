@@ -11,7 +11,7 @@ namespace Launcher.Core.Tests.Romm;
 /// RomM 5.5's channels and snapshots as recorded from the owner's server (docs/romm-api.md, "Savestates"), in memory, on
 /// a <see cref="FakeHttpHandler"/>: each user's default channel on a ROM file, its snapshots' banks (core → slot →
 /// state), a push that names every slot of its core (a slot left out is deleted) and is refused (409, with the current)
-/// when it's stale, unchanged states kept by MD5, and state downloads. Users are <see cref="FakeRommSaves.UserOf"/>'s.
+/// when it's stale, unchanged states kept by RomM's hash, and state downloads. Users are <see cref="FakeRommSaves.UserOf"/>'s.
 /// </summary>
 internal sealed partial class FakeRommStates
 {
@@ -31,7 +31,7 @@ internal sealed partial class FakeRommStates
             .On("GET", u => u.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal), Download);
     }
 
-    /// <summary>A state the server holds: its id, name with RomM's time tag, bytes and MD5.</summary>
+    /// <summary>A state the server holds: its id, name with RomM's time tag, bytes and RomM's hash of them.</summary>
     public sealed record State(int Id, string FileName, byte[] Bytes, string Md5);
 
     /// <summary>Refuses the next push as stale, as when another device pushed between its read and its push.</summary>
@@ -101,7 +101,8 @@ internal sealed partial class FakeRommStates
     private State Store(string name, byte[] bytes)
     {
         var stem = Path.GetFileNameWithoutExtension(name);
-        var state = new State(_nextState++, $"{stem} [2026-12-14_16-{_states.Count:00}-00-000]{Path.GetExtension(name)}", bytes, SaveFiles.Md5(bytes));
+        // RomM's hash: a state that is a zip (PCSX2's) by its contents (ZipContentsTests pins it to RomM's own).
+        var state = new State(_nextState++, $"{stem} [2026-12-14_16-{_states.Count:00}-00-000]{Path.GetExtension(name)}", bytes, SaveFiles.HashOf(bytes, zipped: false));
         _states.Add(state);
         return state;
     }

@@ -9,8 +9,9 @@ namespace Launcher.Core.Launching.Saves;
 /// (A5 Profiles, "The kinds"), named after its stem as RetroArch names them, each one of RomM's state slots: <c>.state</c>
 /// slot <c>0</c>, <c>.state&lt;N&gt;</c> slot N, <c>.state.auto</c> slot <c>auto</c>. RetroArch's thumbnail of one is
 /// beside it, <c>&lt;file&gt;.png</c>. Standalone PPSSPP's are in its PSP folder's <c>PPSSPP_STATE</c> (R5,
-/// <see cref="OfPpsspp"/>). A state is a <see cref="SyncedSave"/> whose slot is <see cref="SlotPrefix"/> and RomM's
-/// slot, so its records, hashes and kept copies are a save's.
+/// <see cref="OfPpsspp"/>), standalone PCSX2's in the profile's PS2 <c>states</c> folder (R6, <see cref="OfPcsx2"/>).
+/// A state is a <see cref="SyncedSave"/> whose slot is <see cref="SlotPrefix"/> and RomM's slot, so its records, hashes
+/// and kept copies are a save's.
 /// </summary>
 public static partial class SyncedStates
 {
@@ -133,7 +134,7 @@ public static partial class SyncedStates
     /// <summary>
     /// The state a game's record names (its slot, and its name here: <paramref name="localName"/>), by
     /// <paramref name="emulator"/>'s rules; null for a record that isn't one of that emulator's states (a save's, or the
-    /// other PPSSPP's state of a game moved between RetroArch's core and standalone PPSSPP).
+    /// other PPSSPP's state of a game moved between RetroArch's core and standalone PPSSPP, or between LRPS2 and PCSX2).
     /// </summary>
     public static SyncedSave? ForRecord(string emulator, string folder, string romPath, string slot, string localName)
     {
@@ -143,17 +144,18 @@ public static partial class SyncedStates
         }
 
         var rest = slot[SlotPrefix.Length..];
-        if (emulator == ProfileSaves.Ppsspp)
+        return emulator switch
         {
-            return rest.StartsWith(PpssppBank + ":", StringComparison.Ordinal) ? ForPpssppSlot(folder, rest[(PpssppBank.Length + 1)..], localName) : null;
-        }
-
-        return rest.Contains(':', StringComparison.Ordinal) ? null : ForSlot(romPath, rest);
+            ProfileSaves.Ppsspp => rest.StartsWith(PpssppBank + ":", StringComparison.Ordinal) ? ForPpssppSlot(folder, rest[(PpssppBank.Length + 1)..], localName) : null,
+            ProfileSaves.Pcsx2 => rest.StartsWith(Pcsx2Bank + ":", StringComparison.Ordinal) ? ForPcsx2Slot(rest[(Pcsx2Bank.Length + 1)..], localName) : null,
+            _ => rest.Contains(':', StringComparison.Ordinal) ? null : ForSlot(romPath, rest),
+        };
     }
 
     /// <summary>
     /// A state's slot as its emulator's menu names it, for the Saves page: RetroArch's <c>Auto</c> and <c>Slot N</c> (its
-    /// menu counts from 0, as its files do), PPSSPP's <c>Slot N+1</c> (its menu counts from 1: file 0 is its slot 1).
+    /// menu counts from 0, as its files do), PPSSPP's <c>Slot N+1</c> (its menu counts from 1: file 0 is its slot 1),
+    /// PCSX2's <c>Resume</c> (the state it writes on shutdown) and <c>Slot N</c> (its files' numbers).
     /// </summary>
     public static string MenuName(string slot)
     {
@@ -161,7 +163,7 @@ public static partial class SyncedStates
         var romm = slot[(slot.LastIndexOf(':') + 1)..];
         if (romm == AutoSlot)
         {
-            return "Auto";
+            return slot.StartsWith(SlotPrefix + Pcsx2Bank + ":", StringComparison.Ordinal) ? "Resume" : "Auto";
         }
 
         if (!int.TryParse(romm, NumberStyles.None, CultureInfo.InvariantCulture, out var number))

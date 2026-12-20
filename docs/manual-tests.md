@@ -1171,6 +1171,24 @@ This checks the Switch's and Switch 2's save sync and title ids (ARCHITECTURE.md
 - Step 2: the folders in `saves\ana\switch\nand\user\save\0000000000000000\` in each user folder.
 - Step 3: each game's id from the log, and Eden's for it.
 
+## RomM save sync: PS2
+
+This checks R6 (ARCHITECTURE.md A5 RomM, "Save sync", "Standalone PCSX2's savestates", and "A PS2 game's serial"; ROADMAP.md R6) on your RomM server (about 45 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), PCSX2 (PS2's default emulator), and PS2 games on RomM: a CHD, a CSO, and one you made savestates of before this version. The launcher keeps a copy of every save and state it replaces.
+
+1. **A slot state goes up** (about 5 minutes). In A, play a CHD game as Ana, save a state in slot 2 (System, Save State, Slot 2), and quit with the window's close (PCSX2 saves its resume state if Settings, Emulation, Save State On Shutdown is on). The log has `Saves: <game> is title SLUS-… (from romm)` (or `from file`), and `SLUS-… (…).02.p2s of <game> sent to RomM` and `….resume.p2s … sent to RomM`; in RomM, the game's Save data shows them under `pcsx2-standalone`, slots 2 and auto, each with its screenshot.
+2. **And comes down on the other computer** (about 5 minutes). In B, launch the game: the log has `brought from RomM` before PCSX2 starts. In PCSX2, Load State, Slot 2 has A's state and screenshot, and the game's memory card has A's saves too.
+3. **The resume state** (about 5 minutes). In B, with Save State On Shutdown on, play on and quit. In A, launch it: the log has `….resume.p2s … brought from RomM`, and PCSX2 offers to resume where B stopped (or System, Load State, Resume).
+4. **The Saves page** (about 3 minutes). In A, the game's screen (X), Saves: under Savestates, Resume then Slot 2, each "Up to date", and their kept copies.
+5. **A conflict** (about 5 minutes). Save slot 2 in A, quit, with B closed; then in B, offline (stop the server), save slot 2 again, quit, and start the server. Launch it in B: "Which save?" names the slot's file. Keep the server's: A's state loads, and B's is kept (Saves, Savestates, Slot 2's kept copies).
+6. **States from before** (about 5 minutes). In A, a game you made states of before this version, in Settings, Library, RomM server, Sync all saves: its states go up (the log has `sent to RomM` for each slot) though it wasn't played.
+7. **A CSO game** (about 5 minutes). Steps 1 and 2 with it.
+8. **Regressions** (about 10 minutes). A game on RetroArch's PCSX2 core (X, Emulator, RetroArch: LRPS2): a RetroArch state (F2) goes up under the `pcsx2` core in RomM, not `pcsx2-standalone`, and comes down in B. A game set to the shared folder cards (X, Memory card) says on its Saves page that its saves don't sync, and its states don't go up.
+
+### Send back
+
+- Any step that failed, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^RomM|^Launch saves'`, and the files in `saves\ana\ps2\states\` in each user folder.
+- Step 2 and 3: whether each state loaded, and its game carried on.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

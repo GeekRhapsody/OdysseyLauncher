@@ -5,7 +5,7 @@ namespace Launcher.Core.Romm;
 
 // R4 (ROADMAP.md R4; docs/romm-api.md, "Savestates"): a RetroArch game's savestates synced with the profile's RomM user,
 // in the game's default sync channel beside its save, its core's bank of states in each snapshot; standalone PPSSPP's
-// the same way, in a bank of their own (R5; docs/romm-api.md, "PSP"). A state is decided as a save is (SaveDecision, by
+// and standalone PCSX2's the same way, each in a bank of their own (R5, R6; docs/romm-api.md, "PSP", "PS2"). A state is decided as a save is (SaveDecision, by
 // MD5s against the last sync's); only the bank of the game's core here is read (a state another core wrote is left),
 // and a push names every slot of that bank, carrying the channel's save.
 public sealed partial class RommSaveSync
@@ -28,7 +28,7 @@ public sealed partial class RommSaveSync
             return;
         }
 
-        var here = await Task.Run(() => StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned), cancellationToken).ConfigureAwait(false);
+        var here = await Task.Run(() => StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned, target.Ps2Serial), cancellationToken).ConfigureAwait(false);
         if ((session.Mode == Mode.Pass && here.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
         {
             return;
@@ -53,38 +53,46 @@ public sealed partial class RommSaveSync
         }
     }
 
-    /// <summary>Whether a pass should look at the target's states: a game with some here (R4, R5).</summary>
+    /// <summary>Whether a pass should look at the target's states: a game with some here (R4, R5, R6).</summary>
     private bool HasStatesHere(Target target) =>
-        StatesOf(target.Kind, target.Core) is { } rules && SyncFile is not null && StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned).Count > 0;
+        StatesOf(target.Kind, target.Core) is { } rules && SyncFile is not null
+        && StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned, target.Ps2Serial).Count > 0;
 
     /// <summary>
     /// Whose states a game's are, and the bank they go in: RetroArch's, in its core's (R4; a game has a core only when
-    /// RetroArch runs it, its saves perhaps another kind's: PPSSPP's core, R5), or standalone PPSSPP's, in a bank of
-    /// their own (R5); null for a kind whose states don't sync.
+    /// RetroArch runs it, its saves perhaps another kind's: PPSSPP's core, R5), or standalone PPSSPP's or PCSX2's, each in
+    /// a bank of their own (R5, R6); null for a kind whose states don't sync.
     /// </summary>
     /// <param name="kind">The kind its saves sync as (<see cref="SavesKind"/>).</param>
     /// <param name="core">Its libretro core (<see cref="LibretroCore"/>).</param>
     private static (string Emulator, string Bank)? StatesOf(string kind, string? core) =>
         core is not null ? (ProfileSaves.RetroArch, core)
         : kind == ProfileSaves.Ppsspp ? (ProfileSaves.Ppsspp, SyncedStates.PpssppBank)
+        : kind == ProfileSaves.Pcsx2 ? (ProfileSaves.Pcsx2, SyncedStates.Pcsx2Bank)
         : null;
 
-    /// <summary>The game's states here, by <paramref name="emulator"/>'s rules. Reads the folder.</summary>
-    private static IReadOnlyList<SyncedSave> StatesHere(string emulator, string folder, string romPath, IReadOnlyCollection<string> learned) =>
-        emulator == ProfileSaves.Ppsspp ? SyncedStates.OfPpsspp(folder, romPath, learned) : SyncedStates.Of(folder, romPath);
+    /// <summary>The game's states here, by <paramref name="emulator"/>'s rules (a PS2 game's by its serial, R6). Reads the folder.</summary>
+    private static IReadOnlyList<SyncedSave> StatesHere(string emulator, string folder, string romPath, IReadOnlyCollection<string> learned, string? ps2Serial) =>
+        emulator switch
+        {
+            ProfileSaves.Ppsspp => SyncedStates.OfPpsspp(folder, romPath, learned),
+            ProfileSaves.Pcsx2 => SyncedStates.OfPcsx2(folder, ps2Serial, learned),
+            _ => SyncedStates.Of(folder, romPath),
+        };
 
     /// <summary>
     /// The game's states for its status and kept copies (R4 and R5's Saves page): those here, and those its records name
     /// that aren't (one deleted since, or newer on RomM); none when its states don't sync. Reads the folder.
     /// </summary>
-    private List<SyncedSave> AllStates(string kind, string? core, string folder, string romPath, IReadOnlyCollection<string> learned, IReadOnlyDictionary<string, StoredRecord> records)
+    private List<SyncedSave> AllStates(
+        string kind, string? core, string folder, string romPath, IReadOnlyCollection<string> learned, IReadOnlyDictionary<string, StoredRecord> records, string? ps2Serial)
     {
         if (StatesOf(kind, core) is not { } rules || SyncFile is null)
         {
             return [];
         }
 
-        var states = StatesHere(rules.Emulator, folder, romPath, learned).ToList();
+        var states = StatesHere(rules.Emulator, folder, romPath, learned, ps2Serial).ToList();
         foreach (var (slot, record) in records)
         {
             if (!states.Any(s => s.Slot == slot) && SyncedStates.ForRecord(rules.Emulator, folder, romPath, slot, record.LocalName) is { } recorded)
@@ -105,15 +113,18 @@ public sealed partial class RommSaveSync
         return slots is null ? new(StringComparer.Ordinal) : new(slots, StringComparer.Ordinal);
     }
 
-    /// <summary>The states here, and the bank's in slots the emulator has a name for (PPSSPP's: the server's name, R5).</summary>
+    /// <summary>The states here, and the bank's in slots the emulator has a name for (PPSSPP's and PCSX2's: the server's name, R5, R6).</summary>
     private static List<SyncedSave> StateSlots(Target target, string emulator, IReadOnlyList<SyncedSave> here, IReadOnlyDictionary<string, RommSnapshotState> bank)
     {
         var states = here.ToList();
         foreach (var (slot, server) in bank)
         {
-            var named = emulator == ProfileSaves.Ppsspp
-                ? SyncedStates.ForPpssppSlot(target.Folder, slot, server.FileName)
-                : SyncedStates.ForSlot(target.Game.RomPath, slot);
+            var named = emulator switch
+            {
+                ProfileSaves.Ppsspp => SyncedStates.ForPpssppSlot(target.Folder, slot, server.FileName),
+                ProfileSaves.Pcsx2 => SyncedStates.ForPcsx2Slot(slot, server.FileName),
+                _ => SyncedStates.ForSlot(target.Game.RomPath, slot),
+            };
             if (named is not null && !states.Any(s => SyncedStates.RommSlotOf(s) == slot))
             {
                 states.Add(named);
@@ -169,7 +180,7 @@ public sealed partial class RommSaveSync
         Target target, Session session, SyncedSave state, RommSnapshotState server, string? here, Outcome outcome, CancellationToken cancellationToken)
     {
         var bytes = await session.Client.DownloadStateAsync(server.Id, cancellationToken).ConfigureAwait(false);
-        var brought = bytes is null ? null : SaveFiles.Md5(bytes);
+        var brought = bytes is null ? null : SaveFiles.HashOf(bytes, zipped: false);
         if (bytes is null || (server.ContentHash is { } expected && expected != brought))
         {
             outcome.Failed++;
@@ -267,10 +278,20 @@ public sealed partial class RommSaveSync
         return true;
     }
 
-    /// <summary>RetroArch's thumbnail of a state, when it has one small enough to send.</summary>
+    /// <summary>A state's thumbnail, when it has one small enough to send: beside it (RetroArch's, PPSSPP's), or in it (PCSX2's <c>Screenshot.png</c>, R6).</summary>
     private static byte[]? ReadThumbnail(string folder, SyncedSave state)
     {
+        var statePath = Path.Combine(folder, state.Paths[0]);
+        if (statePath.EndsWith(".p2s", StringComparison.OrdinalIgnoreCase))
+        {
+            using var file = File.OpenRead(statePath);
+            return ZipContents.Read(file, "Screenshot.png", MaxScreenshotBytes);
+        }
+
         var path = SyncedStates.Thumbnail(folder, state);
         return File.Exists(path) && new FileInfo(path).Length <= SyncedStates.MaxBytes ? File.ReadAllBytes(path) : null;
     }
+
+    /// <summary>The largest screenshot read out of a PCSX2 state: its 640 × 480 PNG is at most about 1.2 MB.</summary>
+    private const int MaxScreenshotBytes = 8 * 1024 * 1024;
 }

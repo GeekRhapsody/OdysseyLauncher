@@ -6,6 +6,9 @@
 *.bat text eol=crlf
 
 # Binary assets.
+*.p2s binary
+# The test discs (tools/linux/make-test-discs.sh), the cue sheet with its CRLFs as written.
+tests/Launcher.Core.Tests/Launching/Discs/* binary
 *.glb binary
 *.png binary
 *.jpg binary

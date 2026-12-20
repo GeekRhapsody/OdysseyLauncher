@@ -139,8 +139,8 @@ public static partial class SyncedSaves
 
     /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
-    /// named beforehand: DuckStation's cards (named by title or serial), and PSP save folders and PPSSPP's states'
-    /// prefixes (a game whose id can't be read: R5). Relative paths, with '/'.
+    /// named beforehand: DuckStation's cards (named by title or serial), PSP save folders and PPSSPP's states'
+    /// prefixes (a game whose id can't be read: R5), and PCSX2's states' prefixes (R6). Relative paths, with '/'.
     /// </summary>
     public static IReadOnlyList<string> Learn(string kind, string folder, DateTimeOffset since)
     {
@@ -164,6 +164,10 @@ public static partial class SyncedSaves
         else if (kind == ProfileSaves.Eden)
         {
             learned.AddRange(EdenWritten(folder, since));
+        }
+        else if (kind == ProfileSaves.Pcsx2)
+        {
+            learned.AddRange(SyncedStates.Pcsx2Written(folder, since));
         }
 
         return learned;
