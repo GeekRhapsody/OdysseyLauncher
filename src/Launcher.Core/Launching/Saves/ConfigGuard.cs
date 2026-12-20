@@ -7,24 +7,19 @@ namespace Launcher.Core.Launching.Saves;
 /// settings on exit can write a profile's save folder into its own config, and <see cref="Restore"/> puts back what was
 /// there, so the emulator started on its own uses its own folders again. A key is a line that starts with its name and
 /// then '=', ':' or a space (<c>savefile_directory = "saves"</c>, Mednafen's <c>filesys.path_sav sav</c>, YAML's
-/// <c>pref-path: ...</c>), in the whole file or in one INI section; only the first line of each is looked at. A guard of a whole file
-/// (<see cref="RecordFile"/>) puts back all of it, or deletes it if it wasn't there.
+/// <c>pref-path: ...</c>), in the whole file or in one INI section; only the first line of each is looked at.
 /// </summary>
 public sealed class ConfigGuard
 {
     private readonly string _file;
     private readonly Dictionary<string, string?> _original;
     private readonly string? _section;
-    private readonly bool _whole;
-    private readonly byte[]? _contents;
 
-    private ConfigGuard(string file, Dictionary<string, string?> original, string? section = null, bool whole = false, byte[]? contents = null)
+    private ConfigGuard(string file, Dictionary<string, string?> original, string? section = null)
     {
         _file = file;
         _original = original;
         _section = section;
-        _whole = whole;
-        _contents = contents;
     }
 
     public string File => _file;
@@ -67,33 +62,12 @@ public sealed class ConfigGuard
     }
 
     /// <summary>
-    /// All of <paramref name="file"/> as it is now; a missing file is deleted again by <see cref="Restore"/>. One that
-    /// names a folder in <paramref name="saveRoot"/> is taken from its backup, as <see cref="Record"/> does.
-    /// </summary>
-    public static ConfigGuard RecordFile(string file, string? saveRoot = null)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        var contents = System.IO.File.Exists(file) ? System.IO.File.ReadAllBytes(file) : null;
-        if (contents is not null && saveRoot is not null && Names(Encoding.UTF8.GetString(contents), saveRoot))
-        {
-            contents = System.IO.File.Exists(file + BackupSuffix) ? System.IO.File.ReadAllBytes(file + BackupSuffix) : null;
-        }
-
-        return new ConfigGuard(file, [], whole: true, contents: contents);
-    }
-
-    /// <summary>
     /// Puts each key's line back as it was (removing one that wasn't there), writing the file only if a key changed.
     /// Returns whether it was written.
     /// </summary>
     /// <exception cref="IOException">The file couldn't be read or written.</exception>
     public bool Restore()
     {
-        if (_whole)
-        {
-            return RestoreFile();
-        }
-
         if (!System.IO.File.Exists(_file))
         {
             return false;
@@ -138,28 +112,6 @@ public sealed class ConfigGuard
         var temporary = _file + ".saving";
         System.IO.File.WriteAllBytes(temporary, bom ? [0xEF, 0xBB, 0xBF, .. body] : body);
         System.IO.File.Move(temporary, _file, overwrite: true);
-        return true;
-    }
-
-    private bool RestoreFile()
-    {
-        var exists = System.IO.File.Exists(_file);
-        if (_contents is null)
-        {
-            if (exists)
-            {
-                System.IO.File.Delete(_file);
-            }
-
-            return exists;
-        }
-
-        if (exists && System.IO.File.ReadAllBytes(_file).AsSpan().SequenceEqual(_contents))
-        {
-            return false;
-        }
-
-        System.IO.File.WriteAllBytes(_file, _contents);
         return true;
     }
 

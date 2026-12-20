@@ -26,7 +26,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Your installed Steam games now appear under Steam by themselves: the launcher adds a Steam shortcut for each one to the Steam folder in your ROM folder, and takes it away once the game is uninstalled, each time the library is rescanned. To pick up a change in Steam straight away, use Settings, Library, Find Steam games now. Shortcuts you put there yourself are left alone. Turn it off in Settings, Library, Find installed Steam games.
 - PCSX2's savestates sync with RomM: every slot, and the state PCSX2 saves when you quit a game, follows your profile to another computer, with its screenshot, so you can carry on where you stopped. They're kept apart from RetroArch's PCSX2 core's states, as neither can load the other's. A PS2 game's states sync when it has a memory card of its own (the built-in setting). If a state changed in both places, you're asked which to keep, and the other is kept.
 - The launcher reads each PS2 game's serial (such as SLUS-20946) from its disc image, whether ISO, BIN/CUE, CSO, ZSO, gzip or CHD, and fills it in on your RomM server when RomM has none. RomM's own serial is never changed.
-- Standalone PPSSPP's savestates sync with RomM, on Windows: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
+- Standalone PPSSPP's savestates sync with RomM, on Windows and Linux: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
+- On Linux, standalone PPSSPP now gives each profile its own saves and savestates, and syncs them with RomM, the Flathub version included.
 - A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
 
 ### Changed
@@ -38,6 +39,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The clock, battery, network and profile name at the top right use your theme's font, and match the size and colour of the title beside them.
 - Running jobs show on their cards while the settings are open, instead of in a list at the top of the settings.
 - When a save or savestate changed both on this computer and on RomM, the question before the game starts shows when each one last changed, so you can tell which is newer.
+- Profiles need PPSSPP 2.0 or later: with an older version, every profile shares PPSSPP's saves. The launcher no longer changes PPSSPP's installed.txt file while a game runs.
 - PS2 games now each get a memory card of their own by default, when you use profiles, instead of the two cards every game shared, so a game's saves can sync with RomM. Saves already on the shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings > Systems), or for one game, in its options (X, Memory card).
 
 ### Fixed

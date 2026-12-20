@@ -179,11 +179,14 @@ public sealed class ProfileSavesRewriteTests : IDisposable
         Assert.Equal(Pcsx2Ini, File.ReadAllText(ini));
     }
 
+    /// <summary>PPSSPP's own memory stick, the one a profile's first launch copies from: beside the program on Windows (no <c>installed.txt</c>), else <c>$XDG_CONFIG_HOME/ppsspp</c>.</summary>
+    private static string PpssppMemstick => OperatingSystem.IsWindows() ? "ppsspp/memstick" : "roaming/ppsspp";
+
     [Fact]
     public void A_profile_s_psp_folder_is_PPSSPP_s_PSP_folder_itself_so_its_settings_are_copied_straight_into_it()
     {
-        _dir.File("ppsspp/memstick/PSP/SYSTEM/controls.ini", "mapped");
-        _dir.File("ppsspp/memstick/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
+        _dir.File($"{PpssppMemstick}/PSP/SYSTEM/controls.ini", "mapped");
+        _dir.File($"{PpssppMemstick}/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
         var folder = _dir.Combine("saves", "claudio", "psp");
         var context = new SaveContext(folder, _dir.Combine("ppsspp", "PPSSPPWindows64.exe"), _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
 
@@ -198,22 +201,61 @@ public sealed class ProfileSavesRewriteTests : IDisposable
     }
 
     [Fact]
-    public void PPSSPP_s_memory_stick_is_the_profile_s_with_a_copy_of_its_settings_and_none_of_its_saves()
+    public void PPSSPP_is_given_the_profile_s_memory_stick_for_the_run_with_a_copy_of_its_settings_and_none_of_its_saves()
     {
-        _dir.File("ppsspp/memstick/PSP/SYSTEM/controls.ini", "mapped");
-        _dir.File("ppsspp/memstick/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
-        _dir.File("ppsspp/memstick/PSP/PPSSPP_STATE/ULES00001_1.00_0.ppst", "state");
-        var context = Context("ppsspp/PPSSPPWindows64.exe");
-        var installed = _dir.Combine("ppsspp", "installed.txt");
+        _dir.File($"{PpssppMemstick}/PSP/SYSTEM/controls.ini", "mapped");
+        _dir.File($"{PpssppMemstick}/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
+        _dir.File($"{PpssppMemstick}/PSP/PPSSPP_STATE/ULES00001_1.00_0.ppst", "state");
 
-        var setup = ProfileSaves.Prepare(ProfileSaves.Ppsspp, context);
+        var setup = ProfileSaves.Prepare(ProfileSaves.Ppsspp, Context("ppsspp/PPSSPPWindows64.exe"));
 
-        Assert.Equal(Folder, ProfileSaves.PpssppMemstick(context));
+        Assert.Equal([$"--memstick={Folder}"], setup.Arguments);
+        Assert.Null(setup.Program);
+        Assert.Empty(setup.Guards);
         Assert.Equal("mapped", File.ReadAllText(Path.Combine(Folder, "PSP", "SYSTEM", "controls.ini")));
         Assert.False(Directory.Exists(Path.Combine(Folder, "PSP", "SAVEDATA")));
         Assert.False(Directory.Exists(Path.Combine(Folder, "PSP", "PPSSPP_STATE")));
-        setup.Restore();
-        Assert.False(File.Exists(installed));
+        Assert.False(File.Exists(_dir.Combine("ppsspp", "installed.txt")));
+    }
+
+    [Fact]
+    public void PPSSPP_s_installed_txt_is_read_for_its_memory_stick_and_never_written()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows' PPSSPP reads installed.txt.");
+        var stick = _dir.Combine("Documents", "PPSSPP");
+        var installed = _dir.File("ppsspp/installed.txt", stick + "\r\n");
+        _dir.File("Documents/PPSSPP/PSP/SYSTEM/ppsspp.ini", "settings");
+
+        var setup = ProfileSaves.Prepare(ProfileSaves.Ppsspp, Context("ppsspp/PPSSPPWindows64.exe"));
+
+        Assert.Equal("settings", File.ReadAllText(Path.Combine(Folder, "PSP", "SYSTEM", "ppsspp.ini")));
+        Assert.Null(setup.Restore());
+        Assert.Equal(stick + "\r\n", File.ReadAllText(installed));
+        Assert.False(File.Exists(installed + ".odyssey-backup"));
+    }
+
+    [Fact]
+    public void Flathub_s_PPSSPP_runs_through_flatpak_run_with_the_profile_s_folder_for_this_run_only()
+    {
+        var setup = ProfileSaves.Prepare(ProfileSaves.Ppsspp, Context("flatpak/exports/bin/org.ppsspp.PPSSPP"));
+
+        Assert.NotNull(setup.Program);
+        Assert.Equal("flatpak", Path.GetFileName(setup.Program[0]));
+        Assert.Equal(["run", $"--filesystem={Folder}", "org.ppsspp.PPSSPP"], setup.Program.Skip(1));
+        Assert.Equal([$"--memstick={Folder}"], setup.Arguments);
+    }
+
+    [Fact]
+    public void Flathub_s_PPSSPP_s_settings_are_copied_from_its_sandbox()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Flathub's PPSSPP is Linux's.");
+        _dir.File(".var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SYSTEM/ppsspp.ini", "settings");
+        _dir.File(".var/app/org.ppsspp.PPSSPP/config/ppsspp/PSP/SAVEDATA/ULES00001/DATA.BIN", "save");
+
+        ProfileSaves.Prepare(ProfileSaves.Ppsspp, Context("flatpak/exports/bin/org.ppsspp.PPSSPP"));
+
+        Assert.Equal("settings", File.ReadAllText(Path.Combine(Folder, "PSP", "SYSTEM", "ppsspp.ini")));
+        Assert.False(Directory.Exists(Path.Combine(Folder, "PSP", "SAVEDATA")));
     }
 
     [Fact]

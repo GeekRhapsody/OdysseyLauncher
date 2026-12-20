@@ -35,7 +35,7 @@ public static partial class ProfileSaves
     /// <summary>The file in a folder card that PCSX2 reads its format from; an empty one is an unformatted card, as PCSX2 makes it.</summary>
     private const string Pcsx2Superblock = "_pcsx2_superblock";
 
-    /// <summary>PPSSPP (Windows): its memory stick, named by <c>installed.txt</c> beside the program; its settings are in it too.</summary>
+    /// <summary>PPSSPP: <c>--memstick</c>, its memory stick (its settings in it too), for this run only; the Flatpak given the folder by <c>flatpak run</c>.</summary>
     public const string Ppsspp = "ppsspp";
 
     /// <summary>DuckStation: its memory card and savestate folders in <c>settings.ini</c>.</summary>
@@ -83,8 +83,6 @@ public static partial class ProfileSaves
                 var settings = Path.Combine(DuckStationRoot(context), "settings.ini");
                 return [SetIni(settings, "MemoryCards", root, ("Directory", context.Folder)),
                     SetIni(settings, "Folders", root, ("SaveStates", Path.Combine(context.Folder, StatesFolder)))];
-            case Ppsspp:
-                return [SetWhole(PpssppInstalledFile(context), root, context.Folder)];
             case Vita3K:
                 return Vita3KPortable(context) ? [] : [SetLine(Vita3KConfig(context), root, "pref-path", $"pref-path: {context.Folder}{Path.DirectorySeparatorChar}")];
             case Rpcs3:
@@ -181,14 +179,6 @@ public static partial class ProfileSaves
         }
 
         WriteKeepingBackup(file, string.Join('\n', lines) + "\n");
-        return guard;
-    }
-
-    /// <summary>Replaces a whole file (PPSSPP's <c>installed.txt</c>), guarding it first.</summary>
-    private static ConfigGuard SetWhole(string file, string saveRoot, string text)
-    {
-        var guard = ConfigGuard.RecordFile(file, saveRoot);
-        WriteKeepingBackup(file, text);
         return guard;
     }
 

@@ -124,6 +124,7 @@ saves = "pcsx2"
 name = "PPSSPP"
 executable = ["ppsspp", "ppsspp-emu.ppsspp-sdl", "PPSSPPSDL", "PPSSPPQt", "org.ppsspp.PPSSPP", "{emulators}/PPSSPP*.AppImage", "{flatpak}/org.ppsspp.PPSSPP"]
 args = ["--fullscreen", "{rom}"]
+saves = "ppsspp"
 
 [emulators.retroarch-opera]
 name = "RetroArch: Opera"

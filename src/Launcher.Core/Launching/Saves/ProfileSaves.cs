@@ -6,6 +6,13 @@ namespace Launcher.Core.Launching.Saves;
 /// <param name="Guards">The emulator's own config keys, put back as they were once the game has ended.</param>
 public sealed record SaveSetup(string Folder, IReadOnlyList<string> Arguments, IReadOnlyList<ConfigGuard> Guards)
 {
+    /// <summary>
+    /// The program to run instead of the emulator's, and its own arguments, put before <see cref="Arguments"/>; null
+    /// runs the emulator's. A Flatpak that can't write outside its sandbox runs through <c>flatpak run</c>, which gives
+    /// it the profile's folder for this run only.
+    /// </summary>
+    public IReadOnlyList<string>? Program { get; init; }
+
     /// <summary>Puts every guarded key back. Returns what couldn't be, for the user, or null.</summary>
     public string? Restore()
     {
@@ -137,6 +144,14 @@ public static partial class ProfileSaves
             case Mednafen:
                 return new SaveSetup(folder, ["-filesys.path_sav", folder, "-filesys.path_state", states],
                     [ConfigGuard.Record(MednafenConfig(context), MednafenKeys, SaveRootOf(context))]);
+            case Ppsspp:
+                // PPSSPP 2.0's --memstick wins over Windows' installed.txt and is read before the settings in it (its
+                // NativeInit); PPSSPP is taken to be 2.0 or later, as an older one ignores it (the owner's decision, 2026-12-20).
+                Seed(kind, context);
+                return new SaveSetup(folder, [$"--memstick={folder}"], [])
+                {
+                    Program = PpssppFlatpak(context) ? [ProgramSearch.System.Find(["flatpak"]) ?? "flatpak", "run", $"--filesystem={folder}", PpssppFlatpakId] : null,
+                };
             default:
                 if (!Kinds.Contains(kind))
                 {

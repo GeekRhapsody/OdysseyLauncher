@@ -1138,7 +1138,7 @@ This checks R4 (ARCHITECTURE.md A5 RomM, "Save sync", "RetroArch's savestates"; 
 
 ## RomM save sync: PSP
 
-This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Standalone PPSSPP's savestates"; ROADMAP.md R5) on your RomM server, on Windows (about 35 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), a PSP game that's on RomM, and both RetroArch's PPSSPP core (PSP's default, RetroArch: PPSSPP) and standalone PPSSPP. The launcher keeps a copy of every save it replaces.
+This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Standalone PPSSPP's savestates"; ROADMAP.md R5) on your RomM server, on Windows (about 35 minutes), and R9's PPSSPP 2.0 on Windows and Linux (about 20 minutes more, steps 8 and 9). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), a PSP game that's on RomM, and both RetroArch's PPSSPP core (PSP's default, RetroArch: PPSSPP) and standalone PPSSPP. The launcher keeps a copy of every save it replaces.
 
 1. **The core's in-game save goes up** (about 5 minutes). In A, play the PSP game with RetroArch: PPSSPP as Ana, save in the game (not a savestate), quit. The log has `Saves: … sent to RomM`; in RomM, the game's saves list `<id> [<time>].zip`, emulator ppsspp, slot autosave. Its folders are in A's `saves/ana/psp/SAVEDATA/<id>…`.
 2. **Carried on in standalone PPSSPP** (about 5 minutes). In B, set the game's emulator to PPSSPP (X, Emulator). Launch it: the log has `brought from RomM` before PPSSPP starts, and the game loads A's save. Save again and quit.
@@ -1147,12 +1147,16 @@ This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Sta
 5. **A standalone PPSSPP state** (about 5 minutes). In B (the game on PPSSPP), save a state in slot 2 (the pause menu's Save State, slot 2) and quit. The log has `ULUS…_1.00_1.ppst of <game> sent to RomM` (PPSSPP's slot 2 is file 1); in RomM, the game's Save data shows it under `ppsspp-standalone`, with its screenshot. In A, set the game to PPSSPP and launch it: the log has `brought from RomM` before PPSSPP starts, and Load State, slot 2, has B's state and screenshot. A's RetroArch state from step 4 is still under `ppsspp` in RomM, and nothing of it is in A's `PPSSPP_STATE`.
 6. **A conflict** (about 5 minutes). Save slot 2 again in A, quit, with B closed; then in B, offline (stop the server), save slot 2 again, quit, and start the server. Launch it in B: "Which save?" names the slot's file. Keep the server's: A's state loads, and B's is kept: the game's options, Saves, Savestates, Slot 2 says it's the same here and on RomM, and its kept copies ("This computer's state") put B's back.
 7. **A CSO game** (about 5 minutes, if you have one whose file name has no `[ULUS…]` tag). Play it in PPSSPP in A, save a state, quit: it goes up (the first session learns its file names). In B, it comes down before the game.
+8. **PPSSPP's own settings stay its own** (about 2 minutes; R9, PPSSPP 2.0 or later). Before step 5, note `installed.txt` beside `PPSSPPWindows64.exe` (or that there's none). After any standalone game, it's the same, and the log's `Launch` line starts PPSSPP with `--memstick=<user folder>\saves\ana\psp`. Start PPSSPP on its own: it shows your own saves, not Ana's.
+9. **On Linux, Flathub's PPSSPP** (about 15 minutes; R9). On a Linux computer or a Steam Deck, with PPSSPP from Flathub (`flatpak install flathub org.ppsspp.PPSSPP`, 2.0 or later) and the AppImage, a user folder C with Ana linked as in step 1 there. Set the game to PPSSPP and launch it as Ana: the log's `Launch` line is `flatpak run --filesystem=<C>/saves/ana/psp org.ppsspp.PPSSPP --memstick=<C>/saves/ana/psp …`, and B's slot 2 state (step 5) loads. Save slot 3, quit: the log has `ULUS…_1.00_2.ppst of <game> sent to RomM`, and the file is in `<C>/saves/ana/psp/PPSSPP_STATE/`. In B, launch the game: slot 3 is there. `flatpak override --show org.ppsspp.PPSSPP` shows nothing the launcher added.
 
 ### Send back
 
 - Steps 1 to 3: anything not carried over, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^Launch saves'`; and the folders in `saves\ana\psp\SAVEDATA\` in each user folder.
 - Step 4: whether the state loaded in B.
 - Steps 5 to 7: whether each state loaded, with the log's `Saves:` lines and the files in `saves\ana\psp\PPSSPP_STATE\` in each user folder.
+- Step 8: whether `installed.txt` changed, and the `Launch` line.
+- Step 9: the `Launch` and `Saves:` lines from C's log (`grep -E '^(Saves|Launch)' <C>/logs/godot.log`), and whether each state loaded.
 
 ## RomM save sync: Switch
 
