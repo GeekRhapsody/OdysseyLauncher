@@ -8,7 +8,10 @@ using Microsoft.Data.Sqlite;
 
 namespace Launcher.Core.Tests.Romm;
 
-/// <summary>A ROM's title id on RomM (A5 RomM, "Title ids"): read from the catalogue, and told to RomM only when it has none.</summary>
+/// <summary>
+/// A ROM's title id on RomM (A5 RomM, "Title ids"): read from the catalogue, and told to RomM only when it has none, or
+/// has the CISO it reads from a <c>.ciso</c> (R7), with a GameCube or Wii game's save target.
+/// </summary>
 public sealed class RommTitleIdTests : IAsyncLifetime
 {
     private static readonly Uri Server = new("http://romm.test:8080/");
@@ -21,6 +24,8 @@ public sealed class RommTitleIdTests : IAsyncLifetime
         new() { Id = 21, PlatformId = 7, FsName = "Star Field.xci", Name = "Star Field", TitleId = "04001234ABCD0000" },
         new() { Id = 22, PlatformId = 7, FsName = "Sky Lane.nsp", Name = "Sky Lane" },
         new() { Id = 23, PlatformId = 7, FsName = "Deep Well.nsp", Name = "Deep Well" },
+        new() { Id = 30, PlatformId = 7, FsName = "Tide Pool.ciso", Name = "Tide Pool", TitleId = "4349534F", SaveTarget = string.Empty },
+        new() { Id = 31, PlatformId = 7, FsName = "Reef.rvz", Name = "Reef", TitleId = "534D3250", SaveTarget = "00010000/534d3250" },
     ];
 
     private LibraryService _library = null!;
@@ -37,7 +42,8 @@ public sealed class RommTitleIdTests : IAsyncLifetime
                 : JsonSerializer.Serialize(new RommRomPage { Items = [.. _roms] }, RommJsonContext.Default.RommRomPage)))
             .On("PUT", u => u.AbsolutePath == "/api/roms/20/identity", _ => FakeHttpHandler.Json("""{"id": 20, "title_id": "0100ABCD12340000"}"""))
             .On("PUT", u => u.AbsolutePath == "/api/roms/22/identity", _ => FakeHttpHandler.Text("""{"detail": "Forbidden"}""", HttpStatusCode.Forbidden))
-            .On("PUT", u => u.AbsolutePath == "/api/roms/23/identity", _ => FakeHttpHandler.Json("""{"id": 23}"""));
+            .On("PUT", u => u.AbsolutePath == "/api/roms/23/identity", _ => FakeHttpHandler.Json("""{"id": 23}"""))
+            .On("PUT", u => u.AbsolutePath == "/api/roms/30/identity", _ => FakeHttpHandler.Json("""{"id": 30}"""));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -76,8 +82,8 @@ public sealed class RommTitleIdTests : IAsyncLifetime
     [Fact]
     public async Task A_title_id_RomM_lacks_is_sent_once_with_the_device_s_token()
     {
-        await _romm.SendTitleIdAsync(20, "0100ABCD12340000", Ct);
-        await _romm.SendTitleIdAsync(20, "0100ABCD12340000", Ct);
+        await _romm.SendTitleIdAsync(20, new RommIdentity("0100ABCD12340000"), Ct);
+        await _romm.SendTitleIdAsync(20, new RommIdentity("0100ABCD12340000"), Ct);
 
         var sent = Assert.Single(Sent(20));
         Assert.Equal("""{"title_id":"0100ABCD12340000"}""", sent.Body);
@@ -87,7 +93,7 @@ public sealed class RommTitleIdTests : IAsyncLifetime
     [Fact]
     public async Task RomM_s_own_title_id_is_never_written_over()
     {
-        await _romm.SendTitleIdAsync(21, "0400FFFF00000000", Ct);
+        await _romm.SendTitleIdAsync(21, new RommIdentity("0400FFFF00000000"), Ct);
 
         Assert.Empty(Sent(21));
     }
@@ -95,10 +101,29 @@ public sealed class RommTitleIdTests : IAsyncLifetime
     [Fact]
     public async Task A_refusal_ends_the_tries_until_the_next_start()
     {
-        await _romm.SendTitleIdAsync(22, "0100000000AAA000", Ct);
-        await _romm.SendTitleIdAsync(23, "0100000000BBB000", Ct);
+        await _romm.SendTitleIdAsync(22, new RommIdentity("0100000000AAA000"), Ct);
+        await _romm.SendTitleIdAsync(23, new RommIdentity("0100000000BBB000"), Ct);
 
         Assert.Single(Sent(22));
         Assert.Empty(Sent(23));
+    }
+
+    [Fact]
+    public async Task RomM_s_save_target_is_read_from_the_catalogue()
+    {
+        Assert.Equal("00010000/534d3250", await _romm.SaveTargetAsync(31, Ct));
+        Assert.Null(await _romm.SaveTargetAsync(30, Ct));
+        Assert.Null(await _romm.SaveTargetAsync(20, Ct));
+    }
+
+    [Fact]
+    public async Task The_CISO_RomM_reads_from_a_ciso_is_written_over_with_the_save_target()
+    {
+        await _romm.SendTitleIdAsync(30, new RommIdentity("53424C45", "00010000/53424c45", "folder-split"), Ct);
+        await _romm.SendTitleIdAsync(31, new RommIdentity("534D3250", "00010000/534d3250", "folder-split"), Ct);
+
+        var sent = Assert.Single(Sent(30));
+        Assert.Equal("""{"title_id":"53424C45","save_target":"00010000/53424c45","save_target_layout":"folder-split"}""", sent.Body);
+        Assert.Empty(Sent(31));
     }
 }

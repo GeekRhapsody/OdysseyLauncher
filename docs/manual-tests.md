@@ -1189,6 +1189,25 @@ This checks R6 (ARCHITECTURE.md A5 RomM, "Save sync", "Standalone PCSX2's savest
 - Any step that failed, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^RomM|^Launch saves'`, and the files in `saves\ana\ps2\states\` in each user folder.
 - Step 2 and 3: whether each state loaded, and its game carried on.
 
+## RomM save sync: GameCube and Wii
+
+This checks R7 (ARCHITECTURE.md A5 RomM, "Save sync", `dolphin`, and "A GameCube or Wii game's save target"; ROADMAP.md R7) on your RomM server (about an hour). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), standalone Dolphin and RetroArch's Dolphin core, and games on RomM: two GameCube games, a Wii disc game, and one of the Wii games in a `.ciso` file. In A, leave GameCube on Dolphin (its default) and set Wii to Dolphin (Settings, Systems, Wii, Emulator); in B, set GameCube to RetroArch: Dolphin, and leave Wii on it (its default). So each game crosses from one Dolphin to the other. The launcher keeps a copy of every save it replaces.
+
+1. **A GameCube save goes up** (about 5 minutes). In A, play the first GameCube game as Ana, save in the game, and quit. The log has `Saves: <game> is title <code> (from romm)` and `Saves: <code>.zip of <game> sent to RomM`; in RomM, the game's Save data shows `<code> [<time>].zip`, emulator `dolphin`. A's `saves\ana\gc\Card A\` has the game's `.gci` files.
+2. **And comes down on the core** (about 5 minutes). In B, launch it: the log has `brought from RomM` before RetroArch starts, the files are in B's `saves\ana\gc\User\GC\USA\Card A\` (`EUR` or `JAP` for a game of those regions), and the game finds A's save on its memory card. Save again in B and quit; in A, launch it: B's progress is there.
+3. **Another game's saves are left alone** (about 5 minutes). In A, play the second GameCube game, save, quit. Repeat step 2's last part with the first game (save in B, launch in A): the second game's `.gci` files in A's `Card A` are unchanged, and it still loads its own save.
+4. **A Wii save** (about 10 minutes). In B, play the Wii disc game, save, quit: `<code>.zip of <game> sent to RomM`, its files under B's `saves\ana\wii\User\Wii\title\<category>\<code in hex>\data\`. In A, launch it: they come into A's `saves\ana\wii\nand\title\…\data\`, and Dolphin finds the save. If the game is Mario Kart Wii, Wii Fit Plus or Rabbids Go Home, the category is `00010004`.
+5. **A `.ciso` game** (about 5 minutes). Before playing it, look at its Metadata tab in RomM: its title id is `4349534F`. In A, play it, save, quit: the log has `Saves: <game> is title 00010000/<code in hex> (from file)` and `RomM: ROM <id> now has title id <code in hex> and save target 00010000/<code in hex>`. RomM's Metadata tab now shows them (after a refresh). Then B gets its save, as in step 4.
+6. **A conflict** (about 5 minutes). Save the first GameCube game in A and quit, with B closed; in B, offline (stop the server), play it, save, quit, and start the server. Launch it in B: "Which save?" names `<code>.zip`. Keep the server's: A's save is the one on the card, and B's is kept (the game's options, Saves, its kept copies).
+7. **The Saves page and the reasons** (about 10 minutes). In A, the first GameCube game's screen (X), Saves: "Up to date on RomM as …", and its kept copies. In Dolphin (A's), set Config, GameCube, Slot A to Memory Card, and open the page again: "Not synced · Dolphin's memory card A is a single file every game shares…"; set it back to GCI Folder. A 3DS game on RomM, downloaded, on RetroArch's Azahar core (the 3DS's default): its details' Saves say "Savestates only · RetroArch: Azahar keeps its saves in a folder of its own…".
+8. **Regressions** (about 5 minutes). In B, on the core, save a RetroArch state (F2) in the Wii game and quit: it goes up under the `dolphin` core in RomM (Save data, states), and comes down in another folder on the core. A game played before this version, in Settings, Library, RomM server, Sync all saves: its save goes up though it wasn't played.
+
+### Send back
+
+- Any step that failed, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^RomM|^Launch saves'`, and a listing of `saves\ana\gc\` and `saves\ana\wii\` in each user folder (`Get-ChildItem -Recurse`).
+- Steps 2, 4 and 5: whether each game found its save and carried on.
+- Step 7: a photo or screenshot of each reason as it shows.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

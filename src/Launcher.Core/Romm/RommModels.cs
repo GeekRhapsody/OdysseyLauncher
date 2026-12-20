@@ -110,6 +110,12 @@ public sealed record RommRom
     /// </summary>
     public string? TitleId { get; init; }
 
+    /// <summary>
+    /// Where the game's saves are, as RomM's sigil names them (a GameCube game's code, a Wii game's
+    /// <c>&lt;category&gt;/&lt;code in hex&gt;</c>: docs/romm-api.md, "GameCube and Wii"); null or empty when it has none.
+    /// </summary>
+    public string? SaveTarget { get; init; }
+
     public RommMetadatum? Metadatum { get; init; }
 
     /// <summary>Starts with <c>/assets/romm/resources/</c> and ends in a <c>?ts=</c> cache-buster.</summary>
@@ -255,6 +261,15 @@ internal sealed record RommPhysicalRequest(int PlatformId, string Name);
 /// <summary><c>PUT /api/roms/{id}/identity</c>'s body: the title id alone, from which RomM works out a Switch game's save target.</summary>
 internal sealed record RommIdentityRequest(string TitleId);
 
+/// <summary><c>PUT /api/roms/{id}/identity</c>'s body with a save target and its layout (a GameCube or Wii game's, R7).</summary>
+internal sealed record RommTargetIdentityRequest(string TitleId, string SaveTarget, string SaveTargetLayout);
+
+/// <summary>
+/// What a client tells RomM of a ROM's identity (A5 RomM, "Title ids"): its title id, and for a GameCube or Wii game its
+/// save target and layout (<c>file-prefix</c>, <c>folder-split</c>), which RomM's save conversion needs (R7).
+/// </summary>
+public sealed record RommIdentity(string TitleId, string? SaveTarget = null, string? Layout = null);
+
 /// <summary>
 /// A firmware file on the server (<c>GET /api/firmware</c>, F1; docs/romm-api.md, "Firmware"): RomM's hashes are of the
 /// file as stored, a zip's of the zip. <see cref="IsVerified"/> is RomM's own check, against its own list.
@@ -284,6 +299,7 @@ public sealed record RommFirmware
 [JsonSerializable(typeof(RommHeartbeat))]
 [JsonSerializable(typeof(RommPlatform))]
 [JsonSerializable(typeof(RommRom))]
+[JsonSerializable(typeof(RommTargetIdentityRequest))]
 [JsonSerializable(typeof(List<RommPlatform>))]
 [JsonSerializable(typeof(RommRomPage))]
 [JsonSerializable(typeof(RommPairing))]

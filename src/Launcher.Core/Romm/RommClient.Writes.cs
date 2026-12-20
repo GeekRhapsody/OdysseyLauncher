@@ -117,10 +117,12 @@ public sealed partial class RommClient
     /// Tells RomM a ROM's title id (<c>PUT /api/roms/{id}/identity</c>, A5 RomM "Title ids"), which RomM folds to a
     /// Switch game's base id and takes as its save target too. False when RomM no longer has the ROM.
     /// </summary>
-    public async Task<bool> SetTitleIdAsync(int romId, string titleId, CancellationToken cancellationToken)
+    public async Task<bool> SetTitleIdAsync(int romId, RommIdentity identity, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(titleId);
-        var body = JsonSerializer.Serialize(new RommIdentityRequest(titleId), RommJsonContext.Default.RommIdentityRequest);
+        ArgumentNullException.ThrowIfNull(identity);
+        var body = identity is { SaveTarget: { } target, Layout: { } layout }
+            ? JsonSerializer.Serialize(new RommTargetIdentityRequest(identity.TitleId, target, layout), RommJsonContext.Default.RommTargetIdentityRequest)
+            : JsonSerializer.Serialize(new RommIdentityRequest(identity.TitleId), RommJsonContext.Default.RommIdentityRequest);
         var reply = await RequestAsync(
             HttpMethod.Put,
             Path(romId) + "/identity",

@@ -202,7 +202,7 @@ public static class ExistingSaves
     {
         var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
         var user = File.Exists(Path.Combine(program, "portable.txt")) ? Path.Combine(program, "User")
-            : OperatingSystem.IsWindows() ? DolphinWindowsUser(context)
+            : OperatingSystem.IsWindows() ? ProfileSaves.DolphinWindowsUser(context)
             : Path.Combine(context.HomeDir, ".local", "share", "dolphin-emu");
         if (systemId == "wii")
         {
@@ -226,13 +226,6 @@ public static class ExistingSaves
         {
             copies.Add(new SaveCopy(card, Path.Combine(context.Folder, Path.GetFileName(card))));
         }
-    }
-
-    /// <summary>Dolphin on Windows: Documents' "Dolphin Emulator" when it's there (older installs), else the roaming one.</summary>
-    private static string DolphinWindowsUser(SaveContext context)
-    {
-        var documents = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Dolphin Emulator");
-        return Directory.Exists(documents) ? documents : Path.Combine(context.ApplicationData, "Dolphin Emulator");
     }
 
     /// <summary>

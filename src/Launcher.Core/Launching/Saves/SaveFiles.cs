@@ -119,9 +119,11 @@ public static class SaveFiles
 
     /// <summary>
     /// Puts the save's bytes in place: a file beside its place, then moved over it; a PSP game's zip's files each so,
-    /// every one under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted; a PC game's zip as its
-    /// copy whole, written beside it, then moved, its last version kept as <c>.previous</c> (R3: a save the game deleted
-    /// mustn't come back). The caller keeps a copy of what's replaced first.
+    /// every one under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted; a whole folder's zip (a
+    /// PC game's copy, a Switch game's title folder, a Wii game's <c>data/</c>) as the folder whole, written beside it,
+    /// then moved, a PC game's last version kept as <c>.previous</c> (R3: a save the game deleted mustn't come back); a
+    /// GameCube game's zip as its <c>.gci</c> files in its card folder, the game's files it lacks removed (R7). The caller
+    /// keeps a copy of what's replaced first.
     /// </summary>
     /// <exception cref="SaveFileException">A zip with a file outside its place, or past the limits; nothing is written.</exception>
     public static void Write(string folder, SyncedSave save, byte[] bytes)
@@ -136,38 +138,74 @@ public static class SaveFiles
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         var root = ZipRoot(folder, save);
-        var whole = save.Whole is not null;
+        if (save.CardCode is { } code)
+        {
+            WriteCard(root, save, code, Entries(zip));
+            return;
+        }
 
-        // A whole folder's files (a PC game's copy, a Switch game's title folder) go into a folder beside it, which then replaces it.
-        var into = whole ? root + PcSaves.Writing : root;
-        var within = whole ? into : Path.Combine(root, SyncedSaves.SaveData);
-        var targets = Targets(Entries(zip), into, within, save.Name);
-        if (whole && Directory.Exists(into))
+        // A whole folder's files go into a folder beside it, which then replaces it.
+        var whole = save.Whole is { } relative ? Path.Combine(folder, relative) : null;
+        var targets = Targets(Entries(zip), root, whole ?? Path.Combine(root, SyncedSaves.SaveData), save.Name);
+        var into = whole is null ? null : whole + PcSaves.Writing;
+        if (into is not null && Directory.Exists(into))
         {
             Directory.Delete(into, recursive: true);
         }
 
         foreach (var (entry, target) in targets)
         {
-            Replace(target, ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
+            Replace(into is null ? target : Path.Combine(into, Path.GetRelativePath(whole!, target)), ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
         }
 
-        if (whole)
+        if (whole is not null)
         {
-            ReplaceFolder(root, into, save.KeepPrevious);
+            ReplaceFolder(whole, into!, save.KeepPrevious);
         }
     }
 
-    /// <summary>Where each of a zip's files goes under <paramref name="into"/>, all of them within <paramref name="within"/>.</summary>
-    /// <exception cref="SaveFileException">A file would go elsewhere; nothing is written.</exception>
-    private static List<(ZipArchiveEntry Entry, string Path)> Targets(List<ZipArchiveEntry> entries, string into, string within, string name)
+    /// <summary>
+    /// A GameCube game's zip into its card folder: each file a <c>.gci</c> at the zip's root carrying the game's code
+    /// (no other game's save is ever written), then the game's files here the zip lacks removed, so a save deleted
+    /// elsewhere doesn't come back.
+    /// </summary>
+    /// <exception cref="SaveFileException">A file in the zip isn't one of the game's <c>.gci</c> files; nothing is written.</exception>
+    private static void WriteCard(string card, SyncedSave save, string code, List<ZipArchiveEntry> entries)
     {
-        var root = Path.GetFullPath(within) + Path.DirectorySeparatorChar;
+        var files = new List<(string Name, byte[] Bytes, DateTime Written)>();
+        foreach (var entry in entries)
+        {
+            var bytes = ReadEntry(entry);
+            if (entry.FullName != Path.GetFileName(entry.FullName) || !entry.FullName.EndsWith(".gci", StringComparison.OrdinalIgnoreCase)
+                || bytes.Length < 4 || Encoding.ASCII.GetString(bytes, 0, 4) != code)
+            {
+                throw new SaveFileException($"The server's {save.Name} has a file that isn't one of the game's saves ({entry.FullName}), so it wasn't used.");
+            }
+
+            files.Add((entry.FullName, bytes, entry.LastWriteTime.UtcDateTime));
+        }
+
+        foreach (var (name, bytes, written) in files)
+        {
+            Replace(Path.Combine(card, name), bytes, written);
+        }
+
+        foreach (var stale in save.Paths.Except(files.Select(f => f.Name), StringComparer.OrdinalIgnoreCase))
+        {
+            File.Delete(Path.Combine(card, stale));
+        }
+    }
+
+    /// <summary>Where each of a zip's files goes under <paramref name="root"/>, all of them within <paramref name="within"/>.</summary>
+    /// <exception cref="SaveFileException">A file would go elsewhere; nothing is written.</exception>
+    private static List<(ZipArchiveEntry Entry, string Path)> Targets(List<ZipArchiveEntry> entries, string root, string within, string name)
+    {
+        var inside = Path.GetFullPath(within) + Path.DirectorySeparatorChar;
         var targets = new List<(ZipArchiveEntry Entry, string Path)>();
         foreach (var entry in entries)
         {
-            var target = Path.GetFullPath(Path.Combine(into, entry.FullName));
-            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
+            var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!target.StartsWith(inside, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
             {
                 throw new SaveFileException($"The server's {name} has a file outside its place ({entry.FullName}), so it wasn't used.");
             }
@@ -204,11 +242,12 @@ public static class SaveFiles
     }
 
     /// <summary>
-    /// The folder a zipped save's names are relative to: its whole folder (a PC game's copy, R3; a Switch game's title
-    /// folder), or PPSSPP's PSP folder in the profile's system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
+    /// The folder a zipped save's names are relative to: its own (<see cref="SyncedSave.Root"/>: a Wii game's title
+    /// category, a GameCube game's card, R7), else its whole folder (a PC game's copy, R3; a Switch game's title folder),
+    /// else PPSSPP's PSP folder in the profile's system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
     /// </summary>
     private static string ZipRoot(string folder, SyncedSave save) =>
-        save.Whole is { } whole ? Path.Combine(folder, whole) : ProfileSaves.PpssppPspFolder(folder);
+        save.Root is { } root ? Path.Combine(folder, root) : save.Whole is { } whole ? Path.Combine(folder, whole) : ProfileSaves.PpssppPspFolder(folder);
 
     /// <summary>
     /// A file's hash, read again only when its size or time changed since it was last hashed: a <paramref name="whole"/>
@@ -241,20 +280,21 @@ public static class SaveFiles
     private static string CombinedHash(IEnumerable<(string Name, string Md5)> files) =>
         Md5(Encoding.UTF8.GetBytes(string.Join('\n', files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Md5}"))));
 
-    /// <summary>A zipped save's files under its folders, each by its name in the zip (relative to <paramref name="folder"/>, PPSSPP's PSP folder, with '/').</summary>
+    /// <summary>
+    /// A zipped save's files under its folders (and its files, a GameCube game's <c>.gci</c>: R7), each by its name in
+    /// the zip (relative to <paramref name="folder"/>, its zip's root, with '/').
+    /// </summary>
     private static List<(string Name, string Path)> ZippedFiles(string folder, SyncedSave save)
     {
         var files = new List<(string, string)>();
         long total = 0;
         foreach (var relative in save.Paths)
         {
-            var directory = Path.Combine(folder, relative);
-            if (!Directory.Exists(directory))
-            {
-                continue;
-            }
-
-            foreach (var file in new DirectoryInfo(directory).EnumerateFiles("*", SearchOption.AllDirectories))
+            var directory = new DirectoryInfo(Path.Combine(folder, relative));
+            IEnumerable<FileInfo> found = directory.Exists ? directory.EnumerateFiles("*", SearchOption.AllDirectories)
+                : File.Exists(directory.FullName) ? [new FileInfo(directory.FullName)]
+                : [];
+            foreach (var file in found)
             {
                 if (file.Name.EndsWith(Part, StringComparison.Ordinal))
                 {

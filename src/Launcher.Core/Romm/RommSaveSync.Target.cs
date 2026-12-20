@@ -10,7 +10,8 @@ namespace Launcher.Core.Romm;
 public sealed partial class RommSaveSync
 {
     /// <summary>The kinds whose saves sync (<see cref="SyncedSaves.Supports"/>), each save's <c>emulator</c> on the server.</summary>
-    private static readonly string[] Kinds = [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp, ProfileSaves.Eden];
+    private static readonly string[] Kinds =
+        [ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp, ProfileSaves.Eden, ProfileSaves.Dolphin];
 
     /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
     /// <param name="Kind">The kind its saves sync as (<see cref="SavesKind"/>), sent as each save's <c>emulator</c>: the same on every device.</param>
@@ -31,7 +32,13 @@ public sealed partial class RommSaveSync
         /// <summary>A PS2 game's serial on standalone PCSX2, which names its states (<see cref="Ps2SerialAsync"/>, R6); null for another kind, or when none is known.</summary>
         public string? Ps2Serial { get; init; }
 
-        /// <summary>Whether RomM has the Switch game's title id or the PS2 game's serial already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
+        /// <summary>A GameCube or Wii game's save target on Dolphin (<see cref="DolphinGameAsync"/>, R7); null for another kind, or when none is known.</summary>
+        public DolphinGame? Dolphin { get; init; }
+
+        /// <summary>Why its saves don't sync though its states do (<see cref="SavesNoteAsync"/>, R7): it then has no saves; null when they sync.</summary>
+        public string? SavesNote { get; init; }
+
+        /// <summary>Whether RomM has the Switch game's title id, the PS2 game's serial or the GameCube or Wii game's save target already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
         public bool RommHasTitleId { get; init; }
 
         /// <summary>
@@ -46,13 +53,19 @@ public sealed partial class RommSaveSync
     private const string PpssppCore = "ppsspp";
 
     /// <summary>
-    /// The kind a game's saves sync as: its emulator's, but <c>ppsspp</c> for a RetroArch game on PPSSPP's core (R5).
-    /// The core's memory stick is RetroArch's save folder (PPSSPP's libretro.cpp), the profile's <c>psp</c> folder, which
-    /// PPSSPP takes for its PSP folder, so its saves are the <c>SAVEDATA</c> folders standalone PPSSPP writes there, not
-    /// a RetroArch <c>.srm</c>. Its states stay RetroArch's (R4, <see cref="Target.Core"/>).
+    /// The kind a game's saves sync as: its emulator's, but <c>ppsspp</c> for a RetroArch game on PPSSPP's core (R5) and
+    /// <c>dolphin</c> on Dolphin's (R7). PPSSPP's core's memory stick is RetroArch's save folder (PPSSPP's libretro.cpp),
+    /// the profile's <c>psp</c> folder, which PPSSPP takes for its PSP folder, so its saves are the <c>SAVEDATA</c> folders
+    /// standalone PPSSPP writes there; Dolphin's core keeps Dolphin's whole User folder in RetroArch's save folder
+    /// (Boot.cpp), its cards and NAND as standalone Dolphin's are. Neither writes a RetroArch <c>.srm</c>. Their states
+    /// stay RetroArch's (R4, <see cref="Target.Core"/>).
     /// </summary>
-    private static string? SavesKind(EmulatorConfig? emulator) =>
-        string.Equals(LibretroCore(emulator), PpssppCore, StringComparison.OrdinalIgnoreCase) ? ProfileSaves.Ppsspp : emulator?.Saves;
+    private static string? SavesKind(EmulatorConfig? emulator) => LibretroCore(emulator) switch
+    {
+        { } core when core.Equals(PpssppCore, StringComparison.OrdinalIgnoreCase) => ProfileSaves.Ppsspp,
+        { } core when core.Equals(DolphinCore, StringComparison.OrdinalIgnoreCase) => ProfileSaves.Dolphin,
+        _ => emulator?.Saves,
+    };
 
     /// <summary>
     /// The libretro core a RetroArch profile runs, by its file's name without <c>_libretro</c> (<c>mgba_libretro.dll</c>
@@ -74,7 +87,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), and every RetroArch profile's core for the web player's saves.</summary>
     private string[] PassEmulators() =>
-        [.. Kinds, SyncedSaves.Pc, .. _library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Kinds.Append(SyncedSaves.Pc).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>()).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
@@ -148,14 +161,32 @@ public sealed partial class RommSaveSync
         var (ps2Serial, rommHasSerial) = kind == ProfileSaves.Pcsx2
             ? await Ps2SerialAsync(game, link.RomId, learned, cancellationToken).ConfigureAwait(false)
             : (null, false);
-        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
+        var (dolphinGame, rommHasTarget) = kind == ProfileSaves.Dolphin
+            ? await DolphinGameAsync(game, emulator, link.RomId, cancellationToken).ConfigureAwait(false)
+            : (null, false);
+        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame, dolphinGame), cancellationToken).ConfigureAwait(false);
         if (switchGame is { User: null } && saves.Count == 0)
         {
             return (null, SaveSyncState.NotSynced, $"{emulator!.Name} has no user in this profile yet: start a game once, then its saves sync.");
         }
 
-        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records)
-            { Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, RommHasTitleId = rommHasIt || rommHasSerial }, SaveSyncState.UpToDate, null);
+        if (kind == ProfileSaves.Dolphin && dolphinGame is null)
+        {
+            return (null, SaveSyncState.NotSynced, "Its game code isn't known: RomM has none, and its disc couldn't be read.");
+        }
+
+        var (note, unsynced) = await SavesNoteAsync(emulator!, kind, folder, dolphinGame, cancellationToken).ConfigureAwait(false);
+        if (unsynced is not null)
+        {
+            return (null, SaveSyncState.NotSynced, unsynced);
+        }
+
+        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, note is null ? saves : [], records)
+            {
+                Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, Dolphin = dolphinGame, SavesNote = note,
+                RommHasTitleId = rommHasIt || rommHasSerial || rommHasTarget,
+            },
+            SaveSyncState.UpToDate, null);
     }
 
     /// <summary>
@@ -214,8 +245,9 @@ public sealed partial class RommSaveSync
             ? (await SwitchGameAsync(game, emulator!, romId, folder, learned, cancellationToken).ConfigureAwait(false)).Game
             : null;
         var ps2Serial = kind == ProfileSaves.Pcsx2 ? (await Ps2SerialAsync(game, romId, learned, cancellationToken).ConfigureAwait(false)).Serial : null;
+        var dolphinGame = kind == ProfileSaves.Dolphin ? (await DolphinGameAsync(game, emulator, romId, cancellationToken).ConfigureAwait(false)).Game : null;
         var saves = await Task.Run(
-            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), kind, game.RomPath, records)
+            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame, dolphinGame), kind, game.RomPath, records)
                 .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records, ps2Serial)).ToList(),
             cancellationToken).ConfigureAwait(false);
         return (folder, backups, saves);
@@ -255,7 +287,7 @@ public sealed partial class RommSaveSync
         var learned = known.Concat(fresh).ToList();
         var switchGame = await TitleFromSessionAsync(target, learned).ConfigureAwait(false);
         var ps2Serial = await Ps2SerialFromSessionAsync(target, learned).ConfigureAwait(false);
-        var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
+        var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame, target.Dolphin), cancellationToken).ConfigureAwait(false);
         return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial };
     }
 
@@ -329,7 +361,7 @@ public sealed partial class RommSaveSync
         }
 
         var overall = slots.Count == 0 ? SaveSyncState.NoSave : slots.Max(s => s.State);
-        return new GameSaveStatus(overall, null, target.Account.Username, slots);
+        return new GameSaveStatus(overall, null, target.Account.Username, slots) { Note = target.SavesNote };
     }
 
     /// <summary>Whether <paramref name="save"/> is a state over <see cref="SyncedStates.MaxBytes"/>, which doesn't sync (R4).</summary>

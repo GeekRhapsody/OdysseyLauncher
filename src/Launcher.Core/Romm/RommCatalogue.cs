@@ -27,8 +27,9 @@ public sealed class RommCatalogue : IDisposable
     /// Which of RomM's fields its ROMs hold. A catalogue written with an older set isn't emptied (the library keeps its
     /// remote games meanwhile): its next sync fetches every ROM again (<see cref="Newest"/>). 2: the box's front,
     /// <c>box2d_path</c> (2026-12-10). 3: <c>title_id</c> (2026-12-19). 4: the providers' age ratings (2026-12-20).
+    /// 5: <c>save_target</c> (2026-12-20, R7: a Wii game's save category).
     /// </summary>
-    public const int RomFields = 4;
+    public const int RomFields = 5;
 
     private readonly SqliteConnection _connection;
     private readonly ILog _log;

@@ -18,13 +18,13 @@ public sealed class SyncedSavesTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
-    public void Only_the_kinds_in_R2_sync_and_PCSX2_only_with_a_card_of_the_game_s_own()
+    public void Only_the_synced_kinds_sync_and_PCSX2_only_with_a_card_of_the_game_s_own()
     {
         Assert.True(SyncedSaves.Supports(ProfileSaves.RetroArch, MemoryCardMode.Folder));
         Assert.True(SyncedSaves.Supports(ProfileSaves.Ppsspp, MemoryCardMode.Folder));
         Assert.True(SyncedSaves.Supports(ProfileSaves.Pcsx2, MemoryCardMode.File));
         Assert.False(SyncedSaves.Supports(ProfileSaves.Pcsx2, MemoryCardMode.Folder));
-        Assert.False(SyncedSaves.Supports(ProfileSaves.Dolphin, MemoryCardMode.Folder));
+        Assert.True(SyncedSaves.Supports(ProfileSaves.Dolphin, MemoryCardMode.Folder));
         Assert.True(SyncedSaves.Supports(ProfileSaves.Eden, MemoryCardMode.Folder));
         Assert.False(SyncedSaves.Supports(ProfileSaves.Azahar, MemoryCardMode.Folder));
         Assert.False(SyncedSaves.Supports(null, MemoryCardMode.Folder));

@@ -17,6 +17,9 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - A system's options (X on its card) have tabs of their own too.
 - A game's screen shows its age rating marks (PEGI, ESRB, CERO, USK and others) under its cover: the ones for the regions in Settings, Scraping, or every one the game has if none of those. Ratings come from ScreenScraper, IGDB, LaunchBox, the Steam store and RomM. Games you scraped before need scraping again to get theirs; RomM's games get theirs at the next sync.
 - The menus make soft sounds as you move and when you press A or B, as on the Switch. Settings, Interface, Navigation sounds turns them off with the rest.
+- GameCube and Wii saves sync with RomM, with Dolphin or RetroArch's Dolphin core alike: a game carries on from one to the other, and from one computer to another. Before, a Wii game's saves with RetroArch's Dolphin core (the Wii's built-in emulator) didn't sync, and its Saves page showed none. GameCube saves sync from Dolphin's folder memory cards, its default; the single-file cards every game shares don't, and the game's Saves page says so.
+- A 3DS game on RetroArch's Azahar or Citra core says on its Saves page and details that only its savestates sync: those cores keep their saves in a folder of their own, which doesn't sync yet. Before, it looked as if the game had no saves.
+- The launcher reads each GameCube and Wii game's id from its disc image (ISO, GCM, CISO, GCZ, WBFS, RVZ, WIA) when RomM has none, and fills it in on your RomM server. RomM gives every `.ciso` file the id "CISO", so its saves can't be converted: the launcher puts the game's real id in its place, the one id it ever changes on RomM.
 - Switch and Switch 2 saves now sync with RomM, with Eden, Lichii, Eglantine and Anka: each game's save follows your profile to another computer and goes into that computer's own Eden user. If a save changed in both places, you're asked which to keep, and the other is kept.
 - The launcher works out each Switch game's Title ID, from its file name or, with the keys Eden already uses, from the game file itself, and fills it in on your RomM server when RomM has none. RomM's own Title ID is never changed.
 - Your installed Steam games now appear under Steam by themselves: the launcher adds a Steam shortcut for each one to the Steam folder in your ROM folder, and takes it away once the game is uninstalled, each time the library is rescanned. To pick up a change in Steam straight away, use Settings, Library, Find Steam games now. Shortcuts you put there yourself are left alone. Turn it off in Settings, Library, Find installed Steam games.
@@ -28,7 +31,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 ### Changed
 
 - The LaunchBox games database is downloaded again once (about 110 MB), the next time it's needed, to include its age ratings.
-- The next RomM sync reads every game on the server again once, to bring their age ratings.
+- The next RomM sync reads every game on the server again once, to bring their age ratings and where GameCube and Wii games keep their saves.
 - Y on a game no longer opens its details: they're on the game's screen (X), on its Game and Details tabs. Pictures no longer open full screen from there.
 - If you're not an Admin, X on a game shows its screen, with its picture, description and details.
 - The clock, battery, network and profile name at the top right use your theme's font, and match the size and colour of the title beside them.

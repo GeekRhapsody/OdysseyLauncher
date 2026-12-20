@@ -54,7 +54,11 @@ public sealed record SaveSlotStatus(string Slot, string Name, SaveSyncState Stat
 
 /// <param name="Why">Why it doesn't sync, for <see cref="SaveSyncState.Off"/> to <see cref="SaveSyncState.NotSynced"/>.</param>
 /// <param name="Username">The profile's RomM user, once linked.</param>
-public sealed record GameSaveStatus(SaveSyncState State, string? Why, string? Username, IReadOnlyList<SaveSlotStatus> Saves);
+public sealed record GameSaveStatus(SaveSyncState State, string? Why, string? Username, IReadOnlyList<SaveSlotStatus> Saves)
+{
+    /// <summary>Why its saves don't sync though its savestates do, a sentence (a 3DS core's, a GameCube game's raw card on Dolphin's core: R7); null when they sync.</summary>
+    public string? Note { get; init; }
+}
 
 /// <summary>What a sync did.</summary>
 /// <param name="Conflicts">Saves changed on both sides that it left: before a launch, to ask about.</param>
