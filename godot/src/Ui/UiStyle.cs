@@ -327,8 +327,10 @@ public static class UiStyle
 
         var grabber = Keep(RowBox(Colour(MenuRole.Grabber)));
         grabber.ContentMarginLeft = grabber.ContentMarginRight = 3;
+        // No padding at the track's ends: a scroll bar keeps its grabber inside it, so it could reach neither end.
         var scrollTrack = Keep(RowBox(Colour(MenuRole.ScrollTrack)));
         scrollTrack.ContentMarginLeft = scrollTrack.ContentMarginRight = 3;
+        scrollTrack.ContentMarginTop = scrollTrack.ContentMarginBottom = 0;
         foreach (var type in (string[])["VScrollBar", "HScrollBar"])
         {
             theme.SetStylebox("scroll", type, scrollTrack);
