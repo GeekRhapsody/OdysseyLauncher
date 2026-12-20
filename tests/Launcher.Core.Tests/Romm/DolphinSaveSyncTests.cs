@@ -14,7 +14,7 @@ namespace Launcher.Core.Tests.Romm;
 /// GameCube and Wii saves end to end (R7; A5 RomM, "Save sync", dolphin): one computer on standalone Dolphin, the other
 /// on RetroArch's Dolphin core, against RomM's save sync as recorded, in memory. A save carries on from one Dolphin to
 /// the other; the game's save target is RomM's, else its disc's, kept once known; RomM is told the disc's over the
-/// CISO it reads from a <c>.ciso</c>.
+/// CISO it reads from a <c>.ciso</c>. A raw memory card's and a 3DS core's saves don't sync, and their status says why.
 /// </summary>
 public sealed class DolphinSaveSyncTests : IAsyncLifetime
 {
@@ -25,6 +25,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
     private const int Reef = 41;
     private const int TidePool = 42;
     private const int Broken = 43;
+    private const int Moon = 44;
 
     private readonly TempDir _dir = new();
     private readonly FakeHttpHandler _handler = new();
@@ -144,6 +145,57 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
         Assert.Contains("game code", status.Why, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Standalone_Dolphin_with_a_raw_card_syncs_nothing_and_says_why()
+    {
+        _standalone.WriteDolphinIni("[Core]\nSlotA = 1\n");
+        _standalone.Write("gc", "Card A/51-GILE-season.gci", NintendoDiscs.Gci("GILE", "season", 1, "51"));
+
+        var status = await _standalone.StatusAsync(IceRink);
+        await _standalone.AfterGameAsync(IceRink);
+
+        Assert.Equal(SaveSyncState.NotSynced, status.State);
+        Assert.Contains("single file every game shares", status.Why, StringComparison.Ordinal);
+        Assert.Null(_server.Current(Ana, IceRink, SyncedSaves.Autosave));
+    }
+
+    [Fact]
+    public async Task The_core_with_a_raw_card_syncs_only_its_states_and_says_so()
+    {
+        _core.Write("gc", "User/Config/Dolphin.ini", "[Core]\nSlotA = 1\n"u8.ToArray());
+        _core.Write("gc", "User/GC/USA/Card A/51-GILE-season.gci", NintendoDiscs.Gci("GILE", "season", 1, "51"));
+        _core.Write("gc", "Ice Rink.state", [1, 2, 3]);
+        _core.Sync.SyncFile = (_, _) => Task.FromResult<int?>(1);
+
+        var status = await _core.StatusAsync(IceRink);
+        await _core.AfterGameAsync(IceRink);
+
+        Assert.Contains("single file every game shares", status.Note, StringComparison.Ordinal);
+        Assert.Contains(status.Saves, s => SyncedStates.IsState(s.Slot));
+        Assert.DoesNotContain(status.Saves, s => !SyncedStates.IsState(s.Slot));
+        Assert.Null(_server.Current(Ana, IceRink, SyncedSaves.Autosave));
+    }
+
+    [Fact]
+    public async Task A_3DS_core_s_saves_don_t_sync_and_its_status_says_so()
+    {
+        var status = await _core.StatusAsync(Moon);
+
+        Assert.Equal(SaveSyncState.NoSave, status.State);
+        Assert.Equal("RetroArch: Azahar keeps its saves in a folder of its own, which doesn't sync yet.", status.Note);
+    }
+
+    [Fact]
+    public async Task A_Wii_game_on_the_core_with_a_raw_card_still_syncs()
+    {
+        _core.Write("wii", "User/Config/Dolphin.ini", "[Core]\nSlotA = 1\n"u8.ToArray());
+        _core.Write("wii", "User/Wii/title/00010000/534d3250/data/lap.bin", [4]);
+
+        await _core.AfterGameAsync(Reef);
+
+        Assert.NotNull(_server.Current(Ana, Reef, SyncedSaves.Autosave));
+    }
+
     private static string[] Entries(byte[] zip)
     {
         using var archive = new ZipArchive(new MemoryStream(zip));
@@ -153,7 +205,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
     private sealed class Computer : IDisposable
     {
         private static readonly (string System, string Name, int Rom)[] Games =
-            [("gc", "Ice Rink.rvz", IceRink), ("wii", "Reef.rvz", Reef), ("wii", "Tide Pool.ciso", TidePool), ("gc", "Broken.iso", Broken)];
+            [("gc", "Ice Rink.rvz", IceRink), ("wii", "Reef.rvz", Reef), ("wii", "Tide Pool.ciso", TidePool), ("gc", "Broken.iso", Broken), ("n3ds", "Moon.3ds", Moon)];
 
         private readonly string _root;
 
@@ -178,6 +230,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
                 ["wii/Reef.rvz"] = NintendoDiscs.Rvz(NintendoDiscs.Wii("SM2P01")),
                 ["wii/Tide Pool.ciso"] = NintendoDiscs.Ciso(NintendoDiscs.Wii("SBLE5G")),
                 ["gc/Broken.iso"] = "not a disc"u8.ToArray(),
+                ["n3ds/Moon.3ds"] = "rom"u8.ToArray(),
             };
             foreach (var (rom, bytes) in roms)
             {
@@ -189,6 +242,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
             var library = await LibraryService.OpenAsync(Load(root, core), Path.Combine(root, "data"), null, Ct);
             await library.RescanAsync("gc", null, Ct);
             await library.RescanAsync("wii", null, Ct);
+            await library.RescanAsync("n3ds", null, Ct);
             foreach (var (system, name, rom) in Games)
             {
                 await library.SetRommLinkAsync(new GameKey(system, name.ToLowerInvariant()), Server, rom, Ct);
@@ -209,6 +263,16 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
         }
 
         public byte[] Read(string system, string relative) => File.ReadAllBytes(SavePath(system, relative));
+
+        /// <summary>Standalone Dolphin's config, portable: its User folder beside its program.</summary>
+        public void WriteDolphinIni(string text)
+        {
+            var program = Path.Combine(_root, "dolphin");
+            Directory.CreateDirectory(Path.Combine(program, "User", "Config"));
+            File.WriteAllText(Path.Combine(program, "Dolphin.exe"), "exe");
+            File.WriteAllText(Path.Combine(program, "portable.txt"), string.Empty);
+            File.WriteAllText(Path.Combine(program, "User", "Config", "Dolphin.ini"), text);
+        }
 
         public async Task<GameDetails> GameAsync(int rom)
         {
@@ -257,6 +321,9 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
 
                     [systems.wii]
                     emulator = "{emulator}"
+
+                    [systems.n3ds]
+                    emulator = "retroarch-azahar"
                     """),
                 Emulators = new ConfigFile("emulators.toml", $"""
                     [emulators.dolphin]
@@ -269,6 +336,13 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
                     name = "RetroArch: Dolphin"
                     executable = '{Path.Combine(root, "retroarch", "retroarch.exe")}'
                     core = '{Path.Combine(root, "retroarch", "cores", "dolphin_libretro.dll")}'
+                    args = ["-L", "{"{core}"}", "{"{rom}"}"]
+                    saves = "retroarch"
+
+                    [emulators.retroarch-azahar]
+                    name = "RetroArch: Azahar"
+                    executable = '{Path.Combine(root, "retroarch", "retroarch.exe")}'
+                    core = '{Path.Combine(root, "retroarch", "cores", "azahar_libretro.dll")}'
                     args = ["-L", "{"{core}"}", "{"{rom}"}"]
                     saves = "retroarch"
                     """),

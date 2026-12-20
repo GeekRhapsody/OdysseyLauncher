@@ -35,6 +35,9 @@ public sealed partial class RommSaveSync
         /// <summary>A GameCube or Wii game's save target on Dolphin (<see cref="DolphinGameAsync"/>, R7); null for another kind, or when none is known.</summary>
         public DolphinGame? Dolphin { get; init; }
 
+        /// <summary>Why its saves don't sync though its states do (<see cref="SavesNoteAsync"/>, R7): it then has no saves; null when they sync.</summary>
+        public string? SavesNote { get; init; }
+
         /// <summary>Whether RomM has the Switch game's title id, the PS2 game's serial or the GameCube or Wii game's save target already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
         public bool RommHasTitleId { get; init; }
 
@@ -172,8 +175,17 @@ public sealed partial class RommSaveSync
             return (null, SaveSyncState.NotSynced, "Its game code isn't known: RomM has none, and its disc couldn't be read.");
         }
 
-        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records)
-            { Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, Dolphin = dolphinGame, RommHasTitleId = rommHasIt || rommHasSerial || rommHasTarget },
+        var (note, unsynced) = await SavesNoteAsync(emulator!, kind, folder, dolphinGame, cancellationToken).ConfigureAwait(false);
+        if (unsynced is not null)
+        {
+            return (null, SaveSyncState.NotSynced, unsynced);
+        }
+
+        return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, note is null ? saves : [], records)
+            {
+                Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, Dolphin = dolphinGame, SavesNote = note,
+                RommHasTitleId = rommHasIt || rommHasSerial || rommHasTarget,
+            },
             SaveSyncState.UpToDate, null);
     }
 
@@ -349,7 +361,7 @@ public sealed partial class RommSaveSync
         }
 
         var overall = slots.Count == 0 ? SaveSyncState.NoSave : slots.Max(s => s.State);
-        return new GameSaveStatus(overall, null, target.Account.Username, slots);
+        return new GameSaveStatus(overall, null, target.Account.Username, slots) { Note = target.SavesNote };
     }
 
     /// <summary>Whether <paramref name="save"/> is a state over <see cref="SyncedStates.MaxBytes"/>, which doesn't sync (R4).</summary>

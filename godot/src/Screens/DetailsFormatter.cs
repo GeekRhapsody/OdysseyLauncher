@@ -77,11 +77,22 @@ public static class DetailsFormatter
         return rows;
     }
 
-    /// <summary>A game's saves with RomM (R2), in a line: where they stand, and why when they don't sync.</summary>
+    /// <summary>
+    /// A game's saves with RomM (R2), in a line: where they stand, and why when they don't sync; for a game whose
+    /// savestates alone sync (R7: a 3DS core's, a raw GameCube card on Dolphin's core), that it's them only, and why.
+    /// </summary>
     /// <param name="brief">For the details' column: why it doesn't sync in a few words, not the whole sentence.</param>
     public static string Saves(Launcher.Core.Romm.GameSaveStatus saves, DateTimeOffset now, bool brief = false)
     {
         ArgumentNullException.ThrowIfNull(saves);
+        var line = SavesState(saves, now, brief);
+        return saves.Note is not { } note ? line
+            : saves.State == Launcher.Core.Romm.SaveSyncState.NoSave ? "Savestates only · " + (brief ? "its saves don't sync yet" : note.TrimEnd('.'))
+            : line + (brief ? " · savestates only" : ". Only its savestates sync: " + note);
+    }
+
+    private static string SavesState(Launcher.Core.Romm.GameSaveStatus saves, DateTimeOffset now, bool brief)
+    {
         DateTimeOffset? synced = null;
         foreach (var slot in saves.Saves)
         {

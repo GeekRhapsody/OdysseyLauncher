@@ -149,6 +149,34 @@ public static partial class ProfileSaves
         return Path.Combine(EdenHome(context), "keys", "prod.keys");
     }
 
+    /// <summary>
+    /// Whether Dolphin's memory card A is a raw card (<c>[Core] SlotA = 1</c>, every game's saves in one file) rather than a
+    /// GCI folder (8, Dolphin's default since 2017), whose saves sync (R7). Its <c>Dolphin.ini</c>: RetroArch's core's in
+    /// the profile's system folder (the core keeps Dolphin's User folder in RetroArch's save folder: <c>User/Config</c>);
+    /// standalone Dolphin's in its User folder's <c>Config</c> (beside it when it's portable; on Windows,
+    /// <see cref="DolphinWindowsUser"/>), else on Linux <c>~/.dolphin-emu/Config</c> when that's there, else
+    /// <c>dolphin-emu</c> in the config folder (Dolphin's XDG layout). Reads the file.
+    /// </summary>
+    internal static bool DolphinRawCard(SaveContext context, bool core)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
+        var legacy = Path.Combine(context.HomeDir, ".dolphin-emu");
+        var ini = core ? Path.Combine(context.Folder, "User", "Config", "Dolphin.ini")
+            : File.Exists(Path.Combine(program, "portable.txt")) ? Path.Combine(program, "User", "Config", "Dolphin.ini")
+            : OperatingSystem.IsWindows() ? Path.Combine(DolphinWindowsUser(context), "Config", "Dolphin.ini")
+            : Directory.Exists(legacy) ? Path.Combine(legacy, "Config", "Dolphin.ini")
+            : Path.Combine(context.ApplicationData, "dolphin-emu", "Dolphin.ini");
+        return IniText.Load(ini).Get("Core", "SlotA")?.Trim() == "1";
+    }
+
+    /// <summary>Dolphin's User folder on Windows: Documents' "Dolphin Emulator" when it's there (older installs), else the roaming one.</summary>
+    internal static string DolphinWindowsUser(SaveContext context)
+    {
+        var documents = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Dolphin Emulator");
+        return Directory.Exists(documents) ? documents : Path.Combine(context.ApplicationData, "Dolphin Emulator");
+    }
+
     /// <summary>Azahar's <c>qt-config.ini</c>: in a <c>user</c> folder beside it when it's portable, else <c>Azahar/config</c> (Windows) or <c>azahar-emu</c> (Linux) in the config folder.</summary>
     internal static string AzaharConfig(SaveContext context)
     {
