@@ -47,7 +47,7 @@ public sealed partial class LibraryPage : ListPanel
         _romm.Opens = true;
 
         AddSection("Firmware");
-        AddRow("Firmware", "Each system's BIOS and firmware files: what's there, what's missing, and getting them from your RomM server",
+        AddRow("Firmware", "Check each system's BIOS and firmware files, and download missing ones from your RomM server",
             activated: () => Layer.Push(new FirmwareOverviewPage(_settings))).Opens = true;
 
         AddSection("Scanning");
@@ -58,7 +58,7 @@ public sealed partial class LibraryPage : ListPanel
         _scanAtLaunch = AddRow("Rescan when the launcher starts", "Look for new and removed games in the ROM folders, in the background, each time the launcher starts",
             activated: () => SetScanAtLaunch(null));
         _scanAtLaunch.Adjuster = direction => SetScanAtLaunch(direction > 0);
-        _findSteamGames = AddRow("Find installed Steam games", "At each rescan, add the games Steam has installed to Steam, and take away the ones you uninstall",
+        _findSteamGames = AddRow("Find installed Steam games", "At each rescan, add installed Steam games to the Steam system, and remove uninstalled ones",
             activated: () => SetFindSteamGames(null));
         _findSteamGames.Adjuster = direction => SetFindSteamGames(direction > 0);
         _findSteamNow = AddRow("Find Steam games now", "Look for games installed or uninstalled in Steam since the last rescan",
@@ -192,7 +192,7 @@ public sealed partial class LibraryPage : ListPanel
 
         // Turned on, Steam's games are scanned at once (with the setting applied); turned off, the shortcuts found stay, as ordinary files.
         _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["scanning", "find_steam_games"], wanted)],
-            wanted ? "Steam's installed games are added to Steam: looking for them now…" : "Steam's games aren't looked for any more. The ones already found stay: delete any you don't want.",
+            wanted ? "Adding your installed Steam games to the Steam system…" : "Steam's games aren't looked for any more. The ones already found stay: delete any you don't want.",
             then: _ =>
             {
                 if (wanted && !_settings.Jobs.Scanning)

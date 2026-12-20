@@ -90,7 +90,7 @@ public abstract partial class SyncedSavesPanel : ListPanel
         AddSection("Kept copies");
         if (kept.Count == 0)
         {
-            AddNote("None yet: a copy is kept each time a sync sends a save, brings one, or replaces one, on either side.");
+            AddNote("None yet: a copy is kept whenever a sync changes a save, here or on RomM.");
         }
 
         foreach (var save in kept)
@@ -114,7 +114,7 @@ public abstract partial class SyncedSavesPanel : ListPanel
     {
         SaveSyncState.UpToDate => "The same here and on RomM",
         SaveSyncState.ToSend => "Changed here: it goes to RomM at the next sync",
-        SaveSyncState.ToFetch => "Newer on RomM: it comes before the next launch",
+        SaveSyncState.ToFetch => "Newer on RomM: it's downloaded before the next launch",
         SaveSyncState.Conflict => "Changed here and on RomM: you'll be asked which to keep before the next launch",
         _ => "Too big to sync, or can't be read",
     };

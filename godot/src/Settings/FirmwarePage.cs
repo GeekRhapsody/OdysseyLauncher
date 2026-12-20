@@ -111,7 +111,7 @@ public sealed partial class FirmwarePage : ListPanel
 
         AddNote(romm is null
             ? "Your RomM server isn't connected or reachable, so nothing can be downloaded from it now."
-            : problem ?? "A: download a missing file from your RomM server, or replace another version with its right one.");
+            : problem ?? "A: download a missing file from your RomM server, or replace another version with the right one.");
         FocusRow(Math.Max(focused, 0));
     }
 
@@ -159,7 +159,7 @@ public sealed partial class FirmwarePage : ListPanel
 
     private void AskToReplace(RommService romm, FirmwareStatus status, RommFirmwareMatch match) =>
         ConfirmDialog.Ask(Layer, $"Replace {status.File.FileName}?",
-            $"It isn't a version the launcher knows. Your RomM server's {match.File.FileName} is, and replaces it; the one there now is kept beside it as {Path.GetFileName(status.Target)}{RommService.BackupSuffix}.",
+            $"It isn't a version the launcher knows. Your RomM server's {match.File.FileName} is, and would replace it; the one there now is kept beside it as {Path.GetFileName(status.Target)}{RommService.BackupSuffix}.",
             "Replace it", "Keep it", yes =>
             {
                 if (yes)

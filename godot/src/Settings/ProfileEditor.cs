@@ -41,7 +41,7 @@ public static class ProfileEditor
                     settings.SwitchProfile(from, profile);
                     break;
                 case "pin":
-                    PinPad.Choose(settings.Ui, profile, "4 to 8 digits, asked when someone switches to them", hash => settings.SavePin(from, profile, hash, "PIN saved."));
+                    PinPad.Choose(settings.Ui, profile, "4 to 8 digits, asked for when someone switches to them", hash => settings.SavePin(from, profile, hash, "PIN saved."));
                     break;
                 case "admin":
                     PinPad.Choose(settings.Ui, profile, "An Admin has a PIN: 4 to 8 digits", hash => settings.SavePin(from, profile, hash, $"{profile.Name} is an Admin."));
@@ -78,7 +78,7 @@ public static class ProfileEditor
         var choices = new List<Choice>();
         if (!own)
         {
-            choices.Add(new Choice("play", $"Play as {profile.Name}", profile.Role == ProfileRole.Admin ? "Their PIN is asked" : "Their favourites, play history and saves"));
+            choices.Add(new Choice("play", $"Play as {profile.Name}", profile.Role == ProfileRole.Admin ? "Asks for their PIN" : "Their favourites, play history and saves"));
         }
 
         if (rules.CanEdit(profile))
@@ -95,7 +95,7 @@ public static class ProfileEditor
 
         if (rules.CanSetPin(profile))
         {
-            choices.Add(own ? new Choice("pin", "Change your PIN", "Asked when someone switches to you") : new Choice("pin", "Set a new PIN", "If they've forgotten theirs"));
+            choices.Add(own ? new Choice("pin", "Change your PIN", "Asked for when someone switches to you") : new Choice("pin", "Set a new PIN", "If they've forgotten theirs"));
         }
 
         if (rules.CanChangeRole(profile, ProfileRole.Admin))
@@ -135,7 +135,7 @@ public static class ProfileEditor
             List<Choice> roles =
             [
                 new("user", "User", "Plays and browses, with their own favourites and saves; changes no settings"),
-                new("admin", "Admin", "Changes every setting too, with a PIN"),
+                new("admin", "Admin", "Can also change settings; needs a PIN"),
             ];
             from.Layer.Push(new ChoicePanel($"Add {name}", "Admin or User?", roles, "user", choice =>
             {
@@ -145,7 +145,7 @@ public static class ProfileEditor
                     return;
                 }
 
-                PinPad.Choose(settings.Ui, new Profile(string.Empty, name), "An Admin's PIN: 4 to 8 digits, asked when someone switches to them",
+                PinPad.Choose(settings.Ui, new Profile(string.Empty, name), "An Admin's PIN: 4 to 8 digits, asked for when someone switches to them",
                     hash => AddAs(settings, from, name, ProfileRole.Admin, hash));
             }));
         });

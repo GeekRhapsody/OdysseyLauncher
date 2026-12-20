@@ -64,7 +64,7 @@ public sealed partial class RommPage : ListPanel
         AddSection("Saves");
         _saves = AddRow("Sync saves", activated: () => SetSaves(null));
         _saves.Adjuster = direction => SetSaves(direction > 0);
-        _syncSaves = AddRow("Sync all saves", "Checks every game for saves to send or bring. It can take a few minutes",
+        _syncSaves = AddRow("Sync all saves", "Checks every game for saves to send or receive. It can take a few minutes",
             activated: SyncAllSaves);
 
         AddSection("Disconnect");
