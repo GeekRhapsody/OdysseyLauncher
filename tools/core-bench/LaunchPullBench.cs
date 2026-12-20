@@ -16,7 +16,9 @@ using Launcher.Core.Romm;
 /// the profile and synced as one zip. Then savestates (R4, R5): the same launches of a RetroArch game and a standalone
 /// PPSSPP game with states off (as before them) and on, up to date or with a newer state to bring; and a standalone PCSX2
 /// game's (R6), a zip whose memory PCSX2 compresses with zstd, hashed by its contents as RomM hashes it. Then GameCube
-/// and Wii games on standalone Dolphin (R7): their code read from the disc once, then kept, and their save one zip.
+/// and Wii games on standalone Dolphin (R7): their code read from the disc once, then kept, and their save one zip. Then
+/// a 3DS game on standalone Azahar and on RetroArch's Azahar core (R8): its title id read from its compressed ROM once,
+/// then kept, and its save and extdata one zip.
 /// </summary>
 internal static class LaunchPullBench
 {
@@ -68,13 +70,9 @@ internal static class LaunchPullBench
         }
 
         Console.WriteLine("GameCube and Wii (R7), standalone Dolphin, online: no save sync, then sync:");
-        foreach (var game in (DolphinGame[])[GameCubeGame, WiiGame])
-        {
-            var kilobytes = game.Versions[0].Length / 1024;
-            await MeasureDolphinAsync($"{game.Name}, no save sync", work, fakeEmulator, server, game, sync: false, newer: false);
-            await MeasureDolphinAsync($"{game.Name}, saves up to date", work, fakeEmulator, server, game, sync: true, newer: false);
-            await MeasureDolphinAsync($"{game.Name}, a newer {kilobytes} KB zip to bring", work, fakeEmulator, server, game, sync: true, newer: true);
-        }
+        await MeasureZipGamesAsync(work, fakeEmulator, server, [GameCubeGame, WiiGame]);
+        Console.WriteLine("3DS (R8), online: no save sync, then sync:");
+        await MeasureZipGamesAsync(work, fakeEmulator, server, [N3dsGame, N3dsCoreGame]);
 
         return 0;
     }
@@ -107,23 +105,55 @@ internal static class LaunchPullBench
         "SLUS-20946 (1A2B3C4D).00 [2026-12-20_13-34-27-245].p2s", Pcsx2State(1), Pcsx2State(2));
 
     /// <summary>
-    /// A GameCube or Wii game on Dolphin (R7): its disc (made up: its id, and a Wii disc's ticket), where its save is,
-    /// RomM's name for its zip, and two versions of the zip (its files random, so they don't compress), which the server
-    /// moves between to bring a newer one at each launch.
+    /// A game whose save is one zip: a GameCube or Wii game on Dolphin (R7), a 3DS game on Azahar (R8). Its ROM (made up:
+    /// a disc's id and a Wii disc's ticket, a 3DS ROM's header), its emulator's saves kind and core, its save's emulator
+    /// on RomM, where its save is, RomM's name for its zip, and two versions of the zip (its files random, so they don't
+    /// compress), which the server moves between to bring a newer one at each launch.
     /// </summary>
-    private sealed record DolphinGame(string Name, string System, string Rom, byte[] Disc, string SaveFolder, string ServerName, byte[][] Versions)
+    private sealed record ZipGame(
+        string Name, string System, string Rom, byte[] Disc, string Saves, string? Core, string Emulator, string SaveFolder, string ServerName, byte[][] Versions)
     {
         public string[] Hashes { get; } = [.. Versions.Select(v => Launcher.Core.Launching.Saves.SaveFiles.HashOf(v, zipped: true))];
     }
 
     // A GameCube game's two saves of 16 blocks each (a block is 8 KB), and a Wii game's data/ folder of about 1 MB.
-    private static readonly DolphinGame GameCubeGame = new(
-        "GameCube", "gc", "Game (USA).iso", Disc("GILE51", wii: false), "gc/Card A", "GILE [2026-12-20_13-34-27-245].zip",
+    private static readonly ZipGame GameCubeGame = new(
+        "GameCube", "gc", "Game (USA).iso", Disc("GILE51", wii: false), "dolphin", null, "dolphin", "gc/Card A", "GILE [2026-12-20_13-34-27-245].zip",
         [.. Enumerable.Range(1, 2).Select(seed => Zip(("51-GILE-save one.gci", Gci("GILE", seed)), ("51-GILE-save two.gci", Gci("GILE", seed + 10))))]);
 
-    private static readonly DolphinGame WiiGame = new(
-        "Wii", "wii", "Game (USA).iso", Disc("SM2E01", wii: true), "wii/nand/title/00010000/534d3245", "SM2E [2026-12-20_13-34-27-245].zip",
+    private static readonly ZipGame WiiGame = new(
+        "Wii", "wii", "Game (USA).iso", Disc("SM2E01", wii: true), "dolphin", null, "dolphin", "wii/nand/title/00010000/534d3245", "SM2E [2026-12-20_13-34-27-245].zip",
         [.. Enumerable.Range(1, 2).Select(seed => Zip(("534d3245/data/banner.bin", Random(seed, 0x60A0)), ("534d3245/data/save.bin", Random(seed + 10, 1024 * 1024))))]);
+
+    // A 3DS game's title save of 512 KB and its extdata of 1 MB, on standalone Azahar's SD card, then the core's.
+    private static readonly ZipGame N3dsGame = new(
+        "standalone Azahar", "n3ds", "Game (Europe).zcci", N3dsRom(0x000400000008B600), "azahar", null, "azahar", "n3ds/sdmc",
+        "000400000008B600 [2026-12-20_13-34-27-245].zip",
+        [.. Enumerable.Range(1, 2).Select(seed => Zip(
+            ("00040000/0008b600/data/00000001/main.dat", Random(seed, 512 * 1024)),
+            ("00040000/0008b600/data/00000001.metadata", Random(seed + 20, 64)),
+            ("00040000/0008b600/extdata/user/extra.dat", Random(seed + 10, 1024 * 1024))))]);
+
+    private static readonly ZipGame N3dsCoreGame = N3dsGame with { Name = "RetroArch's Azahar core", Saves = "retroarch", Core = "azahar_libretro.dll", SaveFolder = "n3ds/Azahar" };
+
+    /// <summary>
+    /// A 3DS ROM as Azahar compresses it (<c>.zcci</c>: common/file_derived.h): a Z3DS header, then an NCSD whose
+    /// partition 0, at 0x4000, is an NCCH with the program id, as zstd.
+    /// </summary>
+    private static byte[] N3dsRom(ulong programId)
+    {
+        var cci = new byte[0x5000];
+        "NCSD"u8.CopyTo(cci.AsSpan(0x100));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cci.AsSpan(0x120), 0x4000 / 0x200);
+        "NCCH"u8.CopyTo(cci.AsSpan(0x4100));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(cci.AsSpan(0x4118), programId);
+        using var zstd = new ZstdSharp.Compressor();
+        var header = new byte[0x20];
+        "Z3DSNCSD"u8.CopyTo(header);
+        header[8] = 1;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0x0A), (ushort)header.Length);
+        return [.. header, .. zstd.Wrap(cci).ToArray()];
+    }
 
     /// <summary>A disc's first 0x60000 bytes as Dolphin reads them (DiscIO): the id and magic word, and a Wii disc's partition table and ticket.</summary>
     private static byte[] Disc(string id, bool wii)
@@ -173,21 +203,41 @@ internal static class LaunchPullBench
         return bytes.ToArray();
     }
 
-    /// <summary>
-    /// A GameCube or Wii game's launches on standalone Dolphin: no sync; nothing on either side (the negotiation, and the
-    /// disc's code, read at the first launch, then kept); or a newer zip on the server at each launch, brought each time.
-    /// </summary>
-    private static async Task MeasureDolphinAsync(string label, string work, string fakeEmulator, FakeRomm server, DolphinGame game, bool sync, bool newer)
+    /// <summary>Each game's launches with no save sync, then with its saves up to date, then with a newer zip to bring.</summary>
+    private static async Task MeasureZipGamesAsync(string work, string fakeEmulator, FakeRomm server, ZipGame[] games)
     {
-        var folder = Path.Combine(work, "launch-pull", label.Replace(' ', '-').Replace(',', '-'));
+        foreach (var game in games)
+        {
+            var kilobytes = game.Versions[0].Length / 1024;
+            await MeasureZipGameAsync($"{game.Name}, no save sync", work, fakeEmulator, server, game, sync: false, newer: false);
+            await MeasureZipGameAsync($"{game.Name}, saves up to date", work, fakeEmulator, server, game, sync: true, newer: false);
+            await MeasureZipGameAsync($"{game.Name}, a newer {kilobytes} KB zip to bring", work, fakeEmulator, server, game, sync: true, newer: true);
+        }
+    }
+
+    /// <summary>
+    /// A game's launches whose save is one zip: no sync; nothing on either side (the negotiation, and the ROM's id, read
+    /// at the first launch, then kept); or a newer zip on the server at each launch, brought each time.
+    /// </summary>
+    private static async Task MeasureZipGameAsync(string label, string work, string fakeEmulator, FakeRomm server, ZipGame game, bool sync, bool newer)
+    {
+        var folder = Path.Combine(work, "launch-pull", label.Replace(' ', '-').Replace(',', '-').Replace('\'', '-'));
         Directory.CreateDirectory(Path.Combine(folder, "ROMs", game.System));
         await File.WriteAllBytesAsync(Path.Combine(folder, "ROMs", game.System, game.Rom), game.Disc);
+        var core = game.Core is { } name ? Path.Combine(folder, "cores", name) : null;
+        if (core is not null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(core)!);
+            await File.WriteAllTextAsync(core, "core");
+        }
+
         var config = Config(folder, server.Address, $"[systems.{game.System}]\nemulator = \"fake\"\n", $"""
             [emulators.fake]
             name = "Fake Emu"
             executable = '{fakeEmulator}'
+            {(core is null ? string.Empty : $"core = '{core}'")}
             args = ["--fake-sleep=0", "{"{rom}"}"]
-            saves = "dolphin"
+            saves = "{game.Saves}"
             """);
         using var library = await LibraryService.OpenAsync(config, Path.Combine(folder, "data"), null, default);
         await library.RescanAsync(game.System, null, default);
@@ -197,7 +247,10 @@ internal static class LaunchPullBench
 
         server.Mode = newer ? FakeRomm.Answer.NewerZip : FakeRomm.Answer.UpToDate;
         server.Zip = game;
-        using var saves = new RommSaveSync(library, id => id == "ana" ? Token : null) { ServerState = () => RommState.Unknown };
+        using var saves = new RommSaveSync(library, id => id == "ana" ? Token : null)
+        {
+            ServerState = () => RommState.Unknown, ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder,
+        };
         var launcher = new LaunchService(config, PlatformServices.CreateProcessRunner(), library)
         {
             DataDir = Path.Combine(folder, "data"), ApplicationData = Path.Combine(folder, "roaming"), HomeDir = folder, SaveSync = sync ? saves : null,
@@ -525,7 +578,7 @@ internal static class LaunchPullBench
             /// <summary>The server has a PC game's zip the device lacks: the negotiation, then its download.</summary>
             NewerPcZip,
 
-            /// <summary>The server has a GameCube or Wii game's zip the device lacks (R7): the negotiation, then its download.</summary>
+            /// <summary>The server has a GameCube or Wii game's zip (R7), or a 3DS game's (R8), the device lacks: the negotiation, then its download.</summary>
             NewerZip,
         }
 
@@ -541,8 +594,8 @@ internal static class LaunchPullBench
         /// <summary>The game whose state the channel's bank holds (R4, R5); null for no channel.</summary>
         public StatesGame? States { get; set; }
 
-        /// <summary>The GameCube or Wii game whose zip <see cref="Answer.NewerZip"/> brings (R7).</summary>
-        public DolphinGame? Zip { get; set; }
+        /// <summary>The game whose zip <see cref="Answer.NewerZip"/> brings (R7, R8).</summary>
+        public ZipGame? Zip { get; set; }
 
         public static int FreePort()
         {
@@ -640,7 +693,7 @@ internal static class LaunchPullBench
         {
             Answer.UpToDate => """{"session_id": 1, "operations": []}""",
             Answer.NewerPcZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game [2026-12-13_22-08-14-872].zip", "slot": "autosave", "emulator": "pc", "reason": "x", "server_content_hash": "{{PcZipHashes[Version % 2]}}"}]}""",
-            Answer.NewerZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "{{Zip!.ServerName}}", "slot": "autosave", "emulator": "dolphin", "reason": "x", "server_content_hash": "{{Zip.Hashes[Version % 2]}}"}]}""",
+            Answer.NewerZip => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "{{Zip!.ServerName}}", "slot": "autosave", "emulator": "{{Zip.Emulator}}", "reason": "x", "server_content_hash": "{{Zip.Hashes[Version % 2]}}"}]}""",
             _ => $$"""{"session_id": 1, "operations": [{"action": "download", "rom_id": 1, "save_id": 9, "file_name": "Game (World) [2026-12-13_22-08-14-872].srm", "slot": "autosave", "emulator": "retroarch", "reason": "x", "server_content_hash": "{{SaveMd5s[Version % 2]}}"}]}""",
         };
     }

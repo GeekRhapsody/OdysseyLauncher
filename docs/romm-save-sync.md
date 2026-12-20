@@ -68,6 +68,14 @@ Read for R7 (ROADMAP.md, "R7: GameCube and Wii saves with RomM"). Ideas only, as
 - **Raw cards** go up as ordinary files (it warns of "Dolphin's 16 MB memory card" as a large one); its shared cards are the PS2's and the Dreamcast's only.
 - **Worth noting:** downloads wait while a launched game may still be open (the launcher's `Playing` does the same), and a user-picked folder with many or large files is questioned, in case it's the wrong one.
 
+## Argosy's 3DS saves (read 2026-12-20 at commit `45d2ffb`)
+
+Read for R8 (ROADMAP.md, "R8: 3DS saves with RomM"): Argosy is RomM's own Android client (`rommapp/argosy-launcher`). Ideas only, as before. NeoStation has no 3DS handling of its own that syncs with RomM.
+
+- **The same unit as sigil's:** a title's `data/` and the extdata the low id derives (`N3dsExtdataUnitTest.kt`), one zip a game. Fantasy Life keeps all its progress in extdata, so a game whose `data/` alone travelled would lose it.
+- **Where** (`SavePathRegistry.kt`): its built-in Azahar core's `<saves>/Azahar/sdmc/Nintendo 3DS`, RetroArch's old Citra core's `RetroArch/saves/Citra/sdmc/Nintendo 3DS`, and Lime3DS's. It takes ID0 and ID1 as it finds them (a real console's aren't zeros).
+- **Lesson:** the root is the IDs that are there, not 32 zeros written in.
+
 ## Lessons, merged
 
 1. **Talk to RomM 5.5's sync API**: register a device, negotiate, upload with the `autosave` slot, a constant `emulator` value and `device_id`/`content_hash`, then complete the session. Not the legacy routes.

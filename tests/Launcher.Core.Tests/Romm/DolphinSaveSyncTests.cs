@@ -14,7 +14,7 @@ namespace Launcher.Core.Tests.Romm;
 /// GameCube and Wii saves end to end (R7; A5 RomM, "Save sync", dolphin): one computer on standalone Dolphin, the other
 /// on RetroArch's Dolphin core, against RomM's save sync as recorded, in memory. A save carries on from one Dolphin to
 /// the other; the game's save target is RomM's, else its disc's, kept once known; RomM is told the disc's over the
-/// CISO it reads from a <c>.ciso</c>. A raw memory card's and a 3DS core's saves don't sync, and their status says why.
+/// CISO it reads from a <c>.ciso</c>. A raw memory card's and a Citra core's saves don't sync, and their status says why.
 /// </summary>
 public sealed class DolphinSaveSyncTests : IAsyncLifetime
 {
@@ -177,12 +177,12 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_3DS_core_s_saves_don_t_sync_and_its_status_says_so()
+    public async Task A_Citra_core_s_saves_don_t_sync_and_its_status_says_so()
     {
         var status = await _core.StatusAsync(Moon);
 
         Assert.Equal(SaveSyncState.NoSave, status.State);
-        Assert.Equal("RetroArch: Azahar keeps its saves in a folder of its own, which doesn't sync yet.", status.Note);
+        Assert.Equal("RetroArch: Citra keeps its saves in a folder of its own, which doesn't sync yet.", status.Note);
     }
 
     [Fact]
@@ -323,7 +323,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
                     emulator = "{emulator}"
 
                     [systems.n3ds]
-                    emulator = "retroarch-azahar"
+                    emulator = "retroarch-citra"
                     """),
                 Emulators = new ConfigFile("emulators.toml", $"""
                     [emulators.dolphin]
@@ -339,10 +339,10 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
                     args = ["-L", "{"{core}"}", "{"{rom}"}"]
                     saves = "retroarch"
 
-                    [emulators.retroarch-azahar]
-                    name = "RetroArch: Azahar"
+                    [emulators.retroarch-citra]
+                    name = "RetroArch: Citra"
                     executable = '{Path.Combine(root, "retroarch", "retroarch.exe")}'
-                    core = '{Path.Combine(root, "retroarch", "cores", "azahar_libretro.dll")}'
+                    core = '{Path.Combine(root, "retroarch", "cores", "citra_libretro.dll")}'
                     args = ["-L", "{"{core}"}", "{"{rom}"}"]
                     saves = "retroarch"
                     """),

@@ -45,7 +45,17 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// other game's. A zip from the server holds only such files, and replaces the game's: one here it lacks is removed.
     /// </summary>
     public string? CardCode { get; init; }
+
+    /// <summary>
+    /// A zipped save whose zip's names are in parts, each one folder here (R8: a 3DS game's <c>&lt;high&gt;/&lt;low&gt;/data</c>,
+    /// its title's save, and <c>&lt;high&gt;/&lt;low&gt;/extdata</c>, its extdata, which are far apart on Azahar's SD card).
+    /// A zip from the server replaces each part it has whole, and leaves a part it lacks as it is. Null for the others.
+    /// </summary>
+    public IReadOnlyList<SavePart>? Parts { get; init; }
 }
+
+/// <summary>A part of a zipped save (<see cref="SyncedSave.Parts"/>): its names' prefix in the zip, and its folder, relative to the profile's system folder, with '/'.</summary>
+public sealed record SavePart(string Prefix, string Folder);
 
 /// <summary>
 /// Each saves kind's rules for R2: which of a profile's files are a game's save, and their slots. In R2, single-file
@@ -72,7 +82,8 @@ public static partial class SyncedSaves
     /// <summary>The kinds whose saves sync, with a PCSX2 game's only when it has a card of its own.</summary>
     public static bool Supports(string? kind, MemoryCardMode card) => kind switch
     {
-        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden or ProfileSaves.Dolphin => true,
+        ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden or ProfileSaves.Dolphin
+            or ProfileSaves.Azahar => true,
         ProfileSaves.Pcsx2 => card == MemoryCardMode.File,
         _ => false,
     };
@@ -85,8 +96,10 @@ public static partial class SyncedSaves
     /// <param name="romPath">The game's file or folder, as the library has it.</param>
     /// <param name="switchGame">A Switch game's title id and Eden user (<see cref="ProfileSaves.Eden"/>), when they're known.</param>
     /// <param name="dolphinGame">A GameCube or Wii game's save target (<see cref="ProfileSaves.Dolphin"/>, R7), when it's known.</param>
+    /// <param name="n3dsGame">A 3DS game's title id (<see cref="ProfileSaves.Azahar"/>, R8), when it's known.</param>
     public static IReadOnlyList<SyncedSave> Of(
-        string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null, DolphinGame? dolphinGame = null)
+        string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null, DolphinGame? dolphinGame = null,
+        N3dsGame? n3dsGame = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(learned);
@@ -100,6 +113,7 @@ public static partial class SyncedSaves
             ProfileSaves.Ppsspp => Psp(folder, Launching.TitleId.ReadPsp(FolderGame.LaunchTarget(romPath)), learned),
             ProfileSaves.Eden => Eden(folder, switchGame, learned),
             ProfileSaves.Dolphin => Dolphin(folder, dolphinGame),
+            ProfileSaves.Azahar => Azahar(folder, n3dsGame),
             _ => [],
         };
     }
@@ -156,7 +170,8 @@ public static partial class SyncedSaves
     /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
     /// named beforehand: DuckStation's cards (named by title or serial), PSP save folders and PPSSPP's states'
-    /// prefixes (a game whose id can't be read: R5), and PCSX2's states' prefixes (R6). Relative paths, with '/'.
+    /// prefixes (a game whose id can't be read: R5), PCSX2's states' prefixes (R6), and 3DS title folders (R8).
+    /// Relative paths, with '/'.
     /// </summary>
     public static IReadOnlyList<string> Learn(string kind, string folder, DateTimeOffset since)
     {
@@ -184,6 +199,10 @@ public static partial class SyncedSaves
         else if (kind == ProfileSaves.Pcsx2)
         {
             learned.AddRange(SyncedStates.Pcsx2Written(folder, since));
+        }
+        else if (kind == ProfileSaves.Azahar)
+        {
+            learned.AddRange(AzaharWritten(folder, since));
         }
 
         return learned;
