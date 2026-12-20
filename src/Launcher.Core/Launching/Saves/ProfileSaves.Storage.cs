@@ -255,14 +255,29 @@ public static partial class ProfileSaves
             Path.GetFullPath(Path.Combine(root, ini.Get("Folders", "SaveStates") ?? "savestates")));
     }
 
+    /// <summary>Windows' PPSSPP's memory stick's place, read and never written (a launch gives <c>--memstick</c>).</summary>
     private static string PpssppInstalledFile(SaveContext context) => Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "installed.txt");
 
+    /// <summary>Flathub's PPSSPP, which reads the host's files but writes only in its sandbox (<c>--filesystem=host:ro</c>).</summary>
+    private const string PpssppFlatpakId = "org.ppsspp.PPSSPP";
+
+    /// <summary>Whether the program is Flathub's PPSSPP, by its exported name, as <see cref="RetroArchConfig"/> tells Flathub's RetroArch.</summary>
+    private static bool PpssppFlatpak(SaveContext context) => Path.GetFileName(context.Executable) == PpssppFlatpakId;
+
     /// <summary>
-    /// PPSSPP's memory stick now, by its Windows rules: the path in <c>installed.txt</c>, Documents' PPSSPP when the file
-    /// is empty, or <c>memstick</c> beside the program when there's no file.
+    /// PPSSPP's memory stick now, the one a profile's first launch copies from. On Windows: the path in
+    /// <c>installed.txt</c>, Documents' PPSSPP when the file is empty, or <c>memstick</c> beside the program when there's
+    /// no file. Elsewhere <c>$XDG_CONFIG_HOME/ppsspp</c> (its <c>GetDefaultDesktopMemStickDirectory</c>), Flathub's in its sandbox.
     /// </summary>
     internal static string PpssppMemstick(SaveContext context)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return PpssppFlatpak(context)
+                ? Path.Combine(context.HomeDir, ".var", "app", PpssppFlatpakId, "config", "ppsspp")
+                : Path.Combine(context.ApplicationData, "ppsspp");
+        }
+
         var file = PpssppInstalledFile(context);
         if (!File.Exists(file))
         {

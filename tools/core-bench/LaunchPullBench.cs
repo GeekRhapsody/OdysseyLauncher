@@ -281,7 +281,7 @@ internal static class LaunchPullBench
         Directory.CreateDirectory(Path.Combine(folder, "ROMs", game.System));
         await File.WriteAllTextAsync(Path.Combine(folder, "ROMs", game.System, game.Rom), "rom");
 
-        // PPSSPP's launch writes installed.txt beside its program, so each case runs its own copy of the fake emulator.
+        // Each case runs its own copy of the fake emulator, as PCSX2's launch writes beside it (below).
         var emulator = Path.Combine(folder, "emu", Path.GetFileName(fakeEmulator));
         Directory.CreateDirectory(Path.GetDirectoryName(emulator)!);
         foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(fakeEmulator)!))

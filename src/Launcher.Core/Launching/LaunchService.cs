@@ -425,7 +425,11 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.MissingFile, savesError);
         }
 
-        if (saves is not null)
+        if (saves is { Program: { Count: > 0 } program })
+        {
+            plan = plan with { Executable = program[0], Arguments = [.. program.Skip(1), .. saves.Arguments, .. plan.Arguments] };
+        }
+        else if (saves is not null)
         {
             plan = plan with { Arguments = [.. saves.Arguments, .. plan.Arguments] };
         }

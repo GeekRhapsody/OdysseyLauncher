@@ -182,17 +182,47 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
     [Fact]
     public async Task A_storage_kind_seeds_the_player_s_own_storage_but_not_the_saves()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "PPSSPP's memory stick is found by its Windows rules.");
         Use(LoadConfig("ppsspp"));
-        _dir.File("Emulators/Fake/memstick/PSP/SYSTEM/ppsspp.ini", "settings");
-        _dir.File("Emulators/Fake/memstick/PSP/SAVEDATA/ULES00001/DATA.BIN", "Claudio's save");
+        // PPSSPP's own memory stick: beside the program on Windows (no installed.txt), $XDG_CONFIG_HOME/ppsspp elsewhere.
+        var memstick = OperatingSystem.IsWindows() ? "Emulators/Fake/memstick" : "roaming/ppsspp";
+        _dir.File($"{memstick}/PSP/SYSTEM/ppsspp.ini", "settings");
+        _dir.File($"{memstick}/PSP/SAVEDATA/ULES00001/DATA.BIN", "Claudio's save");
 
         await LaunchAsAnna();
 
+        Assert.Equal($"--memstick={FolderOf("anna")}", FakeEmulator.ReadLog(Log).Args[0]);
+        Assert.False(File.Exists(_dir.Combine("Emulators", "Fake", "installed.txt")));
         Assert.True(File.Exists(Path.Combine(FolderOf("anna"), "PSP", "SYSTEM", "ppsspp.ini")));
         Assert.False(Directory.Exists(Path.Combine(FolderOf("anna"), "PSP", "SAVEDATA")));
         Assert.True(File.Exists(Path.Combine(FolderOf("anna"), ProfileSaves.SeededMarker)));
         await AssertClaudioUntouched();
+    }
+
+    [Fact]
+    public async Task Flathub_s_PPSSPP_is_started_through_flatpak_run_with_the_player_s_folder()
+    {
+        _exe = FakeEmulator.InstallAt(_dir.Combine("flatpak", "exports", "bin"), "org.ppsspp.PPSSPP");
+        var runner = new PlanRunner();
+        var launcher = NewLauncher(LoadConfig("ppsspp"), runner);
+
+        await LaunchAsAnna(launcher: launcher);
+
+        var folder = FolderOf("anna");
+        Assert.Equal("flatpak", Path.GetFileNameWithoutExtension(runner.Started!.Executable));
+        Assert.Equal(["run", $"--filesystem={folder}", "org.ppsspp.PPSSPP", $"--memstick={folder}", $"--fake-log={Log}"], runner.Started.Arguments.Take(5));
+        Assert.EndsWith("Sonic.md", runner.Started.Arguments[^1], StringComparison.Ordinal);
+    }
+
+    /// <summary>Keeps the plan it's asked to start, then reports a normal end, as <see cref="GameRunner"/> does.</summary>
+    private sealed class PlanRunner : IProcessRunner
+    {
+        public LaunchPlan? Started { get; private set; }
+
+        public IRunningProcess Start(LaunchPlan plan)
+        {
+            Started = plan;
+            return new GameRunner(() => { }).Start(plan);
+        }
     }
 
     [Fact]
