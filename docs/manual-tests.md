@@ -1208,6 +1208,25 @@ This checks R7 (ARCHITECTURE.md A5 RomM, "Save sync", `dolphin`, and "A GameCube
 - Steps 2, 4 and 5: whether each game found its save and carried on.
 - Step 7: a photo or screenshot of each reason as it shows.
 
+## RomM save sync: 3DS
+
+This checks R8 (ARCHITECTURE.md A5 RomM, "Save sync", `azahar`, and "A 3DS game's title id"; ROADMAP.md R8) on your RomM server (about an hour). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), RetroArch with its Azahar core and standalone Azahar, and three 3DS games on RomM, downloaded in both: two you can save in quickly, and one that keeps its progress in extdata (Fantasy Life, or Animal Crossing: New Leaf). In A, leave Nintendo 3DS on RetroArch: Azahar (its default on Windows); in B, set it to Azahar (Settings, Systems, Nintendo 3DS, Emulator). So each game crosses from one Azahar to the other. The launcher keeps a copy of every save it replaces.
+
+1. **A save goes up from the core** (about 5 minutes). In A, play the first game as Ana, save in the game, and quit. The log has `Saves: <game> is title 0004000000…. (from romm)` and `Saves: <title id>.zip of <game> sent to RomM`; in RomM, the game's Save data shows `<title id> [<time>].zip`, emulator `azahar`. A's `saves\ana\n3ds\Azahar\sdmc\Nintendo 3DS\<32 zeros>\<32 zeros>\title\00040000\<low half>\data\` has the game's `00000001` folder: this checks where the core keeps its SD card (its `Azahar` folder in RetroArch's save folder, the profile's). If the save is somewhere else instead, send its folder back.
+2. **And comes down in standalone Azahar** (about 5 minutes). In B, launch it: the log has `brought from RomM` before Azahar starts, the files are in B's `saves\ana\n3ds\sdmc\Nintendo 3DS\…\title\00040000\<low half>\data\`, and the game finds A's save. Save again in B and quit; in A, launch it: B's progress is there.
+3. **Extdata** (about 10 minutes). In A, play the extdata game, make progress the game keeps (in Fantasy Life, anything; in Animal Crossing, your town), save and quit. The log's `sent to RomM` names `<title id>.zip`; A's `…\extdata\00000000\` has a folder named after the title's low half without its last two digits (`000008B6` for `0008b600`). In B, launch it: the progress is there, and B's `saves\ana\n3ds\sdmc\Nintendo 3DS\…\extdata\00000000\` has the same folder, in upper case. If the progress isn't there, the game keeps it under another extdata id, which doesn't sync (ARCHITECTURE.md, "Not done"): say which game.
+4. **Another game's saves are left alone** (about 5 minutes). In A, play the second game, save, quit. Repeat step 2's last part with the first game (save in B, launch in A): the second game's `title\…\data` folder in A is unchanged, and it still loads its own save.
+5. **A conflict** (about 5 minutes). Save the first game in A and quit, with B closed; in B, offline (stop the server), play it, save, quit, and start the server. Launch it in B: "Which save?" names `<title id>.zip`. Keep the server's: A's save is the game's, and B's is kept (the game's options, Saves, its kept copies).
+6. **The Saves page and the reasons** (about 10 minutes). In A, the first game's screen (X), Saves: "Up to date on RomM as …", and its kept copies. In RetroArch (A's), with the game running, Quick Menu > Core Options > Storage > Save Data Location: set it to Azahar Default, quit, and open the page again: "Not synced · RetroArch: Azahar keeps its saves in Azahar's own folder…"; set it back to LibRetro Default. In B, Settings, Systems, Nintendo 3DS: "Sync saves with RomM" shows (it didn't before R8). A 3DS game on RetroArch's Citra core still says "Savestates only".
+7. **Regressions** (about 5 minutes). In A, on the core, save a RetroArch state (F2) in the first game and quit: it goes up under the `azahar` core in RomM (Save data, states). A 3DS game played on the core before this version, in Settings, Library, RomM server, Sync all saves: its save goes up though it wasn't played.
+
+### Send back
+
+- Any step that failed, with the log's lines: `Select-String -Path "<user folder>\logs\godot.log" -Pattern '^Saves|^RomM|^Launch saves'`, and a listing of `saves\ana\n3ds\` in each user folder (`Get-ChildItem -Recurse`).
+- Step 1: the folder the core's save was in.
+- Steps 2 and 3: whether each game found its save, and the extdata game its progress.
+- Step 6: a photo or screenshot of each reason as it shows.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.
