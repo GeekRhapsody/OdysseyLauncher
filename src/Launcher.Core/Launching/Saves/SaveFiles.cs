@@ -8,7 +8,8 @@ namespace Launcher.Core.Launching.Saves;
 public sealed class SaveFileException(string message) : IOException(message);
 
 /// <summary>
-/// A save's bytes and hash (R2), as RomM hashes it (docs/romm-api.md, "Save sync"): a file's MD5; a zipped save's MD5
+/// A save's bytes and hash (R2), as RomM hashes it (docs/romm-api.md, "Save sync"): a file's MD5, unless the file is
+/// itself a zip, which RomM hashes by its contents (a PCSX2 state: <see cref="ZipContents"/>, R6); a zipped save's MD5
 /// of its files' <c>"&lt;name&gt;:&lt;md5&gt;"</c> lines sorted by name, which is the hash of the zip it travels as. Writes go
 /// beside the file, then replace it; a zip from the server writes its files and never deletes one. Does file I/O.
 /// </summary>
@@ -27,24 +28,29 @@ public static class SaveFiles
     private const string Replaced = ".odyssey-replaced";
 
     /// <summary>
-    /// Each file's MD5 by its path, size and time, for this run: a pass hashes every save, and a PC game's copy can be
-    /// many files (R3). A file written again has another time, so it's read again.
+    /// Each file's hash by its path, size and time, for this run: a pass hashes every save, and a PC game's copy can be
+    /// many files (R3). A file written again has another time, so it's read again. A whole save's key is its path; a
+    /// zipped save's file's, its MD5 alone, is <see cref="PartKey"/> and its path.
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Length, DateTime Written, string Md5)> Hashes = new();
 
+    /// <summary>The cache's key prefix for a zipped save's file, hashed by its MD5 alone.</summary>
+    private const string PartKey = "part:";
+
     /// <summary>The save's hash here, or null when it isn't here (no file; a zipped save with no file in its folders).</summary>
     /// <exception cref="SaveFileException">A zipped save is past the limits.</exception>
+    /// <exception cref="InvalidDataException">A file that is a zip has a corrupt entry.</exception>
     public static string? Hash(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return File.Exists(path) ? FileMd5(path) : null;
+            return File.Exists(path) ? FileHash(path, whole: true) : null;
         }
 
         var files = ZippedFiles(ZipRoot(folder, save), save);
-        return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileMd5(f.Path))));
+        return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileHash(f.Path, whole: false))));
     }
 
     /// <summary>The save's size here (a zipped save's files together) and when it was last written, for a negotiation.</summary>
@@ -95,15 +101,16 @@ public static class SaveFiles
         return bytes.ToArray();
     }
 
-    /// <summary>The hash of a save's bytes as they travel (a zip's of its files), as RomM gives it.</summary>
+    /// <summary>The hash of a save's bytes as they travel (a zip's of its files, and a file that is a zip's of its contents), as RomM gives it.</summary>
     /// <exception cref="SaveFileException">A zip past the limits.</exception>
-    /// <exception cref="InvalidDataException">A zipped save's bytes aren't a zip.</exception>
+    /// <exception cref="InvalidDataException">A zipped save's bytes aren't a zip, or a zip's entry is corrupt.</exception>
     public static string HashOf(byte[] bytes, bool zipped)
     {
         ArgumentNullException.ThrowIfNull(bytes);
         if (!zipped)
         {
-            return Md5(bytes);
+            using var stream = new MemoryStream(bytes, writable: false);
+            return ZipContents.Hash(stream) ?? Md5(bytes);
         }
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
@@ -203,19 +210,29 @@ public static class SaveFiles
     private static string ZipRoot(string folder, SyncedSave save) =>
         save.Whole is { } whole ? Path.Combine(folder, whole) : ProfileSaves.PpssppPspFolder(folder);
 
-    /// <summary>A file's MD5, read again only when its size or time changed since it was last hashed.</summary>
-    private static string FileMd5(string path)
+    /// <summary>
+    /// A file's hash, read again only when its size or time changed since it was last hashed: a <paramref name="whole"/>
+    /// save's as RomM hashes the file (a zip's by its contents), a zipped save's file's its MD5.
+    /// </summary>
+    private static string FileHash(string path, bool whole)
     {
         var info = new FileInfo(path);
-        var key = info.FullName;
+        var key = (whole ? string.Empty : PartKey) + info.FullName;
         if (Hashes.TryGetValue(key, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc)
         {
             return known.Md5;
         }
 
-        var md5 = Md5(File.ReadAllBytes(key));
-        Hashes[key] = (info.Length, info.LastWriteTimeUtc, md5);
-        return md5;
+        using var stream = File.OpenRead(info.FullName);
+        var hash = whole ? ZipContents.Hash(stream) : null;
+        if (hash is null)
+        {
+            stream.Position = 0;
+            hash = Convert.ToHexStringLower(MD5.HashData(stream));
+        }
+
+        Hashes[key] = (info.Length, info.LastWriteTimeUtc, hash);
+        return hash;
     }
 
     /// <summary>An MD5 as RomM writes it: 32 lower-case hex digits.</summary>

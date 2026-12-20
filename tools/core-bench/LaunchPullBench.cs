@@ -14,7 +14,8 @@ using Launcher.Core.Romm;
 /// 5.5.2 did, at once or 5 s late) or a closed port. Medians of 11 launches of the fake emulator, on the export's runtime.
 /// Then the same for a PC game (R3): a Windows game's batch file that starts the fake emulator, its saves swapped for
 /// the profile and synced as one zip. Then savestates (R4, R5): the same launches of a RetroArch game and a standalone
-/// PPSSPP game with states off (as before them) and on, up to date or with a newer state to bring.
+/// PPSSPP game with states off (as before them) and on, up to date or with a newer state to bring; and a standalone PCSX2
+/// game's (R6), a zip whose memory PCSX2 compresses with zstd, hashed by its contents as RomM hashes it.
 /// </summary>
 internal static class LaunchPullBench
 {
@@ -56,8 +57,8 @@ internal static class LaunchPullBench
         await MeasurePcAsync("PC, slow server (answers after 5 s)", work, fakeEmulator, server, server.Address, sync: true);
 
         server.Delay = TimeSpan.Zero;
-        Console.WriteLine("Savestates (R4, R5), online, saves up to date: states off (before them), then on:");
-        foreach (var game in (StatesGame[])[RetroArchGame, PpssppGame])
+        Console.WriteLine("Savestates (R4, R5, R6), online, saves up to date: states off (before them), then on:");
+        foreach (var game in (StatesGame[])[RetroArchGame, PpssppGame, Pcsx2Game])
         {
             var megabytes = game.State.Length / 1024 / 1024;
             await MeasureStatesAsync($"{game.Name}, states off (before)", work, fakeEmulator, server, game, states: false, newer: false);
@@ -68,11 +69,16 @@ internal static class LaunchPullBench
         return 0;
     }
 
-    /// <summary>A game whose states a launch pulls: its system, file, emulator, where its state is, and RomM's bank and name for it.</summary>
-    private sealed record StatesGame(string Name, string System, string Rom, string Saves, string? Core, string StatePath, string Bank, string ServerName, byte[] State)
+    /// <summary>
+    /// A game whose states a launch pulls: its system, file, emulator, where its state is, RomM's bank and name for it,
+    /// and another version of it (by default every byte one more).
+    /// </summary>
+    private sealed record StatesGame(string Name, string System, string Rom, string Saves, string? Core, string StatePath, string Bank, string ServerName, byte[] State, byte[]? Newer = null)
     {
-        /// <summary>The state's MD5, worked out once: the fake server answers with it at every launch, which isn't the launcher's time.</summary>
-        public string Md5 { get; } = Convert.ToHexStringLower(global::System.Security.Cryptography.MD5.HashData(State));
+        /// <summary>RomM's hash of the state (a zip's by its contents), worked out once: the fake server answers with it at every launch, which isn't the launcher's time.</summary>
+        public string Md5 { get; } = Launcher.Core.Launching.Saves.SaveFiles.HashOf(State, zipped: false);
+
+        public byte[] Other => Newer ?? [.. State.Select(b => (byte)(b + 1))];
     }
 
     private static readonly StatesGame RetroArchGame = new(
@@ -83,6 +89,12 @@ internal static class LaunchPullBench
     private static readonly StatesGame PpssppGame = new(
         "standalone PPSSPP", "psp", "Game [ULUS10041].iso", "ppsspp", null, "psp/PPSSPP_STATE/ULUS10041_1.00_0.ppst", "ppsspp-standalone",
         "ULUS10041_1.00_0 [2026-12-16_16-37-36-616].ppst", [.. Enumerable.Repeat((byte)5, 16 * 1024 * 1024)]);
+
+    // A PCSX2 state: 32 MB of the PS2's memory, a quarter of it random, zstd-compressed (its default) to about 8 MB, and a
+    // screenshot; its game's disc can't be read here, so it's found by the server's name for it, as on a first launch.
+    private static readonly StatesGame Pcsx2Game = new(
+        "standalone PCSX2", "ps2", "Game (USA).iso", "pcsx2", null, "ps2/states/SLUS-20946 (1A2B3C4D).00.p2s", "pcsx2-standalone",
+        "SLUS-20946 (1A2B3C4D).00 [2026-12-20_13-34-27-245].p2s", Pcsx2State(1), Pcsx2State(2));
 
     /// <summary>
     /// A game's launches with its states: the same state on both sides (the channel read, the state hashed); a newer one
@@ -102,6 +114,9 @@ internal static class LaunchPullBench
             File.Copy(file, Path.Combine(folder, "emu", Path.GetFileName(file)), overwrite: true);
         }
 
+        // PCSX2's launch rewrites PCSX2.ini in its data folder: portable, so that's the copy's, never Documents' PCSX2.
+        await File.WriteAllTextAsync(Path.Combine(folder, "emu", "portable.txt"), string.Empty);
+
         var core = game.Core is { } name ? Path.Combine(folder, "cores", name) : null;
         if (core is not null)
         {
@@ -109,7 +124,7 @@ internal static class LaunchPullBench
             await File.WriteAllTextAsync(core, "core");
         }
 
-        var config = Config(folder, server.Address, $"[systems.{game.System}]\nemulator = \"fake\"\n", $"""
+        var config = Config(folder, server.Address, $"[systems.{game.System}]\nemulator = \"fake\"\nmemory_card = \"file\"\n", $"""
             [emulators.fake]
             name = "Fake Emu"
             executable = '{emulator}'
@@ -139,7 +154,7 @@ internal static class LaunchPullBench
 
         // Newer: the server's state changes before each launch (two versions in turn), so each launch brings it; a state
         // deleted here instead would be brought only once, as a sync never brings back what one side deleted.
-        StatesGame[] versions = [game, new(game.Name, game.System, game.Rom, game.Saves, game.Core, game.StatePath, game.Bank, game.ServerName, [.. game.State.Select(b => (byte)(b + 1))])];
+        StatesGame[] versions = [game, new(game.Name, game.System, game.Rom, game.Saves, game.Core, game.StatePath, game.Bank, game.ServerName, game.Other)];
         var launch = 0;
         await TimeLaunchesAsync(label, launcher, (await library.GetGameAsync(key, default))!, () =>
         {
@@ -222,6 +237,61 @@ internal static class LaunchPullBench
                 Directory.Delete(copy, recursive: true);
             }
         });
+    }
+
+    /// <summary>
+    /// A PCSX2 state, a zip as PCSX2 writes one: its memory zstd-compressed at PCSX2's default level (3), its screenshot
+    /// stored. .NET's zip writer has no zstd, so the zip is written here (its CRCs left zero: the launcher doesn't read them).
+    /// </summary>
+    private static byte[] Pcsx2State(int seed)
+    {
+        var memory = new byte[32 * 1024 * 1024];
+        new Random(seed).NextBytes(memory.AsSpan(0, memory.Length / 4));
+        using var compressor = new ZstdSharp.Compressor(3);
+        (string Name, byte[] Data, ushort Method, int Size)[] entries =
+        [
+            ("eeMemory.bin", compressor.Wrap(memory).ToArray(), 93, memory.Length),
+            ("Screenshot.png", [.. Enumerable.Repeat((byte)0x7F, 300 * 1024)], 0, 300 * 1024),
+        ];
+        using var zip = new MemoryStream();
+        using var directory = new MemoryStream();
+        foreach (var (name, data, method, size) in entries)
+        {
+            var offset = (uint)zip.Position;
+            zip.Write(ZipHeader(local: true, name, method, data.Length, size, 0));
+            zip.Write(data);
+            directory.Write(ZipHeader(local: false, name, method, data.Length, size, offset));
+        }
+
+        var end = new byte[22];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(end, 0x06054B50);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(8), (ushort)entries.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(end.AsSpan(10), (ushort)entries.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(12), (uint)directory.Length);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(end.AsSpan(16), (uint)zip.Position);
+        directory.WriteTo(zip);
+        zip.Write(end);
+        return zip.ToArray();
+    }
+
+    /// <summary>A zip's local or central header for an entry, its name after it.</summary>
+    private static byte[] ZipHeader(bool local, string name, ushort method, int packed, int size, uint offset)
+    {
+        var nameBytes = Encoding.UTF8.GetBytes(name);
+        var header = new byte[(local ? 30 : 46) + nameBytes.Length];
+        var at = local ? 0 : 2;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header, local ? 0x04034B50u : 0x02014B50u);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(at + 8), method);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(at + 18), (uint)packed);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(at + 22), (uint)size);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(at + 26), (ushort)nameBytes.Length);
+        if (!local)
+        {
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(42), offset);
+        }
+
+        nameBytes.CopyTo(header.AsSpan(header.Length - nameBytes.Length));
+        return header;
     }
 
     private static byte[] ZipOf(string name, byte[] content)

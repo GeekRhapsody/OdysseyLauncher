@@ -28,7 +28,10 @@ public sealed partial class RommSaveSync
         /// <summary>A Switch game's title id and Eden user (<see cref="SwitchGameAsync"/>); null for another kind.</summary>
         public SwitchGame? Switch { get; init; }
 
-        /// <summary>Whether RomM has the Switch game's title id already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
+        /// <summary>A PS2 game's serial on standalone PCSX2, which names its states (<see cref="Ps2SerialAsync"/>, R6); null for another kind, or when none is known.</summary>
+        public string? Ps2Serial { get; init; }
+
+        /// <summary>Whether RomM has the Switch game's title id or the PS2 game's serial already, so it isn't told it (<see cref="SendTitleIdAsync"/>).</summary>
         public bool RommHasTitleId { get; init; }
 
         /// <summary>
@@ -142,6 +145,9 @@ public sealed partial class RommSaveSync
         var (switchGame, rommHasIt) = kind == ProfileSaves.Eden
             ? await SwitchGameAsync(game, emulator!, link.RomId, folder, learned, cancellationToken).ConfigureAwait(false)
             : (null, false);
+        var (ps2Serial, rommHasSerial) = kind == ProfileSaves.Pcsx2
+            ? await Ps2SerialAsync(game, link.RomId, learned, cancellationToken).ConfigureAwait(false)
+            : (null, false);
         var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
         if (switchGame is { User: null } && saves.Count == 0)
         {
@@ -149,7 +155,7 @@ public sealed partial class RommSaveSync
         }
 
         return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, saves, records)
-            { Learned = learned, Switch = switchGame, RommHasTitleId = rommHasIt }, SaveSyncState.UpToDate, null);
+            { Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, RommHasTitleId = rommHasIt || rommHasSerial }, SaveSyncState.UpToDate, null);
     }
 
     /// <summary>
@@ -203,12 +209,14 @@ public sealed partial class RommSaveSync
         var (folder, backups) = Places(profile.Id, game.Key.SystemId);
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, profile.Id, game.Key), RommSaveStore.Records(c, profile.Id, game.Key)), cancellationToken).ConfigureAwait(false);
+        var romId = game.RommId is { } rom ? (int)rom : 0;
         var switchGame = kind == ProfileSaves.Eden
-            ? (await SwitchGameAsync(game, emulator!, game.RommId is { } rom ? (int)rom : 0, folder, learned, cancellationToken).ConfigureAwait(false)).Game
+            ? (await SwitchGameAsync(game, emulator!, romId, folder, learned, cancellationToken).ConfigureAwait(false)).Game
             : null;
+        var ps2Serial = kind == ProfileSaves.Pcsx2 ? (await Ps2SerialAsync(game, romId, learned, cancellationToken).ConfigureAwait(false)).Serial : null;
         var saves = await Task.Run(
             () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, switchGame), kind, game.RomPath, records)
-                .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records)).ToList(),
+                .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records, ps2Serial)).ToList(),
             cancellationToken).ConfigureAwait(false);
         return (folder, backups, saves);
     }
@@ -246,8 +254,9 @@ public sealed partial class RommSaveSync
         }, cancellationToken).ConfigureAwait(false);
         var learned = known.Concat(fresh).ToList();
         var switchGame = await TitleFromSessionAsync(target, learned).ConfigureAwait(false);
+        var ps2Serial = await Ps2SerialFromSessionAsync(target, learned).ConfigureAwait(false);
         var saves = await Task.Run(() => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame), cancellationToken).ConfigureAwait(false);
-        return target with { Saves = saves, Learned = learned, Switch = switchGame };
+        return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial };
     }
 
     /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits is left out, and logged.</summary>
