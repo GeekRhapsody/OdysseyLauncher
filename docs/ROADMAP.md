@@ -688,6 +688,46 @@ Built (2026-12-20), but for the owner's manual test ([manual-tests.md](manual-te
 - A launch's time to the emulator, online, offline and with a slow server, before and after.
 - The owner's manual test, with two computers or user folders: a GameCube game and a Wii game carried on, one on standalone Dolphin and the other on the core.
 
+## R8: 3DS saves with RomM
+
+Phase 1 done (2026-12-20: settled, and RomM checked on the owner's server: [romm-api.md](romm-api.md#3ds-checked-2026-12-20-r8)); phases 2 to 5 not started. The owner's request, after R7, which left the 3DS out ("Not in R7"). A 3DS game's saves, and its own extdata, follow its profile to another computer through RomM, whichever Azahar runs it, as R5 did for PSP and R7 for Dolphin. Now the 3DS's default on Windows, RetroArch's Azahar core, keeps a game's saves on an emulated SD card of its own, never an `.srm`, so only its states sync (R4) and its Saves page says "Savestates only" (`RommSaveSync.FolderSaveCores`); standalone Azahar (Linux's default) gives each profile its own NAND and SD card (A5 Profiles, `azahar`), but its kind isn't synced.
+
+**Found (phase 1, 2026-12-20: Azahar's `master` at `9103e90`, RomM 5.5.2's source, sigil's, `rommapp/argosy-sigil` at `a82df25`, and Argosy's at `45d2ffb`; the owner's server read, and probed with the owner's leave)**
+- **The core keeps its user folder in RetroArch's save folder plus `Azahar/`** (`src/citra_libretro/core_settings.cpp`, with its storage option, `citra_use_libretro_save_path`, at its default, "LibRetro Default"; "Azahar Default" uses standalone's folder instead): so `<profile>/n3ds/Azahar/sdmc/` and `nand/`. Standalone's is the profile's `sdmc/`. The tree under `sdmc/` is the same for both.
+- **A title's save** is `sdmc/Nintendo 3DS/<ID0>/<ID1>/title/<high>/<low>/data/` (`00000001/` and `00000001.metadata`; lower-case hex; ID0 and ID1 are 32 zeros in Azahar), a cartridge's and an installed title's alike. **Extdata** is `.../extdata/00000000/<ID>/` (upper-case hex in Azahar: `user/`, `boss/`, `metadata`, `icon`); several titles can share one id. Nothing of a game's is in the NAND.
+- **RomM's sigil** reads a 3DS ROM's `title_id` (16 upper-case hex digits, `0004000000033500`), its `save_target` (`00040000/00033500`) and `save_target_layout` `folder-split`; RomM maps only the `3ds` slug to it (`new-nintendo-3ds` gets none). Its layouts are `azahar`, `citra` and `lime3ds`, none the libretro core's. Its unit is one zip of `<high>/<low>/data/…`, and `<high>/<low>/extdata/…` when the extdata id is the low id shifted right 8 bits; it never syncs shared extdata, and a zip without `extdata/` leaves the extdata on disk alone. RomM's web player has an Azahar core only in its nightly list.
+- **The title id from a ROM, without keys:** an NCSD's (`.3ds`, `.cci`) partition 0's NCCH, its program id at +0x118; an NCCH's (`.cxi`, `.app`) at 0x118. Current Azahar runs only decrypted ROMs. Azahar's compressed `.zcci`, `.zcxi` and `.z3dsx` are a 0x20-byte `Z3DS` header, metadata, then seekable zstd: only the first frame needs decompressing (ZstdSharp, R6). `.bcci` and `.bcxi` are AES-wrapped.
+- **Argosy** (RomM's own client) syncs the same unit: the title's `data/` and the derived extdata, and takes ID0 and ID1 as it finds them ([romm-save-sync.md](romm-save-sync.md#argosys-3ds-saves-read-2026-12-20-at-commit-45d2ffb)).
+- **RomM has every id:** all 576 of the owner's 3DS ROMs (one platform, `3ds`) carry `title_id`, `save_target` and `folder-split`, each pair agreeing. 573 are `.zcci` and 2 `.zcxi`, so a ROM's own id is read mostly for games RomM doesn't have, and mostly from Azahar's compressed formats.
+- **The probe:** sigil's unit, `<high>/<low>/data/…` with or without `<high>/<low>/extdata/…`, `emulator` `azahar`, took RomM's zip hash, and converted for `azahar` and `citra` to `sdmc/Nintendo 3DS/<zeros>/<zeros>/title/…` and `…/extdata/00000000/000008b6/…`. **Only lower-case hex converts:** upper-case (`0008B600`) and the SD card's own tree were 400 `NO_TARGET`. **RomM names the extdata folder in lower case, Azahar in upper case**, so RomM's own conversion misplaces extdata on Linux; the launcher places the files itself, in the folder that's there, else upper case. A download without `core` is the zip sent.
+
+**Settled (the owner's answers, 2026-12-20)**
+- **Both Azahars,** RetroArch's Azahar core and standalone Azahar: one save on RomM serving both (`emulator` `azahar`, no `core`). The Citra cores keep their "Savestates only" note; standalone Citra, Lime3DS, Mandarine and AzaharPlus have no saves kind.
+- **The title's save and its extdata,** in sigil's shape. Only the derived extdata id (the low id shifted right 8 bits), as sigil does: a folder a game merely wrote may be another game's too, and a zip replaces its parts whole. A game whose extdata has another id syncs its title's save alone, and its Saves page says so.
+- **A probe on the owner's server,** as R7's: read the 3DS ROMs' ids; made-up saves on a ROM nobody plays, with a test device, deleted afterwards.
+
+**Design**
+- **A synced kind, `azahar`;** `SavesKind` maps the `azahar` core to it, as it does `ppsspp` and `dolphin`. The core's states stay RetroArch's (R4).
+- **One zip a game, `<title id>.zip`,** in `autosave`: `<high>/<low>/data/…`, and `<high>/<low>/extdata/…` when that folder is here, the hex in the zip's names always lower case (RomM converts nothing else). A zip from the server replaces each part whole (as Eden's title folder: a stale file can break a save archive), this computer's kept first; a zip without `extdata/` leaves it alone; an entry outside the parts refuses the zip, nothing written. Extdata goes into the folder that's there whatever its case, else Azahar's upper-case name (Linux is case-sensitive).
+- **The root:** standalone's `sdmc/Nintendo 3DS/<ID0>/<ID1>/`, the core's `Azahar/sdmc/…`: the IDs that have the title's folder, else the only ones there, else zeros.
+- **The title id,** the first that has one: RomM's (which wins), the kept one (`game_title_ids`), the ROM's header, the one title folder the game wrote in a session (`save_learned`), the server's zip's name. RomM is told one it lacks, with its save target and `folder-split` (`PUT /api/roms/{id}/identity`, the device's token), after a game and in a pass.
+- **Not synced, the Saves page saying why:** homebrew (`.3dsx`, no `0004` id), archives (`.7z`, `.zip`) until a session teaches the title, the core with "Azahar Default" storage (read from its options, as `DolphinRawCard` reads Dolphin.ini), shared extdata.
+
+**Scope, in phases**
+1. The points above recorded in romm-api.md ("3DS"); the owner's 3DS ROMs' `title_id`, `save_target` and platform slugs read (`odyssey-scrape romm probe`); RomM probed: a zip of `data/` alone and one with `extdata/` taken with its zip hash, `GET /api/saves/{id}/content?core=azahar`'s shape, `GET /api/saves/layouts?platform=3ds`; the core's storage option's key found (done 2026-12-20; the probe's slots, saves and device deleted afterwards).
+2. Core: the title id from NCSD, NCCH and `Z3DS` headers (`TitleId.N3ds.cs`, with made-up images in the tests; a cut or corrupt file gives none, never an exception); a synced save of several parts, each a folder replaced whole (`SyncedSave.Parts`, `SaveFiles`); the `azahar` kind (`SyncedSaves.Azahar.cs`, `RommSaveSync.N3ds.cs`), its id found, kept and told to RomM; `odyssey-scrape titleid n3ds`.
+3. When it runs: R2's, unchanged; the launch bench's 3DS case (the core and standalone, a newer zip brought).
+4. The app: the Saves page and details for both, and the reasons above.
+5. Docs: ARCHITECTURE.md (A5 RomM "Save sync", A5 Profiles, the decisions log), romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md` (R7's step 7 moved to a Citra core).
+
+**Acceptance**
+- The tests pass on Windows and on Linux: every way a save can go (as R2's), `data/` with and without extdata, a zip without `extdata/` leaving it here, another title's folders and shared extdata untouched, a save moving between the core and standalone, the extdata folder's case, an entry outside the parts refused, each source of the id, RomM told one it lacks, homebrew and archives not synced.
+- The title ids of the owner's 3DS ROMs on the NAS read as RomM's (`odyssey-scrape titleid n3ds`), with the time a ROM takes.
+- A launch's time to the emulator, online, offline and with a slow server, before and after.
+- The owner's manual test, with two user folders: a game saved on the core in one carried on in standalone Azahar in the other and back, a game with extdata (Fantasy Life, Animal Crossing: New Leaf), a conflict, a `.zcci` game, the Saves page's reasons, a core's savestate still syncing.
+
+**Not in R8:** the Citra cores and the other standalone 3DS emulators, shared extdata and extdata under another id, `.bcci` and `.bcxi` title ids, saves from before profiles in RetroArch's own `Azahar/` folder (not copied into the first profile, as R5's PSP saves), RomM's web player.
+
 ## P3: Child profiles
 
 Planned (2026-12-13); phase 1 done (2026-12-20), the rest not started; after R2. A **Child** profile sees only games that are rated, and rated as suitable for it. The owner's decision (2026-12-13): **unrated games are hidden for a Child.**
