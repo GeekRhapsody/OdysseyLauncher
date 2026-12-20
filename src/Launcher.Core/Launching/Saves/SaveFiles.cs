@@ -49,7 +49,7 @@ public static class SaveFiles
             return File.Exists(path) ? FileHash(path, whole: true) : null;
         }
 
-        var files = ZippedFiles(ZipRoot(folder, save), save);
+        var files = Files(folder, save);
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileHash(f.Path, whole: false))));
     }
 
@@ -63,7 +63,7 @@ public static class SaveFiles
             return file.Exists ? (file.Length, file.LastWriteTimeUtc) : (0, DateTimeOffset.UnixEpoch);
         }
 
-        var files = ZippedFiles(ZipRoot(folder, save), save).Select(f => new FileInfo(f.Path)).ToList();
+        var files = Files(folder, save).Select(f => new FileInfo(f.Path)).ToList();
         return files.Count == 0
             ? (0, DateTimeOffset.UnixEpoch)
             : (files.Sum(f => f.Length), files.Max(f => f.LastWriteTimeUtc));
@@ -79,7 +79,7 @@ public static class SaveFiles
             return File.Exists(path) ? File.ReadAllBytes(path) : null;
         }
 
-        var files = ZippedFiles(ZipRoot(folder, save), save);
+        var files = Files(folder, save);
         if (files.Count == 0)
         {
             return null;
@@ -137,6 +137,12 @@ public static class SaveFiles
         }
 
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        if (save.Parts is { } parts)
+        {
+            WriteParts(folder, save, parts, Entries(zip));
+            return;
+        }
+
         var root = ZipRoot(folder, save);
         if (save.CardCode is { } code)
         {
@@ -196,15 +202,59 @@ public static class SaveFiles
         }
     }
 
-    /// <summary>Where each of a zip's files goes under <paramref name="root"/>, all of them within <paramref name="within"/>.</summary>
+    /// <summary>
+    /// A zip of parts (R8) into each part's folder: every file is checked to be within a part first, so nothing is
+    /// written when one isn't; then each part the zip has is written beside its folder and replaces it whole (a 3DS
+    /// save archive is a filesystem, which a stale file can break). A part the zip lacks is left as it is.
+    /// </summary>
+    /// <exception cref="SaveFileException">A file isn't in one of the parts; nothing is written.</exception>
+    private static void WriteParts(string folder, SyncedSave save, IReadOnlyList<SavePart> parts, List<ZipArchiveEntry> entries)
+    {
+        var writes = new List<(string Whole, string Into, List<(ZipArchiveEntry Entry, string Path)> Targets)>();
+        foreach (var part in parts)
+        {
+            var mine = entries.Where(e => e.FullName.StartsWith(part.Prefix + "/", StringComparison.Ordinal)).ToList();
+            if (mine.Count > 0)
+            {
+                var whole = Path.Combine(folder, part.Folder);
+                var into = whole + PcSaves.Writing;
+                writes.Add((whole, into, Targets(mine, into, into, save.Name, part.Prefix.Length + 1)));
+            }
+        }
+
+        if (entries.FirstOrDefault(e => !parts.Any(p => e.FullName.StartsWith(p.Prefix + "/", StringComparison.Ordinal))) is { } stray)
+        {
+            throw new SaveFileException($"The server's {save.Name} has a file outside its place ({stray.FullName}), so it wasn't used.");
+        }
+
+        foreach (var (whole, into, targets) in writes)
+        {
+            if (Directory.Exists(into))
+            {
+                Directory.Delete(into, recursive: true);
+            }
+
+            foreach (var (entry, target) in targets)
+            {
+                Replace(target, ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
+            }
+
+            ReplaceFolder(whole, into, keepPrevious: false);
+        }
+    }
+
+    /// <summary>
+    /// Where each of a zip's files goes under <paramref name="root"/> (its name, less its first <paramref name="skip"/>
+    /// characters: a part's prefix), all of them within <paramref name="within"/>.
+    /// </summary>
     /// <exception cref="SaveFileException">A file would go elsewhere; nothing is written.</exception>
-    private static List<(ZipArchiveEntry Entry, string Path)> Targets(List<ZipArchiveEntry> entries, string root, string within, string name)
+    private static List<(ZipArchiveEntry Entry, string Path)> Targets(List<ZipArchiveEntry> entries, string root, string within, string name, int skip = 0)
     {
         var inside = Path.GetFullPath(within) + Path.DirectorySeparatorChar;
         var targets = new List<(ZipArchiveEntry Entry, string Path)>();
         foreach (var entry in entries)
         {
-            var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            var target = Path.GetFullPath(Path.Combine(root, entry.FullName[skip..]));
             if (!target.StartsWith(inside, StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(':', StringComparison.Ordinal))
             {
                 throw new SaveFileException($"The server's {name} has a file outside its place ({entry.FullName}), so it wasn't used.");
@@ -280,15 +330,27 @@ public static class SaveFiles
     private static string CombinedHash(IEnumerable<(string Name, string Md5)> files) =>
         Md5(Encoding.UTF8.GetBytes(string.Join('\n', files.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => $"{f.Name}:{f.Md5}"))));
 
+    /// <summary>A zipped save's files, each by its name in the zip: its parts' (R8), else those under its zip's root.</summary>
+    private static List<(string Name, string Path)> Files(string folder, SyncedSave save)
+    {
+        if (save.Parts is not { } parts)
+        {
+            return ZippedFiles(ZipRoot(folder, save), save, [.. save.Paths.Select(p => (p, string.Empty))]);
+        }
+
+        return ZippedFiles(folder, save, [.. parts.Select(p => (p.Folder, p.Prefix))]);
+    }
+
     /// <summary>
-    /// A zipped save's files under its folders (and its files, a GameCube game's <c>.gci</c>: R7), each by its name in
-    /// the zip (relative to <paramref name="folder"/>, its zip's root, with '/').
+    /// A zipped save's files under <paramref name="places"/> (folders, or a GameCube game's <c>.gci</c> files: R7),
+    /// relative to <paramref name="folder"/>, each by its name in the zip: relative to <paramref name="folder"/>, its
+    /// zip's root, with '/'; or, for a part (R8), its prefix and its name relative to the part's folder.
     /// </summary>
-    private static List<(string Name, string Path)> ZippedFiles(string folder, SyncedSave save)
+    private static List<(string Name, string Path)> ZippedFiles(string folder, SyncedSave save, List<(string Place, string Prefix)> places)
     {
         var files = new List<(string, string)>();
         long total = 0;
-        foreach (var relative in save.Paths)
+        foreach (var (relative, prefix) in places)
         {
             var directory = new DirectoryInfo(Path.Combine(folder, relative));
             IEnumerable<FileInfo> found = directory.Exists ? directory.EnumerateFiles("*", SearchOption.AllDirectories)
@@ -307,7 +369,10 @@ public static class SaveFiles
                     throw new SaveFileException($"{save.Name} is too big to sync: at most {MaxFiles} files, {MaxFileBytes / (1024 * 1024)} MB a file and {MaxTotalBytes / (1024 * 1024)} MB in all.");
                 }
 
-                files.Add((Path.GetRelativePath(folder, file.FullName).Replace('\\', '/'), file.FullName));
+                var name = prefix.Length == 0
+                    ? Path.GetRelativePath(folder, file.FullName)
+                    : prefix + "/" + Path.GetRelativePath(directory.FullName, file.FullName);
+                files.Add((name.Replace('\\', '/'), file.FullName));
             }
         }
 

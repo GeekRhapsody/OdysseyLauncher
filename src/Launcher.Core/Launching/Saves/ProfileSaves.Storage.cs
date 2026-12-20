@@ -186,6 +186,19 @@ public static partial class ProfileSaves
             : Path.Combine(context.ApplicationData, "azahar-emu", "qt-config.ini");
     }
 
+    /// <summary>
+    /// Whether RetroArch's Azahar core keeps its user folder in Azahar's own (its option
+    /// <c>citra_use_libretro_save_path</c> at <c>Azahar Default</c>: core_settings.cpp) instead of RetroArch's save
+    /// folder, which is the profile's (R8): read from the core options file RetroArch would read for the game
+    /// (<see cref="RetroArchCoreOptionsSource"/>, by the core's name, <c>Azahar</c>). Its default is RetroArch's.
+    /// </summary>
+    internal static bool AzaharCoreOwnFolder(SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var options = RetroArchCoreOptionsSource(context, "Azahar", Path.Combine(context.DataDir, "profiles"));
+        return ExistingSaves.ReadKeys(options, '=').GetValueOrDefault("citra_use_libretro_save_path") == "Azahar Default";
+    }
+
     /// <summary>Azahar's NAND or SD card now: its custom folder when <c>use_custom_storage</c> is on, else beside its config's folder.</summary>
     private static string AzaharFolder(SaveContext context, string which)
     {

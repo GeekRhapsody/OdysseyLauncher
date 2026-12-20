@@ -18,10 +18,10 @@ public sealed partial class RommSaveSync
     private const string DolphinCore = "dolphin";
 
     /// <summary>
-    /// RetroArch's cores that keep a game's saves in a folder tree of their own, never an <c>.srm</c>, which doesn't sync
-    /// yet: the 3DS's (R7, the owner's decision: a milestone of their own). Their states sync (R4).
+    /// RetroArch's cores that keep a game's saves in a folder tree of their own, never an <c>.srm</c>, which doesn't sync:
+    /// the 3DS's Citra cores (R7; R8 syncs the Azahar core's, the owner's choice). Their states sync (R4).
     /// </summary>
-    private static readonly string[] FolderSaveCores = ["azahar", "citra", "citra2018"];
+    private static readonly string[] FolderSaveCores = ["citra", "citra2018"];
 
     /// <summary>
     /// RomM's own save target of a ROM, from the catalogue, without the network (<see cref="RommService.SaveTargetAsync"/>,
@@ -58,14 +58,21 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// Why a game's saves don't sync though they're its emulator's kind (R7): a note when its savestates still sync (a
-    /// 3DS core's saves; a GameCube game's on Dolphin's core with a raw card), or why nothing syncs (standalone Dolphin
-    /// with a raw card, whose states aren't the profile's). Both null when its saves sync. Reads Dolphin's config.
+    /// Citra core's saves; a GameCube game's on Dolphin's core with a raw card), or why nothing syncs (standalone Dolphin
+    /// with a raw card, whose states aren't the profile's; R8, Azahar's core keeping its saves in Azahar's own folder).
+    /// Both null when its saves sync. Reads Dolphin's config, or RetroArch's core options.
     /// </summary>
-    private async Task<(string? Note, string? Why)> SavesNoteAsync(EmulatorConfig emulator, string kind, string folder, DolphinGame? game, CancellationToken cancellationToken)
+    private async Task<(string? Note, string? Why)> SavesNoteAsync(
+        EmulatorConfig emulator, string kind, string folder, string romPath, DolphinGame? game, CancellationToken cancellationToken)
     {
         if (LibretroCore(emulator) is { } core && FolderSaveCores.Contains(core, StringComparer.OrdinalIgnoreCase))
         {
             return ($"{emulator.Name} keeps its saves in a folder of its own, which doesn't sync yet.", null);
+        }
+
+        if (kind == ProfileSaves.Azahar)
+        {
+            return (null, await N3dsWhyAsync(emulator, folder, romPath, cancellationToken).ConfigureAwait(false));
         }
 
         if (kind != ProfileSaves.Dolphin || game is not { Wii: false })
