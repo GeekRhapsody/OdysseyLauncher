@@ -353,7 +353,7 @@ public sealed class RommLink : IDisposable
         var parts = new List<string>();
         if (report.Uploaded + report.Downloaded > 0)
         {
-            parts.Add($"{Saves(report.Uploaded)} sent, {Saves(report.Downloaded)} brought");
+            parts.Add($"{Saves(report.Uploaded)} sent, {Saves(report.Downloaded)} received");
         }
 
         if (report.Conflicts.Count > 0)

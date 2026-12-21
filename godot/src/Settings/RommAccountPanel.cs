@@ -136,7 +136,7 @@ public sealed partial class RommAccountPanel : ListPanel
                 string.Empty,
                 password => Link(accounts => accounts.LinkWithPasswordAsync(_profile, username.Trim(), password, CancellationToken.None)),
                 Secret: true,
-                Subtitle: "Used once to make this profile's token, then forgotten; Show reveals what you've typed",
+                Subtitle: "Used once to make this profile's token, never kept. Show reveals what you've typed",
                 Validate: text => text.Length == 0 ? "Type the password." : null)),
             Placeholder: _profile.Name,
             Validate: text => string.IsNullOrWhiteSpace(text) ? "Type the username." : null));

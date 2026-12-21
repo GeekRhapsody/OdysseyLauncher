@@ -34,7 +34,7 @@ public sealed partial class SaveConflictPrompt : ListPanel
             () => Answer(SaveSide.Here));
         AddRow("Keep the server's save", "It replaces this computer's, which is kept", Changed(conflicts.Max(c => c.ChangedOnServer)), () => Answer(SaveSide.Server));
         AddRow("Don't play now", "Nothing changes", activated: () => Answer(null));
-        AddNote("Both changed since they last synced. Either way, the other one is kept: put it back from the game's options, Saves." +
+        AddNote("Both changed since they last synced. Either way, the other one is kept, and you can put it back from the Saves tab on the game's screen." +
             (conflicts.Count > 1 ? " Changed on both sides: " + string.Join(", ", conflicts.Select(c => c.Name)) + "." : string.Empty));
         SetHints(Hints);
     }

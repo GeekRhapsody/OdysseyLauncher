@@ -51,7 +51,7 @@ public static class DetailsFormatter
             Add(rows, "Played", "Never");
         }
 
-        Add(rows, "Played elsewhere", elsewhere is { } away && away >= TimeSpan.FromMinutes(1) ? Duration(away) + " · on other devices, by RomM" : null);
+        Add(rows, "Played elsewhere", elsewhere is { } away && away >= TimeSpan.FromMinutes(1) ? Duration(away) + " · on other devices, says RomM" : null);
         Add(rows, "Saves", saves is null ? null : Saves(saves, now, brief: true));
         Add(rows, "Favourite", game.IsFavourite ? "Yes" : "No");
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var emulator) ? emulator.Name : id;
@@ -105,7 +105,7 @@ public static class DetailsFormatter
             Launcher.Core.Romm.SaveSyncState.NoSave => $"None yet · they'll sync with RomM{user}",
             Launcher.Core.Romm.SaveSyncState.UpToDate => $"Up to date on RomM{user}" + (synced is { } at ? " · synced " + MidSentence(Relative(at, now)) : string.Empty),
             Launcher.Core.Romm.SaveSyncState.ToSend => $"Changed here · they go to RomM{user} at the next sync",
-            Launcher.Core.Romm.SaveSyncState.ToFetch => $"Newer on RomM{user} · they come before the next launch",
+            Launcher.Core.Romm.SaveSyncState.ToFetch => $"Newer on RomM{user} · they're downloaded before the next launch",
             Launcher.Core.Romm.SaveSyncState.Conflict => "Changed here and on RomM · you'll be asked which to keep before the next launch",
             _ when !brief => "Not synced · " + (saves.Why ?? "they stay on this computer"),
             Launcher.Core.Romm.SaveSyncState.NotLinked => "Not synced · not linked to RomM",

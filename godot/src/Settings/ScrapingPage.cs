@@ -241,7 +241,7 @@ public sealed partial class ScrapingPage : ListPanel
     {
         if (_settings.Jobs.Scraping)
         {
-            ShowStatus("Scraping is already running: it's at the top of the settings.", UiStyle.Dim, 4);
+            ShowStatus("Scraping is already running: it's on the progress card.", UiStyle.Dim, 4);
             return;
         }
 
@@ -318,7 +318,7 @@ public sealed partial class ScrapingPage : ListPanel
             text.Append(' ').Append(SkippedNote(skipped));
         }
 
-        text.Append("\n\nIt runs in the background: you can keep browsing, and stop it from its row at the top of the settings.");
+        text.Append("\n\nIt runs in the background, so you can keep browsing; the progress card shows how it's going.");
         ConfirmDialog.Ask(Layer, $"Scrape {missing.Games:N0} games?", text.ToString(), "Start scraping", "Not now", yes =>
         {
             if (yes)

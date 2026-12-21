@@ -25,9 +25,9 @@ public sealed partial class ProfilesPage : ListPanel
     /// <summary><c>[profiles] start_picker</c>'s values, in <see cref="StartPicker"/>'s order (2026-12-14, A5 Profiles, "The start-up picker").</summary>
     private static readonly Choice[] StartPickerChoices =
     [
-        new("admin", "Only after an Admin", "When the last player was an Admin, so their PIN is asked before their launcher opens"),
-        new("never", "Never", "The last player's launcher opens straight away, an Admin's too, without asking their PIN"),
-        new("always", "Always", "Whoever played last, everyone chooses who's playing when the launcher starts"),
+        new("admin", "Only after an Admin", "Ask who's playing if the last player was an Admin, so their PIN is needed"),
+        new("never", "Never", "Open as the last player, even an Admin, without asking for a PIN"),
+        new("always", "Always", "Always ask who's playing when the launcher starts"),
     ];
 
     private readonly SettingsController _settings;
@@ -115,7 +115,7 @@ public sealed partial class ProfilesPage : ListPanel
         }
 
         ProfileEditor.AskName(Layer, string.Empty, name => PinPad.Choose(_settings.Ui, new Profile(string.Empty, name),
-            "The first profile is an Admin: its PIN is asked when someone switches to it", hash => AddFirst(name, hash)));
+            "The first profile is an Admin: its PIN is asked for when someone switches to it", hash => AddFirst(name, hash)));
     }
 
     /// <summary>The first profile, an Admin with its PIN (P2), is given what there was before profiles, so nobody's favourites go missing.</summary>

@@ -420,7 +420,7 @@ public sealed partial class SystemPage : GamesViewPanel
     {
         var detail = !system.ProfilePicker ? "Its games are played as the current profile"
             : config.Settings.Profiles.List.Count < 2 ? "Once there are two profiles, A on a game asks who's playing"
-            : "A on a game asks who's playing: that one game's saves and play history are theirs";
+            : "A on a game asks who's playing, and that game's saves and play history go to them";
         var row = AddRow("Always show the profile picker before starting a game", detail, activated: () => SetProfilePicker(null));
         row.Adjuster = direction => SetProfilePicker(direction > 0);
         ShowYesNo(row, system.ProfilePicker);

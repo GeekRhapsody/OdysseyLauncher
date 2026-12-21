@@ -753,7 +753,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
         if (plan.FoundInSteam)
         {
-            text += "\n\nIt's a shortcut found in Steam: the game stays installed, and comes back at the next scan while Settings > Library > " +
+            text += "\n\nIt's a shortcut found in Steam, so the game stays installed and comes back at the next scan while Settings > Library > " +
                 "Find installed Steam games is on. Uninstall it in Steam to take it away for good.";
         }
         else if (IsShortcut(plan.Files[0].RelPath))
