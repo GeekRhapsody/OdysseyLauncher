@@ -782,6 +782,48 @@ Built (2026-12-21), but for the owner's manual test ([manual-tests.md](manual-te
 - A launch's time to the emulator, before and after.
 - The owner's manual test.
 
+## R11: Wii U and Vita saves with RomM
+
+Started (2026-12-21), after R10 (the owner's request, from R10's comparison with Batocera). A Wii U game's saves on Cemu and a Vita game's on Vita3K follow their profile to another computer through RomM, on Windows and Linux. Both emulators already give each profile a storage of its own (A5 Profiles, `cemu`, `vita3k`); only the sync is missing.
+
+**Found (2026-12-21: Cemu at `cf79c58`, Vita3K at `187b09e`, sigil at `4a12eef`, all read, none run; the owner's games on the NAS read)**
+- **Cemu** keeps a game's saves in `mlc01/usr/save/<high>/<low>/` (lower-case hex): `user/<account>/`, `user/common/` (every account's) and `meta/` (the game's icon and `meta.xml`, which Cemu writes again when the game makes its save folder, and a `saveinfo.xml` whose time Cemu updates as the game saves, once it's there). The account is `settings.xml`'s `PersistentId` when the storage has it, else the first one there; with none, Cemu makes `80000001`.
+- **Vita3K** keeps them in `ux0/user/<user>/savedata/<save id>/`. The user is `config.yml`'s `user-id` when the memory card has it, else the first one there; with none, it makes `00`.
+- **A Vita game's save id isn't always its title id:** `INSTALL_DIR_SAVEDATA` in its `param.sfo`, when it's set, names another title's folder. 7 of the owner's 77 do (Tearaway `PCSF00476` saves in `PCSF00214`), so the id in the file's name would miss their saves.
+- **Sigil's zips**, which Batocera sends too, by the emulator names `cemu` and `vita3k`: `<low>/user/account/…`, `<low>/user/common/…` and `<low>/meta/…`; `<save id>/…`. The account and the user aren't in the names, so each computer's own takes them.
+- **The ids:** RomM has 104 of the owner's 114 Wii U games' (every `.wua`; not the 10 `.wux`, encrypted discs) and 1 of 77 Vita games' (it doesn't read a `.vpk`). A `.wua`'s id is in its file list, not compressed: all 104 read as RomM has them (31 ms median, 2 s at most, eight at a time from the NAS). All 77 Vita packages' `param.sfo` read (69 ms median, 482 at most).
+
+**Settled (the owner's answers, 2026-12-21)**
+- **RomM is always told an id it lacks,** for every system whose ids Odyssey finds: here 76 Vita games', and the `.wux` games' once played.
+- **Vita trophies aren't synced:** Vita3K keeps them apart from the saves, and Batocera and sigil don't sync them.
+- **A probe on the owner's server** with made-up saves on a game nobody plays, deleted afterwards, as R7's and R8's.
+
+**Design**
+- **Two synced kinds, `cemu` and `vita3k`,** each a zip a game in `autosave`, in sigil's shape, made of `SyncedSave.Parts` (R8): the server's zip replaces each part it has whole, this computer's kept first.
+- **Wii U:** the account's and `common`'s folders. `meta/` isn't sent, as its time would make a save look changed; in a zip from Batocera it's skipped, not refused (`SaveFiles.WriteParts` gains the names to skip).
+- **Vita:** the one save folder, `sce_sys/` in it included.
+- **A Wii U game's id,** the first that has one: RomM's (its `save_target`), the kept one (`game_title_ids`), a `.wua`'s file list, a 16-digit tag in the file's name, the one title folder the game wrote in a session (a `.wux`: its saves sync from its first session on).
+- **A Vita game's save id,** the first that has one: RomM's `save_target`, the kept one, `INSTALL_DIR_SAVEDATA` or the title id in the `param.sfo` of the game installed in the profile's storage, then the package's; else the title id. RomM is told both ids.
+- **A folder save gone from here stays deleted** (R10's rule): uninstalling a game in Vita3K may delete its saves.
+- **Not synced, the Saves page saying why:** a Wii U game whose id isn't known yet; Vita3K in portable mode, whose storage every profile shares.
+
+**Scope, in phases**
+1. RomM probed: both zips taken with our hash, one without `meta/`, `GET /api/saves/{id}/content?core=` for each, and the identity route for both systems. The answers in romm-api.md.
+2. Core, the Vita: its save id (`TitleId`), user and kind; `odyssey-scrape titleid vita`.
+3. Core, the Wii U: the `.wua` reader, the account, the skipped `meta/` and the kind; `odyssey-scrape titleid wiiu`.
+4. The launch bench's two cases; the Saves page and details checked for both.
+5. Docs: ARCHITECTURE.md, romm-api.md, `CHANGELOG.md`, `docs/manual-tests.md`.
+
+**Risk:** moderate, less than R7's or R8's: one or two known folders a game, and the same zips and copies. What could go wrong is a save put in the wrong account's or user's folder, where the game wouldn't see it; the tests cover several accounts and users. Other systems' saves are touched only through the shared `WriteParts`.
+
+**Acceptance**
+- The tests pass on Windows and on Linux: every way a save can go (as R2's), another account's and user's folders untouched, a save under another title's id, a zip with `meta/`, an entry outside the parts refused, each source of the ids, a cut or corrupt `.wua` or `param.sfo` giving none.
+- The ids of the owner's 104 `.wua` and 77 Vita games read as above by `odyssey-scrape titleid`.
+- A launch's time to the emulator, before and after.
+- The owner's manual test (about an hour, two user folders; Cemu must be installed first: it isn't in the owner's emulators folder): a `.wua` and a `.wux` game, a Vita game and one that saves under another id, each carried on in the other folder and back, and a conflict.
+
+**Not in R11:** trophies, RetroArch's Cemu core (its save folder not read yet), a `.wux`'s id before its first session, `.rpx` and `.tmd` games' ids from their files, saves from a real console, savestates (neither emulator's are synced).
+
 ## P3: Child profiles
 
 Planned (2026-12-13); phase 1 done (2026-12-20), the rest not started; after R2. A **Child** profile sees only games that are rated, and rated as suitable for it. The owner's decision (2026-12-13): **unrated games are hidden for a Child.**
