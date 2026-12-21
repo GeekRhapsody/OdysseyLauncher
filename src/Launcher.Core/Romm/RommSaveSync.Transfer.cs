@@ -9,8 +9,8 @@ namespace Launcher.Core.Romm;
 // answer is read), each save's step, and the session's end.
 public sealed partial class RommSaveSync
 {
-    /// <summary>The server's current save in a slot, from a negotiation, and when it was stored (null when RomM didn't say).</summary>
-    private sealed record ServerSave(int SaveId, string? Md5, string FileName, DateTimeOffset? UpdatedAt);
+    /// <summary>The server's current save in a slot, from a negotiation, who wrote it, and when it was stored (null when RomM didn't say).</summary>
+    private sealed record ServerSave(int SaveId, string? Md5, string FileName, string? Emulator, DateTimeOffset? UpdatedAt);
 
     /// <summary>A negotiated session, and when it was negotiated (Unix ms).</summary>
     private sealed record Session(RommClient Client, string DeviceId, int SessionId, Mode Mode, long NegotiatedAt);
@@ -43,6 +43,9 @@ public sealed partial class RommSaveSync
 
         public List<string> Problems { get; } = [];
 
+        /// <summary><see cref="SaveSyncReport.Notes"/>.</summary>
+        public List<string> Notes { get; } = [];
+
         /// <summary>A pass left the game alone: it had been started since the pass looked at it.</summary>
         public bool Playing { get; init; }
 
@@ -51,9 +54,10 @@ public sealed partial class RommSaveSync
             (Uploaded, Downloaded, Failed) = (Uploaded + other.Uploaded, Downloaded + other.Downloaded, Failed + other.Failed);
             Conflicts.AddRange(other.Conflicts);
             Problems.AddRange(other.Problems);
+            Notes.AddRange(other.Notes);
         }
 
-        public SaveSyncReport Report(bool reached) => new(Uploaded, Downloaded, Conflicts, Problems, reached);
+        public SaveSyncReport Report(bool reached) => new(Uploaded, Downloaded, Conflicts, Problems, reached) { Notes = Notes };
     }
 
     private static Step StepFor(SaveAction action, Mode mode) => (action, mode) switch
@@ -68,15 +72,22 @@ public sealed partial class RommSaveSync
     };
 
     /// <summary>
-    /// Negotiates (the device registered first, and again if RomM lost it): the server's saves for
-    /// <paramref name="romIds"/> (null: all the user's) written by these emulators (the kinds, and the web player's cores).
+    /// Whether a save gone from here comes back before a launch (R10, 2026-12-21, changing R2's rule): a single file, a
+    /// RetroArch save or a memory card, which its emulator keeps, so without it the game would start afresh and its new
+    /// save replace the good one on RomM. A folder's files are the game's to delete, and a state the player's.
+    /// </summary>
+    private static bool ComesBack(SyncedSave save) => !save.Zipped && !SyncedStates.IsState(save.Slot);
+
+    /// <summary>
+    /// Negotiates (the device registered first, and again if RomM lost it; <paramref name="request"/>'s is filled in):
+    /// the server's saves for its ROMs (null: all the user's) written by its emulators (the kinds, the web player's cores
+    /// and Batocera's).
     /// </summary>
     private async Task<(RommNegotiation Negotiation, string DeviceId)> NegotiateAsync(
-        RommClient client, RommAccount account, IReadOnlyList<PresentSave> present, IReadOnlyList<int>? romIds, IReadOnlyList<string> emulators, CancellationToken cancellationToken)
+        RommClient client, RommAccount account, RommNegotiateRequest request, CancellationToken cancellationToken)
     {
         var deviceId = account.DeviceId ?? await RegisterAsync(client, account, cancellationToken).ConfigureAwait(false);
-        var request = new RommNegotiateRequest(deviceId, [.. present.Select(p => p.Client)], romIds, emulators);
-        if (await client.NegotiateAsync(request, cancellationToken).ConfigureAwait(false) is { } negotiation)
+        if (await client.NegotiateAsync(request with { DeviceId = deviceId }, cancellationToken).ConfigureAwait(false) is { } negotiation)
         {
             return (negotiation, deviceId);
         }
@@ -100,24 +111,28 @@ public sealed partial class RommSaveSync
     }
 
     /// <summary>
-    /// The server's current save in each slot of the target's ROM, of its kind's, or of its core's from RomM's web player
-    /// (a save another emulator wrote isn't this one's).
+    /// The server's current save in each slot of the target's ROM, of its kind's, of its core's from RomM's web player, or
+    /// a libretro core's from Batocera (a save another emulator wrote isn't this one's, and an empty file is no save).
     /// </summary>
     private static Dictionary<string, ServerSave> ServerSaves(RommNegotiation negotiation, Target target)
     {
         var saves = new Dictionary<string, ServerSave>(StringComparer.Ordinal);
         foreach (var operation in negotiation.Operations)
         {
-            if (operation is { SaveId: { } id, Slot: { } slot } && operation.RomId == target.RomId
-                && (operation.Emulator is null || operation.Emulator == target.Kind || string.Equals(operation.Emulator, target.SaveCore, StringComparison.OrdinalIgnoreCase)))
+            if (operation is { SaveId: { } id, Slot: { } slot, ServerContentHash: not SaveFiles.EmptyMd5 } && operation.RomId == target.RomId && Wrote(operation.Emulator, target))
             {
                 var updated = DateTimeOffset.TryParse(operation.ServerUpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null;
-                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, updated);
+                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, operation.Emulator, updated);
             }
         }
 
         return saves;
     }
+
+    /// <summary>Whether a save <paramref name="emulator"/> wrote may be the target's.</summary>
+    private static bool Wrote(string? emulator, Target target) =>
+        emulator is null || emulator == target.Kind
+        || (target.SaveCore is { } core && (emulator == Libretro || emulator.Equals(core, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Each of the target's saves and the server's: decided, then done, one game's at a time.</summary>
     private async Task<Outcome> SyncTargetAsync(Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, CancellationToken cancellationToken)
@@ -141,14 +156,16 @@ public sealed partial class RommSaveSync
                 return outcome;
             }
 
+            server = await WithoutOtherCoresAsync(target, session, server, cancellationToken).ConfigureAwait(false);
             target = await TitleFromServerAsync(target, server).ConfigureAwait(false);
             foreach (var save in Slots(target, server))
             {
                 server.TryGetValue(save.Slot, out var serverSave);
-                await SyncSaveAsync(target, session, save, serverSave, records.GetValueOrDefault(save.Slot), outcome, cancellationToken).ConfigureAwait(false);
+                await AloneAsync(save.Name, outcome, () => SyncSaveAsync(target, session, save, serverSave, records.GetValueOrDefault(save.Slot), outcome, cancellationToken))
+                    .ConfigureAwait(false);
             }
 
-            await SyncStatesAsync(target, session, records, outcome, cancellationToken).ConfigureAwait(false);
+            await AloneAsync($"{target.Game.Title}'s states", outcome, () => SyncStatesAsync(target, session, records, outcome, cancellationToken)).ConfigureAwait(false);
             await SendTitleIdAsync(target, session.Mode, cancellationToken).ConfigureAwait(false);
             return outcome;
         }
@@ -157,6 +174,26 @@ public sealed partial class RommSaveSync
             _game.Release();
         }
     }
+
+    /// <summary>
+    /// One save's sync, its failure its own (R10): RomM won't store it, or its file can't be read or written (another
+    /// program has it open). It's a problem, and the rest go on. The server failing stops them all.
+    /// </summary>
+    private async Task AloneAsync(string name, Outcome outcome, Func<Task> sync)
+    {
+        try
+        {
+            await sync().ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            outcome.Failed++;
+            outcome.Problems.Add(ProblemOf(name, e));
+            _log.Write(LogLevel.Warning, $"Saves: {ProblemOf(name, e)}");
+        }
+    }
+
+    private static string ProblemOf(string name, Exception e) => e is SaveFileException ? e.Message : $"{name} couldn't be read or written ({e.Message}).";
 
     /// <summary>The target's saves, and the server's in slots the rules didn't name (a save not here yet) when their names are the game's.</summary>
     private static List<SyncedSave> Slots(Target target, IReadOnlyDictionary<string, ServerSave> server)
@@ -179,18 +216,9 @@ public sealed partial class RommSaveSync
     private async Task SyncSaveAsync(
         Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? record, Outcome outcome, CancellationToken cancellationToken)
     {
-        string? here;
-        try
-        {
-            here = await Task.Run(() => SaveFiles.Hash(target.Folder, save), cancellationToken).ConfigureAwait(false);
-        }
-        catch (SaveFileException e)
-        {
-            outcome.Problems.Add(e.Message);
-            return;
-        }
-
-        var step = StepFor(SaveDecision.Decide(here, server?.Md5, record?.Last), session.Mode);
+        var here = await Task.Run(() => SaveFiles.Hash(target.Folder, save), cancellationToken).ConfigureAwait(false);
+        var action = SaveDecision.Decide(here, server?.Md5, record?.Last);
+        var step = action == SaveAction.Missing && session.Mode == Mode.Pull && ComesBack(save) ? Step.Download : StepFor(action, session.Mode);
         if (step == Step.Download && session.Mode == Mode.Pass && target.DeferDownloads)
         {
             step = Step.Seen;
@@ -205,7 +233,7 @@ public sealed partial class RommSaveSync
                 await DownloadAsync(target, session, save, server!, here, outcome, cancellationToken).ConfigureAwait(false);
                 break;
             case Step.Upload:
-                await UploadAsync(target, session, save, server, here!, outcome, cancellationToken).ConfigureAwait(false);
+                await UploadAsync(target, session, save, server, record, here!, outcome, cancellationToken).ConfigureAwait(false);
                 break;
             default:
                 if (step == Step.Ask)
@@ -251,6 +279,10 @@ public sealed partial class RommSaveSync
             return;
         }
 
+        // Batocera's zip of the save and its clock: the clock's own slot then carries it on.
+        var (mine, clock) = IsPacked(save, server) ? SaveFiles.Unpack(bytes, save.Name) : (bytes, null);
+        brought = ReferenceEquals(mine, bytes) ? brought : SaveFiles.HashOf(mine, save.Zipped);
+
         // Once the bytes are here, the write and its record finish whatever the time limit says: a save is never half-written.
         var system = target.Game.Key.SystemId;
         var local = await Task.Run(() =>
@@ -261,8 +293,13 @@ public sealed partial class RommSaveSync
                 SaveBackups.Keep(target.Backups, system, save, current, here, KeptFrom.Here, at);
             }
 
-            SaveFiles.Write(target.Folder, save, bytes);
-            SaveBackups.Keep(target.Backups, system, save, bytes, brought, KeptFrom.Server, at);
+            SaveFiles.Write(target.Folder, save, mine);
+            SaveBackups.Keep(target.Backups, system, save, mine, brought, KeptFrom.Server, at);
+            if (clock is not null)
+            {
+                WriteClock(target, clock, at);
+            }
+
             return SaveFiles.Hash(target.Folder, save);
         }, CancellationToken.None).ConfigureAwait(false);
         await RecordAsync(target, save, local, server.Md5 ?? brought, server.SaveId).ConfigureAwait(false);
@@ -275,7 +312,8 @@ public sealed partial class RommSaveSync
     /// <c>overwrite</c>, as the launcher decides by its own records and RomM keeps the version it replaces in the slot's
     /// channel; without, RomM would refuse it whenever its own history of the device is behind.
     /// </summary>
-    private async Task UploadAsync(Target target, Session session, SyncedSave save, ServerSave? server, string here, Outcome outcome, CancellationToken cancellationToken)
+    private async Task UploadAsync(
+        Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? record, string here, Outcome outcome, CancellationToken cancellationToken)
     {
         var system = target.Game.Key.SystemId;
         if (server?.Md5 is { } replaced && await Task.Run(() => SaveBackups.Find(target.Backups, system, save.Name, replaced), cancellationToken).ConfigureAwait(false) is null)
@@ -288,7 +326,9 @@ public sealed partial class RommSaveSync
                 return;
             }
 
-            await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, old, replaced, KeptFrom.Server, _clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+            var kept = IsPacked(save, server) ? SaveFiles.Unpack(old, save.Name).Save : old;
+            var md5 = ReferenceEquals(kept, old) ? replaced : SaveFiles.HashOf(kept, save.Zipped);
+            await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, kept, md5, KeptFrom.Server, _clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
         }
 
         var bytes = await Task.Run(() => SaveFiles.Read(target.Folder, save), cancellationToken).ConfigureAwait(false);
@@ -308,9 +348,30 @@ public sealed partial class RommSaveSync
         }
 
         await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, bytes, here, KeptFrom.Here, _clock.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
-        await RecordAsync(target, save, here, sent.ContentHash ?? here, sent.Id).ConfigureAwait(false);
+        var synced = await AfterUploadAsync(target, session, save, server, record, sent, here, outcome, cancellationToken).ConfigureAwait(false);
+        await RecordAsync(target, save, synced.LocalMd5, synced.ServerMd5!, sent.Id).ConfigureAwait(false);
         outcome.Uploaded++;
         _log.Write(LogLevel.Info, $"Saves: {save.Name} of {target.Game.Title} sent to RomM ({target.Profile.Id}).");
+    }
+
+    /// <summary>Whether the server's save is a zip of the files we sync one by one (Batocera's, of a save and its clock).</summary>
+    private static bool IsPacked(SyncedSave save, ServerSave server) =>
+        !save.Zipped && server.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Puts a clock that came with its save in place, the one here kept first.</summary>
+    private static void WriteClock(Target target, byte[] clock, DateTimeOffset at)
+    {
+        if (SyncedSaves.ForServer(target.Kind, target.Game.RomPath, SyncedSaves.Clock, "clock.rtc") is not { } save)
+        {
+            return;
+        }
+
+        if (SaveFiles.Read(target.Folder, save) is { } current)
+        {
+            SaveBackups.Keep(target.Backups, target.Game.Key.SystemId, save, current, SaveFiles.HashOf(current, zipped: false), KeptFrom.Here, at);
+        }
+
+        SaveFiles.Write(target.Folder, save, clock);
     }
 
     /// <summary>Both sides as they now are: the save's record of this sync. Never cancelled once its step is done.</summary>

@@ -16,17 +16,44 @@ public sealed record RommChannel
 
     public bool IsOwn { get; init; }
 
+    /// <summary>Its current came from RetroAchievements' hardcore mode: RomM leaves plain uploads and states out of it.</summary>
+    public bool IsHardcore { get; init; }
+
     public int? CurrentSnapshotId { get; init; }
 
     public RommSnapshotInfo? Current { get; init; }
+
+    /// <summary>Whether it's the user's channel a save's slot files into: <c>autosave</c>'s is <see cref="DefaultLabel"/>, another's its name.</summary>
+    public bool IsOf(string slot) =>
+        IsOwn && string.Equals(Label, slot == Launching.Saves.SyncedSaves.Autosave ? DefaultLabel : slot, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>A snapshot: its id and its bank of states, core → slot → state (its save isn't read here).</summary>
+/// <summary>A snapshot: its save, its bank of states, core → slot → state, and the device that sent it.</summary>
 public sealed record RommSnapshotInfo
 {
     public int Id { get; init; }
 
+    public RommSnapshotSave? Save { get; init; }
+
+    public RommSnapshotDevice? Device { get; init; }
+
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, RommSnapshotState>>? States { get; init; }
+}
+
+/// <summary>The save in a snapshot: its hash, as RomM's saves give it, and the libretro core that wrote it when the client said.</summary>
+public sealed record RommSnapshotSave
+{
+    public string? ContentHash { get; init; }
+
+    public string? Core { get; init; }
+}
+
+/// <summary>The device a snapshot came from, by the name it registered with.</summary>
+public sealed record RommSnapshotDevice
+{
+    public string? Id { get; init; }
+
+    public string? Name { get; init; }
 }
 
 /// <summary>One state in a snapshot's bank.</summary>
@@ -42,9 +69,14 @@ public sealed record RommSnapshotState
     public string? ContentHash { get; init; }
 }
 
-/// <summary>A 409's body: the push was stale, and this is the channel's current (the push is kept as a branch).</summary>
+/// <summary>
+/// A 409's body: the push was stale, and this is the channel's current (the push is kept as a branch); or it would have
+/// replaced a hardcore save (<see cref="HardcoreDowngrade"/>, with nothing else in it).
+/// </summary>
 public sealed record RommSnapshotConflict
 {
+    public bool HardcoreDowngrade { get; init; }
+
     public RommSnapshotInfo? Current { get; init; }
 }
 
@@ -54,11 +86,16 @@ public sealed record RommSnapshotConflict
 /// </summary>
 /// <param name="ChannelId">The channel, or null to make the <see cref="RommChannel.DefaultLabel"/> one.</param>
 /// <param name="ExpectedCurrentId">The snapshot the push expects to be the current; null for an empty channel.</param>
-/// <param name="Bank">Every slot of <paramref name="Core"/>, with its state's MD5.</param>
+/// <param name="Core">The core whose bank it is; null for a save's copy of an emulator with no core.</param>
+/// <param name="Bank">Every slot of <paramref name="Core"/>, with its state's MD5; none to carry the channel's states.</param>
 /// <param name="Files">The states RomM lacks: slot, file name, bytes, and RetroArch's thumbnail when there is one.</param>
 public sealed record RommSnapshotPush(
-    int RomFileId, string? ChannelId, int? ExpectedCurrentId, string Emulator, string Core, IReadOnlyDictionary<string, string> Bank,
-    IReadOnlyList<RommStateFile> Files, string DeviceId);
+    int RomFileId, string? ChannelId, int? ExpectedCurrentId, string Emulator, string? Core, IReadOnlyDictionary<string, string> Bank,
+    IReadOnlyList<RommStateFile> Files, string DeviceId)
+{
+    /// <summary>One of the user's own saves, by id, for the snapshot to hold a copy of (<c>copy_of</c>) instead of the channel's.</summary>
+    public int? CopyOfSave { get; init; }
+}
 
 /// <summary>
 /// A state going up in a push: its slot, its name and bytes, and its thumbnail's bytes or null, sent under its own name
@@ -67,4 +104,8 @@ public sealed record RommSnapshotPush(
 public sealed record RommStateFile(string Slot, string FileName, byte[] Bytes, byte[]? Thumbnail, string ThumbnailName);
 
 /// <summary>A push's outcome: the snapshot it made, or, when it was stale (409), the channel's current.</summary>
-public sealed record RommPushResult(RommSnapshotInfo? Snapshot, RommSnapshotInfo? Current);
+public sealed record RommPushResult(RommSnapshotInfo? Snapshot, RommSnapshotInfo? Current)
+{
+    /// <summary>The push would have replaced a hardcore save, so RomM didn't take it (409).</summary>
+    public bool HardcoreDowngrade { get; init; }
+}

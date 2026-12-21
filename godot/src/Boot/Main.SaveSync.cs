@@ -43,6 +43,16 @@ public partial class Main
         }
     }
 
+    /// <summary>The launch controller's <see cref="LaunchController.SavesNote"/>: a card saying what became of saves that did go up.</summary>
+    private void ShowSavesNote(string note)
+    {
+        if (_jobs is { } jobs)
+        {
+            var job = jobs.Jobs.Start(Launcher.App.Settings.RommLink.SavesKind, "Your saves on RomM", "saves", null);
+            jobs.Jobs.End(job, Launcher.App.Ui.JobState.Finished, note);
+        }
+    }
+
     /// <summary>
     /// <c>--open=romm-account</c> (the current profile's RomM account, from its edit screen), <c>saves</c> (the Saves page
     /// of the game at <c>--start-index</c> of <c>--start-system</c>, from its options) and <c>save-conflict</c> (the
@@ -88,7 +98,7 @@ public partial class Main
                 {
                     var now = DateTimeOffset.Now;
                     AskSaveConflict(game, [new SaveConflict(game.Key, profile.Id, Launcher.Core.Launching.Saves.SyncedSaves.Autosave, $"{System.IO.Path.GetFileNameWithoutExtension(game.RelPath)}.srm",
-                            now.AddMinutes(-12), now.AddDays(-1).AddHours(-3))],
+                            now.AddMinutes(-12), now.AddDays(-1).AddHours(-3)) { ServerDevice = "Odyssey Launcher on LIVING-ROOM-PC" }],
                         keep => GD.Print($"Save conflict: {(keep is { } side ? $"keep {side}" : "don't play")}."));
                 }
             });

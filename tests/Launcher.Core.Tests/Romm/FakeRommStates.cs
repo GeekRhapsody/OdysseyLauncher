@@ -37,6 +37,9 @@ internal sealed partial class FakeRommStates
     /// <summary>Refuses the next push as stale, as when another device pushed between its read and its push.</summary>
     public bool RefuseNext { get; set; }
 
+    /// <summary>The ROM each file is of, for the saves' channels (<see cref="FakeRommSaves.Heads"/>), when a test uses them.</summary>
+    public Dictionary<int, int> RomOf { get; } = [];
+
     /// <summary>The pushes refused as stale.</summary>
     public int Refused { get; private set; }
 
@@ -50,7 +53,11 @@ internal sealed partial class FakeRommStates
     /// Another device's push (RomM's web player, or another computer): <paramref name="slots"/> become the current
     /// snapshot's bank of <paramref name="core"/> (the other slots of that core kept).
     /// </summary>
-    public void PushFromElsewhere(int user, int fileId, string core, params (string Slot, byte[] Bytes)[] slots)
+    public void PushFromElsewhere(int user, int fileId, string core, params (string Slot, byte[] Bytes)[] slots) =>
+        PushFromElsewhere(user, fileId, core, "Elsewhere.state", slots);
+
+    /// <summary>As above, its files named <paramref name="fileName"/>: another emulator's state.</summary>
+    public void PushFromElsewhere(int user, int fileId, string core, string fileName, params (string Slot, byte[] Bytes)[] slots)
     {
         lock (_lock)
         {
@@ -59,7 +66,7 @@ internal sealed partial class FakeRommStates
             var cores = bank.TryGetValue(core, out var existing) ? existing : bank[core] = [];
             foreach (var (slot, bytes) in slots)
             {
-                cores[slot] = Store("Elsewhere.state", bytes);
+                cores[slot] = Store(fileName, bytes);
             }
 
             channel.Current = new Snapshot(_nextSnapshot++, bank);
@@ -115,6 +122,16 @@ internal sealed partial class FakeRommStates
         {
             var fileId = int.Parse(request.Query("rom_file_id")!, System.Globalization.CultureInfo.InvariantCulture);
             var list = new JsonArray();
+            if (RomOf.TryGetValue(fileId, out var rom))
+            {
+                foreach (var (key, head) in _saves.Heads.Where(h => h.Key.User == User(request) && h.Key.RomId == rom))
+                {
+                    list.Add(Json(key.Slot, head, _channels.GetValueOrDefault((key.User, fileId))));
+                }
+
+                return FakeHttpHandler.Json(list.ToJsonString());
+            }
+
             if (_channels.GetValueOrDefault((User(request), fileId)) is { } channel)
             {
                 list.Add(new JsonObject
@@ -134,9 +151,9 @@ internal sealed partial class FakeRommStates
         {
             var parts = Parts(request.BodyBytes!);
             var manifest = JsonNode.Parse(Encoding.UTF8.GetString(parts["manifest"].Bytes))!;
-            if (manifest["save"] is not null)
+            if (manifest["save"]?["copy_of"] is { } copied)
             {
-                return FakeHttpHandler.Json("""{"detail": "a states push names no save here"}""", HttpStatusCode.UnprocessableEntity);
+                return CopySave(User(request), manifest, copied.GetValue<int>());
             }
 
             var channel = ChannelOf(User(request), manifest["rom_file_id"]!.GetValue<int>());
@@ -172,6 +189,44 @@ internal sealed partial class FakeRommStates
             channel.Current = new Snapshot(_nextSnapshot++, bank);
             return FakeHttpHandler.Json(Json(channel.Current).ToJsonString(), HttpStatusCode.Created);
         }
+    }
+
+    /// <summary>A push of one of the user's own saves (<c>copy_of</c>), which becomes its slot's current; refused when it's stale.</summary>
+    private HttpResponseMessage CopySave(int user, JsonNode manifest, int saveId)
+    {
+        var save = _saves.Saves.Single(s => s.Id == saveId && s.User == user);
+        var key = (user, save.RomId, save.Slot);
+        var channel = _channels.GetValueOrDefault((user, manifest["rom_file_id"]!.GetValue<int>()));
+        if (_saves.Heads[key].IsHardcore)
+        {
+            return FakeHttpHandler.Json("""{"hardcore_downgrade": true}""", HttpStatusCode.Conflict);
+        }
+
+        if (RefuseNext || manifest["expected_current_id"]!.GetValue<int>() != SnapshotOf(_saves.Heads[key]))
+        {
+            RefuseNext = false;
+            Refused++;
+            return FakeHttpHandler.Json(new JsonObject { ["current"] = Json(save.Slot, _saves.Heads[key], channel)["current"]!.DeepClone() }.ToJsonString(), HttpStatusCode.Conflict);
+        }
+
+        _saves.Heads[key] = new FakeRommSaves.Head(save);
+        return FakeHttpHandler.Json(Json(save.Slot, _saves.Heads[key], channel)["current"]!.ToJsonString(), HttpStatusCode.Created);
+    }
+
+    private static int SnapshotOf(FakeRommSaves.Head head) => 10_000 + head.Save.Id;
+
+    /// <summary>A save's channel, as RomM lists it: its current's save, core and device, and its bank of states.</summary>
+    private static JsonObject Json(string slot, FakeRommSaves.Head head, Channel? states)
+    {
+        var current = states?.Current is { } snapshot ? Json(snapshot) : new JsonObject { ["states"] = new JsonObject() };
+        current["id"] = SnapshotOf(head);
+        current["save"] = new JsonObject { ["id"] = head.Save.Id, ["content_hash"] = head.Save.Md5, ["emulator"] = head.Save.Emulator, ["core"] = head.Save.Core };
+        current["device"] = head.Device is null ? null : new JsonObject { ["id"] = "device-" + head.Device, ["name"] = head.Device };
+        return new JsonObject
+        {
+            ["id"] = FakeRommSaves.ChannelId(head.Save.RomId, slot), ["label"] = slot == SyncedSaves.Autosave ? "default" : slot, ["is_own"] = true,
+            ["is_hardcore"] = head.IsHardcore, ["current_snapshot_id"] = SnapshotOf(head), ["current"] = current,
+        };
     }
 
     private HttpResponseMessage Download(RecordedRequest request)

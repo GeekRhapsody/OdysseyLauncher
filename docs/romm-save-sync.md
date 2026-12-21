@@ -76,6 +76,31 @@ Read for R8 (ROADMAP.md, "R8: 3DS saves with RomM"): Argosy is RomM's own Androi
 - **Where** (`SavePathRegistry.kt`): its built-in Azahar core's `<saves>/Azahar/sdmc/Nintendo 3DS`, RetroArch's old Citra core's `RetroArch/saves/Citra/sdmc/Nintendo 3DS`, and Lime3DS's. It takes ID0 and ID1 as it finds them (a real console's aren't zeros).
 - **Lesson:** the root is the IDs that are there, not 32 zeros written in.
 
+## Batocera's save sync (read 2026-12-21 at commit `847c1c575`)
+
+batocera-emulationstation (MIT; ideas only, no code taken) syncs saves with RomM since #2363 (15 December 2026; not released yet), with fixes on 17 December. It needs RomM 5.5.
+
+| | Batocera | Odyssey Launcher |
+|---|---|---|
+| Records | A JSON ledger a server, by ROM path: one fingerprint of a game's save and all its states together, the snapshot it holds, "launched" and "changed" marks | SQLite: each save and each state its own record, its MD5 on both sides at the last sync |
+| Sends | One snapshot a game (`POST /api/snapshots`), saves and states together | Saves by `POST /api/saves`, states by `/api/snapshots` |
+| Before a game | Up to 4 s: pulls, pushes what changed here, or asks | Up to 2 s: pulls or asks |
+| After a game | Pushes; when another device got there first, the push is a branch, asked about at the next launch | Pushes; the session wins, the other save kept |
+| A conflict's choices | The cloud's, this one, both (a channel of its own), or play without syncing; names the other device and date | This one or the server's, the other kept; or don't play |
+| Finds saves | By RomM's `argosy-sigil` library (MPL-2.0) and rules of its own: also MAME's nvram and scores, Flycast, melonDS, mupen64plus, Cemu, Vita3K, RPCS3, Xenia, Ryujinx | Rules of our own |
+| Its own copies | 5 a game | 5 a save |
+
+**What we took** (R10):
+1. A save missing here comes back before a launch (its 17 December fix), for saves of a single file.
+2. The game is marked before it starts, so a crash or a power cut doesn't leave its save unsent.
+3. A save RomM refuses doesn't stop the others.
+4. An empty file is no save.
+5. The conflict's question names the other device.
+
+**Sharing an account with it:** its RetroArch saves have the emulator `libretro` and their core; several files go as one zip; standalone PPSSPP's and PCSX2's states go in the banks `ppsspp` and `pcsx2`, which here are RetroArch's cores'. All three are handled (docs/ARCHITECTURE.md A5, "Save sync"). The first sync of a game with a save on both sides asks which to keep even when the `.srm` is the same, as the zip's hash isn't the file's.
+
+**Left for later:** asking before a hardcore save is replaced, keeping both saves of a conflict, telling a clock's change alone apart, syncing before a save-state picker opens, asking when a session replaced another device's auto state without loading it, and its other emulators (where sigil would be weighed against our rules).
+
 ## Lessons, merged
 
 1. **Talk to RomM 5.5's sync API**: register a device, negotiate, upload with the `autosave` slot, a constant `emulator` value and `device_id`/`content_hash`, then complete the session. Not the legacy routes.

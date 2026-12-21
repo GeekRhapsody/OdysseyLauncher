@@ -47,7 +47,11 @@ public sealed partial class RommSaveSync
             }
         }
 
-        if (uploads.Count > 0)
+        if (uploads.Count > 0 && channel is { IsHardcore: true })
+        {
+            Note(outcome, HardcoreStates(target));
+        }
+        else if (uploads.Count > 0)
         {
             await PushStatesAsync(target, session, fileId, channel, rules, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
         }
@@ -113,11 +117,17 @@ public sealed partial class RommSaveSync
         return slots is null ? new(StringComparer.Ordinal) : new(slots, StringComparer.Ordinal);
     }
 
-    /// <summary>The states here, and the bank's in slots the emulator has a name for (PPSSPP's and PCSX2's: the server's name, R5, R6).</summary>
+    /// <summary>
+    /// The states here, and the bank's in slots the emulator has a name for (PPSSPP's and PCSX2's: the server's name, R5,
+    /// R6). A RetroArch slot the server has another emulator's state in is left, both ways (R10): neither loads the other's.
+    /// </summary>
     private static List<SyncedSave> StateSlots(Target target, string emulator, IReadOnlyList<SyncedSave> here, IReadOnlyDictionary<string, RommSnapshotState> bank)
     {
-        var states = here.ToList();
-        foreach (var (slot, server) in bank)
+        var others = emulator == ProfileSaves.RetroArch
+            ? bank.Where(s => SyncedStates.IsStandaloneFile(s.Value.FileName)).Select(s => s.Key).ToHashSet(StringComparer.Ordinal)
+            : [];
+        var states = here.Where(s => !others.Contains(SyncedStates.RommSlotOf(s))).ToList();
+        foreach (var (slot, server) in bank.Where(s => !others.Contains(s.Key)))
         {
             var named = emulator switch
             {
@@ -237,6 +247,12 @@ public sealed partial class RommSaveSync
 
         var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator, rules.Bank, slots, files, session.DeviceId);
         var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
+        if (result.HardcoreDowngrade)
+        {
+            Note(outcome, HardcoreStates(target));
+            return;
+        }
+
         if (result.Snapshot is not { } snapshot)
         {
             outcome.Failed += uploads.Count;

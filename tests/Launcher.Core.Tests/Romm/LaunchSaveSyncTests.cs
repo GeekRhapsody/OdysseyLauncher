@@ -112,6 +112,20 @@ public sealed class LaunchSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_game_is_marked_unsent_before_it_starts()
+    {
+        var game = (await _library.GetGameAsync(_key, Ct))!;
+        HashSet<GameKey>? unsent = null;
+        _launcher.Running += (_, _) => unsent = _library.ReadAsync(c => RommSaveStore.UnsentGames(c, "ana"), Ct).GetAwaiter().GetResult();
+
+        await _launcher.LaunchAsync(game, null, Ct);
+        await _launcher.LastPush!;
+
+        Assert.Contains(game.Key, unsent!);
+        Assert.Empty(await _library.ReadAsync(c => RommSaveStore.UnsentGames(c, "ana"), Ct));
+    }
+
+    [Fact]
     public async Task Asked_about_a_conflict_the_player_may_not_start_the_game()
     {
         WriteSave(5);

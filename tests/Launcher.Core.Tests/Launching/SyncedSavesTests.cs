@@ -60,7 +60,7 @@ public sealed class SyncedSavesTests : IDisposable
         // What Beetle Saturn and Genesis Plus GX wrote in the owner's profile folders (2026-12-13), and RetroArch's states.
         foreach (var name in (string[])["3D Lemmings (Europe).srm", "3D Lemmings (Europe).bcr", "3D Lemmings (Europe).smpc", "3D Lemmings (Europe).1.mcr",
             "3D Lemmings (Europe).state", "3D Lemmings (Europe).state3", "3D Lemmings (Europe).state.auto", "3D Lemmings (Europe).state1.png",
-            "3D Lemmings (Europe).png", "3D Lemmings (Europe) (Disc 2).srm", "scd_E.brm", "4Mbit_cart.brm"])
+            "3D Lemmings (Europe).png", "3D Lemmings (Europe).srm.tmp", "3D Lemmings (Europe).srm.bak", "3D Lemmings (Europe) (Disc 2).srm", "scd_E.brm", "4Mbit_cart.brm"])
         {
             _dir.File($"saves/ana/snes/{name}");
         }

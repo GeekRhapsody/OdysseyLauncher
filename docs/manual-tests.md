@@ -1247,6 +1247,22 @@ This checks R8 (ARCHITECTURE.md A5 RomM, "Save sync", `azahar`, and "A 3DS game'
 - Steps 2 and 3: whether each game found its save, and the extdata game its progress.
 - Step 6: a photo or screenshot of each reason as it shows.
 
+## RomM save sync: lost, held back and Batocera's saves
+
+This checks R10 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R10) on your RomM server, on Windows (about 45 minutes, plus step 6 with a Batocera build). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), and a RetroArch game that's on RomM and that two cores run (a SNES game: Snes9x and bsnes). The launcher keeps a copy of every save it replaces.
+
+1. **A save gone missing** (about 5 minutes). In A, play the game as Ana, save in it, quit. Delete `<A>\saves\ana\snes\<game>.srm`. Launch the game: the log has `brought from RomM` before the emulator starts, and your progress is there. Then delete one of its savestates and launch it again: the state stays deleted.
+2. **A changed core** (about 10 minutes). In A, save the game and make a savestate, quit, and check RomM has both. Change the game's core (X on it, its emulator), play, save further on, quit. Launch it again: the newer progress is there, and the log brings nothing from RomM. In B, launch it: the newer progress is there too.
+3. **Cut short** (about 5 minutes). In A, launch the game, save in it, then end both the launcher and RetroArch in Task Manager. Start the launcher again: within a minute the log has `Saves: a pass sent 1`, and B gets it.
+4. **A conflict names the device** (about 5 minutes). As [RomM save sync](#romm-save-sync)'s step 6: "Which save?" says "The server's save is from Odyssey Launcher on <computer>" below the choices. (Two user folders on one computer have the same name; two computers show it better.)
+5. **A hardcore save** (about 10 minutes; only if another of your devices plays with RetroAchievements' hardcore mode and sends its saves to RomM). Play the game there in hardcore, then here, save, quit: a card says RomM has a hardcore save, so yours was stored beside it. Launch it here again: your own progress is there.
+6. **With Batocera** (about 10 minutes; a build with its RomM save sync). With the same RomM user and the same core on both, play a game with a clock (Pokémon Crystal in Gambatte or mGBA) on Batocera, save, quit. Launch it here: its progress is there, and the game's clock is right. Save here, quit, and launch it on Batocera: your progress is there.
+
+### Send back
+
+- Any step where the wrong save was played, with the log's `Saves:` lines (as [RomM save sync](#romm-save-sync)'s Send back).
+- Step 6: what RomM shows as the save's file name and emulator, and whether the clock carried over in each direction.
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

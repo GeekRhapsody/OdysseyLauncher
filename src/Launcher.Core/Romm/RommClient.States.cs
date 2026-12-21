@@ -17,9 +17,11 @@ public sealed partial class RommClient
     }
 
     /// <summary>
-    /// Pushes a game's states into its channel (<c>POST /api/snapshots</c>): the snapshot made, or the channel's current
-    /// when the push was stale (409; RomM keeps it as a branch).
+    /// Pushes a game's states, or a copy of one of its saves, into its channel (<c>POST /api/snapshots</c>): the snapshot
+    /// made, or the channel's current when the push was stale (409; RomM keeps it as a branch), or neither when it would
+    /// replace a hardcore save (409).
     /// </summary>
+    /// <exception cref="Launching.Saves.SaveFileException">RomM refused the states themselves.</exception>
     public async Task<RommPushResult> PushSnapshotAsync(RommSnapshotPush push, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(push);
@@ -45,10 +47,15 @@ public sealed partial class RommClient
             "sending states",
             cancellationToken,
             SaveTimeout,
-            conflict: true).ConfigureAwait(false) ?? throw Gone("sending states");
-        return reply.Status == 409
-            ? new RommPushResult(null, Parse(reply, RommJsonContext.Default.RommSnapshotConflict, "sending states").Current)
-            : new RommPushResult(Parse(reply, RommJsonContext.Default.RommSnapshotInfo, "sending states"), null);
+            answered: true).ConfigureAwait(false) ?? throw Gone("sending states");
+        ThrowIfRefused(reply, "the game's states");
+        if (reply.Status != 409)
+        {
+            return new RommPushResult(Parse(reply, RommJsonContext.Default.RommSnapshotInfo, "sending states"), null);
+        }
+
+        var conflict = Parse(reply, RommJsonContext.Default.RommSnapshotConflict, "sending states");
+        return new RommPushResult(null, conflict.Current) { HardcoreDowngrade = conflict.HardcoreDowngrade };
     }
 
     /// <summary>A state's bytes (<c>GET /api/states/{id}/content</c>); null when RomM no longer has it.</summary>
@@ -59,23 +66,32 @@ public sealed partial class RommClient
         return reply?.Body;
     }
 
-    /// <summary>A push's manifest: no <c>save</c>, so the channel's is carried; <c>expected_current_id</c> always, null for an empty channel.</summary>
+    /// <summary>
+    /// A push's manifest: <c>expected_current_id</c> always, null for an empty channel; what's left out (<c>save</c>, or
+    /// <c>states</c> in a save's copy) is carried from the channel's current.
+    /// </summary>
     private static JsonObject Manifest(RommSnapshotPush push)
     {
-        var slots = new JsonObject();
-        foreach (var (slot, md5) in push.Bank)
-        {
-            slots[slot] = md5;
-        }
-
         var manifest = new JsonObject
         {
             ["rom_file_id"] = push.RomFileId,
             ["expected_current_id"] = push.ExpectedCurrentId,
-            ["states"] = new JsonObject { [push.Core] = slots },
             ["emulator"] = push.Emulator,
-            ["core"] = push.Core,
         };
+        if (push.Core is { } core)
+        {
+            manifest["core"] = core;
+            if (push.Bank.Count > 0)
+            {
+                manifest["states"] = new JsonObject { [core] = new JsonObject(push.Bank.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))) };
+            }
+        }
+
+        if (push.CopyOfSave is { } copied)
+        {
+            manifest["save"] = new JsonObject { ["copy_of"] = copied };
+        }
+
         if (push.ChannelId is { } channel)
         {
             manifest["channel_id"] = channel;

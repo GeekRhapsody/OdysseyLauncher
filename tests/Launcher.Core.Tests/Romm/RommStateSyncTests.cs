@@ -167,6 +167,22 @@ public sealed class RommStateSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Another_emulator_s_state_in_the_core_s_bank_is_left_there_both_ways()
+    {
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, "ULUS10041_1.00_0.ppst", ("0", Bytes(7)));
+
+        await _a.BeforeLaunchAsync();
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state")));
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        await _a.AfterGameAsync();
+
+        Assert.Equal(Bytes(7), OnServer("0"));
+        Assert.Equal(Bytes(2), OnServer("2"));
+        Assert.Equal(Bytes(1), _a.ReadState("F-Zero (USA).state"));
+    }
+
+    [Fact]
     public async Task A_stale_push_is_left_for_the_next_sync()
     {
         _a.WriteState("F-Zero (USA).state", Bytes(1));

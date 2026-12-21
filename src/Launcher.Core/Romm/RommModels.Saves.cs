@@ -37,9 +37,12 @@ public sealed record RommDevice
 public sealed record RommClientSave(
     int RomId, string FileName, string? Slot, string? Emulator, string? ContentHash, DateTimeOffset UpdatedAt, long FileSizeBytes);
 
-/// <summary><c>POST /api/sync/negotiate</c>'s body. <see cref="RomIds"/> scopes it to these ROMs (never a deletion signal).</summary>
+/// <summary>
+/// <c>POST /api/sync/negotiate</c>'s body. <see cref="RomIds"/> scopes it to these ROMs (never a deletion signal). Without
+/// <see cref="RestoreUnlisted"/>, RomM leaves out a save this device held and doesn't list, taking it as deleted here.
+/// </summary>
 public sealed record RommNegotiateRequest(
-    string DeviceId, IReadOnlyList<RommClientSave> Saves, IReadOnlyList<int>? RomIds, IReadOnlyList<string>? Emulators);
+    string DeviceId, IReadOnlyList<RommClientSave> Saves, IReadOnlyList<int>? RomIds, IReadOnlyList<string>? Emulators, bool RestoreUnlisted = false);
 
 /// <summary>A negotiation: its session, and one operation for each save on either side.</summary>
 public sealed record RommNegotiation
@@ -92,6 +95,9 @@ public sealed record RommSave
     public string? Emulator { get; init; }
 
     public string? ContentHash { get; init; }
+
+    /// <summary>The channel its slot files it in, whose current it may not be (docs/romm-api.md, "Uploads RomM leaves out").</summary>
+    public string? ChannelId { get; init; }
 
     public long FileSizeBytes { get; init; }
 

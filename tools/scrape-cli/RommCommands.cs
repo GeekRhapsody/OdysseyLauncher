@@ -261,6 +261,11 @@ internal static class RommCommands
             Console.WriteLine($"  Changed on both sides: {conflict.Name} ({conflict.Game.SystemId}, {conflict.Profile})");
         }
 
+        foreach (var note in report.Notes)
+        {
+            Console.WriteLine($"  {note}");
+        }
+
         foreach (var problem in report.Problems)
         {
             Console.Error.WriteLine($"  {problem}");

@@ -189,6 +189,16 @@ public static partial class SyncedStates
         return state.Slot[(state.Slot.LastIndexOf(':') + 1)..];
     }
 
+    /// <summary>
+    /// Whether the server's state is one RetroArch can't load, by its file's name: other clients put standalone
+    /// PPSSPP's and PCSX2's in the banks RetroArch's cores have here (Batocera's: docs/romm-save-sync.md).
+    /// </summary>
+    public static bool IsStandaloneFile(string serverName)
+    {
+        var name = SyncedSaves.WithoutTimeTag(serverName);
+        return name.EndsWith(".ppst", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".p2s", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>A state's thumbnail, beside it: PPSSPP's <c>.jpg</c> in place of <c>.ppst</c>, RetroArch's <c>.png</c> after its name.</summary>
     public static string Thumbnail(string folder, SyncedSave state)
     {

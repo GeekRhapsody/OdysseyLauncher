@@ -43,6 +43,21 @@ internal sealed class FakeRommSaves
 
     public Dictionary<string, string> Devices { get; } = [];
 
+    /// <summary>The save each slot's channel holds as its current, by a test (or a snapshot push): RomM then offers it, not the newest version.</summary>
+    public Dictionary<(int User, int RomId, string Slot), Head> Heads { get; } = [];
+
+    /// <summary>A channel's current: its save, and whether it's hardcore, when RomM leaves plain uploads out of it.</summary>
+    public sealed record Head(Stored Save, bool IsHardcore = false, string? Device = null);
+
+    /// <summary>The saves each device holds as it last sent or fetched them, which RomM leaves out when they aren't listed.</summary>
+    private readonly HashSet<(string Device, int Save)> _held = [];
+
+    /// <summary>A file name RomM refuses (422), as it does a save it can't store.</summary>
+    public string? Refuses { get; set; }
+
+    /// <summary>The channel a save's slot files into, by id.</summary>
+    public static string ChannelId(int romId, string slot) => $"saves-{romId}-{slot}";
+
     public int Completed { get; private set; }
 
     /// <summary>The play sessions RomM has, by user: their device, ROM, start and length.</summary>
@@ -117,7 +132,12 @@ internal sealed class FakeRommSaves
         var emulators = body["emulators"] is JsonArray e ? e.Select(i => i!.GetValue<string>()).ToHashSet() : null;
         var client = body["saves"]!.AsArray().Select(s => (Rom: s!["rom_id"]!.GetValue<int>(), Slot: s["slot"]!.GetValue<string>(), Name: s["file_name"]!.GetValue<string>(), Hash: s["content_hash"]!.GetValue<string>())).ToList();
         var current = Saves.Where(s => s.User == user && (romIds is null || romIds.Contains(s.RomId) || client.Any(c => c.Rom == s.RomId)) && (emulators is null || emulators.Contains(s.Emulator)))
-            .GroupBy(s => (s.RomId, s.Slot)).Select(g => g.Last()).ToList();
+            .GroupBy(s => (s.RomId, s.Slot)).Select(g => g.Last()).Where(s => !Heads.ContainsKey((user, s.RomId, s.Slot)))
+            .Concat(Heads.Where(h => h.Key.User == user && (romIds is null || romIds.Contains(h.Key.RomId)) && (emulators is null || emulators.Contains(h.Value.Save.Emulator))).Select(h => h.Value.Save))
+            .ToList();
+        var device = body["device_id"]!.GetValue<string>();
+        var restore = body["restore_unlisted"]?.GetValue<bool>() ?? false;
+        current.RemoveAll(s => !restore && _held.Contains((device, s.Id)) && !client.Any(c => c.Rom == s.RomId && c.Slot == s.Slot));
         var operations = new JsonArray();
         foreach (var save in current)
         {
@@ -145,19 +165,40 @@ internal sealed class FakeRommSaves
     {
         var bytes = FilePart(request.BodyBytes!);
         var name = Encoding.UTF8.GetString(request.BodyBytes!).Split("filename=", 2)[1].Split(['\r', ';'], 2)[0].Trim('"');
+        if (name == Refuses)
+        {
+            return FakeHttpHandler.Json("""{"detail": "it can't be stored"}""", HttpStatusCode.UnprocessableEntity);
+        }
+
         var zipped = name.EndsWith(".zip", StringComparison.Ordinal);
         var stored = Put(User(request), int.Parse(request.Query("rom_id")!, System.Globalization.CultureInfo.InvariantCulture), request.Query("slot")!,
             name, bytes, request.Query("emulator")!, zipped, request.Query("core"));
+        _held.Add((request.Query("device_id")!, stored.Id));
+        var slot = (stored.User, stored.RomId, stored.Slot);
+        if (Heads.TryGetValue(slot, out var head) && !head.IsHardcore && MayLoad(head.Save, stored))
+        {
+            Heads[slot] = new Head(stored);
+        }
+
         return FakeHttpHandler.Json(JsonSerializer.Serialize(new
         {
             id = stored.Id, rom_id = stored.RomId, file_name = stored.FileName, slot = stored.Slot, emulator = stored.Emulator,
-            content_hash = request.Query("content_hash") ?? stored.Md5, file_size_bytes = bytes.Length,
+            content_hash = request.Query("content_hash") ?? stored.Md5, file_size_bytes = bytes.Length, channel_id = ChannelId(stored.RomId, stored.Slot),
         }));
     }
+
+    /// <summary>RomM's <c>may_load</c>: whether an upload's emulator loads the slot's current, by core when both name one.</summary>
+    private static bool MayLoad(Stored current, Stored upload) =>
+        current.Core is not null && upload.Core is not null ? current.Core == upload.Core : current.Emulator == upload.Emulator;
 
     private HttpResponseMessage Download(RecordedRequest request)
     {
         var id = int.Parse(request.Uri.Segments[3].TrimEnd('/'), System.Globalization.CultureInfo.InvariantCulture);
+        if (request.Query("optimistic") is null)
+        {
+            _held.Add((request.Query("device_id")!, id));
+        }
+
         return Saves.FirstOrDefault(s => s.Id == id) is { } save
             ? FakeHttpHandler.Bytes(save.Bytes, "application/octet-stream")
             : FakeHttpHandler.Json("""{"detail": "not found"}""", HttpStatusCode.NotFound);

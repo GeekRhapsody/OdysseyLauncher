@@ -449,6 +449,11 @@ public sealed class LaunchService
 
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
         Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = rule?.Shared, Player = player?.Name });
+        if (player is not null && SaveSync is { } marked && marked.Applies(game, player))
+        {
+            await marked.StartingAsync(game, player).ConfigureAwait(false);
+        }
+
         var startedAt = _clock.GetUtcNow();
         LaunchOutcome outcome;
         string? savesProblem = null;
@@ -491,7 +496,8 @@ public sealed class LaunchService
             return null;
         }
 
-        if (await ask(game, pulled.Conflicts, cancellationToken).ConfigureAwait(false) is not { } keep)
+        var conflicts = await sync.WithDevicesAsync(game, player, pulled.Conflicts, cancellationToken).ConfigureAwait(false);
+        if (await ask(game, conflicts, cancellationToken).ConfigureAwait(false) is not { } keep)
         {
             return $"{game.Title} wasn't started.";
         }
