@@ -267,6 +267,7 @@ public sealed class ConfigWriter(string configDir, string homeDir)
             Settings = File(ConfigFileKind.Settings),
             Systems = File(ConfigFileKind.Systems),
             Emulators = File(ConfigFileKind.Emulators),
+            PinHash = File(ConfigFileKind.Secrets) is { } secrets ? ProviderAccounts.Parse(secrets.Text, secrets.Source, Environment).Accounts.PinHash : null,
             FileExists = FileExists,
             CheckInstallsFor = CheckInstallsFor,
         };

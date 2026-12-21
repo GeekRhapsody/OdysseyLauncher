@@ -5,7 +5,7 @@ using System.Text;
 namespace Launcher.Core.Profiles;
 
 /// <summary>
-/// An Admin's PIN (P2, A5 Profiles, "The PIN"): 4 to 8 digits, kept only as a salted hash in secrets.toml
+/// A profile's PIN (P2, A5 Profiles, "The PIN"; optional, and any profile's, from P4): 4 to 8 digits, kept only as a salted hash in secrets.toml
 /// (<c>[profiles.&lt;id&gt;] pin</c>). A deterrent for whoever is at the screen, not security against someone with the
 /// files: a hash of so few digits is guessed in seconds, which is why it lives in the file that's never logged or shown.
 /// </summary>
@@ -55,7 +55,7 @@ public static class Pins
         return string.Create(CultureInfo.InvariantCulture, $"{Scheme}${Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}");
     }
 
-    /// <summary>Whether <paramref name="hash"/> is one <see cref="Hash"/> could have written; a profile with none (or a broken one) sets a PIN when it's next chosen.</summary>
+    /// <summary>Whether <paramref name="hash"/> is one <see cref="Hash"/> could have written; a profile with none (or a broken one) has no PIN (P4).</summary>
     public static bool IsHash(string? hash) => TryParse(hash, out _, out _, out _);
 
     /// <summary>Whether <paramref name="pin"/> is the one <paramref name="hash"/> was made from, compared in constant time. False for no hash or a broken one.</summary>

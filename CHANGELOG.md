@@ -12,6 +12,9 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- A short setup the first time you start the launcher: your ROMs folder, where your emulators are, your profile, and your RomM server with one sign-in. A new profile picture, a person's head and shoulders, is the first in the list and the one you get unless you choose another. The rabbit picture is gone: a profile that had it is given another, which you can change. A profile whose picture can't be found now just shows another, with no warning at start-up. Everything but the ROMs folder and your profile can be skipped, and every answer can be changed later in Settings.
+- Profiles are now always on: everyone who plays has one. If you didn't use profiles, the setup opens at your next start to make yours (your settings are kept, and shown as they are), and the saves your emulators already have are copied into it once your games are found. From then on, each emulator's saves go in your profile's folder.
+
 - The settings have a new look: full screen, with their pages as tabs down the left side. Switches and sliders sit in the rows, choosing a value opens the choices in place with a tick on the current one, and the highlight glides from row to row while the list scrolls smoothly to keep it in the middle.
 - Each game has its own screen (X on the game): its screenshot, which its video replaces after a few seconds, above its description; every detail and its manual; then its options, saves, media, metadata and scraping, each on a tab, with its cover beside them. A RetroAchievements tab is there, ready for what's to come.
 - A system's options (X on its card) have tabs of their own too.
@@ -32,6 +35,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- A PIN is now optional, and any profile can have one, Admin or not: set, change or remove it from the profile's edit screen. Admins aren't asked to set one any more; a PIN set before stays.
+- The profile picker at start-up's "Only after an Admin" is now "Only after a player with a PIN", the default.
 - The LaunchBox games database is downloaded again once (about 110 MB), the next time it's needed, to include its age ratings.
 - The next RomM sync reads every game on the server again once, to bring their age ratings and where GameCube and Wii games keep their saves.
 - Y on a game no longer opens its details: they're on the game's screen (X), on its Game and Details tabs. Pictures no longer open full screen from there.

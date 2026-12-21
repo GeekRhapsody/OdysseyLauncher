@@ -85,16 +85,17 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
     }
 
     /// <summary>
-    /// Main thread: adds a profile called <paramref name="name"/> with <paramref name="role"/> (an Admin with its PIN's
-    /// hash, P2) and the first built-in avatar no profile has (P1); <paramref name="then"/> gets it once it's saved and
-    /// applied. Not the first profile: the Profiles page adds that one, giving it what there was before profiles.
+    /// Main thread: adds a profile called <paramref name="name"/> with <paramref name="role"/> (P2) and the first
+    /// built-in avatar no profile has (P1), with no PIN (P4: it sets one from its edit screen if it wants);
+    /// <paramref name="then"/> gets it once it's saved and applied. Not the first profile: the setup makes that one,
+    /// giving it what there was before profiles.
     /// </summary>
-    public void AddProfile(UiPanel from, string name, ProfileRole role, string? pinHash, Action<Profile>? then = null)
+    public void AddProfile(UiPanel from, string name, ProfileRole role, Action<Profile>? then = null)
     {
         var profiles = Services.Config.Settings.Profiles;
         var id = profiles.NewId(name);
         var profile = new Profile(id, name, Avatars.NextFree(profiles, id), role);
-        var edits = NewProfileEdits(profile, pinHash);
+        var edits = NewProfileEdits(profile, null);
         if (role == ProfileRole.Admin)
         {
             edits.AddRange(AdminsKept(null));
@@ -121,17 +122,19 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
         return edits;
     }
 
-    /// <summary>Main thread: makes <paramref name="profile"/> a User (P2), its PIN removed; never the last Admin (the edit screen offers it only otherwise).</summary>
-    public void MakeUser(UiPanel from, Profile profile)
+    /// <summary>
+    /// Main thread: gives <paramref name="profile"/> <paramref name="role"/> (P2); its PIN stays, being the profile's
+    /// (P4). Never the last Admin a User: the edit screen offers it only otherwise.
+    /// </summary>
+    public void SetRole(UiPanel from, Profile profile, ProfileRole role)
     {
         ArgumentNullException.ThrowIfNull(profile);
         var edits = AdminsKept(profile.Id);
-        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], "user"));
-        edits.Add(PinEdit(profile.Id, null));
-        Save(from, edits, $"{profile.Name} is a User.");
+        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], RoleValue(role)));
+        Save(from, edits, $"{profile.Name} is {(role == ProfileRole.Admin ? "an Admin" : "a User")}.");
     }
 
-    /// <summary>A new profile's lines: its name, avatar and role in settings.toml, and an Admin's PIN hash in secrets.toml.</summary>
+    /// <summary>A new profile's lines: its name, avatar and role in settings.toml, and its PIN's hash, if it has one, in secrets.toml.</summary>
     public static List<ConfigEdit> NewProfileEdits(Profile profile, string? pinHash)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -155,23 +158,17 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
     /// <summary>A profile's PIN hash in secrets.toml (P2); null removes it.</summary>
     public static ConfigEdit PinEdit(string profileId, string? hash) => new(ConfigFileKind.Secrets, ["profiles", profileId, "pin"], hash);
 
-    /// <summary>
-    /// Main thread: saves <paramref name="hash"/> as <paramref name="profile"/>'s PIN, with its role written as Admin
-    /// (an upgraded config's first profile has none yet, P2); <paramref name="then"/> runs once it's applied.
-    /// </summary>
-    public void SavePin(UiPanel from, Profile profile, string hash, string saved, Action? then = null)
+    /// <summary>Main thread: saves <paramref name="hash"/> as <paramref name="profile"/>'s PIN (P4: any profile's); null removes it.</summary>
+    public void SavePin(UiPanel from, Profile profile, string? hash, string saved)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        GD.Print($"Profiles: a new PIN for '{profile.Id}'.");
-        var edits = AdminsKept(profile.Id);
-        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], "admin"));
-        edits.Add(PinEdit(profile.Id, hash));
-        Save(from, edits, saved, then is null ? null : _ => then());
+        GD.Print(hash is null ? $"Profiles: '{profile.Id}''s PIN removed." : $"Profiles: a new PIN for '{profile.Id}'.");
+        Save(from, [PinEdit(profile.Id, hash)], saved);
     }
 
     /// <summary>
-    /// The start-up picker (P2), set by the app: opened again, over nothing, when the current profile is removed
-    /// while others remain, so whoever plays next is chosen (with an Admin's PIN).
+    /// The start-up picker (P2), set by the app: opened again, over nothing, when the current profile is removed, so
+    /// whoever plays next is chosen (with their PIN, if they have one).
     /// </summary>
     public Action? ChooseProfileAgain { get; set; }
 
@@ -184,19 +181,28 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
         ArgumentNullException.ThrowIfNull(profile);
         Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], avatar)], "Avatar saved.", applied =>
         {
-            var (dataDir, keep) = (Services.Paths.DataDir, Avatars.IsImage(avatar) ? avatar : null);
-            _ = Task.Run(() =>
-            {
-                try
-                {
-                    AvatarImages.DeleteOthers(dataDir, profile.Id, keep);
-                }
-                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
-                {
-                    GD.PushWarning($"Profiles: {profile.Id}'s old avatar images couldn't be deleted: {e.Message}");
-                }
-            });
+            DeleteOtherAvatars(profile.Id, avatar);
             then?.Invoke();
+        });
+    }
+
+    /// <summary>
+    /// Once the config names <paramref name="avatar"/>, deletes the profile's other images in DataDir/avatars on the
+    /// thread pool (P1); a failure is logged.
+    /// </summary>
+    public void DeleteOtherAvatars(string profileId, string avatar)
+    {
+        var (dataDir, keep) = (Services.Paths.DataDir, Avatars.IsImage(avatar) ? avatar : null);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                AvatarImages.DeleteOthers(dataDir, profileId, keep);
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+            {
+                GD.PushWarning($"Profiles: {profileId}'s old avatar images couldn't be deleted: {e.Message}");
+            }
         });
     }
 

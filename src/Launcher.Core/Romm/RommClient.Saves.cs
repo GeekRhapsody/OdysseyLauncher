@@ -18,6 +18,17 @@ public sealed partial class RommClient
     public static readonly IReadOnlyList<string> ProfileScopes =
         ["me.read", "assets.read", "assets.write", "devices.read", "devices.write", "roms.user.read", "roms.user.write"];
 
+    /// <summary>
+    /// The scopes the device's token (<c>[romm] token</c>) is made with when the setup signs in with a password (P4):
+    /// the platforms, games and firmware to read, and <c>roms.write</c> for Save to RomM, adding a PC game and title
+    /// ids (docs/romm-api.md). RomM gives only a user's own scopes, and a Viewer has no <c>roms.write</c>, so
+    /// <see cref="DeviceReadScopes"/> are asked for then.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DeviceScopes = ["platforms.read", "roms.read", "roms.write", "firmware.read"];
+
+    /// <summary><see cref="DeviceScopes"/> without <c>roms.write</c>: a RomM user who may only read (P4).</summary>
+    public static readonly IReadOnlyList<string> DeviceReadScopes = ["platforms.read", "roms.read", "firmware.read"];
+
     private const string ScopeMessage =
         "RomM refused: this profile's RomM token lacks a scope saves need (assets, devices and play sessions). Link the profile again";
 

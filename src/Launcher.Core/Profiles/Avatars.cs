@@ -12,11 +12,14 @@ public static class Avatars
     /// <summary>The folder in DataDir an avatar from disk is kept in.</summary>
     public const string FolderName = "avatars";
 
-    /// <summary>The built-in set, in the chooser's order. <c>AvatarsTests</c> checks each has its drawing.</summary>
+    /// <summary>
+    /// The built-in set, in the chooser's order: <c>person</c> first (P4, 2026-12-21), a new profile's default; then P1's,
+    /// less the rabbit (P4: 24 fill the chooser's three rows). <c>AvatarsTests</c> checks each has its drawing.
+    /// </summary>
     public static IReadOnlyList<string> BuiltIn { get; } =
     [
-        "fox", "cat", "owl", "frog", "penguin", "whale", "octopus", "bear",
-        "rabbit", "rocket", "planet", "astronaut", "ufo", "comet", "pad", "joystick",
+        "person", "fox", "cat", "owl", "frog", "penguin", "whale", "octopus",
+        "bear", "rocket", "planet", "astronaut", "ufo", "comet", "pad", "joystick",
         "cartridge", "dice", "trophy", "robot", "doughnut", "pizza", "ice-cream", "watermelon",
     ];
 
@@ -43,7 +46,7 @@ public static class Avatars
 
     /// <summary>
     /// The built-in a profile without an avatar has (one made before avatars, or with a bad one): picked by its id
-    /// with FNV-1a, so it's the same at every start and on every computer.
+    /// with FNV-1a, so it's the same at every start and on every computer. Never <c>person</c>, the setup's default.
     /// </summary>
     public static string DefaultFor(string profileId)
     {
@@ -54,7 +57,7 @@ public static class Avatars
             hash = unchecked((hash ^ c) * 16777619u);
         }
 
-        return BuiltIn[(int)(hash % (uint)BuiltIn.Count)];
+        return BuiltIn[1 + (int)(hash % (uint)(BuiltIn.Count - 1))];
     }
 
     /// <summary>The avatar a new profile is given: the first built-in no profile has, else its id's.</summary>

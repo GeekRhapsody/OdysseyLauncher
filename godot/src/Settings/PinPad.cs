@@ -12,7 +12,7 @@ using Launcher.Core.Scraping;
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// An Admin's PIN (P2, A5 Profiles, "The PIN"), on a number pad a pad can use: 1 to 9, then Delete, 0 and OK. The D-pad
+/// A profile's PIN (P2, A5 Profiles, "The PIN"; optional, and any profile's, from P4), on a number pad a pad can use: 1 to 9, then Delete, 0 and OK. The D-pad
 /// moves, A presses, X or B deletes a digit (B with none typed cancels), Menu is OK; a keyboard's digits, Backspace,
 /// Enter and Escape work too, and so does the mouse. OK is always pressed, so the PIN's length isn't given away.
 /// Entering checks it against the hash on a worker, with wrong tries locking it for a while (<see cref="PinLock"/>);
@@ -85,8 +85,8 @@ public sealed partial class PinPad : UiPanel
 
     /// <summary>
     /// Asks <paramref name="profile"/>'s PIN, read from secrets.toml on a worker; <paramref name="ok"/> runs once it's
-    /// typed right. An Admin with none (an upgrade, or one removed by hand when it was forgotten) sets one instead,
-    /// saved with its role before <paramref name="ok"/>. Back runs <paramref name="cancelled"/>.
+    /// typed right, or at once when the file no longer has one (removed by hand since the config was read: P4's
+    /// profiles need none). Back runs <paramref name="cancelled"/>.
     /// </summary>
     public static void Ask(SettingsController settings, UiPanel from, Profile profile, Action ok, Action? cancelled = null)
     {
@@ -119,9 +119,8 @@ public sealed partial class PinPad : UiPanel
                     return;
                 }
 
-                GD.Print($"Profiles: '{profile.Id}' is an Admin with no PIN, so it sets one.");
-                Choose(settings.Ui, profile, $"{profile.Name} is an Admin: set a PIN for them.", newHash =>
-                    settings.SavePin(from, profile, newHash, "PIN set.", ok), cancelled);
+                GD.Print($"Profiles: '{profile.Id}' has no PIN in secrets.toml any more, so none is asked.");
+                ok();
             });
         });
     }
@@ -131,7 +130,7 @@ public sealed partial class PinPad : UiPanel
     {
         ArgumentNullException.ThrowIfNull(ui);
         ArgumentNullException.ThrowIfNull(profile);
-        ui.Layer.Push(new PinPad(ui.Queue, $"Enter {profile.Name}'s PIN.", "An Admin's profile", profile, hash, _ => ok(), cancelled));
+        ui.Layer.Push(new PinPad(ui.Queue, $"Enter {profile.Name}'s PIN.", "Asked before playing as them", profile, hash, _ => ok(), cancelled));
     }
 
     /// <summary>A new PIN for <paramref name="profile"/>, typed twice; <paramref name="done"/> gets its hash (made on a worker).</summary>

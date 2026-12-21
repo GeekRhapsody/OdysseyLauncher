@@ -22,7 +22,7 @@ public sealed partial class ConfigLoader
             string? saveRoot = null;
             TomlNode? currentNode = null;
             string? currentId = null;
-            var startPicker = StartPicker.Admin;
+            var startPicker = StartPicker.Pin;
             var list = new List<Profile>();
             foreach (var key in table.Keys)
             {
@@ -61,12 +61,21 @@ public sealed partial class ConfigLoader
             return new ProfileSettings(list, current ?? (list.Count > 0 ? list[0] : null), saveRoot) { StartPicker = startPicker };
         }
 
-        /// <summary><c>start_picker</c> (2026-12-14): <c>"admin"</c>, the default, <c>"never"</c> or <c>"always"</c>; anything else is an error, and the default.</summary>
+        /// <summary>
+        /// <c>start_picker</c> (2026-12-14): <c>"pin"</c>, the default, <c>"never"</c> or <c>"always"</c>; anything else is an
+        /// error, and the default. <c>"admin"</c>, its name until PINs were every profile's (P4), is read as <c>"pin"</c>:
+        /// every Admin had one then.
+        /// </summary>
         private StartPicker ReadStartPicker(TomlNode node)
         {
             if (StringValue(node, "profiles.start_picker") is not { } value)
             {
-                return StartPicker.Admin;
+                return StartPicker.Pin;
+            }
+
+            if (value == "admin")
+            {
+                return StartPicker.Pin;
             }
 
             var names = DisplayNames.StartPickers;
@@ -76,8 +85,8 @@ public sealed partial class ConfigLoader
                 return (StartPicker)index;
             }
 
-            Error(node, "profiles.start_picker", $"expected {string.Join(", ", names)}, found '{value}'{Suggest(value, names)}. Using \"admin\"");
-            return StartPicker.Admin;
+            Error(node, "profiles.start_picker", $"expected {string.Join(", ", names)}, found '{value}'{Suggest(value, names)}. Using \"pin\"");
+            return StartPicker.Pin;
         }
 
         private Profile? ReadProfile(string id, TomlNode node)
@@ -97,7 +106,27 @@ public sealed partial class ConfigLoader
 
             WarnUnknownKeys(entry, prefix, ProfileKeys);
             var name = entry.TryGet("name", out var nameNode) ? StringValue(nameNode, prefix + ".name") : null;
-            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry, prefix), ReadRole(entry, prefix));
+            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry), ReadRole(entry, prefix), HasPin(id, entry, prefix));
+        }
+
+        /// <summary>
+        /// Whether secrets.toml has the profile's PIN (P4). A value that isn't a hash the launcher wrote (edited by hand)
+        /// warns, and the profile has no PIN until one is set again.
+        /// </summary>
+        private bool HasPin(string id, TomlTableNode entry, string prefix)
+        {
+            var hash = sources.PinHash?.Invoke(id);
+            if (Pins.IsHash(hash))
+            {
+                return true;
+            }
+
+            if (hash is not null)
+            {
+                Warning(entry, prefix, "its PIN in secrets.toml isn't one the launcher wrote, so it has no PIN until a new one is set");
+            }
+
+            return false;
         }
 
         /// <summary>A profile's <c>role</c> (P2): <c>"admin"</c> or <c>"user"</c>, the default; anything else is an error, and a User.</summary>
@@ -122,7 +151,7 @@ public sealed partial class ConfigLoader
 
         /// <summary>
         /// With profiles but no Admin, the first listed is the Admin (P2): an upgrade from before roles, silently, as
-        /// none has a <c>role</c>; a warning when the first was made a User by hand. Its PIN is set when it's next chosen.
+        /// none has a <c>role</c>; a warning when the first was made a User by hand.
         /// </summary>
         private void EnsureAnAdmin(List<Profile> list, TomlTableNode table)
         {
@@ -135,27 +164,22 @@ public sealed partial class ConfigLoader
             list[0] = first with { Role = ProfileRole.Admin };
             if (table.TryGet(first.Id, out var node) && node is TomlTableNode entry && entry.TryGet("role", out var role))
             {
-                Warning(role, $"profiles.{first.Id}.role", "no profile is an Admin, so the first one is: it sets its PIN when it's next chosen");
+                Warning(role, $"profiles.{first.Id}.role", "no profile is an Admin, so the first one is");
             }
         }
 
-        /// <summary>A profile's <c>avatar</c>: a built-in's id or an image's file name; anything else warns, and the default is used.</summary>
-        private string? ReadAvatar(TomlTableNode entry, string prefix)
+        /// <summary>
+        /// A profile's <c>avatar</c>: a built-in's id or an image's file name. Anything else is the default, silently
+        /// (the owner's decision, P4): a built-in that's gone, such as the rabbit, mustn't warn at every start.
+        /// </summary>
+        private static string? ReadAvatar(TomlTableNode entry)
         {
-            if (!entry.TryGet("avatar", out var node) || StringValue(node, prefix + ".avatar") is not { } avatar)
+            if (!entry.TryGet("avatar", out var node) || node is not TomlScalar { Kind: TomlKind.String, Value: string avatar })
             {
                 return null;
             }
 
-            if (Avatars.IsImage(avatar) ? Avatars.IsImageName(avatar) : Avatars.BuiltIn.Contains(avatar))
-            {
-                return avatar;
-            }
-
-            Warning(node, prefix + ".avatar", Avatars.IsImage(avatar)
-                ? $"'{avatar}' isn't a file name in the data folder's {Avatars.FolderName} folder, so the profile has its default avatar"
-                : $"there's no built-in avatar '{avatar}'{Suggest(avatar, Avatars.BuiltIn)}, so the profile has its default avatar");
-            return null;
+            return (Avatars.IsImage(avatar) ? Avatars.IsImageName(avatar) : Avatars.BuiltIn.Contains(avatar)) ? avatar : null;
         }
 
         private string? StringValue(TomlNode node, string key)

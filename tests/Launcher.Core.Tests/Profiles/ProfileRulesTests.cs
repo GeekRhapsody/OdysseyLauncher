@@ -3,12 +3,12 @@ using Launcher.Core.Profiles;
 
 namespace Launcher.Core.Tests.Profiles;
 
-/// <summary>Who may do what (P2, A5 Profiles, "Roles"): <see cref="ProfileRules"/>.</summary>
+/// <summary>Who may do what (P2, A5 Profiles, "Roles"; P4's optional PINs): <see cref="ProfileRules"/>.</summary>
 public sealed class ProfileRulesTests
 {
-    private static readonly Profile Claudio = new("claudio", "Claudio", Role: ProfileRole.Admin);
+    private static readonly Profile Claudio = new("claudio", "Claudio", Role: ProfileRole.Admin, HasPin: true);
     private static readonly Profile Bea = new("bea", "Bea", Role: ProfileRole.Admin);
-    private static readonly Profile Anna = new("anna", "Anna");
+    private static readonly Profile Anna = new("anna", "Anna", HasPin: true);
     private static readonly Profile Ben = new("ben", "Ben");
 
     private static ProfileRules As(Profile current, params Profile[] list) => new ProfileSettings(list, current, null).Rules;
@@ -68,11 +68,12 @@ public sealed class ProfileRulesTests
     }
 
     [Fact]
-    public void The_last_Admin_is_refused_while_others_remain_then_allowed_alone()
+    public void The_last_Admin_and_the_last_profile_are_never_removed()
     {
         Assert.False(As(Claudio, Claudio, Anna, Ben).CanRemove(Claudio));
         Assert.True(As(Claudio, Claudio, Anna, Ben).CanRemove(Anna));
-        Assert.True(As(Claudio, Claudio).CanRemove(Claudio));
+        Assert.False(As(Claudio, Claudio).CanRemove(Claudio));
+        Assert.True(As(Claudio, Claudio, Bea).CanRemove(Claudio));
     }
 
     [Fact]
@@ -103,35 +104,42 @@ public sealed class ProfileRulesTests
     }
 
     [Fact]
-    public void An_Admin_sets_any_Admin_s_PIN_and_a_User_none()
+    public void Every_profile_sets_its_own_PIN_and_an_Admin_anyone_s()
     {
-        var admin = As(Claudio, Claudio, Bea, Anna);
+        var admin = As(Claudio, Claudio, Bea, Anna, Ben);
+        var user = As(Ben, Claudio, Anna, Ben);
 
         Assert.True(admin.CanSetPin(Claudio));
         Assert.True(admin.CanSetPin(Bea));
-        Assert.False(admin.CanSetPin(Anna));
-        Assert.False(As(Anna, Claudio, Anna).CanSetPin(Claudio));
-        Assert.False(As(Anna, Claudio, Anna).CanSetPin(Anna));
+        Assert.True(admin.CanSetPin(Anna));
+        Assert.True(admin.CanSetPin(Ben));
+        Assert.True(user.CanSetPin(Ben));
+        Assert.False(user.CanSetPin(Anna));
+        Assert.False(user.CanSetPin(Claudio));
     }
 
     [Fact]
-    public void The_PIN_is_asked_for_an_Admin_that_isn_t_the_current_profile()
+    public void The_PIN_is_asked_for_a_profile_with_one_that_isn_t_the_current_profile_whatever_its_role()
     {
-        var user = As(Anna, Claudio, Bea, Anna, Ben);
-        var admin = As(Claudio, Claudio, Bea, Anna);
+        var user = As(Ben, Claudio, Bea, Anna, Ben);
+        var admin = As(Claudio, Claudio, Bea, Anna, Ben);
 
         Assert.True(user.NeedsPin(Claudio));
+        Assert.True(user.NeedsPin(Anna));
+        Assert.False(user.NeedsPin(Bea));
         Assert.False(user.NeedsPin(Ben));
         Assert.False(admin.NeedsPin(Claudio));
-        Assert.True(admin.NeedsPin(Bea));
-        Assert.False(admin.NeedsPin(Anna));
+        Assert.False(admin.NeedsPin(Bea));
+        Assert.True(admin.NeedsPin(Anna));
     }
 
     [Fact]
-    public void The_launcher_starts_on_the_picker_after_an_Admin()
+    public void The_launcher_starts_on_the_picker_after_a_profile_with_a_PIN_whatever_its_role()
     {
         Assert.True(As(Claudio, Claudio, Anna).StartsOnPicker);
-        Assert.False(As(Anna, Claudio, Anna).StartsOnPicker);
+        Assert.True(As(Anna, Claudio, Anna).StartsOnPicker);
+        Assert.False(As(Bea, Bea, Ben).StartsOnPicker);
+        Assert.False(As(Ben, Bea, Ben).StartsOnPicker);
     }
 
     [Fact]
@@ -145,7 +153,8 @@ public sealed class ProfileRulesTests
         Assert.True(With(StartPicker.Always, Claudio, Claudio, Anna).StartsOnPicker);
         Assert.True(With(StartPicker.Always, Anna, Claudio, Anna).StartsOnPicker);
         Assert.False(With(StartPicker.Always, null).StartsOnPicker);
-        Assert.True(With(StartPicker.Admin, Claudio, Claudio, Anna).StartsOnPicker);
-        Assert.False(With(StartPicker.Admin, Anna, Claudio, Anna).StartsOnPicker);
+        Assert.True(With(StartPicker.Always, Ben, Claudio, Ben).StartsOnPicker);
+        Assert.True(With(StartPicker.Pin, Claudio, Claudio, Ben).StartsOnPicker);
+        Assert.False(With(StartPicker.Pin, Ben, Claudio, Ben).StartsOnPicker);
     }
 }

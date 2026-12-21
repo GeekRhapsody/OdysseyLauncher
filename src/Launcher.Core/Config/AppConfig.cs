@@ -114,11 +114,16 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
 /// <c>role</c> (P2): <c>"admin"</c> or <c>"user"</c>, the default. When no profile is an Admin, the first listed is one
 /// (an upgrade from before roles; <see cref="Profiles.ProfileRules"/>).
 /// </param>
-public sealed record Profile(string Id, string Name, string? Avatar = null, Profiles.ProfileRole Role = Profiles.ProfileRole.User);
+/// <param name="HasPin">
+/// Whether secrets.toml has its PIN (P4: optional, for any profile, whatever its role), as a hash
+/// <see cref="Profiles.Pins"/> could have written. Switching to it asks for it.
+/// </param>
+public sealed record Profile(string Id, string Name, string? Avatar = null, Profiles.ProfileRole Role = Profiles.ProfileRole.User, bool HasPin = false);
 
 /// <summary>
-/// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). With none, nothing changes: saves stay in each emulator's
-/// own folders, and favourites and play history are the ones there were before profiles.
+/// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). The app always has one (P4: its setup makes the first);
+/// with none, the headless case (the command line, <c>--launch</c>, benches, tests), saves stay in each emulator's own
+/// folders, nothing syncs, and favourites and play history are the ones there were before profiles.
 /// </summary>
 /// <param name="List">In the file's order.</param>
 /// <param name="Current"><c>current</c>, else the first; null only when there are none.</param>
@@ -127,8 +132,8 @@ public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Curre
 {
     public static readonly ProfileSettings None = new([], null, null);
 
-    /// <summary><c>start_picker</c> (2026-12-14): when the launcher starts on the profile picker; by default after an Admin.</summary>
-    public Profiles.StartPicker StartPicker { get; init; } = Profiles.StartPicker.Admin;
+    /// <summary><c>start_picker</c> (2026-12-14): when the launcher starts on the profile picker; by default after a profile with a PIN (P4).</summary>
+    public Profiles.StartPicker StartPicker { get; init; } = Profiles.StartPicker.Pin;
 
     /// <summary>Who may do what, for the current profile (P2). Made on each call, so a copy made with <c>with</c> is never stale.</summary>
     public Profiles.ProfileRules Rules => new(this);
@@ -547,7 +552,7 @@ public static class DisplayNames
     public static IReadOnlyList<string> UiSizes { get; } = ["small", "medium", "large"];
 
     /// <summary><c>[profiles] start_picker</c>'s values, in <see cref="Profiles.StartPicker"/>'s order.</summary>
-    public static IReadOnlyList<string> StartPickers { get; } = ["admin", "never", "always"];
+    public static IReadOnlyList<string> StartPickers { get; } = ["pin", "never", "always"];
 
     /// <summary>As Godot names them (<c>RenderingServer.GetCurrentRenderingDriverName()</c>, <c>--rendering-driver</c>).</summary>
     public static IReadOnlyList<string> RenderingDrivers { get; } = ["d3d12", "vulkan"];

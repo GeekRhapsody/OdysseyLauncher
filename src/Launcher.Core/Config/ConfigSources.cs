@@ -52,6 +52,13 @@ public sealed record ConfigSources
     /// </summary>
     public Func<string, bool>? CheckInstallsFor { get; init; }
 
+    /// <summary>
+    /// A profile's PIN hash in secrets.toml (<c>[profiles.&lt;id&gt;] pin</c>), by its id; null when no profile has one
+    /// (tests). Any profile may have a PIN (P4), and <see cref="Profile.HasPin"/> says whether it's a hash
+    /// <see cref="Profiles.Pins"/> could have written, so the rules never read secrets.toml.
+    /// </summary>
+    public Func<string, string?>? PinHash { get; init; }
+
     /// <summary>Reads the user's files from <paramref name="configDir"/>. Does file I/O: never call it on the main thread.</summary>
     public static ConfigSources FromDirectory(string configDir, string homeDir)
     {
@@ -64,6 +71,7 @@ public sealed record ConfigSources
             Settings = ReadIfExists(Path.Combine(configDir, SettingsFileName)),
             Systems = ReadIfExists(Path.Combine(configDir, SystemsFileName)),
             Emulators = ReadIfExists(Path.Combine(configDir, EmulatorsFileName)),
+            PinHash = Scraping.ProviderAccounts.Load(configDir).Accounts.PinHash,
         };
     }
 

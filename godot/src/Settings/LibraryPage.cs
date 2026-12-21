@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
@@ -112,27 +114,33 @@ public sealed partial class LibraryPage : ListPanel
 
     private void ChooseRoot()
     {
-        var root = _settings.Services.Config.Settings.RomRoot;
-        FilePicker.Open(_settings.Ui, new PickerRequest(
+        var usesRoot = UsesRomRoot(_settings.Services.Config);
+        ChooseRomRoot(_settings, this, usesRoot.Count == 0 ? "ROM root saved." : "ROM root saved. Rescanning the systems that use it…", result =>
+        {
+            if (result.ChangedFiles.Count > 0 && usesRoot.Count > 0)
+            {
+                _settings.Rescan?.Invoke(usesRoot, RescanMedia.All);
+            }
+        });
+    }
+
+    /// <summary>The systems whose ROM folder is the ROM root's, which a new root rescans.</summary>
+    internal static List<string> UsesRomRoot(AppConfig config) =>
+        config.Systems.Where(s => s.RomDirSource == RomDirSource.Default).Select(s => s.Id).ToList();
+
+    /// <summary>Picks and saves <c>[paths] rom_root</c>; <paramref name="then"/> runs once it's saved. Also the setup's (P4), which rescans when it ends.</summary>
+    internal static void ChooseRomRoot(SettingsController settings, UiPanel from, string saved, Action<ConfigSaveResult> then)
+    {
+        FilePicker.Open(settings.Ui, new PickerRequest(
             "Choose the ROM root",
             PickerMode.Folder,
             PickerUses.RomRoot,
-            folder =>
-            {
-                var usesRoot = _settings.Services.Config.Systems.Where(s => s.RomDirSource == RomDirSource.Default).Select(s => s.Id).ToList();
-                _settings.Save(this,
-                    [new ConfigEdit(ConfigFileKind.Settings, ["paths", "rom_root"], ConfigWriter.PathValue(folder))],
-                    usesRoot.Count == 0 ? "ROM root saved." : "ROM root saved. Rescanning the systems that use it…",
-                    then: result =>
-                    {
-                        if (result.ChangedFiles.Count > 0 && usesRoot.Count > 0)
-                        {
-                            _settings.Rescan?.Invoke(usesRoot, RescanMedia.All);
-                        }
-                    },
-                    check: () => ConfigInput.CheckFolder(folder));
-            },
-            Start: root,
+            folder => settings.Save(from,
+                [new ConfigEdit(ConfigFileKind.Settings, ["paths", "rom_root"], ConfigWriter.PathValue(folder))],
+                saved,
+                then,
+                check: () => ConfigInput.CheckFolder(folder)),
+            Start: settings.Services.Config.Settings.RomRoot,
             Subtitle: "Open the folder that holds a folder per system, then press X or choose Use this folder"));
     }
 

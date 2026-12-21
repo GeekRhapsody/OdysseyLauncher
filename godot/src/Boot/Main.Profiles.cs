@@ -11,7 +11,7 @@ namespace Launcher.App.Boot;
 
 /// <summary>
 /// Profiles in the app (A5 Profiles, P1, P2): the power menu and its profile picker, the picker before a game whose
-/// system asks who's playing, the start-up picker after an Admin, an Admin's panels closed when the current profile is
+/// system asks who's playing, the start-up picker after a profile with a PIN, an Admin's panels closed when the current profile is
 /// a User, and the current profile's avatar in the status indicators.
 /// </summary>
 public partial class Main
@@ -41,8 +41,8 @@ public partial class Main
 
     /// <summary>
     /// Once the settings are built (the warm-up's second frame): the launcher opens on the picker when
-    /// <c>[profiles] start_picker</c> says so, by default after an Admin, so its PIN is asked before its launcher is
-    /// reached (P2). Not for <c>--launch</c>, a bench, <c>--start-system</c> or <c>--open</c>, which ignore roles.
+    /// <c>[profiles] start_picker</c> says so, by default after a profile with a PIN, so it's asked before that
+    /// profile's launcher is reached (P2, P4). Not for <c>--launch</c>, a bench, <c>--start-system</c> or <c>--open</c>, which ignore roles.
     /// </summary>
     private void StartProfiles()
     {
@@ -50,6 +50,11 @@ public partial class Main
         settings.ChooseProfileAgain = OpenStartPicker;
         var rules = settings.Services.Config.Settings.Profiles.Rules;
         _admin = rules.IsAdmin;
+        if (StartSetup())
+        {
+            return;
+        }
+
         if (rules.StartsOnPicker && !_options.LaunchRequested && !_options.BenchRequested && _options.StartSystem is null && _options.Open is null)
         {
             OpenStartPicker();
@@ -57,7 +62,7 @@ public partial class Main
     }
 
     /// <summary>
-    /// The start-up picker (P2): every panel closed, then the tiles, an Admin's asking its PIN even when it's the
+    /// The start-up picker (P2): every panel closed, then the tiles, each with a PIN asking it even when it's the
     /// current profile. Nothing closes it but a choice; View is the power menu (without its picker row).
     /// </summary>
     private void OpenStartPicker()
@@ -115,8 +120,9 @@ public partial class Main
     private void OpenProfilePicker(PowerMenu menu)
     {
         var settings = _settings!;
-        var current = _services!.Config.Settings.Profiles.Current;
-        _ui!.Push(new ProfilePicker(settings, current is null ? "Who's playing?" : $"Playing as {current.Name}", profile =>
+        // The power menu has this row only with a current profile.
+        var current = _services!.Config.Settings.Profiles.Current!;
+        _ui!.Push(new ProfilePicker(settings, $"Playing as {current.Name}", profile =>
         {
             if (profile.Id == settings.Services.Config.Settings.Profiles.Current?.Id)
             {

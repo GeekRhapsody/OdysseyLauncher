@@ -95,6 +95,14 @@ def clip_line(p, q, polygon):
 # ---- The avatars, in Core's order ------------------------------------------------------------------------------
 
 
+def person():
+    """Anyone: a head and shoulders, the first in the chooser and a new profile's default (P4)."""
+    return "#5C6B7A", [
+        path("M84 512 C84 382 162 318 256 318 C350 318 428 382 428 512 Z", "#D9DEE4"),
+        circle(256, 196, 96, "#D9DEE4"),
+    ]
+
+
 def fox():
     return "#2B5D7D", [
         path("M128 96 L224 196 L132 236 Z M384 96 L288 196 L380 236 Z", "#F28C28"),
@@ -190,20 +198,6 @@ def bear():
         ellipse(256, 312, 26, 17, DARK),
         circle(198, 250, 15, DARK), circle(314, 250, 15, DARK),
         stroke("M256 328 L256 352 M256 352 Q240 368 224 358 M256 352 Q272 368 288 358", DARK, 8),
-    ]
-
-
-def rabbit():
-    pink = "#F4A6C1"
-    return "#5B8E7D", [
-        ellipse(204, 150, 42, 116, WHITE), ellipse(308, 150, 42, 116, WHITE),
-        ellipse(204, 158, 20, 84, pink), ellipse(308, 158, 20, 84, pink),
-        circle(256, 320, 134, WHITE),
-        circle(208, 300, 15, DARK), circle(304, 300, 15, DARK),
-        path("M242 338 L270 338 L256 354 Z", pink),
-        rect(242, 368, 28, 30, WHITE, 4, ' stroke="#C9C9C9" stroke-width="4"'),
-        stroke("M256 354 L256 368 M256 360 Q240 372 224 364 M256 360 Q272 372 288 364", DARK, 6),
-        circle(176, 342, 16, pink), circle(336, 342, 16, pink),
     ]
 
 
@@ -409,8 +403,8 @@ def watermelon():
 
 
 AVATARS = {
-    "fox": fox, "cat": cat, "owl": owl, "frog": frog, "penguin": penguin, "whale": whale, "octopus": octopus, "bear": bear,
-    "rabbit": rabbit, "rocket": rocket, "planet": planet, "astronaut": astronaut, "ufo": ufo, "comet": comet, "pad": pad,
+    "person": person, "fox": fox, "cat": cat, "owl": owl, "frog": frog, "penguin": penguin, "whale": whale, "octopus": octopus, "bear": bear,
+    "rocket": rocket, "planet": planet, "astronaut": astronaut, "ufo": ufo, "comet": comet, "pad": pad,
     "joystick": joystick, "cartridge": cartridge, "dice": dice, "trophy": trophy, "robot": robot, "doughnut": doughnut,
     "pizza": pizza, "ice-cream": ice_cream, "watermelon": watermelon,
 }
