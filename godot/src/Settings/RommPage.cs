@@ -46,8 +46,8 @@ public sealed partial class RommPage : ListPanel
         AddNote("RomM (romm.app) keeps a game library on a server at home. While the launcher can reach it, its games show in their systems, marked \"On RomM\"; without it, only the games on this computer do.");
 
         AddSection("Server");
-        _address = AddRow("Address", activated: EditAddress);
-        _connection = AddRow("Connection", activated: CheckOrTrust);
+        _address = AddRow("Address", activated: () => EditAddress(_settings, this));
+        _connection = AddRow("Connection", activated: () => CheckOrTrust(_settings, this, _romm));
 
         AddSection("Sign in");
         _pair = AddRow("Pair with a code", "In RomM's Client API Tokens, choose Pair on a token, then type the code it shows, such as 3F8N-5FKA (it lasts a minute)",
@@ -177,13 +177,14 @@ public sealed partial class RommPage : ListPanel
 
     // ---- The address and the certificate --------------------------------------------------------
 
-    private void EditAddress()
+    /// <summary>The server's address on the on-screen keyboard, saved as <c>[romm] url</c> (which checks it). Also the setup's (P4).</summary>
+    internal static void EditAddress(SettingsController settings, UiPanel from)
     {
-        var current = _settings.Services.Config.Settings.Romm.Url;
-        OnScreenKeyboard.Open(Layer, new KeyboardRequest(
+        var current = settings.Services.Config.Settings.Romm.Url;
+        OnScreenKeyboard.Open(from.Layer, new KeyboardRequest(
             "RomM server's address",
             current?.AbsoluteUri ?? "http://",
-            text => _settings.Save(this,
+            text => settings.Save(from,
                 [new ConfigEdit(ConfigFileKind.Settings, ["romm", "url"], RommAddress.ParseUrl(text)!.AbsoluteUri)],
                 "Address saved. Checking the server…"),
             Placeholder: "http://192.168.0.10:8080",
@@ -195,46 +196,46 @@ public sealed partial class RommPage : ListPanel
 
     /// <summary>
     /// A checks the server again; when its certificate isn't trusted, asks whether to trust it instead, and when it
-    /// answers at another address, whether to use that one.
+    /// answers at another address, whether to use that one. Also the setup's (P4).
     /// </summary>
-    private void CheckOrTrust()
+    internal static void CheckOrTrust(SettingsController controller, UiPanel from, RommLink romm)
     {
-        var settings = _settings.Services.Config.Settings.Romm;
+        var settings = controller.Services.Config.Settings.Romm;
         if (settings.Url is null)
         {
-            EditAddress();
+            EditAddress(controller, from);
             return;
         }
 
-        if (_romm.Status is { State: RommState.Untrusted, Certificate: { } fingerprint })
+        if (romm.Status is { State: RommState.Untrusted, Certificate: { } fingerprint })
         {
-            ConfirmDialog.Ask(Layer, "Trust this server?",
+            ConfirmDialog.Ask(from.Layer, "Trust this server?",
                 $"{settings.Url.Host}'s certificate isn't one this computer trusts. If it's your server's own (a self-signed one), check its fingerprint is the one your server shows:\n\nSHA-256 {RommAddress.FormatFingerprint(fingerprint)}\n\nThen only this certificate is accepted from it.",
                 "Trust it", "Don't", yes =>
                 {
                     if (yes)
                     {
-                        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "certificate"], fingerprint)], "Certificate trusted. Checking the server…");
+                        controller.Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "certificate"], fingerprint)], "Certificate trusted. Checking the server…");
                     }
                 });
             return;
         }
 
-        if (_romm.Status is { State: RommState.Moved, MovedTo: { } moved })
+        if (romm.Status is { State: RommState.Moved, MovedTo: { } moved })
         {
-            ConfirmDialog.Ask(Layer, "Use this address?",
+            ConfirmDialog.Ask(from.Layer, "Use this address?",
                 $"{settings.Url.AbsoluteUri} sends the launcher to\n\n{moved.AbsoluteUri}\n\nThe launcher doesn't follow it on its own: the token would be left behind, and RomM would refuse it.",
                 "Use it", "Don't", yes =>
                 {
                     if (yes)
                     {
-                        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "url"], moved.AbsoluteUri)], "Address saved. Checking the server…");
+                        controller.Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["romm", "url"], moved.AbsoluteUri)], "Address saved. Checking the server…");
                     }
                 });
             return;
         }
 
-        _romm.Check();
+        romm.Check();
     }
 
     // ---- Signing in ---------------------------------------------------------------------------------

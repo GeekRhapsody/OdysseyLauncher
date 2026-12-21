@@ -12,13 +12,14 @@ public sealed class ProfilesConfigTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private ConfigLoadResult Load(string settings) =>
+    private ConfigLoadResult Load(string settings, Func<string, string?>? pinHash = null) =>
         new ConfigLoader().Load(new ConfigSources
         {
             HomeDir = _dir.Path,
             ConfigDir = _dir.Combine("config"),
             Settings = new ConfigFile("user/settings.toml", settings),
             FileExists = null,
+            PinHash = pinHash,
         });
 
     private ConfigWriter Writer() => new(_dir.Combine("config"), _dir.Path) { FileExists = null, Environment = _ => null };
@@ -133,7 +134,7 @@ public sealed class ProfilesConfigTests : IDisposable
     }
 
     [Fact]
-    public void A_profile_s_avatar_is_a_built_in_or_an_image_s_name_and_anything_else_is_a_warning()
+    public void A_profile_s_avatar_is_a_built_in_or_an_image_s_name_and_anything_else_is_its_default_silently()
     {
         var result = Load("""
             [profiles.claudio]
@@ -154,13 +155,19 @@ public sealed class ProfilesConfigTests : IDisposable
 
             [profiles.dan]
             name = "Dan"
+
+            [profiles.eve]
+            name = "Eve"
+            avatar = "rabbit"
+
+            [profiles.finn]
+            name = "Finn"
+            avatar = 3
             """);
 
-        Assert.Equal(["fox", "anna-1a2b3c4d.png", null, null, null], result.Config.Settings.Profiles.List.Select(p => p.Avatar));
-        Assert.Contains(result.Diagnostics, d => d.Severity == Severity.Warning && d.Key == "profiles.ben.avatar"
-            && d.Message.Contains("no built-in avatar 'foxx' (did you mean 'fox'?)", StringComparison.Ordinal));
-        Assert.Contains(result.Diagnostics, d => d.Severity == Severity.Warning && d.Key == "profiles.cara.avatar");
-        Assert.DoesNotContain(result.Diagnostics, d => d.Severity == Severity.Error);
+        Assert.Equal(["fox", "anna-1a2b3c4d.png", null, null, null, null, null], result.Config.Settings.Profiles.List.Select(p => p.Avatar));
+        Assert.Equal(Avatars.DefaultFor("eve"), Avatars.Of(result.Config.Settings.Profiles.List.Single(p => p.Id == "eve")));
+        Assert.DoesNotContain(result.Diagnostics, d => d.Key.EndsWith(".avatar", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -175,9 +182,17 @@ public sealed class ProfilesConfigTests : IDisposable
         Assert.Equal(Avatars.BuiltIn.Count, Avatars.BuiltIn.Select(Avatars.DefaultFor).Concat(Avatars.BuiltIn).Distinct().Count());
 
         var profiles = new ProfileSettings([new Profile("claudio", "Claudio", "fox"), new Profile("anna", "Anna", "cat")], null, null);
-        Assert.Equal("owl", Avatars.NextFree(profiles, "ben"));
+        Assert.Equal("person", Avatars.NextFree(profiles, "ben"));
+        Assert.Equal("owl", Avatars.NextFree(profiles with { List = [.. profiles.List, new Profile("ben", "Ben", "person")] }, "dan"));
         var everyone = new ProfileSettings([.. Avatars.BuiltIn.Select((a, i) => new Profile($"p{i}", "P", a))], null, null);
         Assert.Equal(Avatars.DefaultFor("ben"), Avatars.NextFree(everyone, "ben"));
+    }
+
+    [Fact]
+    public void The_person_is_first_and_never_a_profile_s_default()
+    {
+        Assert.Equal("person", Avatars.BuiltIn[0]);
+        Assert.DoesNotContain("person", Enumerable.Range(0, 500).Select(i => Avatars.DefaultFor($"p{i}")));
     }
 
     [Fact]
@@ -227,11 +242,12 @@ public sealed class ProfilesConfigTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", StartPicker.Admin)]
-    [InlineData("start_picker = \"admin\"\n", StartPicker.Admin)]
+    [InlineData("", StartPicker.Pin)]
+    [InlineData("start_picker = \"pin\"\n", StartPicker.Pin)]
+    [InlineData("start_picker = \"admin\"\n", StartPicker.Pin)]
     [InlineData("start_picker = \"never\"\n", StartPicker.Never)]
     [InlineData("start_picker = \"always\"\n", StartPicker.Always)]
-    public void Start_picker_says_when_the_launcher_starts_on_the_picker_after_an_Admin_by_default(string line, StartPicker expected)
+    public void Start_picker_says_when_the_launcher_starts_on_the_picker_after_a_PIN_by_default_and_reads_its_old_name(string line, StartPicker expected)
     {
         var result = Load($"[profiles]\n{line}\n[profiles.claudio]\nrole = \"admin\"\n");
 
@@ -248,7 +264,7 @@ public sealed class ProfilesConfigTests : IDisposable
         Assert.True(error.IsError);
         Assert.Equal("profiles.start_picker", error.Key);
         Assert.Contains("did you mean 'always'?", error.Message, StringComparison.Ordinal);
-        Assert.Equal(StartPicker.Admin, result.Config.Settings.Profiles.StartPicker);
+        Assert.Equal(StartPicker.Pin, result.Config.Settings.Profiles.StartPicker);
         Assert.Equal(["claudio"], result.Config.Settings.Profiles.List.Select(p => p.Id));
     }
 
@@ -305,7 +321,7 @@ public sealed class ProfilesConfigTests : IDisposable
         var warning = Assert.Single(result.Diagnostics);
         Assert.Equal((Severity.Warning, "profiles.claudio.role"), (warning.Severity, warning.Key));
         Assert.Equal([ProfileRole.Admin, ProfileRole.User], result.Config.Settings.Profiles.List.Select(p => p.Role));
-        Assert.True(result.Config.Settings.Profiles.Rules.StartsOnPicker);
+        Assert.False(result.Config.Settings.Profiles.Rules.StartsOnPicker);
     }
 
     [Fact]
@@ -321,6 +337,52 @@ public sealed class ProfilesConfigTests : IDisposable
 
         Assert.Empty(result.Diagnostics);
         Assert.Equal(ProfileRole.Admin, result.Config.Settings.Profiles.List[0].Role);
+    }
+
+    [Fact]
+    public void A_profile_has_a_PIN_when_secrets_toml_has_its_hash_whatever_its_role()
+    {
+        var hash = Pins.Hash("2580");
+        var result = Load("""
+            [profiles.claudio]
+            role = "admin"
+
+            [profiles.anna]
+            """, id => id == "anna" ? hash : null);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal([false, true], result.Config.Settings.Profiles.List.Select(p => p.HasPin));
+    }
+
+    [Fact]
+    public void A_PIN_edited_into_something_else_warns_and_the_profile_has_none()
+    {
+        var result = Load("[profiles.claudio]\n", _ => "2580");
+
+        var warning = Assert.Single(result.Diagnostics);
+        Assert.Equal((Severity.Warning, "profiles.claudio"), (warning.Severity, warning.Key));
+        Assert.DoesNotContain("2580", warning.Message, StringComparison.Ordinal);
+        Assert.False(result.Config.Settings.Profiles.List[0].HasPin);
+    }
+
+    [Fact]
+    public void A_PIN_saved_with_the_settings_is_seen_by_the_config_saved_and_by_one_loaded_after()
+    {
+        var writer = Writer();
+        var saved = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "name"], "Anna"),
+            new ConfigEdit(ConfigFileKind.Secrets, ["profiles", "anna", "pin"], Pins.Hash("2580")),
+        ]);
+
+        Assert.True(saved.Saved, saved.Problem);
+        Assert.True(saved.Config!.Config.Settings.Profiles.List[0].HasPin);
+
+        var removed = writer.Save([new ConfigEdit(ConfigFileKind.Secrets, ["profiles", "anna", "pin"], null)]);
+
+        Assert.True(removed.Saved, removed.Problem);
+        Assert.False(removed.Config!.Config.Settings.Profiles.List[0].HasPin);
+        Assert.False(writer.Load().Config.Settings.Profiles.List[0].HasPin);
     }
 
     [Fact]

@@ -12,11 +12,10 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// Settings, Library, Profiles (2026-12-03, A5 Profiles): the players who share the launcher, each with their own saves,
-/// favourites and play history, and the folder their saves go in. With none, nothing changes. The first profile made
-/// gets the favourites and play history there were; removing the last gives them back. The power menu's picker switches
-/// profile. Each row shows the profile's avatar (P1), loaded off the main thread. A User (P2) sees every player, but opens
-/// only its own row, adds only Users, and has no start-up picker, save folder or save locations to change; the first
-/// profile is an Admin, which sets its PIN as it's made.
+/// favourites and play history, and the folder their saves go in. There's always one (P4: the setup makes the first, an
+/// Admin, giving it the favourites and play history there were). The power menu's picker switches profile. Each row
+/// shows the profile's avatar (P1), loaded off the main thread. A User (P2) sees every player, but opens only its own
+/// row, adds only Users, and has no start-up picker, save folder or save locations to change.
 /// </summary>
 public sealed partial class ProfilesPage : ListPanel
 {
@@ -25,8 +24,8 @@ public sealed partial class ProfilesPage : ListPanel
     /// <summary><c>[profiles] start_picker</c>'s values, in <see cref="StartPicker"/>'s order (2026-12-14, A5 Profiles, "The start-up picker").</summary>
     private static readonly Choice[] StartPickerChoices =
     [
-        new("admin", "Only after an Admin", "Ask who's playing if the last player was an Admin, so their PIN is needed"),
-        new("never", "Never", "Open as the last player, even an Admin, without asking for a PIN"),
+        new("pin", "Only after a player with a PIN", "If the last player has a PIN, ask who's playing"),
+        new("never", "Never", "Open as the last player without asking for a PIN"),
         new("always", "Always", "Always ask who's playing when the launcher starts"),
     ];
 
@@ -64,7 +63,7 @@ public sealed partial class ProfilesPage : ListPanel
     {
         var profiles = Profiles;
         var rules = profiles.Rules;
-        var startUp = rules.Allows(AdminRight.Settings) && profiles.List.Count > 0;
+        var startUp = rules.Allows(AdminRight.Settings);
         SetHints(startUp ? CommonHints.ChooseChangeBack : CommonHints.ChooseBack);
         AddSection("Players");
         var rows = new List<(Profile Profile, SettingRow Row)>();
@@ -82,7 +81,7 @@ public sealed partial class ProfilesPage : ListPanel
 
         _avatars.Load(rows, static (row, texture) => row.SetPicture(texture));
 
-        AddRow("Add a profile", profiles.List.Count == 0 ? "The first one is an Admin with a PIN, and gets the favourites and play history there are now" : null, null, Add);
+        AddRow("Add a profile", null, null, () => ProfileEditor.Add(_settings, this));
         if (!rules.Allows(AdminRight.Settings))
         {
             return;
@@ -99,38 +98,9 @@ public sealed partial class ProfilesPage : ListPanel
         AddRow("Save folder", profiles.SaveRoot is null ? $"{SaveRoot}, the default" : SaveRoot, "Change", ChooseSaveRoot);
         var manifest = AddRow("PC games' save locations", "Reading…", "Check now", () => _settings.Jobs.UpdateSaveManifest());
         ShowManifest(manifest);
-        AddNote(profiles.List.Count == 0
-            ? "With no profiles, each emulator keeps its saves where it always has."
-            : $"Each profile's saves are in a folder of its own, a folder per system in it: {Path.Combine(SaveRoot, profiles.List[0].Id, "snes")}. " +
-              "Games that save into their own files (PC and DOS games, disk images) share their saves.");
-    }
-
-    /// <summary>A profile's name, its role and an Admin's PIN, then its avatar (P1, P2).</summary>
-    private void Add()
-    {
-        if (Profiles.List.Count > 0)
-        {
-            ProfileEditor.Add(_settings, this);
-            return;
-        }
-
-        ProfileEditor.AskName(Layer, string.Empty, name => PinPad.Choose(_settings.Ui, new Profile(string.Empty, name),
-            "The first profile is an Admin: its PIN is asked for when someone switches to it", hash => AddFirst(name, hash)));
-    }
-
-    /// <summary>The first profile, an Admin with its PIN (P2), is given what there was before profiles, so nobody's favourites go missing.</summary>
-    private void AddFirst(string name, string pinHash)
-    {
-        var profiles = Profiles;
-        var id = profiles.NewId(name);
-        var profile = new Profile(id, name, Avatars.NextFree(profiles, id), ProfileRole.Admin);
-        var edits = SettingsController.NewProfileEdits(profile, pinHash);
-        edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], id));
-        ProfileEditor.SaveMoving(_settings, this, edits, $"{name} added. Copying the saves there are into their profile…", string.Empty, id, () =>
-        {
-            _settings.Jobs.CopySavesInto(profile);
-            Layer.Push(new AvatarChooser(_settings, profile));
-        });
+        var example = profiles.Current?.Id ?? "you";
+        AddNote($"Each profile's saves are in a folder of its own, a folder per system in it: {Path.Combine(SaveRoot, example, "snes")}. " +
+                "Games that save into their own files (PC and DOS games, disk images) share their saves.");
     }
 
     /// <summary>The local copy of Ludusavi's manifest, read on the thread pool: its games and when it was checked.</summary>

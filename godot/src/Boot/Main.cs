@@ -663,20 +663,10 @@ public partial class Main : Node3D
             OpenForDebug(open);
         }
 
-        // A3: nothing is scanned at boot. Systems that have never been scanned are scanned now, in the background, or
-        // every system with [scanning] scan_at_launch (but not during a bench, which measures a library as it is). Both
-        // are "Rescan the library" (2026-10-18): media folders only where there are new games, as there are in a first scan.
+        // A3: nothing is scanned at boot; the scans start now (StartScans), but not during a bench, which measures a
+        // library as it is, nor while the setup is open (P4), whose ROMs folder may change: it starts them when it ends.
         if (!_options.BenchRequested)
         {
-            var unscanned = new List<string>();
-            foreach (var system in services.Systems)
-            {
-                if (system.ScannedAt is null)
-                {
-                    unscanned.Add(system.SystemId);
-                }
-            }
-
             // Covers with no derivative (the user's own art, or art from an earlier version) are baked after the
             // scans, or now if there are none (M4).
             _navigator!.BakeAfterScans = true;
@@ -684,17 +674,10 @@ public partial class Main : Node3D
             _ = services.CheckInstallsAsync();
             _romm?.Check();
             ReadFirmwareList();
-            if (services.Config.Settings.Scanning.ScanAtLaunch)
+            _scansHeld = _setup is not null;
+            if (!_scansHeld)
             {
-                _navigator.Rescan(null, RescanMedia.SystemsWithNewGames);
-            }
-            else if (unscanned.Count > 0)
-            {
-                _navigator.Rescan(unscanned.Count == services.Systems.Count ? null : unscanned, RescanMedia.SystemsWithNewGames);
-            }
-            else
-            {
-                _navigator.BakeDerivatives();
+                StartScans();
             }
         }
     }
@@ -1045,6 +1028,9 @@ public partial class Main : Node3D
                 break;
             case "profile-picker" or "avatars" or "pin":
                 OpenProfilesForDebug(target);
+                break;
+            case "setup":
+                OpenSetup();
                 break;
             case "romm-account" or "saves" or "save-conflict":
                 OpenSavesForDebug(target);

@@ -102,7 +102,7 @@ public sealed class ProviderAccounts
     /// <summary>The section of each profile's PIN hash (P2, A5 Profiles).</summary>
     public const string ProfilesSection = "profiles";
 
-    /// <summary>A profile's PIN hash (<c>[profiles.&lt;id&gt;] pin</c>, P2), or null: it sets one when it's next chosen.</summary>
+    /// <summary>A profile's PIN hash (<c>[profiles.&lt;id&gt;] pin</c>, P2), or null: it has no PIN (P4).</summary>
     public string? PinHash(string profileId) => Get($"{ProfilesSection}.{profileId}.pin");
 
     /// <summary>The key of a profile's own RomM token in its <c>[profiles.&lt;id&gt;]</c> table (R2).</summary>
@@ -300,7 +300,7 @@ public sealed class ProviderAccounts
                 {
                     // Never echo the value: it may have been typed without quotes.
                     diagnostics.Add(At(Severity.Error, value, prefix + "." + key, key == "pin"
-                        ? "expected the PIN's hash in quotes. It's ignored, so the profile sets a new PIN"
+                        ? "expected the PIN's hash in quotes. It's ignored, so the profile has no PIN until a new one is set"
                         : "expected the token in quotes. It's ignored, so the profile's saves don't sync until it's linked again"));
                 }
             }

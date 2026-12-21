@@ -18,7 +18,7 @@ public enum PickerUse
     /// <summary>Before a game whose system asks: who plays that one game. Back cancels the launch.</summary>
     Player,
 
-    /// <summary>At start-up after an Admin (P2): someone must be chosen, so Back and Menu do nothing; View is the power menu.</summary>
+    /// <summary>At start-up after a profile with a PIN (P2, P4): someone must be chosen, so Back and Menu do nothing; View is the power menu.</summary>
     Start,
 }
 
@@ -29,8 +29,8 @@ public enum PickerUse
 /// avatar). Before a game whose system asks (<c>profile_picker</c>) it chooses who plays that one game, with neither;
 /// Back cancels the launch. The tiles are as large as the screen has room for, down to <see cref="MinSide"/>, and the
 /// row scrolls only past that, the focus kept in view. Avatars are loaded off the main thread; the picker follows the
-/// config as it changes (a profile added, renamed or removed). An Admin's tile asks its PIN (P2) when it isn't the
-/// current profile, and at start-up always; Back on the PIN goes back to the tiles. A User's X edits only itself, and
+/// config as it changes (a profile added, renamed or removed). The tile of a profile with a PIN asks it (P2, P4) when it
+/// isn't the current profile, and at start-up always; Back on the PIN goes back to the tiles. A User's X edits only itself, and
 /// the hints follow the focus, so X shows only where it does something.
 /// </summary>
 public sealed partial class ProfilePicker : UiPanel
@@ -176,13 +176,6 @@ public sealed partial class ProfilePicker : UiPanel
     private void Build(AppConfig config)
     {
         var profiles = config.Settings.Profiles;
-        if (profiles.List.Count == 0)
-        {
-            // The last profile was removed from its edit screen.
-            CloseCancelled();
-            return;
-        }
-
         var focusedId = (GetViewport()?.GuiGetFocusOwner() as AvatarTile)?.GetMeta(ProfileMeta, string.Empty).AsString();
         foreach (var child in _row.GetChildren())
         {
@@ -259,7 +252,7 @@ public sealed partial class ProfilePicker : UiPanel
         }
     }
 
-    /// <summary>A tile chosen: an Admin's PIN first when it asks one (P2), Back on the PIN leaving the picker as it was.</summary>
+    /// <summary>A tile chosen: its PIN first when it asks one (P2, P4), Back on the PIN leaving the picker as it was.</summary>
     private void Choose(Profile profile)
     {
         if (_done)
@@ -267,7 +260,7 @@ public sealed partial class ProfilePicker : UiPanel
             return;
         }
 
-        var pin = _use == PickerUse.Start ? profile.Role == ProfileRole.Admin : _settings.Services.Config.Settings.Profiles.Rules.NeedsPin(profile);
+        var pin = _use == PickerUse.Start ? profile.HasPin : _settings.Services.Config.Settings.Profiles.Rules.NeedsPin(profile);
         if (pin)
         {
             PinPad.Ask(_settings, this, profile, () => Chosen(profile));

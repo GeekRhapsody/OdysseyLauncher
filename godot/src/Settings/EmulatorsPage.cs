@@ -22,9 +22,9 @@ namespace Launcher.App.Settings;
 public sealed partial class EmulatorsPage : ListPanel
 {
     /// <summary>The variables the built-in profiles' programs sit under, with their rows' titles and what they're for.</summary>
-    private static readonly (string Variable, string Title, string Detail)[] Folders =
+    internal static readonly (string Variable, string Title, string Detail)[] Folders =
     [
-        ("emulators", "Emulators folder", "A folder per emulator, named as ES-DE names them"),
+        ("emulators", "Emulators folder", "A folder for each emulator, such as PCSX2 or Dolphin"),
         ("retroarch", "RetroArch folder", "RetroArch and its cores"),
     ];
 
@@ -69,7 +69,7 @@ public sealed partial class EmulatorsPage : ListPanel
             foreach (var (variable, title, detail) in folders)
             {
                 var captured = variable;
-                AddRow(title, $"{ExpandedFolder(config.Settings.Variables[variable])} · {detail}", "Change", () => ChooseFolder(captured, title));
+                AddRow(title, $"{ExpandedFolder(config.Settings.Variables[variable])} · {detail}", "Change", () => ChooseFolder(_settings, this, captured, title));
             }
 
             AddNote("The built-in profiles look for their programs under these folders. A profile given a program of its own keeps it.");
@@ -185,15 +185,15 @@ public sealed partial class EmulatorsPage : ListPanel
         });
     }
 
-    /// <summary>Points <paramref name="variable"/> at another folder; every profile under it moves with it.</summary>
-    private void ChooseFolder(string variable, string title)
+    /// <summary>Points <paramref name="variable"/> at another folder; every profile under it moves with it. Also the setup's (P4).</summary>
+    internal static void ChooseFolder(SettingsController settings, UiPanel from, string variable, string title)
     {
-        var current = _settings.Services.Config.Settings.Variables.GetValueOrDefault(variable);
-        FilePicker.Open(_settings.Ui, new PickerRequest(
+        var current = settings.Services.Config.Settings.Variables.GetValueOrDefault(variable);
+        FilePicker.Open(settings.Ui, new PickerRequest(
             $"Choose the {title.ToLowerInvariant()}",
             PickerMode.Folder,
             PickerUses.EmulatorsFolder,
-            folder => _settings.Save(this,
+            folder => settings.Save(from,
                 [new ConfigEdit(ConfigFileKind.Settings, ["variables", variable], ConfigWriter.PathValue(folder))],
                 $"{title} saved: {folder}.",
                 check: () => ConfigInput.CheckFolder(folder)),
@@ -288,7 +288,7 @@ public sealed partial class EmulatorsPage : ListPanel
         _settings.Save(this, edits, saved, check: () => ConfigInput.CheckExecutable(file));
     }
 
-    private static string ExpandedFolder(string value)
+    internal static string ExpandedFolder(string value)
     {
         try
         {

@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq83ho8nafq2v"
-path.bptc="res://.godot/imported/rabbit.svg-0c1c73b61fe7651f755d6f0e0429a09a.bptc.ctex"
+uid="uid://g8blpl5adntq"
+path.bptc="res://.godot/imported/person.svg-012fca8d8325a0e6d40790686acef3ad.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://avatars/rabbit.svg"
-dest_files=["res://.godot/imported/rabbit.svg-0c1c73b61fe7651f755d6f0e0429a09a.bptc.ctex"]
+source_file="res://avatars/person.svg"
+dest_files=["res://.godot/imported/person.svg-012fca8d8325a0e6d40790686acef3ad.bptc.ctex"]
 
 [params]
 

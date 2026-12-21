@@ -13,10 +13,10 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, their RomM account (R2),
-/// their PIN and role, or remove them, each row only where the current profile may (<see cref="ProfileRules"/>, P2). Opened from the Profiles
-/// page (A on a player) and from the profile picker (X on a tile, P1). Also the profiles' shared steps: a name on the
-/// on-screen keyboard, adding a profile (its role and an Admin's PIN), and a save that turns profiles on or off, moving
-/// the favourites and play history.
+/// their PIN (optional, any profile's: P4) and role, or remove them, each row only where the current profile may
+/// (<see cref="ProfileRules"/>, P2). Opened from the Profiles page (A on a player) and from the profile picker (X on a
+/// tile, P1). Also the profiles' shared steps: a name on the on-screen keyboard, adding a profile (its role), and the
+/// first profile's save, which moves the favourites and play history there were into it.
 /// </summary>
 public static class ProfileEditor
 {
@@ -41,13 +41,16 @@ public static class ProfileEditor
                     settings.SwitchProfile(from, profile);
                     break;
                 case "pin":
-                    PinPad.Choose(settings.Ui, profile, "4 to 8 digits, asked for when someone switches to them", hash => settings.SavePin(from, profile, hash, "PIN saved."));
+                    PinPad.Choose(settings.Ui, profile, "4 to 8 digits, asked when someone switches to this profile", hash => settings.SavePin(from, profile, hash, "PIN saved."));
+                    break;
+                case "no-pin":
+                    settings.SavePin(from, profile, null, "PIN removed.");
                     break;
                 case "admin":
-                    PinPad.Choose(settings.Ui, profile, "An Admin has a PIN: 4 to 8 digits", hash => settings.SavePin(from, profile, hash, $"{profile.Name} is an Admin."));
+                    settings.SetRole(from, profile, ProfileRole.Admin);
                     break;
                 case "user":
-                    settings.MakeUser(from, profile);
+                    settings.SetRole(from, profile, ProfileRole.User);
                     break;
                 case "romm":
                     from.Layer.Push(new RommAccountPanel(settings, profile));
@@ -78,7 +81,7 @@ public static class ProfileEditor
         var choices = new List<Choice>();
         if (!own)
         {
-            choices.Add(new Choice("play", $"Play as {profile.Name}", profile.Role == ProfileRole.Admin ? "Asks for their PIN" : "Their favourites, play history and saves"));
+            choices.Add(new Choice("play", $"Play as {profile.Name}", profile.HasPin ? "Asks for their PIN" : "Their favourites, play history and saves"));
         }
 
         if (rules.CanEdit(profile))
@@ -95,17 +98,17 @@ public static class ProfileEditor
 
         if (rules.CanSetPin(profile))
         {
-            choices.Add(own ? new Choice("pin", "Change your PIN", "Asked for when someone switches to you") : new Choice("pin", "Set a new PIN", "If they've forgotten theirs"));
+            AddPinChoices(choices, profile, own);
         }
 
         if (rules.CanChangeRole(profile, ProfileRole.Admin))
         {
-            choices.Add(new Choice("admin", "Make them an Admin", "They can change every setting; they set a PIN now"));
+            choices.Add(new Choice("admin", "Make them an Admin", "They can change every setting"));
         }
 
         if (rules.CanChangeRole(profile, ProfileRole.User))
         {
-            choices.Add(new Choice("user", own ? "Make yourself a User" : "Make them a User", "Only playing and browsing; the PIN is removed"));
+            choices.Add(new Choice("user", own ? "Make yourself a User" : "Make them a User", "Only playing and browsing"));
         }
 
         if (rules.CanRemove(profile))
@@ -116,9 +119,23 @@ public static class ProfileEditor
         return choices;
     }
 
+    /// <summary>The PIN's rows (P4): set one, or change or remove it; for another profile (an Admin's to do), "a new PIN" is for one forgotten.</summary>
+    private static void AddPinChoices(List<Choice> choices, Profile profile, bool own)
+    {
+        if (!profile.HasPin)
+        {
+            choices.Add(new Choice("pin", own ? "Set a PIN" : "Set a PIN for them", own ? "Optional. Asked when someone switches to you" : "Asked when someone switches to them"));
+            return;
+        }
+
+        choices.Add(own ? new Choice("pin", "Change your PIN", "Asked when someone switches to you") : new Choice("pin", "Set a new PIN", "If they've forgotten theirs"));
+        choices.Add(new Choice("no-pin", own ? "Remove your PIN" : "Remove their PIN", own ? "Then anyone can switch to you" : "Then anyone can switch to them"));
+    }
+
     /// <summary>
-    /// Adds a profile (P2): its name, then, when the current profile may add an Admin, Admin or User, and an Admin's PIN
-    /// twice; then its avatar. A User adds only Users. Not the first profile: the Profiles page adds that one.
+    /// Adds a profile (P2): its name, then, when the current profile may add an Admin, Admin or User; then its avatar.
+    /// A User adds only Users. No PIN: it sets one from its edit screen if it wants (P4). Not the first profile: the
+    /// setup makes that one.
     /// </summary>
     public static void Add(SettingsController settings, UiPanel from)
     {
@@ -128,45 +145,37 @@ public static class ProfileEditor
         {
             if (!settings.Services.Config.Settings.Profiles.Rules.CanAdd(ProfileRole.Admin))
             {
-                AddAs(settings, from, name, ProfileRole.User, null);
+                AddAs(settings, from, name, ProfileRole.User);
                 return;
             }
 
             List<Choice> roles =
             [
                 new("user", "User", "Plays and browses, with their own favourites and saves; changes no settings"),
-                new("admin", "Admin", "Can also change settings; needs a PIN"),
+                new("admin", "Admin", "Can also change settings"),
             ];
-            from.Layer.Push(new ChoicePanel($"Add {name}", "Admin or User?", roles, "user", choice =>
-            {
-                if (choice.Id == "user")
-                {
-                    AddAs(settings, from, name, ProfileRole.User, null);
-                    return;
-                }
-
-                PinPad.Choose(settings.Ui, new Profile(string.Empty, name), "An Admin's PIN: 4 to 8 digits, asked for when someone switches to them",
-                    hash => AddAs(settings, from, name, ProfileRole.Admin, hash));
-            }));
+            from.Layer.Push(new ChoicePanel($"Add {name}", "Admin or User?", roles, "user",
+                choice => AddAs(settings, from, name, choice.Id == "admin" ? ProfileRole.Admin : ProfileRole.User)));
         });
     }
 
-    private static void AddAs(SettingsController settings, UiPanel from, string name, ProfileRole role, string? hash) =>
-        settings.AddProfile(from, name, role, hash, profile => from.Layer.Push(new AvatarChooser(settings, profile)));
+    private static void AddAs(SettingsController settings, UiPanel from, string name, ProfileRole role) =>
+        settings.AddProfile(from, name, role, profile => from.Layer.Push(new AvatarChooser(settings, profile)));
 
     /// <summary>A profile's name, typed on the on-screen keyboard; <paramref name="done"/> gets it trimmed.</summary>
-    public static void AskName(UiLayer layer, string text, Action<string> done) =>
+    public static void AskName(UiLayer layer, string text, Action<string> done, string title = "Profile name") =>
         OnScreenKeyboard.Open(layer, new KeyboardRequest(
-            "Profile name",
+            title,
             text,
             value => done(value.Trim()),
             Placeholder: "Who's playing?",
             Validate: value => string.IsNullOrWhiteSpace(value) ? "Type a name." : null));
 
     /// <summary>
-    /// Saves <paramref name="edits"/>, which turn profiles on or off, giving the favourites and play history of
-    /// <paramref name="fromProfile"/> to <paramref name="toProfile"/> first, so the lists read once the config applies
-    /// find them. They're given back if the save fails; <paramref name="then"/> runs once it's saved and applied.
+    /// Saves <paramref name="edits"/>, which make the first profile (P4: the setup's), giving the favourites and play
+    /// history of <paramref name="fromProfile"/> (<c>''</c>, from before profiles) to <paramref name="toProfile"/> first,
+    /// so the lists read once the config applies find them. They're given back if the save fails; <paramref name="then"/>
+    /// runs once it's saved and applied.
     /// </summary>
     public static void SaveMoving(SettingsController settings, UiPanel from, List<ConfigEdit> edits, string saved, string fromProfile, string toProfile, Action? then = null)
     {
@@ -222,10 +231,7 @@ public static class ProfileEditor
     {
         var profiles = settings.Services.Config.Settings.Profiles;
         var saveRoot = profiles.SaveRootOf(settings.Services.Paths.DataDir);
-        var last = profiles.List.Count == 1;
-        var message = last
-            ? $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}. With no profiles, emulators go back to their own save folders, and the favourites and play history become everyone's again."
-            : $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}, and their favourites and play history stay in the library, so a new profile with the same name gets them back.";
+        var message = $"Their saves stay in {Path.Combine(saveRoot, profile.Id)}, and their favourites and play history stay in the library, so a new profile with the same name gets them back.";
         ConfirmDialog.Ask(from.Layer, $"Remove {profile.Name}?", message, "Remove", "Keep", yes =>
         {
             if (!yes)
@@ -242,7 +248,7 @@ public static class ProfileEditor
                 new(ConfigFileKind.Secrets, [Launcher.Core.Scraping.ProviderAccounts.ProfilesSection, profile.Id, Launcher.Core.Scraping.ProviderAccounts.ProfileRommTokenKey], null),
             ];
 
-            // Removing yourself ends your turn: whoever plays next is chosen at the start-up picker, an Admin with its PIN (P2).
+            // Removing yourself ends your turn: whoever plays next is chosen at the start-up picker, with their PIN if they have one (P2, P4).
             var self = profile.Id == profiles.Current?.Id;
             if (self)
             {
@@ -252,16 +258,7 @@ public static class ProfileEditor
 
             // Its RomM token is revoked while it's still in secrets.toml (R2), then it's removed; its saves stay, on both sides.
             UnlinkRomm(settings, profile.Id, () =>
-            {
-                if (last)
-                {
-                    SaveMoving(settings, from, edits, $"{profile.Name} removed.", profile.Id, string.Empty);
-                }
-                else
-                {
-                    settings.Save(from, edits, $"{profile.Name} removed.", self ? _ => settings.ChooseProfileAgain?.Invoke() : null);
-                }
-            });
+                settings.Save(from, edits, $"{profile.Name} removed.", self ? _ => settings.ChooseProfileAgain?.Invoke() : null));
         }, destructive: true);
     }
 }

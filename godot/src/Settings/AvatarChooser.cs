@@ -23,13 +23,19 @@ public sealed partial class AvatarChooser : UiPanel
     private readonly SettingsController _settings;
     private readonly Profile _profile;
     private readonly Control? _focus;
+    private readonly System.Action<string>? _picked;
     private int _generation;
 
-    public AvatarChooser(SettingsController settings, Profile profile)
+    /// <param name="picked">
+    /// The setup's (P4), for a profile not made yet: gets the choice instead of saving it, and the chooser closes.
+    /// An image from disk is still made small into DataDir/avatars, named by <paramref name="profile"/>'s id.
+    /// </param>
+    public AvatarChooser(SettingsController settings, Profile profile, System.Action<string>? picked = null)
         : base("Choose an avatar", new Vector2(1060, 0))
     {
         _settings = settings;
         _profile = profile;
+        _picked = picked;
         Subtitle = $"For {profile.Name}";
 
         var grid = new GridContainer { Columns = 8, MouseFilter = MouseFilterEnum.Ignore };
@@ -67,7 +73,17 @@ public sealed partial class AvatarChooser : UiPanel
 
     public override void OnClosed() => _generation++;
 
-    private void Use(string avatar) => _settings.SetAvatar(this, _profile, avatar, Close);
+    private void Use(string avatar)
+    {
+        if (_picked is { } picked)
+        {
+            Close();
+            picked(avatar);
+            return;
+        }
+
+        _settings.SetAvatar(this, _profile, avatar, Close);
+    }
 
     private void ChooseImage() =>
         FilePicker.Open(_settings.Ui, new PickerRequest(

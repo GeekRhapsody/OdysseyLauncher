@@ -211,8 +211,8 @@ public sealed partial class SystemPage : GamesViewPanel
                 () => Layer.Push(new FirmwarePage(_settings, system.Id))).Opens = true;
         }
 
-        // With profiles (A5 Profiles), an emulator the launcher can't point at a profile's folder shares its saves.
-        if (config.Settings.Profiles.Current is not null && profile is { Saves: null })
+        // An emulator the launcher can't point at a profile's folder shares its saves (A5 Profiles).
+        if (profile is { Saves: null })
         {
             AddNote(profile.RunFile
                 ? "Each game's saves follow Ludusavi's list of save locations, or the folders you give it (X on the game, Saves). A game it doesn't have shares its saves between profiles."
@@ -224,10 +224,7 @@ public sealed partial class SystemPage : GamesViewPanel
             AddMemoryCardRow(config, system, player);
         }
 
-        if (config.Settings.Profiles.Current is not null)
-        {
-            AddProfilePickerRow(config, system);
-        }
+        AddProfilePickerRow(config, system);
 
         // R2: only for an emulator whose saves sync (PCSX2's with a card of each game's own).
         if (config.Settings.Profiles.Current is not null && config.Settings.Romm.Url is not null && SyncedSaves.Supports(profile?.Saves, MemoryCardMode.File))
@@ -239,7 +236,7 @@ public sealed partial class SystemPage : GamesViewPanel
     private void AddImportAndMedia()
     {
         AddSection("Import");
-        _import = AddRow("Import gamelist.xml", "ES-DE's titles, metadata, covers, screenshots, logos and videos, copied in", activated: ImportGamelist);
+        _import = AddRow("Import gamelist.xml", "Copies in the titles, details, covers, screenshots, logos and videos it lists", activated: ImportGamelist);
         ShowImportState();
         AddSection("Media");
         AddRow("Clean up unused media", "Art, videos, manuals and models of games no longer in its ROM folders: archive or delete them",
@@ -1121,7 +1118,7 @@ public sealed partial class SystemPage : GamesViewPanel
             ReadGamelist,
             Filter: FileFilter.Gamelists,
             Start: system is { RomDirs.Count: > 0 } ? system.RomDirs[0] : null,
-            Subtitle: "ES-DE's gamelist.xml: its games are found in this system's ROM folders"));
+            Subtitle: "Its games are matched with those in this system's ROM folders"));
     }
 
     /// <summary>Reads the gamelist and works out what it would add, off the main thread, then asks.</summary>

@@ -162,6 +162,82 @@ public sealed class RommAccountsTests : IAsyncLifetime
         Assert.Equal(ProviderFailure.AuthFailed, refused.Failure);
     }
 
+    private const string DeviceToken = "rmm_dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+
+    /// <summary>
+    /// The setup's sign-in (P4): RomM answers the password grant unless it asks for <paramref name="refused"/>, and makes
+    /// the device's token (id 61) and the profile's (id 62) by their names.
+    /// </summary>
+    private void SignInRoutes(string? refused = null) =>
+        _handler
+            .On("POST", u => u.AbsolutePath == "/api/token", r => refused is not null && Uri.UnescapeDataString(r.Body!.Replace('+', ' ')).Contains(refused, StringComparison.Ordinal)
+                ? FakeHttpHandler.Json("""{"detail":"Insufficient scope"}""", HttpStatusCode.Forbidden)
+                : FakeHttpHandler.Json("""{"access_token": "eyJ.short", "refresh_token": "eyJ.long", "token_type": "bearer"}"""))
+            .On("POST", u => u.AbsolutePath == "/api/client-tokens", r => r.Body!.Contains("Launcher on ", StringComparison.Ordinal)
+                ? FakeHttpHandler.Json($$"""{"id": 61, "name": "x", "raw_token": "{{DeviceToken}}", "scopes": []}""", HttpStatusCode.Created)
+                : FakeHttpHandler.Json($$"""{"id": 62, "name": "x", "raw_token": "{{NewToken}}", "scopes": ["{{_scopes}}"]}""", HttpStatusCode.Created));
+
+    private string[] TokenScopes(string name) => _handler.Requests
+        .Where(r => r.Uri.AbsolutePath == "/api/client-tokens" && r.Body!.Contains(name, StringComparison.Ordinal))
+        .Select(r => JsonDocument.Parse(r.Body!).RootElement.GetProperty("scopes").EnumerateArray().Select(s => s.GetString()!).ToArray())
+        .Single();
+
+    [Fact]
+    public async Task One_sign_in_makes_the_device_s_token_and_links_the_profile()
+    {
+        SignInRoutes();
+
+        var signedIn = await _accounts.SignInAsync(Ana, "player7", "s3cret", Ct);
+        await _accounts.SaveAsync(signedIn.Link, Ct);
+
+        Assert.Equal((DeviceToken, true, NewToken), (signedIn.DeviceToken, signedIn.CanWrite, signedIn.Link.Token));
+        var signIn = Uri.UnescapeDataString(Assert.Single(_handler.Requests, r => r.Uri.AbsolutePath == "/api/token").Body!.Replace('+', ' '));
+        Assert.Contains("roms.write", signIn, StringComparison.Ordinal);
+        Assert.Contains("me.write", signIn, StringComparison.Ordinal);
+        Assert.Equal(RommClient.DeviceScopes, TokenScopes("Launcher on "));
+        Assert.Equal(RommClient.ProfileScopes, TokenScopes("Launcher: Ana on "));
+        Assert.Equal(new RommAccount("ana", Server.AbsoluteUri, 7, "player7", 62, null), await _accounts.GetAsync("ana", Ct));
+        Assert.DoesNotContain(DeviceToken, signedIn.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(NewToken, signedIn.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_user_who_may_only_read_gets_a_device_token_that_only_reads()
+    {
+        SignInRoutes(refused: "roms.write");
+
+        var signedIn = await _accounts.SignInAsync(Ana, "player7", "s3cret", Ct);
+
+        Assert.False(signedIn.CanWrite);
+        Assert.Equal(2, _handler.Requests.Count(r => r.Uri.AbsolutePath == "/api/token"));
+        Assert.Equal(RommClient.DeviceReadScopes, TokenScopes("Launcher on "));
+        Assert.Equal(NewToken, signedIn.Link.Token);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_at_sign_in_makes_no_token()
+    {
+        _handler.On("POST", u => u.AbsolutePath == "/api/token", _ => FakeHttpHandler.Json("""{"detail":"Invalid username or password"}""", HttpStatusCode.Unauthorized));
+
+        var refused = await Assert.ThrowsAsync<ProviderException>(() => _accounts.SignInAsync(Ana, "player7", "nope", Ct));
+
+        Assert.Equal(ProviderFailure.AuthFailed, refused.Failure);
+        Assert.DoesNotContain(_handler.Requests, r => r.Uri.AbsolutePath == "/api/client-tokens");
+    }
+
+    [Fact]
+    public async Task A_sign_in_as_another_profile_s_RomM_user_revokes_both_new_tokens()
+    {
+        await LinkAsync(Ana);
+        SignInRoutes();
+
+        var refused = await Assert.ThrowsAsync<ProviderException>(() => _accounts.SignInAsync(Ben, "player7", "s3cret", Ct));
+
+        Assert.Contains("already Ana's", refused.Message, StringComparison.Ordinal);
+        Assert.Equal((1, 1), (Revoked(61), Revoked(62)));
+        Assert.Null(await _accounts.GetAsync("ben", Ct));
+    }
+
     [Fact]
     public async Task Unlinking_revokes_the_token_and_forgets_the_link()
     {

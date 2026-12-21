@@ -15,10 +15,13 @@ public enum ProfileRole
 /// </summary>
 public enum StartPicker
 {
-    /// <summary><c>"admin"</c>, the default: after an Admin, so its PIN is asked before its launcher is reached.</summary>
-    Admin,
+    /// <summary>
+    /// <c>"pin"</c>, the default: after a profile with a PIN, so it's asked before that profile's launcher is reached
+    /// (P4; <c>"admin"</c> until then, when every Admin had one and only they did).
+    /// </summary>
+    Pin,
 
-    /// <summary><c>"never"</c>: the last profile used opens straight away, even an Admin, with no PIN.</summary>
+    /// <summary><c>"never"</c>: the last profile used opens straight away, with no PIN.</summary>
     Never,
 
     /// <summary><c>"always"</c>: whenever there are profiles, after a User too.</summary>
@@ -62,10 +65,11 @@ public enum AdminRight
 
 /// <summary>
 /// Who may do what (P2, A5 Profiles, "Roles"), for the current profile: the one rule every screen asks. With no
-/// profiles, whoever uses the launcher is an Admin. Admins and Users add profiles, a User only Users; only an Admin
-/// removes one, and the last Admin only once it's the last profile; a User edits only itself, and links only its own
-/// RomM account (R2). An Admin's PIN is asked
-/// only when switching to it or playing one game as it, and at start-up when the picker shows (<see cref="StartsOnPicker"/>).
+/// profiles (the headless case: the app always has one, P4), whoever uses the launcher is an Admin. Admins and Users
+/// add profiles, a User only Users; only an Admin removes one, never the last one nor the last Admin; a User edits only
+/// itself, and links only its own RomM account (R2). Any profile may have a PIN (P4), its own to set or remove, or an
+/// Admin's for anyone; it's asked only when switching to that profile or playing one game as it, and at start-up when
+/// the picker shows (<see cref="StartsOnPicker"/>).
 /// </summary>
 public sealed class ProfileRules(ProfileSettings profiles)
 {
@@ -87,11 +91,11 @@ public sealed class ProfileRules(ProfileSettings profiles)
         return IsAdmin || target.Id == _profiles.Current?.Id;
     }
 
-    /// <summary>Only an Admin removes a profile, and the last Admin only once it's the last profile.</summary>
+    /// <summary>Only an Admin removes a profile, never the last one (P4: there's always one) nor the last Admin.</summary>
     public bool CanRemove(Profile target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return IsAdmin && !IsLastAdminAmongOthers(target);
+        return IsAdmin && _profiles.List.Count > 1 && !(target.Role == ProfileRole.Admin && AdminCount == 1);
     }
 
     /// <summary>An Admin makes a User an Admin, or an Admin a User, but never the last Admin.</summary>
@@ -101,11 +105,14 @@ public sealed class ProfileRules(ProfileSettings profiles)
         return IsAdmin && target.Role != role && !(target.Role == ProfileRole.Admin && AdminCount == 1);
     }
 
-    /// <summary>An Admin sets its own PIN, and another Admin's (one forgotten).</summary>
+    /// <summary>
+    /// Setting, changing or removing <paramref name="target"/>'s PIN (P4): any profile its own, an Admin anyone's (one
+    /// forgotten, say).
+    /// </summary>
     public bool CanSetPin(Profile target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return IsAdmin && target.Role == ProfileRole.Admin;
+        return IsAdmin || target.Id == _profiles.Current?.Id;
     }
 
     /// <summary>A profile's RomM account (R2): an Admin links or unlinks anyone's, a User only its own.</summary>
@@ -115,22 +122,23 @@ public sealed class ProfileRules(ProfileSettings profiles)
         return IsAdmin || target.Id == _profiles.Current?.Id;
     }
 
-    /// <summary>Switching to <paramref name="target"/>, or playing one game as it, asks its PIN: an Admin that isn't the current profile.</summary>
+    /// <summary>Switching to <paramref name="target"/>, or playing one game as it, asks its PIN: one with a PIN that isn't the current profile.</summary>
     public bool NeedsPin(Profile target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Role == ProfileRole.Admin && target.Id != _profiles.Current?.Id;
+        return target.HasPin && target.Id != _profiles.Current?.Id;
     }
 
     /// <summary>
-    /// The launcher starts on the profile picker, as <see cref="ProfileSettings.StartPicker"/> says: by default after an
-    /// Admin, so its PIN is asked before its launcher is reached. Never with no profiles, as there's no one to choose.
+    /// The launcher starts on the profile picker, as <see cref="ProfileSettings.StartPicker"/> says: by default after a
+    /// profile with a PIN, so it's asked before that profile's launcher is reached. Never with no profiles, as there's
+    /// no one to choose.
     /// </summary>
     public bool StartsOnPicker => _profiles.StartPicker switch
     {
         StartPicker.Never => false,
         StartPicker.Always => _profiles.List.Count > 0,
-        _ => _profiles.Current is { Role: ProfileRole.Admin },
+        _ => _profiles.Current is { HasPin: true },
     };
 
     private int AdminCount
@@ -146,7 +154,4 @@ public sealed class ProfileRules(ProfileSettings profiles)
             return count;
         }
     }
-
-    private bool IsLastAdminAmongOthers(Profile target) =>
-        target.Role == ProfileRole.Admin && AdminCount == 1 && _profiles.List.Count > 1;
 }
