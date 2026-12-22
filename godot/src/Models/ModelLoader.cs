@@ -278,9 +278,21 @@ public sealed class ModelLoader
         }
     }
 
-    /// <summary>Main thread, at exit: frees the models' node trees, which are never in the scene tree.</summary>
+    /// <summary>
+    /// Main thread, at exit, once <see cref="GodotWork.Quit"/> has waited for the loads: frees the models' node trees,
+    /// which are never in the scene tree. That includes loads finished but not adopted yet (a quit in the first
+    /// frames): a mesh node left alive crashes the engine's shutdown, whose renderer frees its mesh before its instance.
+    /// </summary>
     public void FreeScenes()
     {
+        while (_parsed.TryDequeue(out var result))
+        {
+            if (result.Model is { } finished)
+            {
+                _retired.Add((finished, false));
+            }
+        }
+
         foreach (var model in _models.Values)
         {
             _retired.Add((model, false));

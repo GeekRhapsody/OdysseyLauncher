@@ -53,6 +53,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Savestates from RomM come with their pictures. Ones you already have get theirs the next time you start the game.
 - PSP saves from RetroArch's PPSSPP core sync with RomM, and carry on in standalone PPSSPP and back.
 - Using a controller in another app, such as Game Bar, no longer moves around the launcher behind it.
+- Closing the launcher in its first second, while it's still loading, no longer crashes it.
 
 ## 1.6.0 (2026-12-15)
 
