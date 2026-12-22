@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Romm;
@@ -126,6 +127,7 @@ public sealed partial class RommClient
     /// the ones before. Null when the slot has a newer save than the device last synced and <paramref name="overwrite"/>
     /// is off (409): a conflict.
     /// </summary>
+    /// <exception cref="SaveFileException">RomM refused the save itself.</exception>
     public async Task<RommSave?> UploadSaveAsync(RommSaveUpload upload, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(upload);
@@ -153,12 +155,13 @@ public sealed partial class RommClient
             "uploading a save",
             cancellationToken,
             SaveTimeout,
-            conflict: true).ConfigureAwait(false);
+            answered: true).ConfigureAwait(false);
         if (reply is null)
         {
             throw Gone("uploading a save");
         }
 
+        ThrowIfRefused(reply, upload.FileName);
         return reply.Status == 409 ? null : Parse(reply, RommJsonContext.Default.RommSave, "uploading a save");
     }
 
@@ -217,10 +220,11 @@ public sealed partial class RommClient
 
     /// <summary>
     /// One request with the token, a fresh body each attempt; the reply, or null for 404. With
-    /// <paramref name="conflict"/>, a 409 is returned too. A 403 is a missing scope, which doesn't close the gate.
+    /// <paramref name="answered"/>, a conflict (409) and a refusal of the file it was sent
+    /// (<see cref="ThrowIfRefused"/>) are returned too. A 403 is a missing scope, which doesn't close the gate.
     /// </summary>
     private async Task<HttpReply?> SendAsync(
-        HttpMethod method, string path, Func<HttpContent>? content, string what, CancellationToken cancellationToken, TimeSpan? timeout = null, bool conflict = false)
+        HttpMethod method, string path, Func<HttpContent>? content, string what, CancellationToken cancellationToken, TimeSpan? timeout = null, bool answered = false)
     {
         if (_token is null)
         {
@@ -239,7 +243,7 @@ public sealed partial class RommClient
             },
             reply => reply.Status switch
             {
-                409 when conflict => Classification.NotFound,
+                409 or 400 or 413 or 422 when answered => Classification.NotFound,
                 403 => new Classification(ReplyKind.Rejected, ScopeMessage),
                 400 or 422 => new Classification(ReplyKind.Rejected, $"RomM refused it (HTTP {reply.Status}){Detail(reply)}"),
                 _ => Classify(reply, uri, what),
@@ -247,7 +251,16 @@ public sealed partial class RommClient
             what,
             cancellationToken,
             timeout).ConfigureAwait(false);
-        return kind == ReplyKind.NotFound && reply.Status != 409 ? null : reply;
+        return kind == ReplyKind.NotFound && reply.Status is not (409 or 400 or 413 or 422) ? null : reply;
+    }
+
+    /// <summary>A save or a state RomM won't store is that file's problem (R10), not the server's: the game's others still sync.</summary>
+    private static void ThrowIfRefused(HttpReply reply, string name)
+    {
+        if (reply.Status is 400 or 413 or 422)
+        {
+            throw new SaveFileException($"RomM refused {name} (HTTP {reply.Status}){Detail(reply)}.");
+        }
     }
 }
 

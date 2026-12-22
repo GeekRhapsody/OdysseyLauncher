@@ -215,18 +215,279 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_save_deleted_here_isn_t_deleted_there_nor_brought_back()
+    public async Task A_save_gone_from_here_comes_back_before_the_launch_and_not_in_a_pass()
     {
         _a.WriteSave(Bytes(1));
         await _a.AfterGameAsync();
         File.Delete(_a.SavePath());
 
+        var pass = await _a.Sync.PassAsync(null, Ct);
+        Assert.False(File.Exists(_a.SavePath()));
         var pull = await _a.BeforeLaunchAsync();
+
+        Assert.Equal((0, 0, 1, 0), (pass.Downloaded, pass.Uploaded, pull.Downloaded, pull.Uploaded));
+        Assert.Equal(Bytes(1), _a.ReadSave());
+        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+    }
+
+    [Fact]
+    public async Task A_save_folder_deleted_here_stays_deleted_as_a_game_may_delete_its_own()
+    {
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(3));
+        await _a.AfterGameAsync(Lumines);
+        Directory.Delete(_a.PspPath("SAVEDATA/ULUS10041DATA00"), recursive: true);
+
+        var pull = await _a.BeforeLaunchAsync(Lumines);
+
+        Assert.Equal(0, pull.Downloaded);
+        Assert.False(Directory.Exists(_a.PspPath("SAVEDATA/ULUS10041DATA00")));
+    }
+
+    [Fact]
+    public async Task An_empty_save_file_is_no_save_and_never_replaces_the_server_s()
+    {
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _a.WriteSave([]);
+
+        var after = await _a.AfterGameAsync();
+        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+        await _a.BeforeLaunchAsync();
+
+        Assert.Equal(0, after.Uploaded);
+        Assert.Equal(Bytes(1), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task An_empty_save_on_the_server_doesn_t_replace_this_one()
+    {
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", []);
+
+        await _a.BeforeLaunchAsync();
+
+        Assert.Equal(Bytes(1), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task A_save_RomM_refuses_doesn_t_stop_the_others()
+    {
+        _a.WriteSave(Bytes(1));
+        File.WriteAllBytes(Path.ChangeExtension(_a.SavePath(), ".rtc"), Bytes(2));
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(3));
+        _server.Refuses = "F-Zero (USA).srm";
+
         var pass = await _a.Sync.PassAsync(null, Ct);
 
-        Assert.Equal((0, 0, 0, 0), (pull.Downloaded, pass.Downloaded, pull.Uploaded, pass.Uploaded));
-        Assert.False(File.Exists(_a.SavePath()));
-        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+        Assert.Equal(2, pass.Uploaded);
+        Assert.Contains("F-Zero (USA).srm", Assert.Single(pass.Problems), StringComparison.Ordinal);
+        Assert.Equal(Bytes(2), OnServer("autosave.rtc")!.Bytes);
+        Assert.NotNull(_server.Current(Ana, Lumines, "autosave"));
+    }
+
+    [Fact]
+    public async Task A_save_another_program_holds_open_doesn_t_stop_the_others()
+    {
+        _a.WriteSave(Bytes(1));
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(3));
+        using var open = new FileStream(_a.SavePath(), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var pass = await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal(1, pass.Uploaded);
+        Assert.Contains("F-Zero (USA).srm", Assert.Single(pass.Problems), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_upload_RomM_leaves_out_as_another_core_s_becomes_the_current()
+    {
+        // The game's core was changed: the channel's current is the old core's save, which RomM keeps offering.
+        await HeldAsync(core: "bsnes");
+        _a.WriteSave(Bytes(2));
+
+        var after = await _a.AfterGameAsync();
+        var pull = await _a.BeforeLaunchAsync();
+        await _b.BeforeLaunchAsync();
+
+        Assert.Empty(after.Problems);
+        Assert.Equal(0, pull.Downloaded);
+        Assert.Equal(Bytes(2), _a.ReadSave());
+        Assert.Equal(Bytes(2), _b.ReadSave());
+        Assert.Equal(Bytes(2), _server.Heads[(Ana, FZero, "autosave")].Save.Bytes);
+    }
+
+    [Fact]
+    public async Task An_upload_left_out_and_then_overtaken_isn_t_rolled_back_and_goes_again()
+    {
+        await HeldAsync(core: "bsnes");
+        _a.WriteSave(Bytes(2));
+        _states.RefuseNext = true;
+
+        var after = await _a.AfterGameAsync();
+        var pull = await _a.BeforeLaunchAsync();
+        Assert.Equal(Bytes(2), _a.ReadSave());
+        await _a.Sync.SendUnsentAsync(null, Ct);
+
+        Assert.Single(after.Problems);
+        Assert.Equal(0, pull.Downloaded);
+        Assert.Equal(Bytes(2), _server.Heads[(Ana, FZero, "autosave")].Save.Bytes);
+    }
+
+    [Fact]
+    public async Task A_hardcore_save_on_the_server_stays_the_current_and_never_comes_back_over_a_newer_one()
+    {
+        await HeldAsync(hardcore: true);
+        _a.WriteSave(Bytes(2));
+
+        var after = await _a.AfterGameAsync();
+        var pull = await _a.BeforeLaunchAsync();
+        await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Empty(after.Problems);
+        Assert.Contains("hardcore", Assert.Single(after.Notes), StringComparison.Ordinal);
+        Assert.Equal((0, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal(Bytes(2), _a.ReadSave());
+        Assert.Contains(_server.Saves, s => s.Bytes.SequenceEqual(Bytes(2)));
+        Assert.Equal(Bytes(1), _server.Heads[(Ana, FZero, "autosave")].Save.Bytes);
+    }
+
+    [Fact]
+    public async Task A_hardcore_save_changed_after_ours_was_left_out_is_asked_about()
+    {
+        await HeldAsync(hardcore: true);
+        _a.WriteSave(Bytes(2));
+        await _a.AfterGameAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(9), core: "snes9x"), IsHardcore: true);
+
+        var pull = await _a.BeforeLaunchAsync();
+
+        Assert.Single(pull.Conflicts);
+        Assert.Equal(Bytes(2), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task States_aren_t_pushed_onto_a_hardcore_save_and_nothing_is_left_to_retry()
+    {
+        await HeldAsync(hardcore: true);
+        File.WriteAllBytes(Path.ChangeExtension(_a.SavePath(), ".state"), Bytes(4));
+
+        var after = await _a.AfterGameAsync();
+
+        Assert.Equal(0, _states.Pushes);
+        Assert.Empty(after.Problems);
+        Assert.Contains("savestates", Assert.Single(after.Notes), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_conflict_names_the_device_the_server_s_save_is_from()
+    {
+        FindFZero();
+        await MakeConflictAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(OnServer()!, Device: "Steam Deck");
+        var pull = await _a.BeforeLaunchAsync();
+
+        var named = await _a.Sync.WithDevicesAsync(await _a.GameAsync(), _a.Ana, pull.Conflicts, Ct);
+        _handler.Offline = true;
+        var offline = await _a.Sync.WithDevicesAsync(await _a.GameAsync(), _a.Ana, pull.Conflicts, Ct);
+
+        Assert.Equal("Steam Deck", Assert.Single(named).ServerDevice);
+        Assert.Null(Assert.Single(offline).ServerDevice);
+    }
+
+    [Fact]
+    public async Task A_slow_server_holds_a_conflict_s_question_up_no_longer_than_a_second()
+    {
+        FindFZero();
+        await MakeConflictAsync();
+        var pull = await _a.BeforeLaunchAsync();
+        _a.Sync.SyncFile = async (_, ct) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30), ct);
+            return 101;
+        };
+
+        var started = Stopwatch.GetTimestamp();
+        var named = await _a.Sync.WithDevicesAsync(await _a.GameAsync(), _a.Ana, pull.Conflicts, Ct);
+
+        Assert.Null(Assert.Single(named).ServerDevice);
+        Assert.InRange(Stopwatch.GetElapsedTime(started), TimeSpan.Zero, TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task A_game_cut_short_leaves_its_save_to_be_sent_by_the_next_pass()
+    {
+        await _a.Sync.StartingAsync(await _a.GameAsync(), _a.Ana);
+        _a.WriteSave(Bytes(1));
+
+        var report = await _a.Sync.SendUnsentAsync(null, Ct);
+        _handler.Requests.Clear();
+        await _a.Sync.SendUnsentAsync(null, Ct);
+
+        Assert.Equal(1, report.Uploaded);
+        Assert.Empty(_handler.Requests);
+    }
+
+    [Fact]
+    public async Task Batocera_s_save_with_this_game_s_core_comes_down_and_another_core_s_doesn_t()
+    {
+        FindFZero();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), "libretro", core: "snes9x"));
+        await _a.BeforeLaunchAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(6), "libretro", core: "bsnes"));
+
+        var pull = await _a.BeforeLaunchAsync();
+        var pass = await _b.Sync.PassAsync(null, Ct);
+
+        Assert.Equal(Bytes(5), _a.ReadSave());
+        Assert.Equal((0, 0), (pull.Downloaded, pass.Downloaded));
+        Assert.False(File.Exists(_b.SavePath()));
+    }
+
+    [Fact]
+    public async Task Batocera_s_zip_of_a_save_and_its_clock_comes_as_its_two_files()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        PutZip(("F-Zero (USA).srm", Bytes(5)), ("F-Zero (USA).rtc", Bytes(6)));
+
+        var pull = await _a.BeforeLaunchAsync();
+        var again = await _a.BeforeLaunchAsync();
+
+        Assert.Equal((1, 0), (pull.Downloaded, again.Downloaded));
+        Assert.Equal(Bytes(5), _a.ReadSave());
+        Assert.Equal(Bytes(6), File.ReadAllBytes(Path.ChangeExtension(_a.SavePath(), ".rtc")));
+        Assert.NotNull(_a.Kept(Bytes(1)));
+        Assert.NotNull(_a.Kept(Bytes(5)));
+    }
+
+    [Fact]
+    public async Task A_zip_with_anything_else_in_it_isn_t_written_as_the_save()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        PutZip(("F-Zero (USA).srm", Bytes(5)), ("other/thing.bin", Bytes(6)));
+
+        var pull = await _a.BeforeLaunchAsync();
+
+        Assert.Single(pull.Problems);
+        Assert.Equal(Bytes(1), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task Batocera_s_zip_replaced_by_this_computer_s_save_is_kept_as_a_save_that_can_be_put_back()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        PutZip(("F-Zero (USA).srm", Bytes(5)), ("F-Zero (USA).rtc", Bytes(6)));
+
+        var after = await _a.AfterGameAsync();
+
+        Assert.Equal(1, after.Uploaded);
+        Assert.NotNull(_a.Kept(Bytes(5)));
+        Assert.Equal(Bytes(1), _server.Heads[(Ana, FZero, "autosave")].Save.Bytes);
     }
 
     [Fact]
@@ -661,6 +922,38 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
         Assert.Equal(TimeSpan.FromMinutes(60), elsewhere);
         Assert.Null(offline);
+    }
+
+    /// <summary>Both computers find F-Zero's ROM file, whose channels are its saves' (<see cref="FakeRommSaves.Heads"/>).</summary>
+    private void FindFZero()
+    {
+        _states.RomOf[101] = FZero;
+        _a.Sync.SyncFile = _b.Sync.SyncFile = (romId, _) => Task.FromResult<int?>(romId == FZero ? 101 : null);
+    }
+
+    /// <summary>F-Zero synced here, its channel's current now a save RomM won't replace with a plain upload.</summary>
+    private async Task HeldAsync(string core = "snes9x", bool hardcore = false)
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(OnServer()! with { Core = core }, hardcore);
+    }
+
+    /// <summary>Batocera's push of a save of several files: one zip, its slot's current.</summary>
+    private void PutZip(params (string Name, byte[] Bytes)[] files)
+    {
+        using var bytes = new MemoryStream();
+        using (var zip = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in files)
+            {
+                using var entry = zip.CreateEntry(name).Open();
+                entry.Write(content);
+            }
+        }
+
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).zip", bytes.ToArray(), "libretro", zipped: true, core: "snes9x"));
     }
 
     private async Task MakeConflictAsync()

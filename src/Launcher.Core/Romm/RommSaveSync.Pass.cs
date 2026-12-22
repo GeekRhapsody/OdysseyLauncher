@@ -88,11 +88,11 @@ public sealed partial class RommSaveSync
             return SaveSyncReport.None;
         }
 
-        var present = await Task.Run(() => Present(targets.Values), cancellationToken).ConfigureAwait(false);
+        var (present, unread) = await Task.Run(() => Present(targets.Values), cancellationToken).ConfigureAwait(false);
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(_library.Config.Settings.Romm.Url!, token, http, 3);
-        var (negotiation, deviceId) = await NegotiateAsync(client, account, present, unsentOnly ? [.. targets.Keys] : null, PassEmulators(), cancellationToken)
-            .ConfigureAwait(false);
+        var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], unsentOnly ? [.. targets.Keys] : null, PassEmulators());
+        var (negotiation, deviceId) = await NegotiateAsync(client, account, request, cancellationToken).ConfigureAwait(false);
 
         // In a pass over every game, those the server has saves for too.
         if (!unsentOnly)
@@ -110,7 +110,7 @@ public sealed partial class RommSaveSync
         foreach (var target in targets.Values)
         {
             var server = ServerSaves(negotiation, target);
-            var synced = server.Count > 0 || target.Records.Count > 0 || present.Any(p => p.Target == target) || HasStatesHere(target)
+            var synced = server.Count > 0 || target.Records.Count > 0 || present.Any(p => p.Target == target) || unread.Contains(target.RomId) || HasStatesHere(target)
                 ? await SyncTargetAsync(target, session, server, cancellationToken).ConfigureAwait(false)
                 : null;
             if (synced is not null)
@@ -199,6 +199,7 @@ public sealed partial class RommSaveSync
         var outcome = new Outcome { Uploaded = report.Uploaded, Downloaded = report.Downloaded };
         outcome.Conflicts.AddRange(report.Conflicts);
         outcome.Problems.AddRange(report.Problems);
+        outcome.Notes.AddRange(report.Notes);
         return outcome;
     }
 

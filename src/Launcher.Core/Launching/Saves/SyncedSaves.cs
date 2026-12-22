@@ -68,6 +68,9 @@ public static partial class SyncedSaves
     /// <summary>RomM's slot for a game's main save, which RomM's web player and other clients pair with too.</summary>
     public const string Autosave = "autosave";
 
+    /// <summary>The slot of a RetroArch game's clock, <c>.rtc</c>, beside its <c>.srm</c>.</summary>
+    public const string Clock = Autosave + ".rtc";
+
     /// <summary>
     /// Where PPSSPP keeps a game's save folders, in its PSP folder (<see cref="ProfileSaves.PpssppPspFolder"/> of the
     /// profile's system folder, which the launch gives it as its memory stick: <c>psp/SAVEDATA</c> for the PSP's).
@@ -279,7 +282,7 @@ public static partial class SyncedSaves
     /// </summary>
     private static List<SyncedSave> RetroArch(string folder, string stem)
     {
-        var saves = new List<SyncedSave> { Plain(Autosave, stem + ".srm"), Plain(Autosave + ".rtc", stem + ".rtc") };
+        var saves = new List<SyncedSave> { Plain(Autosave, stem + ".srm"), Plain(Clock, stem + ".rtc") };
         if (!Directory.Exists(folder))
         {
             return saves;
@@ -400,6 +403,6 @@ public static partial class SyncedSaves
     private static partial Regex RetroArchSaveSuffix();
 
     /// <summary>RetroArch's own files beside the saves: savestates (<c>state</c>, <c>state1</c>, <c>state.auto</c>), their thumbnails, replays.</summary>
-    [GeneratedRegex(@"(^|\.)(state[0-9]*|auto|png|bsv|replay|ldci)(\.|$)|odyssey-", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(^|\.)(state[0-9]*|auto|png|bsv|replay|ldci|tmp|bak)(\.|$)|odyssey-", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex RetroArchNotASave();
 }

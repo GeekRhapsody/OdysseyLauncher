@@ -37,7 +37,10 @@ public static class SaveFiles
     /// <summary>The cache's key prefix for a zipped save's file, hashed by its MD5 alone.</summary>
     private const string PartKey = "part:";
 
-    /// <summary>The save's hash here, or null when it isn't here (no file; a zipped save with no file in its folders).</summary>
+    /// <summary>An empty file's MD5: no emulator's save, so neither side's (R10).</summary>
+    public const string EmptyMd5 = "d41d8cd98f00b204e9800998ecf8427e";
+
+    /// <summary>The save's hash here, or null when it isn't here (no file, or an empty one; a zipped save with no file in its folders).</summary>
     /// <exception cref="SaveFileException">A zipped save is past the limits.</exception>
     /// <exception cref="InvalidDataException">A file that is a zip has a corrupt entry.</exception>
     public static string? Hash(string folder, SyncedSave save)
@@ -46,7 +49,7 @@ public static class SaveFiles
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return File.Exists(path) ? FileHash(path, whole: true) : null;
+            return HasBytes(path) ? FileHash(path, whole: true) : null;
         }
 
         var files = Files(folder, save);
@@ -76,7 +79,7 @@ public static class SaveFiles
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return File.Exists(path) ? File.ReadAllBytes(path) : null;
+            return HasBytes(path) ? File.ReadAllBytes(path) : null;
         }
 
         var files = Files(folder, save);
@@ -99,6 +102,41 @@ public static class SaveFiles
         }
 
         return bytes.ToArray();
+    }
+
+    /// <summary>Whether a single file is a save: an emulator that stopped while writing can leave an empty one.</summary>
+    private static bool HasBytes(string path) => new FileInfo(path) is { Exists: true, Length: > 0 };
+
+    /// <summary>
+    /// The save and the clock (<c>.rtc</c>, or null) in the one zip a client that sends a RetroArch game's files together
+    /// makes of them (Batocera's: docs/romm-save-sync.md). Written as it is, the zip would be the <c>.srm</c> itself.
+    /// </summary>
+    /// <exception cref="SaveFileException">The zip holds anything else, so it isn't known what it is.</exception>
+    public static (byte[] Save, byte[]? Clock) Unpack(byte[] bytes, string name)
+    {
+        using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        ZipArchiveEntry? save = null;
+        ZipArchiveEntry? clock = null;
+        foreach (var entry in Entries(zip))
+        {
+            var suffix = entry.FullName == entry.Name ? Path.GetExtension(entry.Name).ToLowerInvariant() : null;
+            if (suffix == ".srm" && save is null)
+            {
+                save = entry;
+            }
+            else if (suffix == ".rtc" && clock is null)
+            {
+                clock = entry;
+            }
+            else
+            {
+                throw new SaveFileException($"The server's {name} is a zip with a file that isn't the game's save ({entry.FullName}), so it wasn't used.");
+            }
+        }
+
+        return save is null
+            ? throw new SaveFileException($"The server's {name} is a zip without the game's save, so it wasn't used.")
+            : (ReadEntry(save), clock is null ? null : ReadEntry(clock));
     }
 
     /// <summary>The hash of a save's bytes as they travel (a zip's of its files, and a file that is a zip's of its contents), as RomM gives it.</summary>

@@ -1226,6 +1226,7 @@ public partial class Main : Node3D
             _launch.FirmwareMissing += AskFirmware;
             _launch.SaveConflict += AskSaveConflict;
             _launch.SavesProblem += ShowSavesProblem;
+            _launch.SavesNote += ShowSavesNote;
         }
 
         // After the navigator's handlers, so "running" is sampled once the textures are evicted.

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -70,25 +71,34 @@ public partial class LaunchController
     /// <summary>Raised on the main thread when a game's push to RomM had a problem, said for a card; nothing was lost.</summary>
     public event Action<string>? SavesProblem;
 
+    /// <summary>Raised on the main thread when a game's push went as it should and the player should know something of it (R10: a hardcore save on RomM), said for a card.</summary>
+    public event Action<string>? SavesNote;
+
     /// <summary>Worker: what the game's push to RomM did, in the log (and a problem raised), once it's done; it never holds anything up.</summary>
     private void LogPush(Task<SaveSyncReport>? push)
     {
         _ = push?.ContinueWith(
             done =>
             {
-                if (!done.IsCompletedSuccessfully || done.Result is not { } report || report.Uploaded + report.Downloaded + report.Problems.Count == 0)
+                if (!done.IsCompletedSuccessfully || done.Result is not { } report || report.Uploaded + report.Downloaded + report.Problems.Count + report.Notes.Count == 0)
                 {
                     return;
                 }
 
-                GD.Print($"Launch saves: after the game, {report.Uploaded} sent to RomM and {report.Downloaded} brought from it{(report.Problems.Count > 0 ? "; " + string.Join(" ", report.Problems) : string.Empty)}.");
+                GD.Print($"Launch saves: after the game, {report.Uploaded} sent to RomM and {report.Downloaded} brought from it.{string.Concat(report.Problems.Concat(report.Notes).Select(p => " " + p))}");
                 if (report.Problems.Count > 0)
                 {
                     CallDeferred(MethodName.OnSavesProblem, report.Problems[0]);
+                }
+                else if (report.Notes.Count > 0)
+                {
+                    CallDeferred(MethodName.OnSavesNote, report.Notes[0]);
                 }
             },
             TaskScheduler.Default);
     }
 
     private void OnSavesProblem(string problem) => SavesProblem?.Invoke(problem);
+
+    private void OnSavesNote(string note) => SavesNote?.Invoke(note);
 }

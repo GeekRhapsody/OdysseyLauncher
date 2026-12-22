@@ -93,9 +93,15 @@ public sealed partial class RommSaveSync
         return name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase) && name.Length > Suffix.Length ? name[..^Suffix.Length] : null;
     }
 
-    /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), and every RetroArch profile's core for the web player's saves.</summary>
+    /// <summary>
+    /// The emulator Batocera names a RetroArch core's saves with (R10; docs/romm-save-sync.md). RomM's answer doesn't
+    /// say which core, so one is the game's only when its channel says so (<see cref="WithoutOtherCoresAsync"/>).
+    /// </summary>
+    private const string Libretro = "libretro";
+
+    /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), every RetroArch profile's core for the web player's saves, and Batocera's.</summary>
     private string[] PassEmulators() =>
-        [.. Kinds.Append(SyncedSaves.Pc).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>()).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Kinds.Append(SyncedSaves.Pc).Append(Libretro).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>()).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
@@ -321,10 +327,11 @@ public sealed partial class RommSaveSync
         return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, N3ds = n3ds };
     }
 
-    /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits is left out, and logged.</summary>
-    private List<PresentSave> Present(IEnumerable<Target> targets)
+    /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits, or that can't be read, is left out, and logged, its game's ROM in <c>Unread</c>.</summary>
+    private (List<PresentSave> Saves, HashSet<int> Unread) Present(IEnumerable<Target> targets)
     {
         var present = new List<PresentSave>();
+        var unread = new HashSet<int>();
         foreach (var target in targets)
         {
             foreach (var save in target.Saves)
@@ -337,14 +344,15 @@ public sealed partial class RommSaveSync
                         present.Add(new PresentSave(target, save, new RommClientSave(target.RomId, save.Name, save.Slot, target.Kind, md5, written, size)));
                     }
                 }
-                catch (SaveFileException e)
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
-                    _log.Write(Diagnostics.LogLevel.Warning, $"Saves: {e.Message}");
+                    _log.Write(Diagnostics.LogLevel.Warning, $"Saves: {ProblemOf(save.Name, e)}");
+                    unread.Add(target.RomId);
                 }
             }
         }
 
-        return present;
+        return (present, unread);
     }
 
     /// <summary>
@@ -379,6 +387,7 @@ public sealed partial class RommSaveSync
             {
                 SaveAction.Upload => SaveSyncState.ToSend,
                 SaveAction.Download => SaveSyncState.ToFetch,
+                SaveAction.Missing when ComesBack(save) => SaveSyncState.ToFetch,
                 SaveAction.Conflict => SaveSyncState.Conflict,
                 _ when here is null => SaveSyncState.NoSave,
                 _ => SaveSyncState.UpToDate,

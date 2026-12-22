@@ -3,8 +3,11 @@ namespace Launcher.Core.Romm;
 /// <summary>What a sync does with one save.</summary>
 public enum SaveAction
 {
-    /// <summary>Nothing: unchanged on both sides, or gone from one side and unchanged on the other.</summary>
+    /// <summary>Nothing: unchanged on both sides, or gone from the server and unchanged here.</summary>
     Nothing,
+
+    /// <summary>Gone from here and unchanged on the server: whether it comes back is the save's (R10, <c>RommSaveSync.ComesBack</c>).</summary>
+    Missing,
 
     /// <summary>This computer's save goes to the server.</summary>
     Upload,
@@ -24,8 +27,9 @@ public sealed record SyncRecord(string? LocalMd5, string? ServerMd5);
 
 /// <summary>
 /// The one rule of R2's sync (A5 RomM, "Save sync"; the owner's answers, 2026-12-13): MD5s against what each side was
-/// at the last sync, never file times. Only one side changed: it wins. Both changed: a conflict. Gone from one side:
-/// nothing on either side until the other side changes (a sync never deletes, nor sends back what the other side lost).
+/// at the last sync, never file times. Only one side changed: it wins. Both changed: a conflict. Gone from the server:
+/// nothing until it changes here (a sync never deletes, nor sends back what the server lost). Gone from here:
+/// <see cref="SaveAction.Missing"/>, which a launch brings back for a save no game deletes itself (R10, 2026-12-21).
 /// </summary>
 public static class SaveDecision
 {
@@ -53,7 +57,7 @@ public static class SaveDecision
         var serverChanged = server != last.ServerMd5;
         if (here is null)
         {
-            return serverChanged ? SaveAction.Download : SaveAction.Nothing;
+            return serverChanged ? SaveAction.Download : SaveAction.Missing;
         }
 
         if (server is null)

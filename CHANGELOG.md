@@ -32,6 +32,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Standalone PPSSPP's savestates sync with RomM, on Windows and Linux: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
 - On Linux, standalone PPSSPP now gives each profile its own saves and savestates, and syncs them with RomM, the Flathub version included.
 - A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
+- RetroArch saves made on Batocera (its coming RomM sync) carry on here, when both use the same core for the game.
+- When a save changed here and on RomM, the question now says which device the other save came from.
 
 ### Changed
 
@@ -50,6 +52,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- An older save could come back from RomM over newer progress, most easily after changing a game's core. It no longer does. If RomM's save was made in RetroAchievements' hardcore mode, it's never replaced: yours is stored beside it, and a card says your other devices won't get it.
+- If a game's save file goes missing from this computer, it now comes back from RomM before the game starts. Before, the game started afresh and its new save replaced the good one on RomM. This goes for saves of one file (RetroArch's, memory cards). To start a game over on purpose, use its own menu, or turn off save sync for its system before you delete the file.
+- If the launcher or the computer stops during a game, its save is sent to RomM the next time the launcher starts, without waiting for you to play it again.
+- One save that RomM refuses, or that another program has open, no longer stops your other saves from syncing. An empty save file is never sent.
 - PSP games played with RetroArch's PPSSPP core now sync their in-game saves with RomM. They're the same saves as standalone PPSSPP's, so a game started in one carries on in the other, on this computer or another.
 - A controller used in another app, such as Game Bar or Windows Settings, no longer moves around the launcher behind it.
 

@@ -47,7 +47,11 @@ public enum SaveSide
 /// <summary>A save changed on both sides, to ask about before a launch.</summary>
 /// <param name="ChangedHere">When the save here was last written; null when it isn't here.</param>
 /// <param name="ChangedOnServer">When RomM stored its current one; null when RomM didn't say.</param>
-public sealed record SaveConflict(GameKey Game, string Profile, string Slot, string Name, DateTimeOffset? ChangedHere, DateTimeOffset? ChangedOnServer);
+public sealed record SaveConflict(GameKey Game, string Profile, string Slot, string Name, DateTimeOffset? ChangedHere, DateTimeOffset? ChangedOnServer)
+{
+    /// <summary>The other device that sent the server's (<see cref="RommSaveSync.WithDevicesAsync"/>); null when it isn't known.</summary>
+    public string? ServerDevice { get; init; }
+}
 
 /// <summary>A save's status: its slot, its name, and where it stands.</summary>
 public sealed record SaveSlotStatus(string Slot, string Name, SaveSyncState State, DateTimeOffset? SyncedAt);
@@ -67,6 +71,9 @@ public sealed record GameSaveStatus(SaveSyncState State, string? Why, string? Us
 public sealed record SaveSyncReport(int Uploaded, int Downloaded, IReadOnlyList<SaveConflict> Conflicts, IReadOnlyList<string> Problems, bool Reached)
 {
     public static readonly SaveSyncReport None = new(0, 0, [], [], false);
+
+    /// <summary>What the player should know that no later sync changes, so nothing is left to send again: a hardcore save on the server (R10).</summary>
+    public IReadOnlyList<string> Notes { get; init; } = [];
 
     public bool TimedOut { get; init; }
 
@@ -134,6 +141,17 @@ public sealed partial class RommSaveSync : IDisposable
     /// <summary>The player's answer to conflicts: their save here or the server's, the other kept as a copy.</summary>
     public Task<SaveSyncReport> ResolveAsync(GameDetails game, Profile? player, SaveSide keep, CancellationToken cancellationToken) =>
         WithinAsync(ResolveLimit, ct => SyncGameAsync(game, player, keep == SaveSide.Here ? Mode.KeepHere : Mode.KeepServer, null, ct), cancellationToken);
+
+    /// <summary>
+    /// As the game starts: its saves are marked unsent, so a crash or a power cut during it doesn't leave them here
+    /// until its next session (R10); the push after the game, or a later pass, clears the mark.
+    /// </summary>
+    public Task StartingAsync(GameDetails game, Profile player)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        ArgumentNullException.ThrowIfNull(player);
+        return SetUnsentAsync(player, game.Key, true);
+    }
 
     /// <summary>
     /// After the game: its session is queued for RomM, what it wrote is learned (cards and folders named by the
@@ -295,9 +313,10 @@ public sealed partial class RommSaveSync : IDisposable
 
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(target.Server, target.Token, http, mode == Mode.Pull ? 1 : 3);
-        var present = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
-        string[] emulators = target.SaveCore is { } core ? [target.Kind, core] : [target.Kind];
-        var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, present, [target.RomId], emulators, cancellationToken).ConfigureAwait(false);
+        var (present, _) = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
+        string[] emulators = target.SaveCore is { } core ? [target.Kind, core, Libretro] : [target.Kind];
+        var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
+        var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
         var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds());
         var outcome = await SyncTargetAsync(target, session, ServerSaves(negotiation, target), cancellationToken).ConfigureAwait(false);
         await CompleteAsync(session, outcome, cancellationToken).ConfigureAwait(false);
