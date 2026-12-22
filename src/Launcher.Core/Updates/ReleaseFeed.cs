@@ -39,7 +39,7 @@ public static partial class ReleaseFeed
 {
     private static readonly JsonDocumentOptions Options = new() { MaxDepth = 64 };
 
-    /// <summary>The package's file name for <paramref name="version"/> on <paramref name="platform"/> (<c>windows-x86_64</c>).</summary>
+    /// <summary>The package's file name for <paramref name="version"/> on <paramref name="platform"/> (<c>windows-x86_64</c>; an AppImage's <c>x86_64</c>).</summary>
     public static string PackageName(AppVersion version, string platform, UpdatePackage package = UpdatePackage.Zip) =>
         string.Create(CultureInfo.InvariantCulture, $"OdysseyLauncher-{version}-{platform}.{(package == UpdatePackage.AppImage ? "AppImage" : "zip")}");
 

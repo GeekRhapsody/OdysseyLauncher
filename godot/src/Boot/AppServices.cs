@@ -215,7 +215,7 @@ public sealed class AppServices : IDisposable
     /// (a headless run, which only launches and can quit at once: nothing here then calls into Godot).
     /// </summary>
     public static async Task<AppServices> LoadAsync(
-        DebugOptions options, string executableDir, string themesDir, Action<ThemePlan>? themeResolved, CancellationToken cancellationToken)
+        DebugOptions options, string executableDir, string themesDir, Action<ThemePlan, DisplaySettings>? themeResolved, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
 
@@ -256,7 +256,7 @@ public sealed class AppServices : IDisposable
                 var (builtIns, builtInTheme) = await builtIn.ConfigureAwait(false);
                 var plan = ThemePlan.Build(config.Config, paths, themeId, builtIns, builtInTheme, allowBase: options.Theme is not null);
                 DebugHooks.Timeline.Mark(BootMarks.ThemeResolved);
-                themeResolved(plan);
+                themeResolved(plan, config.Config.Settings.Display);
                 return (builtIns, (ThemePlan?)plan, clock.Elapsed.TotalMilliseconds);
             }, cancellationToken);
         }

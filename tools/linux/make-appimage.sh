@@ -10,7 +10,7 @@
 #
 #   bash tools/linux/make-appimage.sh <export folder> <out folder>
 #
-# Writes <out folder>/OdysseyLauncher-<version>-linux-x86_64.AppImage, the version from Directory.Build.props, its
+# Writes <out folder>/OdysseyLauncher-<version>-x86_64.AppImage, the version from Directory.Build.props, its
 # .sha256 as release.yml writes the zip's, and its .zsync, which the release carries beside it. The AppDir is built in ~/.cache/odyssey-linux, on Linux's own filesystem:
 # an export on /mnt/c has no file modes, and squashing from it is slow.
 set -euo pipefail
@@ -25,7 +25,7 @@ fi
 export_dir="$(cd "$1" && pwd)"
 out_dir="$2"
 version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo/Directory.Build.props" | head -n 1)"
-name="OdysseyLauncher-$version-linux-x86_64.AppImage"
+name="OdysseyLauncher-$version-x86_64.AppImage"
 data=("$export_dir"/data_OdysseyLauncher_*_x86_64)
 for needed in "$export_dir/OdysseyLauncher.x86_64" "$export_dir/OdysseyLauncher.pck" "${data[0]}" "$export_dir/themes/memory-card/theme.toml"; do
     if [[ ! -e $needed ]]; then
@@ -109,7 +109,7 @@ appstreamcli validate-tree --no-net "$app_dir"
 # release or pre-release for a pre-release (a version with a '-'), as "Check for updates" offers them.
 channel=latest
 [[ $version == *-* ]] && channel=latest-all
-update_info="gh-releases-zsync|GeekRhapsody|OdysseyLauncher|$channel|OdysseyLauncher-*-linux-x86_64.AppImage.zsync"
+update_info="gh-releases-zsync|GeekRhapsody|OdysseyLauncher|$channel|OdysseyLauncher-*-x86_64.AppImage.zsync"
 
 echo "==> $name ($update_info)"
 staged="$ODYSSEY_LINUX_CACHE/$name"

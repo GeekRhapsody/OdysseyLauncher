@@ -8,7 +8,7 @@
     1. Exports the "Linux" preset into artifacts/export/linux, windowed, so the shader baker has a rendering device (it
        bakes Vulkan's shaders). -SkipExport uses the export that's there.
     2. In the WSL distro -Distro (default OdysseyLinux), as root: tools/linux/setup.sh (the pinned tools, once),
-       tools/linux/make-appimage.sh (artifacts/linux/OdysseyLauncher-<version>-linux-x86_64.AppImage, its .sha256 and .zsync),
+       tools/linux/make-appimage.sh (artifacts/linux/OdysseyLauncher-<version>-x86_64.AppImage, its .sha256 and .zsync),
        and tools/linux/smoke.sh against the AppImage, headless. Nothing else in the distro is changed.
 .EXAMPLE
     .\tools\linux\make-appimage.ps1
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $export = [IO.Path]::Combine($root, 'artifacts', 'export', 'linux')
 $version = [regex]::Match([IO.File]::ReadAllText([IO.Path]::Combine($root, 'Directory.Build.props')), '<Version>([^<]+)</Version>').Groups[1].Value
-$name = "OdysseyLauncher-$version-linux-x86_64.AppImage"
+$name = "OdysseyLauncher-$version-x86_64.AppImage"
 
 if (-not $SkipExport) {
     Write-Host '==> Godot export (Linux)' -ForegroundColor Cyan

@@ -120,7 +120,7 @@ The games in these screenshots are made up: their names, art and boxes were crea
 
 1. **Download** the latest release from [Releases](https://github.com/GeekRhapsody/OdysseyLauncher/releases):
    - **Windows:** `OdysseyLauncher-<version>-windows-x86_64.zip`. Unzip it anywhere and run `OdysseyLauncher.exe`. Needs 64-bit Windows 10 or 11 and a GPU with Direct3D 12 or Vulkan.
-   - **Linux:** `OdysseyLauncher-<version>-linux-x86_64.AppImage`. Make it executable and run it. Needs a 64-bit distribution with glibc 2.34 or later (Ubuntu 22.04, Fedora 35 or newer), ideally with Vulkan.
+   - **Linux:** `OdysseyLauncher-<version>-x86_64.AppImage`. Make it executable and run it. Needs a 64-bit distribution with glibc 2.34 or later (Ubuntu 22.04, Fedora 35 or newer), ideally with Vulkan.
 
    Nothing else to install.
 2. **Add your games.** Put each system's games in `ROMs\<system>` in your user folder (`ROMs\megadrive`, `ROMs\snes`...), as in other frontends, or choose other folders in **Settings > Library** and **Settings > Systems**.

@@ -1,7 +1,8 @@
 # Builds the Windows and Linux releases when a version tag (v1.2.3, or v1.2.3-beta.1 for a pre-release) is pushed, and
 # attaches them to that tag's GitHub release (made if it doesn't exist): the Windows zip and its .sha256, and the Linux
-# AppImage with its .sha256 and .zsync (docs/ARCHITECTURE.md decisions log, 2026-11-05). Run it by hand (Actions >
-# Release > Run workflow) for a test build: both are kept as the run's artifacts and nothing is released.
+# AppImage with its .sha256 and .zsync (docs/ARCHITECTURE.md decisions log, 2026-11-05), and a copy under its old name
+# for older launchers' updates (2026-12-22). Run it by hand (Actions > Release > Run workflow) for a test build: both are
+# kept as the run's artifacts and nothing is released.
 #
 # Jobs, in order: version (the tag and the notes, checked before anything is built), windows (both exports, the zip),
 # linux (the AppImage, made from the Linux export and checked, on Ubuntu and in a glibc 2.34 container), release.
@@ -74,7 +75,7 @@ jobs:
           "windows=OdysseyLauncher-$label-windows-x86_64" >> $env:GITHUB_OUTPUT
           "linux=OdysseyLauncher-$label-linux-x86_64" >> $env:GITHUB_OUTPUT
           # tools/linux/make-appimage.sh names the AppImage by the version alone.
-          "appimage=OdysseyLauncher-$version-linux-x86_64.AppImage" >> $env:GITHUB_OUTPUT
+          "appimage=OdysseyLauncher-$version-x86_64.AppImage" >> $env:GITHUB_OUTPUT
           "prerelease=$($version.Contains('-').ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@v7
@@ -359,6 +360,12 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/release"
           ls -l
+          # Launchers up to 1.6.0 only see a release whose AppImage has the old name, with "linux" in it, so each release
+          # carries a copy for them (docs/ARCHITECTURE.md decisions log, 2026-12-22). The .zsync is only copied under the
+          # old name, for AppImageUpdate: it names the new AppImage.
+          old="OdysseyLauncher-$VERSION-linux-x86_64.AppImage"
+          cp "$APPIMAGE" "$old"
+          cp "$APPIMAGE.zsync" "$old.zsync"
           files=("$WINDOWS.zip" "$WINDOWS.zip.sha256" "$APPIMAGE" "$APPIMAGE.sha256" "$APPIMAGE.zsync")
           # A release made by hand on GitHub (which pushes the tag) keeps its title and notes; the files are added to it.
           # Otherwise its notes are CHANGELOG.md's for the version, then GitHub's generated ones (the compare link).
@@ -367,4 +374,6 @@ jobs:
             if [[ $PRERELEASE == true ]]; then options+=(--prerelease); fi
             gh release create "$TAG" "${options[@]}"
           fi
+          # The old names first: of two AppImages, appimage.github.io takes the one uploaded last.
+          gh release upload "$TAG" "$old#$old (for updating 1.6.0 and older)" "$old.zsync" --clobber
           gh release upload "$TAG" "${files[@]}" --clobber

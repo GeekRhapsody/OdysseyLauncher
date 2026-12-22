@@ -43,7 +43,8 @@ public sealed class LinuxUpdateInstaller(Func<string, string?> environment) : IU
     {
     }
 
-    public string? Platform => RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "linux-x86_64" : null;
+    /// <summary>An AppImage's name has only the architecture: every AppImage is for Linux (decisions log, 2026-12-22).</summary>
+    public string? Platform => RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "x86_64" : null;
 
     public UpdatePackage Package => UpdatePackage.AppImage;
 

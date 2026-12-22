@@ -25,7 +25,7 @@ public sealed class LinuxUpdateInstallerTests : IDisposable
 
     private string StagingDir => Path.Combine(InstallDir, ".odyssey-update");
 
-    private string Staged => Path.Combine(StagingDir, "OdysseyLauncher-0.17.0-linux-x86_64.AppImage");
+    private string Staged => Path.Combine(StagingDir, "OdysseyLauncher-0.17.0-x86_64.AppImage");
 
     // Renamed by its user: the update keeps the name.
     private string AppImage => Path.Combine(InstallDir, "Odyssey Launcher.AppImage");

@@ -46,6 +46,10 @@ public partial class Main : Node3D
 
     private const int CoverSlots = 64;
     private const int MaxSystemSlots = 64;
+
+    /// <summary>Over everything the boot builds.</summary>
+    private const int StartupLogoLayer = 50;
+
     private const float SystemRowsVisible = 2.7f;
     private const float GameRowsVisible = 3.2f;
 
@@ -65,6 +69,7 @@ public partial class Main : Node3D
     private DebugOptions _options = DebugOptions.None;
     private AppServices? _services;
     private ThemePlan? _plan;
+    private DisplaySettings? _bootDisplay;
     private ThemeRuntime? _theme;
     private LookStage? _look;
     private Wallpapers? _wallpapers;
@@ -75,6 +80,7 @@ public partial class Main : Node3D
     private ItemGrid? _systemsGrid;
     private ItemGrid? _gamesGrid;
     private InfoOverlay? _overlay;
+    private CanvasLayer? _startupLogo;
     private Navigator? _navigator;
     private LaunchController? _launch;
     private ScrollBench? _scrollBench;
@@ -140,7 +146,7 @@ public partial class Main : Node3D
         {
             try
             {
-                _services = await AppServices.LoadAsync(options, executableDir, themesDir, headless ? null : plan => Volatile.Write(ref _plan, plan), token).ConfigureAwait(false);
+                _services = await AppServices.LoadAsync(options, executableDir, themesDir, headless ? null : ShowEarly, token).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -186,6 +192,10 @@ public partial class Main : Node3D
         // The settings screens' layer (M7): hidden and idle until the settings open. Its contents are built on demand.
         _ui = new UiLayer();
         AddChild(_ui);
+
+        _startupLogo = new CanvasLayer { Layer = StartupLogoLayer, Name = "StartupLogo" };
+        _startupLogo.AddChild(new StartupLogo());
+        AddChild(_startupLogo);
 
         // The games grid needs nothing from the theme or the library until it's given templates, so it's built now,
         // while the main thread would only wait for them: its title atlas and slot-state texture are its dearest parts.
@@ -278,6 +288,13 @@ public partial class Main : Node3D
 
     // ---- Boot -----------------------------------------------------------------------------------
 
+    /// <summary>What the main thread can start on before the library is open. Thread pool: <see cref="_plan"/> is written last.</summary>
+    private void ShowEarly(ThemePlan plan, DisplaySettings display)
+    {
+        _bootDisplay = display;
+        Volatile.Write(ref _plan, plan);
+    }
+
     private void PollBoot()
     {
         if (_bootFailure is { } failure)
@@ -286,6 +303,7 @@ public partial class Main : Node3D
             GD.PushError($"Boot failed: {failure}");
             if (!_headless)
             {
+                _startupLogo?.QueueFree();
                 _overlay?.SetStatus($"Odyssey Launcher couldn't open its library. {failure.Message}");
             }
 
@@ -314,6 +332,10 @@ public partial class Main : Node3D
         // The theme's models start loading as soon as the theme is resolved, while the DB opens.
         if (_theme is null && Volatile.Read(ref _plan) is { } plan)
         {
+            // Before the grid's first frame, which can take seconds: a window that changes size loses what it shows, and
+            // the logo is still drawn every frame here.
+            ApplyDisplaySettings(_bootDisplay!, boot: true);
+
             // User models are processed into CacheDir/models/ and their problems logged to DataDir/logs/models.log (A7).
             _loader.UseFolders(plan.Paths.CacheDir, plan.Paths.DataDir, AppServices.CreateImageDecoder());
             _theme = new ThemeRuntime(plan, _loader);
@@ -398,7 +420,6 @@ public partial class Main : Node3D
         _gamesGrid.Visible = true;
         var addMs = clock.Elapsed.TotalMilliseconds;
         UpdateGridViews();
-        ApplyDisplaySettings(services.Config.Settings.Display, boot: true);
         InstallBootLayout(theme);
         DebugHooks.Timeline.Mark(BootMarks.SceneBuilt);
 
@@ -417,6 +438,7 @@ public partial class Main : Node3D
         // Every template's pipeline is drawn in the first frame, faded into the background (A3), so it's compiled
         // before interactive rather than in a hitch just after it.
         _gamesGrid.BeginWarmUp();
+        _startupLogo?.QueueFree();
         DebugHooks.Timeline.Mark(BootMarks.SystemsGridBound);
         GD.Print(FormattableString.Invariant($"Boot: look {lookMs:0.0} ms, games templates {templatesMs - lookMs:0.0} ms, systems grid {gridsMs - templatesMs:0.0} ms, added in {addMs - gridsMs:0.0} ms, bound in {clock.Elapsed.TotalMilliseconds - addMs:0.0} ms."));
         GD.Print($"Theme: '{theme.Plan.Active.Id}' ({theme.Plan.Active.Name}): {theme.GameTemplates.Count} game template(s), {theme.CardTemplates.Count} system model(s); media slots: {theme.Layout}.");

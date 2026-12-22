@@ -30,7 +30,7 @@ public sealed record UpdateHandover(
 /// </summary>
 public interface IUpdateInstaller
 {
-    /// <summary>The packages this platform installs (<c>windows-x86_64</c>), or null when it can't update itself.</summary>
+    /// <summary>The packages this platform installs, as their names say it (<c>windows-x86_64</c>; an AppImage's <c>x86_64</c>), or null when it can't update itself.</summary>
     string? Platform { get; }
 
     /// <summary>What those packages are.</summary>

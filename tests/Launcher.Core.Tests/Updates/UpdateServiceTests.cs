@@ -12,7 +12,7 @@ namespace Launcher.Core.Tests.Updates;
 public sealed class UpdateServiceTests : IDisposable
 {
     private const string Platform = "windows-x86_64";
-    private const string LinuxPlatform = "linux-x86_64";
+    private const string LinuxPlatform = "x86_64";
     private const string Api = "https://api.github.com/repos/GeekRhapsody/OdysseyLauncher/releases";
     private static readonly AppVersion Current = Version("0.16.0");
 
@@ -61,11 +61,15 @@ public sealed class UpdateServiceTests : IDisposable
             """;
     }
 
-    /// <summary>A release as the workflow publishes it from L5: the Windows zip, and the AppImage with its .sha256 and .zsync.</summary>
+    /// <summary>
+    /// A release as the workflow publishes it: the Windows zip, the AppImage with its .sha256 and .zsync, and the
+    /// AppImage's copy under the name it had up to 1.6.0.
+    /// </summary>
     private static string LinuxRelease(string version, string? digest = "")
     {
         var download = $"https://github.com/GeekRhapsody/OdysseyLauncher/releases/download/v{version}/";
-        var appImage = $"OdysseyLauncher-{version}-linux-x86_64.AppImage";
+        var appImage = $"OdysseyLauncher-{version}-x86_64.AppImage";
+        var oldName = $"OdysseyLauncher-{version}-linux-x86_64.AppImage";
         var zip = $"OdysseyLauncher-{version}-windows-x86_64.zip";
         var digestJson = digest is null ? string.Empty : $"\"digest\": \"sha256:{(digest.Length == 0 ? new string('a', 64) : digest)}\",";
         return $$"""
@@ -73,6 +77,7 @@ public sealed class UpdateServiceTests : IDisposable
               "tag_name": "v{{version}}", "name": "Odyssey Launcher {{version}}", "prerelease": false,
               "assets": [
                 { "name": "{{zip}}", "size": 1000, "digest": "sha256:{{new string('b', 64)}}", "browser_download_url": "{{download}}{{zip}}" },
+                { "name": "{{oldName}}", "size": 1000, {{digestJson}} "browser_download_url": "{{download}}{{oldName}}" },
                 { "name": "{{appImage}}.zsync", "size": 100, "browser_download_url": "{{download}}{{appImage}}.zsync" },
                 { "name": "{{appImage}}", "size": 1000, {{digestJson}} "browser_download_url": "{{download}}{{appImage}}" },
                 { "name": "{{appImage}}.sha256", "size": 100, "browser_download_url": "{{download}}{{appImage}}.sha256" }
@@ -174,6 +179,15 @@ public sealed class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public void Launchers_up_to_1_6_0_find_a_release_by_the_AppImages_old_name()
+    {
+        var release = Assert.Single(ReleaseFeed.Parse(List(LinuxRelease("2.0.0")), "linux-x86_64", package: UpdatePackage.AppImage));
+
+        Assert.Equal("OdysseyLauncher-2.0.0-linux-x86_64.AppImage", release.Package.Name);
+        Assert.NotNull(release.Package.Sha256);
+    }
+
+    [Fact]
     public void A_download_url_must_be_https_or_relative_to_a_local_feed()
     {
         var json = """
@@ -192,8 +206,8 @@ public sealed class UpdateServiceTests : IDisposable
         var releases = ReleaseFeed.Parse(List(LinuxRelease("0.17.0", digest: null)), LinuxPlatform, package: UpdatePackage.AppImage);
 
         var release = Assert.Single(releases);
-        Assert.Equal("OdysseyLauncher-0.17.0-linux-x86_64.AppImage", release.Package.Name);
-        Assert.Equal("OdysseyLauncher-0.17.0-linux-x86_64.AppImage.sha256", release.Checksum?.Name);
+        Assert.Equal("OdysseyLauncher-0.17.0-x86_64.AppImage", release.Package.Name);
+        Assert.Equal("OdysseyLauncher-0.17.0-x86_64.AppImage.sha256", release.Checksum?.Name);
         Assert.Equal("OdysseyLauncher-0.17.0-windows-x86_64.zip", Assert.Single(ReleaseFeed.Parse(List(LinuxRelease("0.17.0")), Platform)).Package.Name);
     }
 
@@ -482,14 +496,14 @@ public sealed class UpdateServiceTests : IDisposable
         _dir.File("Applications/Odyssey Launcher.AppImage", "old AppImage");
         var appImage = AppImage("0.17.0");
         ServeList(List(LinuxRelease("0.17.0", digest: null)));
-        ServeFile("OdysseyLauncher-0.17.0-linux-x86_64.AppImage", appImage);
-        ServeFile("OdysseyLauncher-0.17.0-linux-x86_64.AppImage.sha256", Encoding.ASCII.GetBytes($"{Sha256(appImage)}  OdysseyLauncher-0.17.0-linux-x86_64.AppImage"));
+        ServeFile("OdysseyLauncher-0.17.0-x86_64.AppImage", appImage);
+        ServeFile("OdysseyLauncher-0.17.0-x86_64.AppImage.sha256", Encoding.ASCII.GetBytes($"{Sha256(appImage)}  OdysseyLauncher-0.17.0-x86_64.AppImage"));
         var service = LinuxService();
         var check = await service.CheckAsync(Current, TestContext.Current.CancellationToken);
 
         var staged = await service.DownloadAsync(check.Available!, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(_dir.Combine("Applications", ".odyssey-update", "OdysseyLauncher-0.17.0-linux-x86_64.AppImage"), staged.Package);
+        Assert.Equal(_dir.Combine("Applications", ".odyssey-update", "OdysseyLauncher-0.17.0-x86_64.AppImage"), staged.Package);
         Assert.Equal(appImage, File.ReadAllBytes(staged.Package));
         Assert.Equal([staged.Package], Directory.GetFileSystemEntries(staged.StagingDir));
         Assert.Equal("old AppImage", File.ReadAllText(_dir.Combine("Applications", "Odyssey Launcher.AppImage")));
@@ -500,7 +514,7 @@ public sealed class UpdateServiceTests : IDisposable
     {
         var notAppImage = Encoding.UTF8.GetBytes("<html>Not found</html>");
         ServeList(List(LinuxRelease("0.17.0", digest: Sha256(notAppImage))));
-        ServeFile("OdysseyLauncher-0.17.0-linux-x86_64.AppImage", notAppImage);
+        ServeFile("OdysseyLauncher-0.17.0-x86_64.AppImage", notAppImage);
         var service = LinuxService();
         var check = await service.CheckAsync(Current, TestContext.Current.CancellationToken);
 

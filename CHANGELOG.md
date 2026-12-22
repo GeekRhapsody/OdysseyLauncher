@@ -40,6 +40,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The clock, battery, network and profile name at the top right use your theme's font, and match the title beside them.
 - Running jobs show on their cards while the settings are open, instead of in a list at the top.
 - There's a new default profile picture. The rabbit is gone, so profiles that used it get another, which you can change.
+- The launcher shows its logo while it starts. The window used to stay black, for several seconds on a computer without a graphics card.
+- The Linux AppImage is now named `OdysseyLauncher-<version>-x86_64.AppImage`, without "linux". Check for updates still works from older versions.
 
 ### Fixed
 

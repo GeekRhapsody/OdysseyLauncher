@@ -4,6 +4,9 @@ rounded square in the boot splash's navy. It writes:
     godot/icon.svg    the master, 256 units square: the editor's and Godot's window icon (config/icon)
     godot/icon.ico    every Windows size, for the window and taskbar (config/windows_native_icon), the exported
                       OdysseyLauncher.exe (the export preset's application/icon) and OdysseyUpdater.exe (ApplicationIcon)
+    godot/boot_splash.png
+                      the icon in the middle of a square of the boot splash's colour (boot_splash/image), which Godot fits
+                      to the window; godot/src/Boot/StartupLogo.cs then draws the same until the grid appears
     tools/linux/odyssey-launcher.png
                       the 256 pixels, as the .ico holds them, for the AppImage (tools/linux/make-appimage.sh)
 
@@ -30,9 +33,12 @@ from PIL import Image
 
 SVG_OUT = 'godot/icon.svg'
 ICO_OUT = 'godot/icon.ico'
+SPLASH_OUT = 'godot/boot_splash.png'
 PNG_OUT = 'tools/linux/odyssey-launcher.png'
 WORK = 'artifacts/app-icon'
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+SPLASH_SIZE = 1440
+SPLASH_SHARE = 0.4         # the icon's share of the splash: LogoShare in StartupLogo.cs
 
 TILE_TOP = '#15152B'
 TILE_BOTTOM = '#04040C'    # the boot splash's colour (project.godot)
@@ -133,6 +139,14 @@ def write_ico(images, path):
             f.write(data)
 
 
+def write_splash(path):
+    size = round(SPLASH_SIZE * SPLASH_SHARE)
+    icon = render(svg(size), size)
+    splash = Image.new('RGB', (SPLASH_SIZE, SPLASH_SIZE), TILE_BOTTOM)
+    splash.paste(icon, ((SPLASH_SIZE - size) // 2,) * 2, icon)
+    splash.save(path, 'PNG', optimize=True)
+
+
 def preview(images, folder):
     """Every size at 1x, then the small ones at 4x, on Windows' dark and light taskbar colours."""
     scale, pad, small = 4, 12, SIZES[:4]
@@ -163,7 +177,8 @@ def main():
         images[size].save(path)
     write_ico([images[s] for s in SIZES], ICO_OUT)
     images[256].save(PNG_OUT, 'PNG', optimize=True)
-    print(f'{SVG_OUT}, {ICO_OUT} ({os.path.getsize(ICO_OUT) // 1024} KB, {len(SIZES)} sizes), {PNG_OUT}')
+    write_splash(SPLASH_OUT)
+    print(f'{SVG_OUT}, {ICO_OUT} ({os.path.getsize(ICO_OUT) // 1024} KB, {len(SIZES)} sizes), {SPLASH_OUT}, {PNG_OUT}')
     if preview_dir:
         preview(images, preview_dir)
 
