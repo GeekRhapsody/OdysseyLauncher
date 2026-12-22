@@ -3,9 +3,9 @@ are on the real thing, and the shade its hollows hold. Blender's Python.
 
 `Sheet` builds a surface from a plan (the lines that must be edges: outlines, creases, a dish's rim) and a height at each
 point, filling between the lines with an even spread of points, so a curved case is smooth where it is smooth and sharp
-only on its lines. `strip` joins rows of points into a wall. `shade` bakes how much of the sky each corner sees into the
-meshes' vertex colours, which the launcher multiplies into the base colour (docs/ARCHITECTURE.md A7, "Materials"): it
-draws no shadows, so without it a white console's gaps and dishes vanish.
+only on its lines; `crisp` keeps a shallow crease sharp. `strip` joins rows of points into a wall. `shade` bakes how much
+of the sky each corner sees into the meshes' vertex colours, which the launcher multiplies into the base colour
+(docs/ARCHITECTURE.md A7, "Materials"): it draws no shadows, so without it a white console's gaps and dishes vanish.
 """
 
 import math
@@ -85,6 +85,17 @@ class Sheet:
                 bm.faces.new([verts[i] for i in (reversed(face) if flip else face)])
         bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
         return new_object(name, bm, mat)
+
+
+def crisp(obj, lines, above=0.0):
+    """Keeps a mesh sharp along lines ((x0, y0), (x1, y1)) in its plan, where its two sides meet at too small an angle for
+    smoothing by angle to; above: the height its edges there are over."""
+    mesh = obj.data
+    on = [v.co.z > above and distance(lines, v.co.x, v.co.y) < 0.02 for v in mesh.vertices]
+    for edge in mesh.edges:
+        if all(on[v] for v in edge.vertices):
+            edge.use_edge_sharp = True
+    return obj
 
 
 def strip(name, rows, mat, closed=False, keep=lambda row, column: True):

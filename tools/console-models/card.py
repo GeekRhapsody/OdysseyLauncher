@@ -67,12 +67,12 @@ def materials(colours, roughness, textures=None):
     return {n: material(n, colours[n], r, textures.get(n)) for n, r in roughness.items()}
 
 
-def finish(name, whole, parts, timeline, length, yaw, pitch, out, label):
+def finish(name, whole, parts, timeline, length, yaw, pitch, out, label, shaded=False):
     """Builds the card's node tree, keys its `focused` clip and exports it. whole: the set. parts: {name: (object,
     place)} or {name: (object, place, holder)}, each moving part, its origin where it moves from, placed in the set
     (or in the holder, another of the parts). timeline(f) gives the parts' poses over length frames. The root turns the
     card to the three-quarter view (yaw degrees about the vertical, then pitch about the horizontal) and fits its rest
-    pose."""
+    pose; shaded keeps the parts' vertex colours (relief.shade's)."""
     scene = bpy.context.scene
     root = bpy.data.objects.new(name + "_root", None)
     scene.collection.objects.link(root)
@@ -99,4 +99,4 @@ def finish(name, whole, parts, timeline, length, yaw, pitch, out, label):
     print(f"{label}: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
           f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, {len(textures)} textures, "
           f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    export([root] + meshes, out, animations=True, shaded=shaded)

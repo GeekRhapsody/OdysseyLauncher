@@ -7,8 +7,9 @@ plug and where its cable leaves it, (0, length, 0). place() then stands it on a 
 +y along the face's outward normal. The cable is the card's own, starting there and leaving along the normal.
 
 The shapes, from photographs: `dreamcast` (the controller's light grey block, a seam a third of the way along, the
-ribbed strain relief in the cable's lilac), `saturn` (the black controller plug, wide and flat), `nes` (the NES
-controller's upright block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse: its housing a D
+ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey grip, a thumb's hollow in its top, its black
+nose round over a flat bottom), `saturn` (the black controller plug, wide and flat), `nes` (the NES controller's upright
+block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse: its housing a D
 in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the Macintosh keyboard's
 clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or a hard-wired cable a
 console).
@@ -62,6 +63,23 @@ def saturn(body, cable):
                   None)
     relief, end = ribbed("relief", 27.0, [(4.0, 4.2), (4.0, 3.8), (4.0, 3.2), (0.0, 2.6)], None)
     return [(body, nose), (body, shell), (cable, relief)], end
+
+
+def n64(body, nose, cable):
+    """The Nintendo 64 controller's plug: its nose round over a flat bottom, its grip a thumb's hollow in its top."""
+    def arch(r, low):
+        a0 = math.asin(low / r)
+        return [(r * math.cos(a), r * math.sin(a)) for a in [-a0 + (math.pi + 2 * a0) * j / 15 for j in range(16)]]
+
+    def grip(w, top, low, r=4.0):
+        """A section reaching top above and low below the nose's middle."""
+        return [(x, z + (top - low) / 2) for x, z in rect(w, top + low, r, 4)]
+    tip = along("nose", [(-1.2, arch(8.2, 4.8)), (3.0, arch(8.2, 4.8))], None)
+    shell = along("plug", [(2.6, grip(19.0, 9.6, 7.2)), (3.4, grip(20.4, 10.4, 7.8)), (9.0, grip(20.4, 10.4, 7.8)),
+                           (13.0, grip(20.4, 8.8, 7.8)), (20.0, grip(20.0, 8.6, 7.8)), (27.0, grip(19.0, 9.6, 7.4)),
+                           (31.0, grip(13.0, 6.6, 6.0, 3.6)), (36.0, grip(10.0, 5.0, 5.0, 3.6))], None)
+    relief, end = ribbed("relief", 35.0, [(2.0, 3.6), (4.0, 3.2), (0.0, 2.5)], None)
+    return [(nose, tip), (body, shell), (cable, relief)], end
 
 
 def nes(body, cable):
