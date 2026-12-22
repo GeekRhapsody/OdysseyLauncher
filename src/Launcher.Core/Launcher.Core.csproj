@@ -26,7 +26,7 @@
     <PackageReference Include="Tomlyn" Version="2.10.1" />
     <!-- Theme downloads (Theming/Downloads): git clones of the listed themes, as ES-DE does. Native libgit2 comes with it. -->
     <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <!-- Zstandard (R6, the owner's approval 2026-12-20): PCSX2's states' zip entries, hashed as RomM hashes them, and CHD's zstd hunks. Managed, MIT. -->
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
   </ItemGroup>
