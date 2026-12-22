@@ -44,9 +44,9 @@ public static class Vita3KGames
         ArgumentNullException.ThrowIfNull(configHome);
         ArgumentNullException.ThrowIfNull(dataHome);
         var folder = Path.GetDirectoryName(executable) ?? executable;
-        // The program a link (a vita3k on the PATH) leads to, as /proc/self/exe names it to SDL. The launch found the
-        // program, so the link resolves.
-        var program = File.ResolveLinkTarget(executable, returnFinalTarget: true)?.FullName ?? executable;
+        // The program a link (a vita3k on the PATH) leads to, as /proc/self/exe names it to SDL. A game's saves are looked
+        // for when Vita3K isn't installed too (R11), and a link to nothing doesn't resolve.
+        var program = (File.Exists(executable) ? File.ResolveLinkTarget(executable, returnFinalTarget: true)?.FullName : null) ?? executable;
         return Storage(
             Path.Combine(Path.GetDirectoryName(program) ?? program, "portable"),
             Path.Combine(configHome, "Vita3K", "config.yml"),

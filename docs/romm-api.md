@@ -233,6 +233,16 @@ Read on the owner's server (RomM 5.5.2) with the launcher's device token through
 - **The title id in a ROM** (`file_sys/ncch_container.h`, sigil's `threeds.c`): an NCSD's (`.3ds`, `.cci`) partition table at 0x120 (`{offset, size}` in 0x200-byte units), partition 0's NCCH (normally at 0x4000) with its program id at +0x118, little-endian; an NCCH's (`.cxi`, `.app`) at 0x118. Azahar runs only decrypted ROMs (`ErrorEncrypted` otherwise). `.zcci`, `.zcxi` and `.z3dsx` are a 0x20-byte header (`Z3DS`, the underlying magic, version 1, header and metadata sizes, compressed and uncompressed sizes), the metadata, then seekable zstd (256 KiB frames), so the first frame has the header (sigil reads at most 4 MiB). `.bcci` and `.bcxi` are AES-wrapped (`AZCR`).
 - **The web player** has an `azahar` core only in its nightly list (`utils/emulatorjs_cores.py`), so no web player saves.
 
+## Wii U and Vita (checked 2026-12-21, R11)
+
+Checked on the owner's server (RomM 5.5.2) with the launcher's device token through `odyssey-scrape romm probe`, on two games nobody plays, 8Bit Hero (USA) (Wii U, id 14522) and Awesome Pea (Europe) (Vita, id 26050), neither with a save before, in test slots (`odyssey-r11-0` to `-2`), with made-up saves and a test device, all deleted afterwards. Awesome Pea keeps the title id it was given, its own. The raw answers are in `artifacts/romm/r11/` (gitignored).
+
+- **Ids:** 104 of the owner's 114 Wii U games have a `title_id` (the title id's last 8 digits, `101F2800`), a `save_target` (`00050000/101f2800`) and `folder-split`: every `.wua`, none of the 10 `.wux`. 1 of 77 Vita games has (a `.zip`: `PCSG00882` in both fields); RomM reads no `.vpk`.
+- **Layouts:** `GET /api/saves/layouts?platform=wiiu` lists `cemu`, `?platform=psvita` `vita3k`, beside the platform-free ones.
+- **Zips:** `<low>/user/account/…` and `<low>/user/common/…`, with and without `<low>/meta/…`, and `<save id>/…` are stored as sent, their hash the launcher's.
+- **Conversion needs the profile named:** `GET /api/saves/{id}/content?core=cemu` alone is 400 `NO_TARGET` (`"profiles": []`); with `&profile=80000001`, the files are in `mlc01/usr/save/00050000/101f2800/user/80000001/` and `…/user/common/`, and with `?core=vita3k&profile=00` in `ux0/user/00/savedata/PCSB01324/`: the folders each emulator uses. The launcher places the files itself.
+- **The identity route** takes a Vita game's `title_id`, `save_target` and `folder-exact`, and answers them.
+
 ## Title ids (read 2026-12-19 in RomM's source, tag `5.5.2` and `master`; not yet sent to the owner's server)
 
 - **The field:** `title_id` on a ROM (`models/rom.py`, Alembic `0116_sigil_title_ids`, at most 100 characters), in `SimpleRomSchema` and `DetailedRomSchema`, with `save_target` (the name an emulator gives the game's saves: a Switch game's is its title id) and `save_target_layout`. Not in a file's schema, nor in any `*_metadata`. RomM's Metadata tab shows it, and for a Switch game without one, a hint that a "client holding your keys" can supply it.

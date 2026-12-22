@@ -29,10 +29,14 @@ public static class SaveFiles
 
     /// <summary>
     /// Each file's hash by its path, size and time, for this run: a pass hashes every save, and a PC game's copy can be
-    /// many files (R3). A file written again has another time, so it's read again. A whole save's key is its path; a
+    /// many files (R3). A file written again has another time, so it's read again; one written within <see cref="Settled"/>
+    /// isn't remembered, as its next write may not change its time. A whole save's key is its path; a
     /// zipped save's file's, its MD5 alone, is <see cref="PartKey"/> and its path.
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Length, DateTime Written, string Md5)> Hashes = new();
+
+    /// <summary>How long after a file's last write its hash is remembered: well over a clock tick's length (Windows' about 15 ms), and too short to read a large state twice.</summary>
+    private static readonly TimeSpan Settled = TimeSpan.FromMilliseconds(100);
 
     /// <summary>The cache's key prefix for a zipped save's file, hashed by its MD5 alone.</summary>
     private const string PartKey = "part:";
@@ -243,11 +247,13 @@ public static class SaveFiles
     /// <summary>
     /// A zip of parts (R8) into each part's folder: every file is checked to be within a part first, so nothing is
     /// written when one isn't; then each part the zip has is written beside its folder and replaces it whole (a 3DS
-    /// save archive is a filesystem, which a stale file can break). A part the zip lacks is left as it is.
+    /// save archive is a filesystem, which a stale file can break). A part the zip lacks is left as it is, and so is
+    /// <see cref="SyncedSave.Skipped"/> (R11).
     /// </summary>
     /// <exception cref="SaveFileException">A file isn't in one of the parts; nothing is written.</exception>
     private static void WriteParts(string folder, SyncedSave save, IReadOnlyList<SavePart> parts, List<ZipArchiveEntry> entries)
     {
+        entries.RemoveAll(e => save.Skipped is { } skipped && e.FullName.StartsWith(skipped + "/", StringComparison.Ordinal));
         var writes = new List<(string Whole, string Into, List<(ZipArchiveEntry Entry, string Path)> Targets)>();
         foreach (var part in parts)
         {
@@ -358,7 +364,12 @@ public static class SaveFiles
             hash = Convert.ToHexStringLower(MD5.HashData(stream));
         }
 
-        Hashes[key] = (info.Length, info.LastWriteTimeUtc, hash);
+        // Written just now, it may be written again within the same tick of the file system's clock, which its time wouldn't show.
+        if ((DateTime.UtcNow - info.LastWriteTimeUtc).Duration() > Settled)
+        {
+            Hashes[key] = (info.Length, info.LastWriteTimeUtc, hash);
+        }
+
         return hash;
     }
 

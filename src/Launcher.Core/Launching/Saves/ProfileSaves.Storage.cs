@@ -338,7 +338,7 @@ public static partial class ProfileSaves
     {
         var program = Path.GetDirectoryName(context.Executable) ?? string.Empty;
         var portable = Path.Combine(program, "portable");
-        var settings = Path.Combine(Directory.Exists(portable) ? portable : Path.Combine(context.ApplicationData, "Cemu"), "settings.xml");
+        var settings = CemuSettings(context);
         if (File.Exists(settings) && Regex.Match(File.ReadAllText(settings), "<mlc_path>([^<]+)</mlc_path>") is { Success: true } set)
         {
             return Path.GetFullPath(set.Groups[1].Value.Trim());
@@ -348,6 +348,13 @@ public static partial class ProfileSaves
             : Directory.Exists(Path.Combine(program, "mlc01")) ? Path.Combine(program, "mlc01")
             : OperatingSystem.IsWindows() ? Path.Combine(context.ApplicationData, "Cemu", "mlc01")
             : Path.Combine(context.LocalApplicationData, "Cemu", "mlc01");
+    }
+
+    /// <summary>Cemu's <c>settings.xml</c>: in its <c>portable</c> folder when that's there, else its config folder.</summary>
+    private static string CemuSettings(SaveContext context)
+    {
+        var portable = Path.Combine(Path.GetDirectoryName(context.Executable) ?? string.Empty, "portable");
+        return Path.Combine(Directory.Exists(portable) ? portable : Path.Combine(context.ApplicationData, "Cemu"), "settings.xml");
     }
 
     /// <summary>xemu's <c>xemu.toml</c>: beside the program when it's there (portable), else its data folder.</summary>

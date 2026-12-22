@@ -112,6 +112,41 @@ public sealed class LaunchSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task With_save_sync_off_RomM_is_still_told_the_id_of_the_game_played()
+    {
+        _dir.File("ROMs/psp/Lumines [ULUS10041].iso", "rom");
+        var config = new ConfigLoader().Load(new ConfigSources
+        {
+            HomeDir = _dir.Path,
+            ConfigDir = _dir.Combine("config"),
+            Settings = new ConfigFile("settings.toml", $"[paths]\nrom_root = '{_dir.Combine("ROMs")}'\n[romm]\nurl = '{Server}'\nsync_saves = false\n[profiles]\ncurrent = 'ana'\n[profiles.ana]\nname = 'Ana'\nrole = 'admin'\n"),
+            Systems = new ConfigFile("systems.toml", "[systems.psp]\nemulator = \"fake\"\n"),
+            Emulators = new ConfigFile("emulators.toml", $"[emulators.fake]\nname = \"Fake Emu\"\nexecutable = '{FakeEmulator.InstallAt(_dir.Combine("Emulators", "Fake"))}'\nargs = ['--fake-log={Template.Escape(Log)}', '{"{rom}"}']\n"),
+        }).Config;
+        _library.Config = config;
+        await _library.RescanAsync("psp", null, Ct);
+        var key = new GameKey("psp", "lumines [ulus10041].iso");
+        await _library.SetRommLinkAsync(key, Server, 5, Ct);
+        var sent = new List<(int, RommIdentity)>();
+        _sync.SendTitleId = (rom, identity, _) =>
+        {
+            sent.Add((rom, identity));
+            return Task.CompletedTask;
+        };
+        var launcher = new LaunchService(config, PlatformServices.CreateProcessRunner(), _library)
+        {
+            DataDir = _dir.Combine("data"), ApplicationData = _dir.Combine("roaming"), HomeDir = _dir.Path, SaveSync = _sync,
+        };
+
+        var outcome = await launcher.LaunchAsync((await _library.GetGameAsync(key, Ct))!, null, Ct);
+        await launcher.LastTold!;
+
+        Assert.Equal(LaunchStatus.Exited, outcome.Status);
+        Assert.Null(launcher.LastPush);
+        Assert.Equal([(5, new RommIdentity("ULUS10041"))], sent);
+    }
+
+    [Fact]
     public async Task A_game_is_marked_unsent_before_it_starts()
     {
         var game = (await _library.GetGameAsync(_key, Ct))!;

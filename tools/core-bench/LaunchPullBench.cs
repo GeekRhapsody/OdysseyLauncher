@@ -73,6 +73,8 @@ internal static class LaunchPullBench
         await MeasureZipGamesAsync(work, fakeEmulator, server, [GameCubeGame, WiiGame]);
         Console.WriteLine("3DS (R8), online: no save sync, then sync:");
         await MeasureZipGamesAsync(work, fakeEmulator, server, [N3dsGame, N3dsCoreGame]);
+        Console.WriteLine("Wii U and Vita (R11), online: no save sync, then sync:");
+        await MeasureZipGamesAsync(work, fakeEmulator, server, [WiiUGame, VitaGame]);
 
         return 0;
     }
@@ -105,7 +107,7 @@ internal static class LaunchPullBench
         "SLUS-20946 (1A2B3C4D).00 [2026-12-20_13-34-27-245].p2s", Pcsx2State(1), Pcsx2State(2));
 
     /// <summary>
-    /// A game whose save is one zip: a GameCube or Wii game on Dolphin (R7), a 3DS game on Azahar (R8). Its ROM (made up:
+    /// A game whose save is one zip: a GameCube or Wii game on Dolphin (R7), a 3DS game on Azahar (R8), a Wii U or Vita game (R11). Its ROM (made up:
     /// a disc's id and a Wii disc's ticket, a 3DS ROM's header), its emulator's saves kind and core, its save's emulator
     /// on RomM, where its save is, RomM's name for its zip, and two versions of the zip (its files random, so they don't
     /// compress), which the server moves between to bring a newer one at each launch.
@@ -135,6 +137,30 @@ internal static class LaunchPullBench
             ("00040000/0008b600/extdata/user/extra.dat", Random(seed + 10, 1024 * 1024))))]);
 
     private static readonly ZipGame N3dsCoreGame = N3dsGame with { Name = "RetroArch's Azahar core", Saves = "retroarch", Core = "azahar_libretro.dll", SaveFolder = "n3ds/Azahar" };
+
+    // A Wii U game's account and common saves of 2 MB in all, its id in its name; a Vita game's 1 MB, its package's param.sfo read.
+    private static readonly ZipGame WiiUGame = new(
+        "Wii U", "wiiu", "Game [00050000101F2800].wux", [1, 2, 3, 4], "cemu", null, "cemu", "wiiu/mlc01", "00050000101F2800 [2026-12-20_13-34-27-245].zip",
+        [.. Enumerable.Range(1, 2).Select(seed => Zip(("101f2800/user/account/save.bin", Random(seed, 1024 * 1024)), ("101f2800/user/common/shared.bin", Random(seed + 10, 1024 * 1024))))]);
+
+    private static readonly ZipGame VitaGame = new(
+        "Vita", "psvita", "Game [PCSF00024].vpk", Zip(("sce_sys/param.sfo", ParamSfo("PCSF00024")), ("eboot.bin", Random(1, 64 * 1024))), "vita3k", null, "vita3k", "psvita/ux0",
+        "PCSF00024 [2026-12-20_13-34-27-245].zip",
+        [.. Enumerable.Range(1, 2).Select(seed => Zip(("PCSF00024/data.bin", Random(seed, 1024 * 1024)), ("PCSF00024/sce_sys/safemem.dat", Random(seed + 10, 64))))]);
+
+    /// <summary>A <c>param.sfo</c> with a <c>TITLE_ID</c> alone: its header, one entry, the key and the value, each padded to 12 bytes.</summary>
+    private static byte[] ParamSfo(string titleId)
+    {
+        var sfo = new byte[60];
+        "\0PSF"u8.CopyTo(sfo);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfo.AsSpan(8), 36);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfo.AsSpan(12), 48);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfo.AsSpan(16), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfo.AsSpan(24), (uint)titleId.Length + 1);
+        "TITLE_ID"u8.CopyTo(sfo.AsSpan(36));
+        Encoding.ASCII.GetBytes(titleId).CopyTo(sfo, 48);
+        return sfo;
+    }
 
     /// <summary>
     /// A 3DS ROM as Azahar compresses it (<c>.zcci</c>: common/file_derived.h): a Z3DS header, then an NCSD whose

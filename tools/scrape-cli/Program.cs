@@ -55,6 +55,12 @@ const string Usage = """
       titleid n3ds <file or folder>
                                   A 3DS ROM's title id (R8), from its NCSD's or NCCH's header (3DS, CCI, CXI, APP, and
                                   Azahar's compressed ZCCI and ZCXI); a folder's ROMs each. Reads only the ROMs. No network
+      titleid wiiu <file or folder>
+                                  A Wii U game's save target (R11), from its name's [title id] or a WUA's list (a WUX is
+                                  encrypted: none); a folder's games each. Reads only the games. No network
+      titleid vita <file or folder>
+                                  A Vita game's save folder's name (R11), from its param.sfo (VPK, ZIP, or a game's
+                                  folder); a folder's packages each. Reads only the packages. No network
 
     Models (M6; no network):
       import-model --from=<file> <system>/<rel path>
@@ -447,7 +453,7 @@ try
                 return prepared.Processed?.Report.Accepted == true ? 0 : 1;
             }
 
-        case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin" or "n3ds":
+        case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin" or "n3ds" or "wiiu" or "vita":
             return TitleIds(arguments[1], Path.GetFullPath(string.Join(' ', arguments.Skip(2))));
         case "firmware":
             return await FirmwareCommands.RunAsync(loaded.Config, library, paths, accounts.Accounts, [.. arguments.Skip(1)], stop.Token);
@@ -740,8 +746,8 @@ async Task<int> ScreenScraperSystems()
 }
 
 /// <summary>Warnings and errors to stderr, already redacted by the service.</summary>
-// titleid ps2|dolphin|n3ds: each image's serial (TitleId.ReadPs2, R6), save target (TitleId.ReadDolphin, R7) or title id
-// (TitleId.ReadN3ds, R8), timed, as the sync reads it.
+// titleid ps2|dolphin|n3ds|wiiu|vita: each image's serial (TitleId.ReadPs2, R6), save target (TitleId.ReadDolphin, R7;
+// ReadWiiU, R11), title id (ReadN3ds, R8) or save folder (ReadVitaSave, R11), timed, as the sync reads it.
 static int TitleIds(string kind, string path)
 {
     var files = Directory.Exists(path) ? Directory.EnumerateFiles(path).Order(StringComparer.OrdinalIgnoreCase).ToList() : [path];
@@ -753,13 +759,15 @@ static int TitleIds(string kind, string path)
         {
             "ps2" => Launcher.Core.Launching.TitleId.ReadPs2(file),
             "n3ds" => Launcher.Core.Launching.TitleId.ReadN3ds(file),
+            "wiiu" => Launcher.Core.Launching.TitleId.ReadWiiU(file),
+            "vita" => Launcher.Core.Launching.TitleId.ReadVitaSave(file, string.Empty),
             _ => Launcher.Core.Launching.TitleId.ReadDolphin(file),
         };
         none += serial is null ? 1 : 0;
         Console.WriteLine($"{serial ?? "-",-18} {timer.ElapsedMilliseconds,5} ms  {Path.GetFileName(file)}");
     }
 
-    Console.WriteLine($"{files.Count - none} of {files.Count} with {kind switch { "ps2" => "a serial", "n3ds" => "a title id", _ => "a save target" }}.");
+    Console.WriteLine($"{files.Count - none} of {files.Count} with {kind switch { "ps2" => "a serial", "n3ds" => "a title id", "vita" => "a save folder", _ => "a save target" }}.");
     return none == 0 ? 0 : 1;
 }
 

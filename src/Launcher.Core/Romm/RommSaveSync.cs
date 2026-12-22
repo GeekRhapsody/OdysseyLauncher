@@ -176,6 +176,12 @@ public sealed partial class RommSaveSync : IDisposable
         {
             await SetUnsentAsync(player, game.Key, false).ConfigureAwait(false);
         }
+
+        if (player is not null && report.NothingToSync)
+        {
+            await TellIdAsync(game, player, startedAt, cancellationToken).ConfigureAwait(false);
+        }
+
         try
         {
             await QueuePlayAsync(game, player, startedAt, played, cancellationToken).ConfigureAwait(false);

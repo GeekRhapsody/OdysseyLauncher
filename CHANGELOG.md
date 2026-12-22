@@ -32,6 +32,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Standalone PPSSPP's savestates sync with RomM, on Windows and Linux: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
 - On Linux, standalone PPSSPP now gives each profile its own saves and savestates, and syncs them with RomM, the Flathub version included.
 - A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
+- Wii U and Vita saves sync with RomM, with Cemu and Vita3K: each game's save follows your profile to another computer, on Windows and Linux, and goes to the account Cemu or Vita3K uses there. If a save changed in both places, you're asked which to keep, and the other is kept. An encrypted Wii U disc image (.wux) starts syncing once you've played it and saved. Vita trophies don't sync.
+- When you play a game your RomM server has no title ID for, the launcher fills it in there, even when its saves don't sync: Switch, Switch 2, PS2, PSP, GameCube, Wii, 3DS, Wii U and Vita games. RomM's own IDs are never changed.
 - RetroArch saves made on Batocera (its coming RomM sync) carry on here, when both use the same core for the game.
 - When a save changed here and on RomM, the question now says which device the other save came from.
 

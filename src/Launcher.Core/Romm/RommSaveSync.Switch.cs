@@ -94,13 +94,19 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// A Switch game whose title id wasn't known takes the one its save on the server is named after (the server's
-    /// saves are the game's ROM's), and keeps it; a 3DS game the same (<see cref="N3dsFromServerAsync"/>, R8).
+    /// saves are the game's ROM's), and keeps it; a 3DS game the same (<see cref="N3dsFromServerAsync"/>, R8), and a
+    /// Wii U game (<see cref="WiiUFromServerAsync"/>, R11).
     /// </summary>
     private async Task<Target> TitleFromServerAsync(Target target, IReadOnlyDictionary<string, ServerSave> server)
     {
         if (target.Kind == ProfileSaves.Azahar)
         {
             return await N3dsFromServerAsync(target, server).ConfigureAwait(false);
+        }
+
+        if (target.Kind == ProfileSaves.Cemu)
+        {
+            return await WiiUFromServerAsync(target, server).ConfigureAwait(false);
         }
 
         if (target is not { Kind: ProfileSaves.Eden, Switch: { TitleId: null } game }
@@ -137,15 +143,17 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// After a game or in a pass, RomM is told a Switch game's title id, a PS2 game's serial (R6), a GameCube or Wii
-    /// game's save target (R7), or a 3DS game's title id and save target (R8), it has none of.
+    /// game's save target (R7), or a 3DS, Wii U or Vita game's title id and save target (R8, R11), it has none of.
     /// </summary>
     private async Task SendTitleIdAsync(Target target, Mode mode, CancellationToken cancellationToken)
     {
-        var identity = (target.Switch?.TitleId ?? target.Ps2Serial) is { } title ? new RommIdentity(title)
-            : target.Dolphin is { } dolphin ? DolphinIdentity(dolphin)
-            : target.N3ds is { } n3ds ? N3dsIdentity(n3ds)
-            : null;
-        if (mode is Mode.AfterGame or Mode.Pass && target is { RommHasTitleId: false } && identity is not null && SendTitleId is { } send)
+        if (mode is not (Mode.AfterGame or Mode.Pass) || target.RommHasTitleId || SendTitleId is not { } send)
+        {
+            return;
+        }
+
+        var ids = new GameIds(target.Switch, target.Ps2Serial, target.Dolphin, target.N3ds, target.WiiU, target.Vita);
+        if (await IdentityAsync(ids, target.Game, cancellationToken).ConfigureAwait(false) is { } identity)
         {
             await send(target.RomId, identity, cancellationToken).ConfigureAwait(false);
         }

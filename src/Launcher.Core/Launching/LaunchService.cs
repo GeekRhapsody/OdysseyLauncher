@@ -211,6 +211,9 @@ public sealed class LaunchService
     /// <summary>The last game's push of its saves to RomM, still running or done; null before one.</summary>
     public Task<SaveSyncReport>? LastPush { get; private set; }
 
+    /// <summary>RomM told the id of the last game whose saves don't sync (<see cref="RommSaveSync.TellIdAsync"/>), still running or done; null before one.</summary>
+    public Task? LastTold { get; private set; }
+
     /// <summary>The user's home folder, where some emulators keep their config on Linux.</summary>
     public string HomeDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -473,6 +476,11 @@ public sealed class LaunchService
         if (player is not null && SaveSync is { } push && outcome.Status == LaunchStatus.Exited && push.Applies(game, player))
         {
             LastPush = Task.Run(() => push.AfterGameAsync(game, player, startedAt, outcome.Duration, CancellationToken.None), CancellationToken.None);
+        }
+        else if (player is not null && SaveSync is { } teller && outcome.Status == LaunchStatus.Exited)
+        {
+            // Its saves don't sync, but RomM is still told the game's id when it lacks it (R11).
+            LastTold = Task.Run(() => teller.TellIdAsync(game, player, startedAt, CancellationToken.None), CancellationToken.None);
         }
 
         // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.
