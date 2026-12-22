@@ -12,59 +12,44 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- A short setup the first time you start the launcher: your ROMs folder, where your emulators are, your profile, and your RomM server with one sign-in. A new profile picture, a person's head and shoulders, is the first in the list and the one you get unless you choose another. The rabbit picture is gone: a profile that had it is given another, which you can change. A profile whose picture can't be found now just shows another, with no warning at start-up. Everything but the ROMs folder and your profile can be skipped, and every answer can be changed later in Settings.
-- Profiles are now always on: everyone who plays has one. If you didn't use profiles, the setup opens at your next start to make yours (your settings are kept, and shown as they are), and the saves your emulators already have are copied into it once your games are found. From then on, each emulator's saves go in your profile's folder.
-
-- The settings have a new look: full screen, with their pages as tabs down the left side. Switches and sliders sit in the rows, choosing a value opens the choices in place with a tick on the current one, and the highlight glides from row to row while the list scrolls smoothly to keep it in the middle.
-- Each game has its own screen (X on the game): its screenshot, which its video replaces after a few seconds, above its description; every detail and its manual; then its options, saves, media, metadata and scraping, each on a tab, with its cover beside them. A RetroAchievements tab is there, ready for what's to come.
-- A system's options (X on its card) have tabs of their own too.
-- A game's screen shows its age rating marks (PEGI, ESRB, CERO, USK and others) under its cover: the ones for the regions in Settings, Scraping, or every one the game has if none of those. Ratings come from ScreenScraper, IGDB, LaunchBox, the Steam store and RomM. Games you scraped before need scraping again to get theirs; RomM's games get theirs at the next sync.
-- The menus make soft sounds as you move and when you press A or B, as on the Switch. Settings, Interface, Navigation sounds turns them off with the rest.
-- GameCube and Wii saves sync with RomM, with Dolphin or RetroArch's Dolphin core alike: a game carries on from one to the other, and from one computer to another. Before, a Wii game's saves with RetroArch's Dolphin core (the Wii's built-in emulator) didn't sync, and its Saves page showed none. GameCube saves sync from Dolphin's folder memory cards, its default; the single-file cards every game shares don't, and the game's Saves page says so.
-- 3DS saves sync with RomM, with Azahar or RetroArch's Azahar core alike: a game carries on from one to the other, and from one computer to another, its extra data (extdata: a town, ghosts, records) with it. Before, only a 3DS game's savestates synced, and its Saves page said "Savestates only". RetroArch's Citra cores still sync only savestates.
-- A 3DS game on RetroArch's Azahar or Citra core says on its Saves page and details that only its savestates sync: those cores keep their saves in a folder of their own, which doesn't sync yet. Before, it looked as if the game had no saves.
-- The launcher reads each GameCube and Wii game's id from its disc image (ISO, GCM, CISO, GCZ, WBFS, RVZ, WIA) when RomM has none, and fills it in on your RomM server. RomM gives every `.ciso` file the id "CISO", so its saves can't be converted: the launcher puts the game's real id in its place, the one id it ever changes on RomM.
-- Switch and Switch 2 saves now sync with RomM, with Eden, Lichii, Eglantine and Anka: each game's save follows your profile to another computer and goes into that computer's own Eden user. If a save changed in both places, you're asked which to keep, and the other is kept.
-- The launcher works out each Switch game's Title ID, from its file name or, with the keys Eden already uses, from the game file itself, and fills it in on your RomM server when RomM has none. RomM's own Title ID is never changed.
-- Your installed Steam games now appear under Steam by themselves: the launcher adds a Steam shortcut for each one to the Steam folder in your ROM folder, and takes it away once the game is uninstalled, each time the library is rescanned. To pick up a change in Steam straight away, use Settings, Library, Find Steam games now. Shortcuts you put there yourself are left alone. Turn it off in Settings, Library, Find installed Steam games.
-- PCSX2's savestates sync with RomM: every slot, and the state PCSX2 saves when you quit a game, follows your profile to another computer, with its screenshot, so you can carry on where you stopped. They're kept apart from RetroArch's PCSX2 core's states, as neither can load the other's. A PS2 game's states sync when it has a memory card of its own (the built-in setting). If a state changed in both places, you're asked which to keep, and the other is kept.
-- The launcher reads each PS2 game's serial (such as SLUS-20946) from its disc image, whether ISO, BIN/CUE, CSO, ZSO, gzip or CHD, and fills it in on your RomM server when RomM has none. RomM's own serial is never changed.
-- Standalone PPSSPP's savestates sync with RomM, on Windows and Linux: every slot follows your profile to another computer, with its screenshot. They're kept apart from RetroArch's PPSSPP core's states, as neither emulator can load the other's. If a state changed in both places, you're asked which to keep, and the other is kept.
-- On Linux, standalone PPSSPP now gives each profile its own saves and savestates, and syncs them with RomM, the Flathub version included.
-- A game's Saves page (X on the game, Saves) lists its savestates too, by slot as your emulator names them, with where each stands with RomM and the copies kept of them, which you can put back.
-- Wii U and Vita saves sync with RomM, with Cemu and Vita3K: each game's save follows your profile to another computer, on Windows and Linux, and goes to the account Cemu or Vita3K uses there. If a save changed in both places, you're asked which to keep, and the other is kept. An encrypted Wii U disc image (.wux) starts syncing once you've played it and saved. Vita trophies don't sync.
-- When you play a game your RomM server has no title ID for, the launcher fills it in there, even when its saves don't sync: Switch, Switch 2, PS2, PSP, GameCube, Wii, 3DS, Wii U and Vita games. RomM's own IDs are never changed.
-- RetroArch saves made on Batocera (its coming RomM sync) carry on here, when both use the same core for the game.
-- When a save changed here and on RomM, the question now says which device the other save came from.
+- A short setup the first time you start the launcher: your ROMs folder, emulators, profile and RomM server. Only the ROMs folder and profile are required, and you can change everything later in Settings.
+- Everyone who plays now has a profile, with its own saves. If you didn't use profiles, the setup opens at your next start to make one. Your settings are kept, and your emulators' existing saves are copied into the profile once your games are found.
+- The settings have a new look: full screen, with their pages as tabs down the left side.
+- Each game has its own screen (X on the game), with its video, description, details, manual, options, saves, media and scraping on tabs. A system's options (X on its card) have tabs too. The RetroAchievements tab doesn't do anything yet.
+- Switch, Switch 2, GameCube, Wii, 3DS, Wii U and Vita saves sync with RomM. This works with Eden, Lichii, Eglantine, Anka, Dolphin, Azahar, Cemu and Vita3K, and with RetroArch's Dolphin and Azahar cores.
+- Some saves still don't sync: GameCube saves on single-file memory cards (Dolphin's default folder cards do), 3DS saves from RetroArch's Citra cores (only their savestates do) and Vita trophies. An encrypted Wii U disc image (`.wux`) starts syncing once you've played it and saved.
+- PCSX2's and standalone PPSSPP's savestates sync with RomM, screenshots included. They can't be loaded by RetroArch's PCSX2 and PPSSPP cores, or the other way round, so the two are kept apart.
+- On Linux, standalone PPSSPP gives each profile its own saves and savestates and syncs them with RomM. The Flathub version works too.
+- A game's Saves page lists its savestates, whether they've synced, and older copies you can put back.
+- Installed Steam games appear under Steam by themselves, and go when you uninstall them. Settings, Library, Find installed Steam games turns this off. Shortcuts you added yourself are left alone.
+- Games show their age rating marks (PEGI, ESRB, CERO, USK and others). Scrape your existing games again to get them; RomM's games get theirs at the next sync.
+- The menus make soft sounds as you move and when you press A or B. Settings, Interface, Navigation sounds turns them off.
+- When you play a game that has no title ID on your RomM server, the launcher fills it in. IDs already there aren't changed, except the wrong "CISO" one RomM gives `.ciso` files. This covers Switch, Switch 2, PS2, PSP, GameCube, Wii, 3DS, Wii U and Vita games.
+- RetroArch saves made on Batocera (its coming RomM sync) carry on here, if both use the same core.
 
 ### Changed
 
-- The Console theme's Dreamcast is remade to look like the real one: its curved case, the lid with its swirl badge and grey triangle, the four controller ports, and a controller with the right shape. The light in the front tip glows orange when it's switched on.
-- The Console theme's Nintendo 64 is remade to look like the real one, and larger on its card: its curved top with the dome in front of the cartridge slot, the two round feet at its front, the four round controller ports, and the three-pronged controller plugged in. The 64DD's card has the new console too, on a drive that matches it.
-- The Console theme's Saturn is remade to look like the real one, and larger on its card: the European console, with its domed lid and smoked window, the glossy strip with its slanted buttons, and the large controller it came with, plugged in. Its lid now opens as the real one's does, and the disc slides in under it. The white Japanese Saturn is remade the same way, with its own smaller controller.
-- The Console theme's GameCube is remade to look like the real one, and much larger on its card: the crisp indigo cube with its black window and handle, the curved grey front with its four round ports, the square vents, and the real controller, plugged in. Its lid opens as far as the real one's does, the disc slides in under it, and the light in front of the lid glows orange when it's switched on.
-- A PIN is now optional, and any profile can have one, Admin or not: set, change or remove it from the profile's edit screen. Admins aren't asked to set one any more; a PIN set before stays.
-- The profile picker at start-up's "Only after an Admin" is now "Only after a player with a PIN", the default.
-- The LaunchBox games database is downloaded again once (about 110 MB), the next time it's needed, to include its age ratings.
-- The next RomM sync reads every game on the server again once, to bring their age ratings and where GameCube and Wii games keep their saves.
-- Y on a game no longer opens its details: they're on the game's screen (X), on its Game and Details tabs. Pictures no longer open full screen from there.
-- If you're not an Admin, X on a game shows its screen, with its picture, description and details.
-- The clock, battery, network and profile name at the top right use your theme's font, and match the size and colour of the title beside them.
-- Running jobs show on their cards while the settings are open, instead of in a list at the top of the settings.
-- When a save or savestate changed both on this computer and on RomM, the question before the game starts shows when each one last changed, so you can tell which is newer.
-- Profiles need PPSSPP 2.0 or later: with an older version, every profile shares PPSSPP's saves. The launcher no longer changes PPSSPP's installed.txt file while a game runs.
-- PS2 games now each get a memory card of their own by default, when you use profiles, instead of the two cards every game shared, so a game's saves can sync with RomM. Saves already on the shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings > Systems), or for one game, in its options (X, Memory card).
-- Clearer wording for finding installed Steam games, the profile picker at start-up, PINs and save sync.
+- PS2 games each get their own memory card by default, so their saves and savestates can sync. Saves on the old shared cards stay there: to keep using them, set Memory cards to Folder on the PS2's page (Settings, Systems), or Memory card in one game's options (X).
+- Profiles need PPSSPP 2.0 or later. With an older version, every profile shares PPSSPP's saves.
+- PINs are optional, and any profile can have one, Admin or not. PINs you've already set stay. By default, the profile picker shows at start-up only after a player with a PIN.
+- Y on a game no longer opens its details, which are now on its screen (X). Pictures no longer open full screen from there.
+- When a save changed here and on RomM, the question before the game shows when each one changed and which device the other came from.
+- The Console theme's Dreamcast, Nintendo 64, Saturn and GameCube are remade to look like the real consoles, controllers included. The 64DD and the Japanese Saturn are remade to match.
+- The LaunchBox database (about 110 MB) downloads again once, the next time it's needed, to add age ratings. The next RomM sync also reads every game again once.
+- The clock, battery, network and profile name at the top right use your theme's font, and match the title beside them.
+- Running jobs show on their cards while the settings are open, instead of in a list at the top.
+- There's a new default profile picture. The rabbit is gone, so profiles that used it get another, which you can change.
 
 ### Fixed
 
-- An older save could come back from RomM over newer progress, most easily after changing a game's core. It no longer does. If RomM's save was made in RetroAchievements' hardcore mode, it's never replaced: yours is stored beside it, and a card says your other devices won't get it.
-- If a game's save file goes missing from this computer, it now comes back from RomM before the game starts. Before, the game started afresh and its new save replaced the good one on RomM. This goes for saves of one file (RetroArch's, memory cards). To start a game over on purpose, use its own menu, or turn off save sync for its system before you delete the file.
-- If the launcher or the computer stops during a game, its save is sent to RomM the next time the launcher starts, without waiting for you to play it again.
-- One save that RomM refuses, or that another program has open, no longer stops your other saves from syncing. An empty save file is never sent.
-- Savestates brought from RomM now come with their pictures, for RetroArch and standalone PPSSPP. Before, the state loaded but the emulator's list showed it without one. States you already have get theirs the next time you start the game.
-- PSP games played with RetroArch's PPSSPP core now sync their in-game saves with RomM. They're the same saves as standalone PPSSPP's, so a game started in one carries on in the other, on this computer or another.
-- A controller used in another app, such as Game Bar or Windows Settings, no longer moves around the launcher behind it.
+- An older save from RomM could replace newer progress, most easily after changing a game's core.
+- A RomM save made in RetroAchievements' hardcore mode is never replaced. Yours is stored beside it, and a card tells you your other devices won't get it.
+- If a game's save file goes missing, it comes back from RomM before the game starts. Before, the game started afresh and its new save replaced the good one. This covers single-file saves, such as RetroArch's and memory cards. To start over on purpose, use the game's own menu, or turn off save sync for the system before deleting the file.
+- If the launcher or computer stops during a game, its save goes to RomM the next time the launcher starts.
+- One save that RomM refuses, or that another program has open, no longer stops the others from syncing. Empty save files are never sent.
+- Savestates from RomM come with their pictures. Ones you already have get theirs the next time you start the game.
+- PSP saves from RetroArch's PPSSPP core sync with RomM, and carry on in standalone PPSSPP and back.
+- Using a controller in another app, such as Game Bar, no longer moves around the launcher behind it.
 
 ## 1.6.0 (2026-12-15)
 
