@@ -26,6 +26,7 @@ public sealed class RommTitleIdTests : IAsyncLifetime
         new() { Id = 23, PlatformId = 7, FsName = "Deep Well.nsp", Name = "Deep Well" },
         new() { Id = 30, PlatformId = 7, FsName = "Tide Pool.ciso", Name = "Tide Pool", TitleId = "4349534F", SaveTarget = string.Empty },
         new() { Id = 31, PlatformId = 7, FsName = "Reef.rvz", Name = "Reef", TitleId = "534D3250", SaveTarget = "00010000/534d3250" },
+        new() { Id = 32, PlatformId = 7, FsName = "Paper Fox [PCSF00476].vpk", Name = "Paper Fox", TitleId = "PCSF00476" },
     ];
 
     private LibraryService _library = null!;
@@ -43,6 +44,7 @@ public sealed class RommTitleIdTests : IAsyncLifetime
             .On("PUT", u => u.AbsolutePath == "/api/roms/20/identity", _ => FakeHttpHandler.Json("""{"id": 20, "title_id": "0100ABCD12340000"}"""))
             .On("PUT", u => u.AbsolutePath == "/api/roms/22/identity", _ => FakeHttpHandler.Text("""{"detail": "Forbidden"}""", HttpStatusCode.Forbidden))
             .On("PUT", u => u.AbsolutePath == "/api/roms/23/identity", _ => FakeHttpHandler.Json("""{"id": 23}"""))
+            .On("PUT", u => u.AbsolutePath == "/api/roms/32/identity", _ => FakeHttpHandler.Json("""{"id": 32}"""))
             .On("PUT", u => u.AbsolutePath == "/api/roms/30/identity", _ => FakeHttpHandler.Json("""{"id": 30}"""));
     }
 
@@ -70,6 +72,18 @@ public sealed class RommTitleIdTests : IAsyncLifetime
     }
 
     private RecordedRequest[] Sent(int romId) => [.. _handler.Requests.Where(r => r.Method == "PUT" && r.Uri.AbsolutePath == $"/api/roms/{romId}/identity")];
+
+    [Fact]
+    public async Task A_save_target_RomM_lacks_is_added_to_its_own_title_id_and_never_to_another()
+    {
+        await _romm.SendTitleIdAsync(32, new RommIdentity("PCSF00999", "PCSF00214", "folder-exact"), Ct);
+        await _romm.SendTitleIdAsync(32, new RommIdentity("PCSF00476"), Ct);
+        Assert.Empty(Sent(32));
+
+        await _romm.SendTitleIdAsync(32, new RommIdentity("PCSF00476", "PCSF00214", "folder-exact"), Ct);
+
+        Assert.Contains("PCSF00214", Assert.Single(Sent(32)).Body, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task RomM_s_title_id_is_read_from_the_catalogue()

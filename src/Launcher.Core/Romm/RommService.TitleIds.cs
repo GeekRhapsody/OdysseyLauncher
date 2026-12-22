@@ -31,9 +31,22 @@ public sealed partial class RommService
                 cancellationToken),
             cancellationToken);
 
+    /// <summary>Whether RomM needn't be told <paramref name="identity"/>: it has a title id of its own, and a save target when that's the same id.</summary>
+    private async Task<bool> HasIdentityAsync(int romId, RommIdentity identity, CancellationToken cancellationToken)
+    {
+        if (await TitleIdAsync(romId, cancellationToken).ConfigureAwait(false) is not { } has || has.Equals(TitleId.RommCisoBug, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return identity.SaveTarget is null || !has.Equals(identity.TitleId, StringComparison.OrdinalIgnoreCase)
+            || await SaveTargetAsync(romId, cancellationToken).ConfigureAwait(false) is not null;
+    }
+
     /// <summary>
     /// Tells RomM a ROM's title id (and a GameCube or Wii game's save target, R7), only when RomM has none (never over its
-    /// own, but for the <c>CISO</c> it reads from a <c>.ciso</c>: <see cref="TitleId.RommCisoBug"/>), once a run
+    /// own, but for the <c>CISO</c> it reads from a <c>.ciso</c>: <see cref="TitleId.RommCisoBug"/>; a save target it lacks
+    /// is added to the same title id), once a run
     /// (<see cref="RommSaveSync.SendTitleId"/>). A refusal is logged and ends the tries for the run; any other failure is
     /// logged, and the next sync tries again. Never throws but for cancellation.
     /// </summary>
@@ -42,7 +55,7 @@ public sealed partial class RommService
         ArgumentNullException.ThrowIfNull(identity);
         var token = _token();
         if (_titleIdsRefused || _titleIdsSent.ContainsKey(romId) || _library.Config.Settings.Romm.Url is not { } server || string.IsNullOrWhiteSpace(token)
-            || await TitleIdAsync(romId, cancellationToken).ConfigureAwait(false) is { } has && !has.Equals(TitleId.RommCisoBug, StringComparison.OrdinalIgnoreCase))
+            || await HasIdentityAsync(romId, identity, cancellationToken).ConfigureAwait(false))
         {
             return;
         }

@@ -27,8 +27,24 @@ public sealed class SyncedSavesTests : IDisposable
         Assert.True(SyncedSaves.Supports(ProfileSaves.Dolphin, MemoryCardMode.Folder));
         Assert.True(SyncedSaves.Supports(ProfileSaves.Eden, MemoryCardMode.Folder));
         Assert.True(SyncedSaves.Supports(ProfileSaves.Azahar, MemoryCardMode.Folder));
-        Assert.False(SyncedSaves.Supports(ProfileSaves.Vita3K, MemoryCardMode.Folder));
+        Assert.False(SyncedSaves.Supports(ProfileSaves.Rpcs3, MemoryCardMode.Folder));
         Assert.False(SyncedSaves.Supports(null, MemoryCardMode.Folder));
+    }
+
+    [Fact]
+    public void A_save_written_again_within_the_same_tick_of_the_file_system_s_clock_gets_its_new_hash()
+    {
+        // Windows' file times move about every 15 ms: a hash remembered by size and time missed the second write.
+        var save = new SyncedSave(SyncedSaves.Autosave, "Game.srm", ["Game.srm"], Zipped: false);
+        var path = _dir.File("saves/ana/snes/Game.srm", "old");
+        _ = SaveFiles.Hash(Folder, save);
+        File.WriteAllText(path, "one");
+        var tick = File.GetLastWriteTimeUtc(path);
+        var first = SaveFiles.Hash(Folder, save);
+
+        _dir.File("saves/ana/snes/Game.srm", "two", tick);
+
+        Assert.NotEqual(first, SaveFiles.Hash(Folder, save));
     }
 
     [Fact]

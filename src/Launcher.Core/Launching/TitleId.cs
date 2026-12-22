@@ -57,7 +57,7 @@ public static partial class TitleId
                 return null;
             }
 
-            return file.Length <= MaxTextFileSize ? FromText(File.ReadAllText(path)) : FromArchive(path);
+            return file.Length <= MaxTextFileSize ? FromText(File.ReadAllText(path)) : SfoFromArchive(path) is { } packed ? FromParamSfo(packed) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -130,10 +130,10 @@ public static partial class TitleId
     }
 
     /// <summary>
-    /// The title id in a package's <c>param.sfo</c>: the one nearest its root, the game's own, not an update's or an
+    /// A package's <c>param.sfo</c>: the one nearest its root, the game's own, not an update's or an
     /// add-on's the package may also hold. Only the zip's directory and that one entry are read.
     /// </summary>
-    private static string? FromArchive(string path)
+    private static byte[]? SfoFromArchive(string path)
     {
         using var zip = ZipFile.OpenRead(path);
         ZipArchiveEntry? sfo = null;
@@ -154,7 +154,7 @@ public static partial class TitleId
         using var stream = sfo.Open();
         using var bytes = new MemoryStream((int)sfo.Length);
         stream.CopyTo(bytes);
-        return FromParamSfo(bytes.GetBuffer().AsSpan(0, (int)bytes.Length));
+        return bytes.ToArray();
     }
 
     private static bool IsTitleId(string value)

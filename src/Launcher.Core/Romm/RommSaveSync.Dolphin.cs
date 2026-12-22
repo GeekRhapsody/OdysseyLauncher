@@ -59,7 +59,8 @@ public sealed partial class RommSaveSync
     /// <summary>
     /// Why a game's saves don't sync though they're its emulator's kind (R7): a note when its savestates still sync (a
     /// Citra core's saves; a GameCube game's on Dolphin's core with a raw card), or why nothing syncs (standalone Dolphin
-    /// with a raw card, whose states aren't the profile's; R8, Azahar's core keeping its saves in Azahar's own folder).
+    /// with a raw card, whose states aren't the profile's; R8, Azahar's core keeping its saves in Azahar's own folder; R11, Vita3K in portable
+    /// mode).
     /// Both null when its saves sync. Reads Dolphin's config, or RetroArch's core options.
     /// </summary>
     private async Task<(string? Note, string? Why)> SavesNoteAsync(
@@ -73,6 +74,11 @@ public sealed partial class RommSaveSync
         if (kind == ProfileSaves.Azahar)
         {
             return (null, await N3dsWhyAsync(emulator, folder, romPath, cancellationToken).ConfigureAwait(false));
+        }
+
+        if (kind == ProfileSaves.Vita3K)
+        {
+            return (null, await VitaWhyAsync(emulator, folder, cancellationToken).ConfigureAwait(false));
         }
 
         if (kind != ProfileSaves.Dolphin || game is not { Wii: false })

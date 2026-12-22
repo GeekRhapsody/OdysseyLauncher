@@ -1247,6 +1247,23 @@ This checks R8 (ARCHITECTURE.md A5 RomM, "Save sync", `azahar`, and "A 3DS game'
 - Steps 2 and 3: whether each game found its save, and the extdata game its progress.
 - Step 6: a photo or screenshot of each reason as it shows.
 
+## RomM save sync: Wii U and Vita
+
+This checks R11 (ARCHITECTURE.md A5 RomM, "Save sync", `cemu` and `vita3k`; ROADMAP.md R11) on your RomM server (about an hour). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both). You need Cemu installed (it isn't in your emulators folder yet) with its keys, Vita3K with its firmware, and four games on RomM: a `.wua`, a `.wux`, a Vita game, and one of the Vita games that save under another game's id (Tearaway, Tales of Hearts R).
+
+1. **A missing id** (about 5 minutes). Find a Vita game with no title id in RomM (its Metadata tab). Turn Sync saves off (Settings, Library, RomM server), play it, quit: the log has `RomM: ROM <id> now has title id …`, and RomM shows it. Other games you didn't play still have none. Turn Sync saves back on.
+2. **A `.wua` game** (about 10 minutes). In A, play it as Ana, save, quit: the log has `Saves: 00050000….zip of <game> sent to RomM`. In B, where Cemu hasn't been started as Ana before, launch it: `brought from RomM` comes before Cemu starts, and your progress is there. Save in B, quit, and launch it in A: B's progress is there.
+3. **Another Cemu account** (about 5 minutes, if you use more than one). In Cemu's settings (Account), make a second account and choose it, then launch the game in A: it has a new game or its own save, and the first account's save is still there when you choose that one again.
+4. **A `.wux` game** (about 10 minutes). Before you play it, its Saves tab says its title id isn't known yet. In A, play it, save, quit: the log says `is title 00050000/… (from session)` and that its zip was sent. In B, launch it: your progress is there.
+5. **A Vita game** (about 10 minutes). As step 2, with Vita3K: the zip is `<id>.zip`. The first launch in B installs the game too.
+6. **A Vita game that saves under another id** (about 10 minutes). The same with Tearaway: its zip is `PCSF00214.zip`, not `PCSF00476.zip`, and your progress is there in B.
+7. **A conflict** (about 5 minutes). As [RomM save sync](#romm-save-sync)'s step 6, with one of these games: "Which save?", and the other is kept in the Saves tab.
+
+### Send back
+
+- Any step where the progress wasn't there, with the log's `Saves:` lines and a listing of `saves\ana\wiiu\mlc01\usr\save` or `saves\ana\psvita\ux0\user` in that user folder (`Get-ChildItem -Recurse`).
+- Step 1: the id RomM shows, if it's wrong or missing.
+
 ## RomM save sync: lost, held back and Batocera's saves
 
 This checks R10 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R10) on your RomM server, on Windows (about 45 minutes, plus step 6 with a Batocera build). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), and a RetroArch game that's on RomM and that two cores run (a SNES game: Snes9x and bsnes). The launcher keeps a copy of every save it replaces.
