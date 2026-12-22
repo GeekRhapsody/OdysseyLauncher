@@ -1,6 +1,6 @@
 # Manual tests
 
-Checks that a script can't observe. Each says what to run, what should happen, and what to send back. Automated checks are in `tools/verify.ps1`.
+Checks that a script can't observe. Each says what to run, what should happen, and what to send back. Automated checks are in `tools/verify.ps1`. A section or step the owner has tested says **Passed** and when; it stays for the next time its code changes.
 
 ## M3: launching a real emulator, and focus
 
@@ -917,6 +917,8 @@ This checks the media clean-up (ARCHITECTURE.md A4, "Cleaning up the media folde
 
 ## Profiles
 
+**Passed on 2026-12-22.**
+
 This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, on a copy of your user folder so your own settings and saves are only read: copy your settings, `library.db` and `userdata.db` to `artifacts\profiles-real`, and run `godot --path godot -- --user-dir=$PWD\artifacts\profiles-real`. The emulators are your own, so back up their save folders first (each emulator's config is backed up beside it, `.odyssey-backup`, the first time the launcher changes it).
 
 1. **The first profile.** With no profiles in your copy, the launcher opens on the setup (P4: "Profiles: the setup" below): go through it as "Player 1".
@@ -937,6 +939,8 @@ This checks profiles (ARCHITECTURE.md A5, "Profiles") with your real emulators, 
 
 ## Profiles: PC games
 
+**Passed on 2026-12-22.**
+
 This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games") with your own games, with two profiles (Player 1, then Player 2). Back up each game's save folder first (PCGamingWiki's page for the game names it).
 
 1. **The list.** Settings > Library > Profiles: "PC games' save locations" says it isn't downloaded. Press A: a job card downloads it (more than 10 MB) and indexes it; the row then counts its games.
@@ -955,6 +959,8 @@ This checks PC games' saves for profiles (ARCHITECTURE.md A5 Profiles, "PC games
 
 ## Profiles: the picker and playing as someone else
 
+**Passed on 2026-12-22.**
+
 This checks the profile picker, avatars and a game played as another profile (ARCHITECTURE.md A5 Profiles, "The picker", "Avatars" and "A game played as another profile"; ROADMAP.md P1), with a real pad and your real emulators, on the copy of your user folder from "Profiles" above, with Player 1 and Player 2 (about 25 minutes).
 
 1. **The picker with a pad** (about 5 minutes). View, Profile picker: "Select a user." with each profile's avatar and name, the current one outlined. Move with the D-pad and the left stick, A chooses (the top right shows the new profile's avatar and name, with a light rim round the avatar), B closes it without a change. X on a profile opens its edit screen (play as them, avatar, rename, remove); rename one there, and the picker shows the new name. With the mouse: a tile is outlined as the pointer passes over it, and a click chooses it.
@@ -969,6 +975,8 @@ This checks the profile picker, avatars and a game played as another profile (AR
 - Step 4: for each emulator, whether the game was Player 2's and the launcher was back on Player 1, with the log's `Launch` lines if not.
 
 ## Profiles: Admins, Users and the PIN
+
+**Passed on 2026-12-22.**
 
 This checks roles, the PIN and the start-up picker (ARCHITECTURE.md A5 Profiles, "Roles", "The PIN" and "The start-up picker"; ROADMAP.md P2, and P4's optional PINs) with a real pad, on a copy of your user folder that has an Admin with a PIN, from P2 (about 30 minutes).
 
@@ -987,6 +995,8 @@ This checks roles, the PIN and the start-up picker (ARCHITECTURE.md A5 Profiles,
 - The log's `Profiles:` lines, if anything was off.
 
 ## Profiles: the setup
+
+**Passed on 2026-12-22.**
 
 This checks the setup (ARCHITECTURE.md A5 Profiles, "The setup"; ROADMAP.md P4) with a real pad and your RomM server (about 40 minutes). Each part starts from its own user folder, so your own isn't changed.
 
@@ -1140,6 +1150,8 @@ This checks R3 (ARCHITECTURE.md A5 RomM, "Save sync", "PC games"; ROADMAP.md R3)
 
 ## RomM save sync: savestates
 
+**Passed on 2026-12-22.**
+
 This checks R4 (ARCHITECTURE.md A5 RomM, "Save sync", "RetroArch's savestates"; ROADMAP.md R4) on your RomM server (about 20 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), and a RetroArch game on RomM whose core RomM's web player also runs (a SNES game in Snes9x, a GBA game in mGBA).
 
 1. **A state carried over** (about 5 minutes). In A, play the game, save a state in slot 0 (F2) and in slot 3 (F7 to change slot, then F2), and quit. The log has `….state of <game> sent to RomM` and `….state3`; in RomM, the game's Save data shows both under the core. In B, launch it: the log has `brought from RomM` before RetroArch starts, and both slots load (F4).
@@ -1160,7 +1172,7 @@ This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Sta
 2. **Carried on in standalone PPSSPP** (about 5 minutes). In B, set the game's emulator to PPSSPP (X, Emulator). Launch it: the log has `brought from RomM` before PPSSPP starts, and the game loads A's save. Save again and quit.
 3. **And back in the core** (about 5 minutes). In A, launch it with RetroArch: PPSSPP: B's progress is there.
 4. **The core's states as before** (about 5 minutes). In A, make a savestate in RetroArch (F2) and quit. In RomM, the game's Save data shows it under the `ppsspp` core. In B, with the game on RetroArch: PPSSPP too, launch it and load the state (F4).
-5. **A standalone PPSSPP state** (about 5 minutes). In B (the game on PPSSPP), save a state in slot 2 (the pause menu's Save State, slot 2) and quit. The log has `ULUS…_1.00_1.ppst of <game> sent to RomM` (PPSSPP's slot 2 is file 1); in RomM, the game's Save data shows it under `ppsspp-standalone`, with its screenshot. In A, set the game to PPSSPP and launch it: the log has `brought from RomM` before PPSSPP starts, and Load State, slot 2, has B's state and screenshot. A's RetroArch state from step 4 is still under `ppsspp` in RomM, and nothing of it is in A's `PPSSPP_STATE`.
+5. **A standalone PPSSPP state** (about 5 minutes; **passed on 2026-12-22**). In B (the game on PPSSPP), save a state in slot 2 (the pause menu's Save State, slot 2) and quit. The log has `ULUS…_1.00_1.ppst of <game> sent to RomM` (PPSSPP's slot 2 is file 1); in RomM, the game's Save data shows it under `ppsspp-standalone`, with its screenshot. In A, set the game to PPSSPP and launch it: the log has `brought from RomM` before PPSSPP starts, and Load State, slot 2, has B's state and screenshot. A's RetroArch state from step 4 is still under `ppsspp` in RomM, and nothing of it is in A's `PPSSPP_STATE`.
 6. **A conflict** (about 5 minutes). Save slot 2 again in A, quit, with B closed; then in B, offline (stop the server), save slot 2 again, quit, and start the server. Launch it in B: "Which save?" names the slot's file. Keep the server's: A's state loads, and B's is kept: the game's options, Saves, Savestates, Slot 2 says it's the same here and on RomM, and its kept copies ("This computer's state") put B's back.
 7. **A CSO game** (about 5 minutes, if you have one whose file name has no `[ULUS…]` tag). Play it in PPSSPP in A, save a state, quit: it goes up (the first session learns its file names). In B, it comes down before the game.
 8. **PPSSPP's own settings stay its own** (about 2 minutes; R9, PPSSPP 2.0 or later). Before step 5, note `installed.txt` beside `PPSSPPWindows64.exe` (or that there's none). After any standalone game, it's the same, and the log's `Launch` line starts PPSSPP with `--memstick=<user folder>\saves\ana\psp`. Start PPSSPP on its own: it shows your own saves, not Ana's.
@@ -1175,6 +1187,8 @@ This checks R5 (ARCHITECTURE.md A5 RomM, "Save sync", the `ppsspp` line and "Sta
 - Step 9: the `Launch` and `Saves:` lines from C's log (`grep -E '^(Saves|Launch)' <C>/logs/godot.log`), and whether each state loaded.
 
 ## RomM save sync: Switch
+
+**Passed on 2026-12-22.**
 
 This checks the Switch's and Switch 2's save sync and title ids (ARCHITECTURE.md A5 RomM, "Save sync", the `eden` line, and "Title ids") on your RomM server, on Windows (about 50 minutes). Use two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2 (Ana linked in both), on two computers if you can (each Eden has a user of its own there; on one computer, both folders' profiles have the same Eden user, which tests less). You need a Switch game that's on RomM whose file name has a `[0100…]` tag, an NSP and an XCI that have none, and a Switch 2 game for Lichii. The launcher keeps a copy of every save it replaces.
 
