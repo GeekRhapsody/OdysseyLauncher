@@ -50,6 +50,9 @@ public sealed class SaveManifest : IDisposable
 
     public static readonly TimeSpan CheckInterval = TimeSpan.FromDays(7);
 
+    /// <summary>Far deeper than the manifest nests (under ten levels); a deeper file is refused, as it could overflow the stack.</summary>
+    private const int MaxDepth = 100;
+
     private static readonly DumpSource Source = new(ProviderId, "Ludusavi's manifest", "GitHub", ManifestUrl);
 
     private readonly string _folder;
@@ -292,7 +295,7 @@ public sealed class SaveManifest : IDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     var title = parser.Consume<Scalar>().Value;
-                    if (ReadNode(parser) is Dictionary<string, object?> game)
+                    if (ReadNode(parser, 1) is Dictionary<string, object?> game)
                     {
                         writer.Add(++games, title, game);
                     }
@@ -327,8 +330,14 @@ public sealed class SaveManifest : IDisposable
         BuildIndex(yaml, temp, etag, _clock.GetUtcNow(), progress, token);
 
     /// <summary>A YAML node as plain values: a scalar's text, a list, or a map by key (anchors and tags ignored).</summary>
-    private static object? ReadNode(IParser parser)
+    /// <exception cref="InvalidDataException">It nests deeper than <see cref="MaxDepth"/>.</exception>
+    private static object? ReadNode(IParser parser, int depth)
     {
+        if (depth > MaxDepth)
+        {
+            throw new InvalidDataException(string.Create(CultureInfo.InvariantCulture, $"it nests more than {MaxDepth} levels deep"));
+        }
+
         if (parser.TryConsume<Scalar>(out var scalar))
         {
             return scalar.Value;
@@ -339,7 +348,7 @@ public sealed class SaveManifest : IDisposable
             var list = new List<object?>();
             while (!parser.TryConsume<SequenceEnd>(out _))
             {
-                list.Add(ReadNode(parser));
+                list.Add(ReadNode(parser, depth + 1));
             }
 
             return list;
@@ -350,8 +359,8 @@ public sealed class SaveManifest : IDisposable
             var map = new Dictionary<string, object?>(StringComparer.Ordinal);
             while (!parser.TryConsume<MappingEnd>(out _))
             {
-                var key = ReadNode(parser) as string ?? string.Empty;
-                map[key] = ReadNode(parser);
+                var key = ReadNode(parser, depth + 1) as string ?? string.Empty;
+                map[key] = ReadNode(parser, depth + 1);
             }
 
             return map;

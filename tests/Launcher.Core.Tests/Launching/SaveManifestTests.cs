@@ -150,4 +150,21 @@ public sealed class SaveManifestTests : IDisposable
         Assert.Null(Manifest().Info);
         Assert.Null(Manifest().FindBySteamId(1145360));
     }
+
+    /// <summary>Without a limit, the reader's recursion overflows the stack, which nothing can catch.</summary>
+    [Fact]
+    public async Task A_manifest_nested_too_deeply_is_refused_and_the_old_copy_kept()
+    {
+        Serve();
+        var manifest = Manifest();
+        await manifest.UpdateAsync(force: false, null, Ct);
+        var nested = "Hades:\n  files: " + new string('[', 10_000) + new string(']', 10_000) + "\n";
+        _http.On("GET", u => u.AbsoluteUri == SaveManifest.ManifestUrl, _ => FakeHttpHandler.Text(nested, HttpStatusCode.OK));
+
+        var failure = await Assert.ThrowsAsync<ProviderException>(() => manifest.UpdateAsync(force: true, null, Ct));
+
+        Assert.Contains("Ludusavi's manifest couldn't be read", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(4, manifest.Info!.Games);
+        Assert.Equal("Hades", manifest.FindBySteamId(1145360)!.Title);
+    }
 }
