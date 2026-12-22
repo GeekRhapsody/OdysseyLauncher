@@ -8,7 +8,8 @@ plug and where its cable leaves it, (0, length, 0). place() then stands it on a 
 
 The shapes, from photographs: `dreamcast` (the controller's light grey block, a seam a third of the way along, the
 ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey grip, a thumb's hollow in its top, its
-black nose round over a flat bottom), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
+black nose round over a flat bottom), `gamecube` (the GameCube controller's barrel, flat along its top, a ring round
+its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
 `nes` (the NES controller's upright block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
@@ -83,6 +84,18 @@ def n64(body, nose, cable):
                            (13.0, grip(20.4, 8.8, 7.8)), (20.0, grip(20.0, 8.6, 7.8)), (27.0, grip(19.0, 9.6, 7.4)),
                            (31.0, grip(13.0, 6.6, 6.0, 3.6)), (36.0, grip(10.0, 5.0, 5.0, 3.6))], None)
     relief, end = ribbed("relief", 35.0, [(2.0, 3.6), (4.0, 3.2), (0.0, 2.5)], None)
+    return [(nose, tip), (body, shell), (cable, relief)], end
+
+
+def gamecube(body, nose, cable):
+    """The GameCube controller's plug: a barrel in the controller's colour, flat along its top, its end a plain ring the
+    cable comes out of; most of its front is down in the port."""
+    def barrel(r, top):
+        return [(x, min(z, top)) for x, z in circle(r, 24)]
+    tip = along("nose", [(-4.6, circle(5.6)), (-3.0, circle(5.6))], None)
+    shell = along("plug", [(-3.4, barrel(7.2, 5.4)), (19.6, barrel(7.2, 5.4)), (20.2, circle(7.3, 24)),
+                           (24.0, circle(7.3, 24)), (25.2, circle(6.3, 24))], None)
+    relief, end = ribbed("relief", 24.6, [(3.0, 2.9), (0.0, 2.1)], None)
     return [(nose, tip), (body, shell), (cable, relief)], end
 
 
