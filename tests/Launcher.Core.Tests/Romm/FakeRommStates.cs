@@ -28,11 +28,21 @@ internal sealed partial class FakeRommStates
         handler
             .On("GET", u => u.AbsolutePath == "/api/channels", Channels)
             .On("POST", u => u.AbsolutePath == "/api/snapshots", Push)
-            .On("GET", u => u.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal), Download);
+            .On("GET", u => u.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal), Download)
+            .On("GET", u => u.AbsolutePath.StartsWith("/api/screenshots/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal), DownloadScreenshot);
     }
 
     /// <summary>A state the server holds: its id, name with RomM's time tag, bytes and RomM's hash of them.</summary>
-    public sealed record State(int Id, string FileName, byte[] Bytes, string Md5);
+    public sealed record State(int Id, string FileName, byte[] Bytes, string Md5)
+    {
+        /// <summary>The screenshot pushed with it, whose id is <see cref="ScreenshotId"/>.</summary>
+        public byte[]? Screenshot { get; init; }
+
+        public int ScreenshotId => Id + 5000;
+    }
+
+    /// <summary>Whether the server fails when asked for a screenshot (HTTP 500).</summary>
+    public bool ScreenshotsFail { get; set; }
 
     /// <summary>Refuses the next push as stale, as when another device pushed between its read and its push.</summary>
     public bool RefuseNext { get; set; }
@@ -105,11 +115,11 @@ internal sealed partial class FakeRommStates
         return channel;
     }
 
-    private State Store(string name, byte[] bytes)
+    private State Store(string name, byte[] bytes, byte[]? screenshot = null)
     {
         var stem = Path.GetFileNameWithoutExtension(name);
         // RomM's hash: a state that is a zip (PCSX2's) by its contents (ZipContentsTests pins it to RomM's own).
-        var state = new State(_nextState++, $"{stem} [2026-12-14_16-{_states.Count:00}-00-000]{Path.GetExtension(name)}", bytes, SaveFiles.HashOf(bytes, zipped: false));
+        var state = new State(_nextState++, $"{stem} [2026-12-14_16-{_states.Count:00}-00-000]{Path.GetExtension(name)}", bytes, SaveFiles.HashOf(bytes, zipped: false)) { Screenshot = screenshot };
         _states.Add(state);
         return state;
     }
@@ -172,7 +182,9 @@ internal sealed partial class FakeRommStates
                 foreach (var (slot, hash) in slots!.AsObject())
                 {
                     var md5 = hash!.GetValue<string>();
-                    var state = parts.TryGetValue($"state:{core}:{slot}", out var part) ? Store(part.FileName, part.Bytes) : _states.LastOrDefault(s => s.Md5 == md5);
+                    var state = parts.TryGetValue($"state:{core}:{slot}", out var part)
+                        ? Store(part.FileName, part.Bytes, parts.TryGetValue($"state:{core}:{slot}:screenshot", out var picture) ? picture.Bytes : null)
+                        : _states.LastOrDefault(s => s.Md5 == md5);
                     if (state is null || state.Md5 != md5)
                     {
                         return FakeHttpHandler.Json($$"""{"detail": "the server lacks {{md5}}"}""", HttpStatusCode.UnprocessableEntity);
@@ -240,6 +252,22 @@ internal sealed partial class FakeRommStates
         }
     }
 
+    private HttpResponseMessage DownloadScreenshot(RecordedRequest request)
+    {
+        lock (_lock)
+        {
+            if (ScreenshotsFail)
+            {
+                return FakeHttpHandler.Json("{}", HttpStatusCode.InternalServerError);
+            }
+
+            var id = int.Parse(request.Uri.Segments[3].TrimEnd('/'), System.Globalization.CultureInfo.InvariantCulture);
+            return _states.FirstOrDefault(s => s.ScreenshotId == id)?.Screenshot is { } screenshot
+                ? FakeHttpHandler.Bytes(screenshot, "image/jpeg")
+                : FakeHttpHandler.Json("""{"detail": "not found"}""", HttpStatusCode.NotFound);
+        }
+    }
+
     private static JsonObject Json(Snapshot snapshot)
     {
         var states = new JsonObject();
@@ -248,7 +276,14 @@ internal sealed partial class FakeRommStates
             var bank = new JsonObject();
             foreach (var (slot, state) in slots)
             {
-                bank[slot] = new JsonObject { ["id"] = state.Id, ["file_name"] = state.FileName, ["file_size_bytes"] = state.Bytes.Length, ["content_hash"] = state.Md5 };
+                bank[slot] = new JsonObject
+                {
+                    ["id"] = state.Id, ["file_name"] = state.FileName, ["file_size_bytes"] = state.Bytes.Length, ["content_hash"] = state.Md5,
+                    ["screenshot"] = state.Screenshot is null ? null : new JsonObject
+                    {
+                        ["id"] = state.ScreenshotId, ["download_path"] = $"/api/screenshots/{state.ScreenshotId}/content",
+                    },
+                };
             }
 
             states[core] = bank;

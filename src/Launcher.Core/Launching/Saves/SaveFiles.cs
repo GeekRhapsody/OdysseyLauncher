@@ -459,7 +459,8 @@ public static class SaveFiles
         return bytes.ToArray();
     }
 
-    private static void Replace(string path, byte[] bytes, DateTime? written)
+    /// <summary>Puts a file in place whole: written beside it, then moved over it, with <paramref name="written"/> as its time when given.</summary>
+    internal static void Replace(string path, byte[] bytes, DateTime? written)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var part = path + Part;

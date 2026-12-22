@@ -1,5 +1,6 @@
 using Launcher.Core.Diagnostics;
 using Launcher.Core.Launching.Saves;
+using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Romm;
 
@@ -38,12 +39,18 @@ public sealed partial class RommSaveSync
         var channel = channels.FirstOrDefault(c => c.IsOwn && c.Label == RommChannel.DefaultLabel);
         var bank = BankOf(channel?.Current, rules.Bank);
         var uploads = new List<(SyncedSave State, string Md5)>();
+        var same = new List<(SyncedSave State, RommSnapshotState Server)>();
         foreach (var state in StateSlots(target, rules.Emulator, here, bank))
         {
             bank.TryGetValue(SyncedStates.RommSlotOf(state), out var server);
-            if (await StateStepAsync(target, session, state, server, records.GetValueOrDefault(state.Slot), outcome, cancellationToken).ConfigureAwait(false) is { } upload)
+            var step = await StateStepAsync(target, session, state, server, records.GetValueOrDefault(state.Slot), outcome, cancellationToken).ConfigureAwait(false);
+            if (step.Upload is { } upload)
             {
                 uploads.Add((state, upload));
+            }
+            else if (step.Same)
+            {
+                same.Add((state, server!));
             }
         }
 
@@ -55,6 +62,8 @@ public sealed partial class RommSaveSync
         {
             await PushStatesAsync(target, session, fileId, channel, rules, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
         }
+
+        await BringThumbnailsAsync(target, session, same, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Whether a pass should look at the target's states: a game with some here (R4, R5, R6).</summary>
@@ -144,15 +153,15 @@ public sealed partial class RommSaveSync
         return states;
     }
 
-    /// <summary>One state's step; its MD5 here when it's to go up (in the push that follows), else null.</summary>
-    private async Task<string?> StateStepAsync(
+    /// <summary>One state's step: its MD5 here when it's to go up (in the push that follows), and whether both sides now have the same state.</summary>
+    private async Task<(string? Upload, bool Same)> StateStepAsync(
         Target target, Session session, SyncedSave state, RommSnapshotState? server, StoredRecord? record, Outcome outcome, CancellationToken cancellationToken)
     {
         var path = Path.Combine(target.Folder, state.Paths[0]);
         if ((File.Exists(path) && new FileInfo(path).Length > SyncedStates.MaxBytes) || server?.FileSizeBytes > SyncedStates.MaxBytes)
         {
             outcome.Problems.Add($"{state.Name} is over 128 MB, so it doesn't sync.");
-            return null;
+            return (null, false);
         }
 
         var here = await Task.Run(() => SaveFiles.Hash(target.Folder, state), cancellationToken).ConfigureAwait(false);
@@ -160,12 +169,11 @@ public sealed partial class RommSaveSync
         {
             case Step.Record:
                 await RecordAsync(target, state, here!, server!.ContentHash!, server.Id).ConfigureAwait(false);
-                return null;
+                return (null, true);
             case Step.Download:
-                await DownloadStateAsync(target, session, state, server!, here, outcome, cancellationToken).ConfigureAwait(false);
-                return null;
+                return (null, await DownloadStateAsync(target, session, state, server!, here, outcome, cancellationToken).ConfigureAwait(false));
             case Step.Upload:
-                return here;
+                return (here, false);
             case Step.Ask:
                 // A snapshot's state has no time of its own but the one RomM tags its file name with.
                 var written = here is null ? (DateTimeOffset?)null : await Task.Run(() => SaveFiles.Stat(target.Folder, state).Written, cancellationToken).ConfigureAwait(false);
@@ -182,11 +190,43 @@ public sealed partial class RommSaveSync
             }, CancellationToken.None).ConfigureAwait(false);
         }
 
-        return null;
+        return (null, false);
     }
 
-    /// <summary>Brings a state here, checked against its MD5; this computer's kept first, then the one brought.</summary>
-    private async Task DownloadStateAsync(
+    /// <summary>
+    /// The server's thumbnails of the states that are the same on both sides and have none here: PPSSPP's list shows a
+    /// state without one black. Last, so the states come first within a launch's time limit, and a thumbnail missed, or
+    /// of a state brought before thumbnails were (until 2026-12-22), comes at the next sync. A failure is only logged:
+    /// the states are in place.
+    /// </summary>
+    private async Task BringThumbnailsAsync(
+        Target target, Session session, IReadOnlyList<(SyncedSave State, RommSnapshotState Server)> same, CancellationToken cancellationToken)
+    {
+        foreach (var (state, server) in same)
+        {
+            var path = SyncedStates.Thumbnail(target.Folder, state);
+            if (server.Screenshot is not { } screenshot || !SyncedStates.HasThumbnailBeside(state) || File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (await session.Client.DownloadScreenshotAsync(screenshot.Id, cancellationToken).ConfigureAwait(false) is { Length: > 0 } bytes)
+                {
+                    await Task.Run(() => SaveFiles.Replace(path, bytes, null), CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+            catch (ProviderException e)
+            {
+                _log.Write(LogLevel.Warning, $"Saves: the screenshot of {state.Name} couldn't be brought from RomM ({e.Message}); the next sync tries again.");
+                return;
+            }
+        }
+    }
+
+    /// <summary>Brings a state here, checked against its MD5; this computer's kept first, then the one brought. Whether it was used.</summary>
+    private async Task<bool> DownloadStateAsync(
         Target target, Session session, SyncedSave state, RommSnapshotState server, string? here, Outcome outcome, CancellationToken cancellationToken)
     {
         var bytes = await session.Client.DownloadStateAsync(server.Id, cancellationToken).ConfigureAwait(false);
@@ -195,7 +235,7 @@ public sealed partial class RommSaveSync
         {
             outcome.Failed++;
             outcome.Problems.Add($"{state.Name} from the server isn't what RomM says it is, so it wasn't used.");
-            return;
+            return false;
         }
 
         // Once the bytes are here, the write and its record finish whatever the time limit says.
@@ -209,12 +249,19 @@ public sealed partial class RommSaveSync
             }
 
             SaveFiles.Write(target.Folder, state, bytes);
+            if (SyncedStates.HasThumbnailBeside(state))
+            {
+                // The replaced state's: BringThumbnailsAsync brings this one's.
+                File.Delete(SyncedStates.Thumbnail(target.Folder, state));
+            }
+
             SaveBackups.Keep(target.Backups, system, state, bytes, brought!, KeptFrom.Server, at);
             return SaveFiles.Hash(target.Folder, state);
         }, CancellationToken.None).ConfigureAwait(false);
         await RecordAsync(target, state, local, server.ContentHash ?? brought!, server.Id).ConfigureAwait(false);
         outcome.Downloaded++;
         _log.Write(LogLevel.Info, $"Saves: {state.Name} of {target.Game.Title} brought from RomM ({target.Profile.Id}).");
+        return true;
     }
 
     /// <summary>
@@ -297,10 +344,9 @@ public sealed partial class RommSaveSync
     /// <summary>A state's thumbnail, when it has one small enough to send: beside it (RetroArch's, PPSSPP's), or in it (PCSX2's <c>Screenshot.png</c>, R6).</summary>
     private static byte[]? ReadThumbnail(string folder, SyncedSave state)
     {
-        var statePath = Path.Combine(folder, state.Paths[0]);
-        if (statePath.EndsWith(".p2s", StringComparison.OrdinalIgnoreCase))
+        if (!SyncedStates.HasThumbnailBeside(state))
         {
-            using var file = File.OpenRead(statePath);
+            using var file = File.OpenRead(Path.Combine(folder, state.Paths[0]));
             return ZipContents.Read(file, "Screenshot.png", MaxScreenshotBytes);
         }
 

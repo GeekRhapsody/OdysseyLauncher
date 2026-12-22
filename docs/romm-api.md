@@ -176,7 +176,7 @@ Checked against the owner's server (RomM 5.5.2) with the launcher's device token
 - **A stale push** (its `expected_current_id` no longer the current) is **409 with the channel's current** in the body, and is kept as a branch (snapshot 28 on 26, beside the current 27), which RomM drops after `SNAPSHOT_BRANCH_LIFETIME_DAYS`.
 - **R2's saves and the states share the channel:** a plain save upload (`POST /api/saves?slot=…`, as R2 sends) into the channel made a snapshot on the current one that **kept its bank**, and a states push after it kept the save.
 - **History:** `GET /api/snapshots?channel_id=&device_id=` is the channel's snapshots, newest first, branches included; RomM keeps `SNAPSHOT_RETENTION` of them (as saves).
-- **Downloading** a state: `GET /api/states/{id}/content`, the file as stored.
+- **Downloading** a state: `GET /api/states/{id}/content`, the file as stored. Its screenshot is the snapshot state's `screenshot` (`{ "id", "download_path" }`, null without one): `GET /api/screenshots/{id}/content`, the same scope (`assets.read`), the picture as sent (checked 2026-12-22 on a standalone PPSSPP state's `.jpg`).
 - **The plain states routes** (`GET /api/states?rom_id=`, `POST /api/states`, `PUT /api/states/{id}`) list every version a channel's snapshots hold (`channel_id` set) and write states outside any channel (one a file name, replaced by an upload of the same name, no version kept); not used by the launcher.
 - **Deleting a channel** drops the states only its older snapshots held, and leaves its current snapshot's (and pinned ones') as archival states, `channel_id` null, which `POST /api/states/delete` `{ "states": [ids] }` and `POST /api/saves/delete` then delete (the probe's clean-up only).
 

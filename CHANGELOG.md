@@ -62,6 +62,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - If a game's save file goes missing from this computer, it now comes back from RomM before the game starts. Before, the game started afresh and its new save replaced the good one on RomM. This goes for saves of one file (RetroArch's, memory cards). To start a game over on purpose, use its own menu, or turn off save sync for its system before you delete the file.
 - If the launcher or the computer stops during a game, its save is sent to RomM the next time the launcher starts, without waiting for you to play it again.
 - One save that RomM refuses, or that another program has open, no longer stops your other saves from syncing. An empty save file is never sent.
+- Savestates brought from RomM now come with their pictures, for RetroArch and standalone PPSSPP. Before, the state loaded but the emulator's list showed it without one. States you already have get theirs the next time you start the game.
 - PSP games played with RetroArch's PPSSPP core now sync their in-game saves with RomM. They're the same saves as standalone PPSSPP's, so a game started in one carries on in the other, on this computer or another.
 - A controller used in another app, such as Game Bar or Windows Settings, no longer moves around the launcher behind it.
 

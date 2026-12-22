@@ -594,6 +594,55 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_2.ppst")));
         Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.undo.ppst")));
         Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/load_undo.ppst")));
+        Assert.Equal([0xFF, 0xD8, 1], File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg")));
+        Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_2.jpg")));
+    }
+
+    [Fact]
+    public async Task A_state_brought_over_another_brings_its_screenshot_and_never_keeps_the_old_one_s()
+    {
+        UseStates();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(1));
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.jpg", [1]);
+        await _a.AfterGameAsync(Lumines);
+        await _b.BeforeLaunchAsync(Lumines);
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(2));
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.jpg", [2]);
+        await _a.AfterGameAsync(Lumines);
+
+        await _b.BeforeLaunchAsync(Lumines);
+        Assert.Equal([2], File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg")));
+
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(3));
+        File.Delete(_a.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg"));
+        await _a.AfterGameAsync(Lumines);
+        await _b.BeforeLaunchAsync(Lumines);
+        Assert.Equal(Bytes(3), File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.ppst")));
+        Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg")));
+    }
+
+    [Fact]
+    public async Task A_state_already_here_without_its_screenshot_gets_it_once_at_the_next_sync()
+    {
+        UseStates();
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.ppst", Bytes(1));
+        _a.WritePsp("PPSSPP_STATE/ULUS10041_1.00_0.jpg", [1]);
+        await _a.AfterGameAsync(Lumines);
+        _states.ScreenshotsFail = true;
+
+        var failed = await _b.BeforeLaunchAsync(Lumines);
+        Assert.Equal((1, 0), (failed.Downloaded, failed.Problems.Count));
+        Assert.Equal(Bytes(1), File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.ppst")));
+        Assert.False(File.Exists(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg")));
+
+        _states.ScreenshotsFail = false;
+        var next = await _b.BeforeLaunchAsync(Lumines);
+        var asked = _handler.Count("/api/screenshots/");
+        await _b.BeforeLaunchAsync(Lumines);
+
+        Assert.Equal(0, next.Downloaded);
+        Assert.Equal([1], File.ReadAllBytes(_b.PspPath("PPSSPP_STATE/ULUS10041_1.00_0.jpg")));
+        Assert.Equal(asked, _handler.Count("/api/screenshots/"));
     }
 
     [Fact]

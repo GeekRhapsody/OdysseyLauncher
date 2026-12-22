@@ -79,6 +79,7 @@ public sealed class RommStateSyncTests : IAsyncLifetime
     {
         _a.WriteState("F-Zero (USA).state.auto", Bytes(9));
         _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        _a.WriteState("F-Zero (USA).state2.png", [1, 2, 3]);
         await _a.AfterGameAsync();
 
         var report = await _b.BeforeLaunchAsync();
@@ -86,6 +87,7 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         Assert.Equal(2, report.Downloaded);
         Assert.Equal(Bytes(9), _b.ReadState("F-Zero (USA).state.auto"));
         Assert.Equal(Bytes(2), _b.ReadState("F-Zero (USA).state2"));
+        Assert.Equal([1, 2, 3], _b.ReadState("F-Zero (USA).state2.png"));
     }
 
     [Fact]

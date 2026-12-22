@@ -38,6 +38,7 @@ public sealed class RommStateClientTests
         Assert.Equal((RommChannel.DefaultLabel, true, 25), (channel.Label, channel.IsOwn, channel.CurrentSnapshotId));
         var state = channel.Current!.States!["fceumm"]["0"];
         Assert.Equal((17, "0abf8c648d0a34be28d5509f0f1569ab", 22000L), (state.Id, state.ContentHash, state.FileSizeBytes));
+        Assert.Equal(25, state.Screenshot!.Id);
         Assert.Contains("rom_file_id=10252", Assert.Single(handler.Requests).Uri.Query, StringComparison.Ordinal);
     }
 

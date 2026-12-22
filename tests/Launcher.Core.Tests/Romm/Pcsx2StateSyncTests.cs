@@ -79,6 +79,8 @@ public sealed class Pcsx2StateSyncTests : IAsyncLifetime
 
         Assert.Equal(Pcsx2States.State(1), File.ReadAllBytes(_b.StatePath(State("01"))));
         Assert.Equal(Pcsx2States.State(2), File.ReadAllBytes(_b.StatePath(State("resume"))));
+        Assert.False(File.Exists(_b.StatePath(State("01") + ".png")));
+        Assert.Equal(0, _handler.Count("/api/screenshots/"));
         Assert.False(File.Exists(_b.StatePath(State("01") + ".backup")));
         Assert.False(File.Exists(_b.StatePath("SLUS-99999 (0BADF00D).01.p2s")));
     }

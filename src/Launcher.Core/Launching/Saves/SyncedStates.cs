@@ -199,6 +199,13 @@ public static partial class SyncedStates
         return name.EndsWith(".ppst", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".p2s", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Whether a state's thumbnail is a file beside it (<see cref="Thumbnail"/>): PCSX2's is in the state itself.</summary>
+    public static bool HasThumbnailBeside(SyncedSave state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return !state.Name.EndsWith(".p2s", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>A state's thumbnail, beside it: PPSSPP's <c>.jpg</c> in place of <c>.ppst</c>, RetroArch's <c>.png</c> after its name.</summary>
     public static string Thumbnail(string folder, SyncedSave state)
     {

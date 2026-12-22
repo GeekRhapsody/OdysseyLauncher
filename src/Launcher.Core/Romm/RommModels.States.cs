@@ -67,6 +67,15 @@ public sealed record RommSnapshotState
 
     /// <summary>The state's MD5.</summary>
     public string? ContentHash { get; init; }
+
+    /// <summary>The picture sent with the state; null when it had none.</summary>
+    public RommStateScreenshot? Screenshot { get; init; }
+}
+
+/// <summary>A state's screenshot on the server.</summary>
+public sealed record RommStateScreenshot
+{
+    public int Id { get; init; }
 }
 
 /// <summary>

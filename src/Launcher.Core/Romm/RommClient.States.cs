@@ -66,6 +66,14 @@ public sealed partial class RommClient
         return reply?.Body;
     }
 
+    /// <summary>A state's screenshot's bytes (<c>GET /api/screenshots/{id}/content</c>); null when RomM no longer has it.</summary>
+    public async Task<byte[]?> DownloadScreenshotAsync(int screenshotId, CancellationToken cancellationToken)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture, $"api/screenshots/{screenshotId}/content");
+        var reply = await SendAsync(HttpMethod.Get, path, null, "downloading a state's screenshot", cancellationToken).ConfigureAwait(false);
+        return reply?.Body;
+    }
+
     /// <summary>
     /// A push's manifest: <c>expected_current_id</c> always, null for an empty channel; what's left out (<c>save</c>, or
     /// <c>states</c> in a save's copy) is carried from the channel's current.
