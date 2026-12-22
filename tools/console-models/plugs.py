@@ -7,12 +7,12 @@ plug and where its cable leaves it, (0, length, 0). place() then stands it on a 
 +y along the face's outward normal. The cable is the card's own, starting there and leaving along the normal.
 
 The shapes, from photographs: `dreamcast` (the controller's light grey block, a seam a third of the way along, the
-ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey grip, a thumb's hollow in its top, its black
-nose round over a flat bottom), `saturn` (the black controller plug, wide and flat), `nes` (the NES controller's upright
-block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse: its housing a D
-in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the Macintosh keyboard's
-clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or a hard-wired cable a
-console).
+ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey grip, a thumb's hollow in its top, its
+black nose round over a flat bottom), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
+`nes` (the NES controller's upright block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
+Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
+a hard-wired cable a console).
 """
 
 import math
@@ -56,13 +56,17 @@ def dreamcast(body, cable):
     return [(body, nose), (body, front), (cable, relief)], end
 
 
-def saturn(body, cable):
-    """The Saturn controller's plug: wide and flat, black."""
-    nose = along("nose", [(-6.0, rect(23.0, 6.4, 1.5)), (0.0, rect(23.0, 6.4, 1.5))], None)
-    shell = along("plug", [(0.0, rect(30.0, 12.0, 3.0)), (20.0, rect(30.0, 12.0, 3.0)), (28.0, rect(20.0, 10.0, 3.5))],
-                  None)
-    relief, end = ribbed("relief", 27.0, [(4.0, 4.2), (4.0, 3.8), (4.0, 3.2), (0.0, 2.6)], None)
-    return [(body, nose), (body, shell), (cable, relief)], end
+def saturn(body, nose, cable):
+    """The Saturn controller's plug: a wide flat block against the port and a second behind it, narrowing to a ribbed
+    relief; its nose, in the port, a bright metal shell."""
+    tip = along("nose", [(-5.0, rect(23.0, 7.0, 1.2)), (0.0, rect(23.0, 7.0, 1.2))], None)
+    shell = along("plug", [(0.0, rect(27.4, 12.6, 2.0)), (29.6, rect(27.4, 12.6, 2.0)), (29.6, rect(23.6, 10.8, 1.8)),
+                           (31.0, rect(23.6, 10.8, 1.8)), (31.0, rect(25.4, 12.0, 2.0)), (40.0, rect(25.4, 12.0, 2.0)),
+                           (45.0, rect(14.0, 10.0, 3.0))], None)
+    ribs = [(1.6, 4.6), (0.8, 4.6), (0.8, 3.9), (0.8, 4.4), (1.6, 4.4), (0.8, 3.7), (0.8, 4.1), (1.6, 4.1), (0.8, 3.4),
+            (0.8, 3.7), (2.0, 3.6), (0.0, 2.7)]
+    relief, end = ribbed("relief", 44.0, ribs, None)
+    return [(nose, tip), (body, shell), (cable, relief)], end
 
 
 def n64(body, nose, cable):

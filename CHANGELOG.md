@@ -41,6 +41,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - The Console theme's Dreamcast is remade to look like the real one: its curved case, the lid with its swirl badge and grey triangle, the four controller ports, and a controller with the right shape. The light in the front tip glows orange when it's switched on.
 - The Console theme's Nintendo 64 is remade to look like the real one, and larger on its card: its curved top with the dome in front of the cartridge slot, the two round feet at its front, the four round controller ports, and the three-pronged controller plugged in. The 64DD's card has the new console too, on a drive that matches it.
+- The Console theme's Saturn is remade to look like the real one, and larger on its card: the European console, with its domed lid and smoked window, the glossy strip with its slanted buttons, and the large controller it came with, plugged in. Its lid now opens as the real one's does, and the disc slides in under it. The white Japanese Saturn is remade the same way, with its own smaller controller.
 - A PIN is now optional, and any profile can have one, Admin or not: set, change or remove it from the profile's edit screen. Admins aren't asked to set one any more; a PIN set before stays.
 - The profile picker at start-up's "Only after an Admin" is now "Only after a player with a PIN", the default.
 - The LaunchBox games database is downloaded again once (about 110 MB), the next time it's needed, to include its age ratings.
