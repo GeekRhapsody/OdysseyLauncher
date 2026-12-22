@@ -39,6 +39,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Dreamcast is remade to look like the real one: its curved case, the lid with its swirl badge and grey triangle, the four controller ports, and a controller with the right shape. The light in the front tip glows orange when it's switched on.
 - A PIN is now optional, and any profile can have one, Admin or not: set, change or remove it from the profile's edit screen. Admins aren't asked to set one any more; a PIN set before stays.
 - The profile picker at start-up's "Only after an Admin" is now "Only after a player with a PIN", the default.
 - The LaunchBox games database is downloaded again once (about 110 MB), the next time it's needed, to include its age ratings.

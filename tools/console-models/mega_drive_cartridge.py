@@ -219,7 +219,8 @@ def triangles(mesh):
     return sum(len(p.vertices) - 2 for p in mesh.polygons)
 
 
-def export(objects, out, animations=False):
+def export(objects, out, animations=False, shaded=False):
+    """Writes objects to a .glb; shaded keeps their vertex colours (relief.shade's)."""
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
         o.select_set(True)
@@ -227,7 +228,7 @@ def export(objects, out, animations=False):
     bpy.ops.export_scene.gltf(
         filepath=out, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
         export_extras=True, export_animations=animations, export_image_format="AUTO", export_cameras=False,
-        export_lights=False)
+        export_lights=False, export_vertex_color="ACTIVE" if shaded else "MATERIAL")
 
 
 def main():
