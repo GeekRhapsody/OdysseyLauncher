@@ -61,55 +61,113 @@ public static partial class ProfileSaves
 
     private const string DataStorage = "Data%20Storage";
 
+    /// <summary>What a launch writes in an emulator's config.</summary>
+    /// <param name="Section">The INI section; null: one top-level line of the file (YAML), whose value is the whole line.</param>
+    private sealed record ConfigChange(string File, string? Section, params (string Key, string Value)[] Values);
+
     private static IReadOnlyList<ConfigGuard> Rewrite(string kind, SaveContext context)
     {
         var root = SaveRootOf(context);
+        return kind == Pcsx2
+            ? Pcsx2Rewrite(context, root)
+            : [.. Changes(kind, context).Select(c => c.Section is { } section ? SetIni(c.File, section, root, c.Values) : SetLine(c.File, root, c.Values[0].Key, c.Values[0].Value))];
+    }
+
+    /// <summary>
+    /// Before a launch whose saves aren't managed (P5): keys a launch never put back (the launcher closed during the
+    /// game) still name a profile's folder, so they get the emulator's own lines back, as the next managed launch's
+    /// guards would give them. A config that names no profile's folder isn't written.
+    /// </summary>
+    /// <exception cref="IOException">A config couldn't be read or written.</exception>
+    public static void PutBackLeft(string kind, SaveContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var root = SaveRootOf(context);
+        List<ConfigGuard> guards = kind switch
+        {
+            RetroArch => RetroArchGuards(context, Path.Combine(context.DataDir, "profiles")),
+            Mednafen => [ConfigGuard.Record(MednafenConfig(context), MednafenKeys, root)],
+            _ => [.. Changes(kind, context).Select(c => GuardLeft(c, root))],
+        };
+        if (kind == Pcsx2)
+        {
+            guards.Add(GuardPcsx2Slots(context, root));
+        }
+
+        foreach (var guard in guards)
+        {
+            guard.Restore();
+        }
+    }
+
+    /// <summary>
+    /// A launch's keys in a config, all of them the backup's when one was left: those written with it that name no
+    /// folder (Azahar's <c>use_custom_storage</c>) would otherwise stay as the launch set them.
+    /// </summary>
+    private static ConfigGuard GuardLeft(ConfigChange change, string root)
+    {
+        string[] keys = [.. change.Values.Select(v => v.Key)];
+        return ConfigGuard.Record(change.File, keys, root, change.Section, ConfigGuard.IsLeft(change.File, keys, root, change.Section));
+    }
+
+    /// <summary>The config each kind that writes one gets for a launch, but for PCSX2's slots.</summary>
+    private static IReadOnlyList<ConfigChange> Changes(string kind, SaveContext context)
+    {
         switch (kind)
         {
             case Eden:
                 var nand = Slashes(Path.Combine(context.Folder, "nand"));
-                return [SetIni(EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData), DataStorage, root,
+                return [new(EdenControllers.ConfigFile(context.Executable, context.WorkingDirectory, context.ApplicationData), DataStorage,
                     (@"nand_directory\default", "false"), ("nand_directory", nand),
                     (@"save_directory\default", "false"), ("save_directory", nand),
                     (@"sdmc_directory\default", "false"), ("sdmc_directory", Slashes(Path.Combine(context.Folder, "sdmc"))))];
             case Azahar:
-                return [SetIni(AzaharConfig(context), DataStorage, root,
+                return [new(AzaharConfig(context), DataStorage,
                     (@"use_custom_storage\default", "false"), ("use_custom_storage", "true"),
                     (@"nand_directory\default", "false"), ("nand_directory", Slashes(Path.Combine(context.Folder, "nand")) + "/"),
                     (@"sdmc_directory\default", "false"), ("sdmc_directory", Slashes(Path.Combine(context.Folder, "sdmc")) + "/"))];
             case Pcsx2:
-                return Pcsx2Rewrite(context, root);
+                return [new(Pcsx2Config(context), "Folders", ("MemoryCards", context.Folder), ("Savestates", Path.Combine(context.Folder, StatesFolder)))];
             case DuckStation:
                 var settings = Path.Combine(DuckStationRoot(context), "settings.ini");
-                return [SetIni(settings, "MemoryCards", root, ("Directory", context.Folder)),
-                    SetIni(settings, "Folders", root, ("SaveStates", Path.Combine(context.Folder, StatesFolder)))];
+                return [new(settings, "MemoryCards", ("Directory", context.Folder)),
+                    new(settings, "Folders", ("SaveStates", Path.Combine(context.Folder, StatesFolder)))];
             case Vita3K:
-                return Vita3KPortable(context) ? [] : [SetLine(Vita3KConfig(context), root, "pref-path", $"pref-path: {context.Folder}{Path.DirectorySeparatorChar}")];
+                return Vita3KPortable(context) ? [] : [new(Vita3KConfig(context), null, ("pref-path", $"pref-path: {context.Folder}{Path.DirectorySeparatorChar}"))];
             case Rpcs3:
-                return [SetLine(Rpcs3Vfs(context), root, "/dev_hdd0/", $"/dev_hdd0/: {Slashes(Path.Combine(context.Folder, "dev_hdd0"))}/")];
+                return [new(Rpcs3Vfs(context), null, ("/dev_hdd0/", $"/dev_hdd0/: {Slashes(Path.Combine(context.Folder, "dev_hdd0"))}/"))];
             case Xemu:
-                return [SetIni(XemuConfig(context), "sys.files", root, ("hdd_path", $"'{Path.Combine(context.Folder, XemuImage)}'"))];
+                return [new(XemuConfig(context), "sys.files", ("hdd_path", $"'{Path.Combine(context.Folder, XemuImage)}'"))];
             default:
                 return [];
         }
     }
 
+    private static string Pcsx2Config(SaveContext context) => Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini");
+
     /// <summary>
-    /// PCSX2's folders, then its slots. A slot's card is a name in the memory card folder, so a launch never put back
-    /// is told by <c>[Folders] MemoryCards</c>, read before it's written.
+    /// PCSX2's slots, guarded. A slot's card is a name in the memory card folder, so a launch never put back is told by
+    /// <c>[Folders] MemoryCards</c>: call it before that's written or put back.
     /// </summary>
+    private static ConfigGuard GuardPcsx2Slots(SaveContext context, string root)
+    {
+        var ini = Pcsx2Config(context);
+        var left = IniText.Load(ini).Get("Folders", "MemoryCards") is { } cards && ConfigGuard.Names(cards, root);
+        return ConfigGuard.Record(ini, Pcsx2SlotKeys, root, "MemoryCards", left);
+    }
+
+    /// <summary>PCSX2's folders, then its slots, guarded before either is written.</summary>
     private static List<ConfigGuard> Pcsx2Rewrite(SaveContext context, string root)
     {
-        var ini = Path.Combine(Pcsx2Root(context), "inis", "PCSX2.ini");
-        var left = IniText.Load(ini).Get("Folders", "MemoryCards") is { } cards && ConfigGuard.Names(cards, root);
-        List<ConfigGuard> guards =
-            [SetIni(ini, "Folders", root, ("MemoryCards", context.Folder), ("Savestates", Path.Combine(context.Folder, StatesFolder)))];
+        var ini = Pcsx2Config(context);
+        var slots = GuardPcsx2Slots(context, root);
+        List<ConfigGuard> guards = [.. Changes(Pcsx2, context).Select(c => SetIni(c.File, c.Section!, root, c.Values))];
         if (context.MemoryCard is not { } card)
         {
             return guards;
         }
 
-        guards.Add(ConfigGuard.Record(ini, Pcsx2SlotKeys, root, "MemoryCards", left));
+        guards.Add(slots);
         var text = IniText.Load(ini);
         text.Set("MemoryCards", "Slot1_Enable", "true");
         text.Set("MemoryCards", "Slot1_Filename", card.FileName ?? Pcsx2FolderCards[0]);

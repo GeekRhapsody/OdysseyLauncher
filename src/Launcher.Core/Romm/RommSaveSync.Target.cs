@@ -257,6 +257,7 @@ public sealed partial class RommSaveSync
     {
         var romm = _library.Config.Settings.Romm;
         return profile is null ? "Saves sync with RomM for profiles: add one in Settings > Library > Profiles, then link it to its RomM account."
+            : !profile.ManageSaves ? $"The launcher doesn't manage {profile.Name}'s saves (Settings > Library > Profiles)."
             : romm.Url is null ? "There's no RomM server (Settings > Library > RomM server)."
             : !romm.SyncSaves ? "Save sync is off (Settings > Library > RomM server)."
             : system is not { RommSync: true } ? $"Save sync is off for {system?.Name ?? game.Key.SystemId}."

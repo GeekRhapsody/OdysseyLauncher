@@ -70,7 +70,7 @@ public sealed partial class ProfilesPage : ListPanel
         foreach (var profile in profiles.List)
         {
             var current = profile == profiles.Current;
-            var role = ProfileEditor.RoleText(profile.Role);
+            var role = ProfileEditor.RoleText(profile.Role) + (profile.ManageSaves ? string.Empty : " · Saves not managed");
             var opens = rules.IsAdmin || current;
             var detail = current ? $"{role} · Playing now" : rules.IsAdmin ? $"{role} · A: play as them, change their avatar, rename or remove" : role;
             var row = AddRow(profile.Name, detail, current ? "Current" : null, opens ? () => ProfileEditor.Open(_settings, this, profile) : null);

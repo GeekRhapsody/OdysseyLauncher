@@ -134,7 +134,7 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
         Save(from, edits, $"{profile.Name} is {(role == ProfileRole.Admin ? "an Admin" : "a User")}.");
     }
 
-    /// <summary>A new profile's lines: its name, avatar and role in settings.toml, and its PIN's hash, if it has one, in secrets.toml.</summary>
+    /// <summary>A new profile's lines: its name, avatar and role (and its saves not managed) in settings.toml, and its PIN's hash, if it has one, in secrets.toml.</summary>
     public static List<ConfigEdit> NewProfileEdits(Profile profile, string? pinHash)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -144,6 +144,11 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
             new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], profile.Avatar),
             new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], RoleValue(profile.Role)),
         ];
+        if (!profile.ManageSaves)
+        {
+            edits.Add(ManageSavesEdit(profile.Id, false));
+        }
+
         if (pinHash is not null)
         {
             edits.Add(PinEdit(profile.Id, pinHash));
@@ -151,6 +156,10 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
 
         return edits;
     }
+
+    /// <summary>A profile's <c>manage_saves</c> (P5), written only when it's off: true is the default.</summary>
+    public static ConfigEdit ManageSavesEdit(string profileId, bool manage) =>
+        new(ConfigFileKind.Settings, ["profiles", profileId, "manage_saves"], manage ? null : false);
 
     /// <summary>settings.toml's <c>role</c> for <paramref name="role"/>.</summary>
     public static string RoleValue(ProfileRole role) => role == ProfileRole.Admin ? "admin" : "user";

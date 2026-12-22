@@ -118,10 +118,10 @@ public sealed class GameInfo
         var media = await library.GetShownMediaInfoAsync(game.GameId, CancellationToken.None).ConfigureAwait(false);
         string? PathOf(string kind) => media.FirstOrDefault(m => m.Kind == kind) is { } row ? library.MediaPath(row.Media.Path) : null;
 
-        // R2: only with profiles and a server; read from the save files and the records, no network.
+        // R2: only with a server and a profile whose saves are managed (P5); read from the save files and the records, no network.
         GameSaveStatus? saves = null;
         TimeSpan? elsewhere = null;
-        if (config.Settings.Profiles.Current is { } profile && config.Settings.Romm.Url is not null && !game.Remote)
+        if (config.Settings.Profiles.Current is { ManageSaves: true } profile && config.Settings.Romm.Url is not null && !game.Remote)
         {
             saves = await services.SaveSync.StatusAsync(game, profile, CancellationToken.None).ConfigureAwait(false);
 

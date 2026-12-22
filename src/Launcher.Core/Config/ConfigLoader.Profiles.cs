@@ -106,7 +106,10 @@ public sealed partial class ConfigLoader
 
             WarnUnknownKeys(entry, prefix, ProfileKeys);
             var name = entry.TryGet("name", out var nameNode) ? StringValue(nameNode, prefix + ".name") : null;
-            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry), ReadRole(entry, prefix), HasPin(id, entry, prefix));
+            return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry), ReadRole(entry, prefix), HasPin(id, entry, prefix))
+            {
+                ManageSaves = Bool(entry, prefix, "manage_saves") ?? true,
+            };
         }
 
         /// <summary>

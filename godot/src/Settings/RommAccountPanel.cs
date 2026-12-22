@@ -84,7 +84,9 @@ public sealed partial class RommAccountPanel : ListPanel
 
         if (account is not null && account.Server == server.AbsoluteUri)
         {
-            AddRow("Linked to", $"{_profile.Name}'s saves sync with this RomM user's", account.Username);
+            AddRow("Linked to", _profile.ManageSaves
+                ? $"{_profile.Name}'s saves sync with this RomM user's"
+                : $"Nothing syncs: the launcher doesn't manage {_profile.Name}'s saves. Turn that on from their profile", account.Username);
             AddSection("Link to another account");
             AddLinkRows();
             var unlink = AddRow("Unlink", "Their saves stay on this computer and on the server; the launcher's token for them is revoked", activated: AskToUnlink);

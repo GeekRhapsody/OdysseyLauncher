@@ -59,6 +59,19 @@ public sealed class PcSavesTests : IAsyncLifetime
     private static ProfileSettings Profiles(string current) =>
         new([new Profile("claudio", "Claudio"), new Profile("anna", "Anna")], new Profile(current, current == "anna" ? "Anna" : "Claudio"), null);
 
+    /// <summary>The same two, but the saves of <paramref name="unmanaged"/> aren't managed (P5).</summary>
+    private static ProfileSettings Unmanaged(string current, params string[] unmanaged)
+    {
+        List<Profile> list = [.. Profiles(current).List.Select(p => p with { ManageSaves = !unmanaged.Contains(p.Id) })];
+        return new ProfileSettings(list, list.Single(p => p.Id == current), null);
+    }
+
+    private async Task<PcPrepared?> PrepareUnmanaged(string current, params string[] unmanaged)
+    {
+        var profiles = Unmanaged(current, unmanaged);
+        return (await _saves.PrepareAsync((await _library.GetGameAsync(_key, Ct))!, profiles, profiles.Current!, SaveRoot, Ct)).Prepared;
+    }
+
     /// <summary>Puts <paramref name="profile"/>'s saves in place, as the current profile, as a launch does with nothing pulled between.</summary>
     private async Task<(PcSwap? Swap, SaveRule? Rule)> BeginAsync(GameDetails game, string profile)
     {
@@ -111,6 +124,52 @@ public sealed class PcSavesTests : IAsyncLifetime
         Assert.Equal(["slot2.sav"], LiveFiles());
         Assert.Equal("Claudio's, played on", File.ReadAllText(Copied("claudio", "slot1.sav")));
         Assert.True(Directory.Exists(Path.Combine(SaveRoot, "claudio", "windows", "Lighthouse.previous")));
+    }
+
+    [Fact]
+    public async Task Saves_that_aren_t_managed_stay_where_they_are_until_a_managed_player_needs_the_folders()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "Claudio's");
+
+        // Claudio's saves aren't managed, and they're in the folders: nothing moves, and nothing is copied.
+        Assert.Null(await PrepareUnmanaged("claudio", "claudio"));
+        Assert.Equal(["slot1.sav"], LiveFiles());
+        Assert.False(Directory.Exists(SaveRoot));
+
+        // Anna's are: Claudio's are put away for her game, and hers copied after it.
+        var anna = await _saves.PutInPlaceAsync((await PrepareUnmanaged("anna", "claudio"))!);
+        Assert.Empty(LiveFiles());
+        File.WriteAllText(Path.Combine(Live, "slot2.sav"), "Anna's");
+        await _saves.EndAsync(anna);
+
+        // Claudio's come back for his, which isn't copied after it, and Anna's copy is hers.
+        await _saves.PutInPlaceAsync((await PrepareUnmanaged("claudio", "claudio"))!);
+        Assert.Equal(["slot1.sav"], LiveFiles());
+        File.WriteAllText(Path.Combine(Live, "slot1.sav"), "Claudio's, played on");
+        Assert.Null(await PrepareUnmanaged("claudio", "claudio"));
+
+        // What he played since is his when Anna's go back in, and his again after.
+        await _saves.EndAsync(await _saves.PutInPlaceAsync((await PrepareUnmanaged("anna", "claudio"))!));
+        Assert.Equal(["slot2.sav"], LiveFiles());
+        Assert.Equal("Anna's", File.ReadAllText(Copied("anna", "slot2.sav")));
+        Assert.False(File.Exists(Copied("anna", "slot1.sav")));
+        Assert.Equal("Claudio's, played on", File.ReadAllText(Copied("claudio", "slot1.sav")));
+        await _saves.PutInPlaceAsync((await PrepareUnmanaged("claudio", "claudio"))!);
+        Assert.Equal("Claudio's, played on", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
+    }
+
+    [Fact]
+    public async Task Saves_managed_again_take_what_was_played_meanwhile()
+    {
+        _dir.File("home/AppData/Roaming/Lighthouse/Saves/slot1.sav", "Claudio's");
+        await _saves.EndAsync((await Begin("claudio"))!);
+        Assert.Null(await PrepareUnmanaged("claudio", "claudio"));
+        File.WriteAllText(Path.Combine(Live, "slot1.sav"), "Claudio's, played while they weren't managed");
+
+        await Begin("claudio");
+
+        Assert.Equal("Claudio's, played while they weren't managed", File.ReadAllText(Path.Combine(Live, "slot1.sav")));
+        Assert.Equal("Claudio's, played while they weren't managed", File.ReadAllText(Copied("claudio", "slot1.sav")));
     }
 
     [Fact]

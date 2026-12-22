@@ -301,6 +301,70 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
         Assert.Equal(["slot1.sav"], found!);
     }
 
+    /// <summary>The config with <paramref name="unmanaged"/>'s saves not managed (P5), and a save root on a drive that isn't there.</summary>
+    private static AppConfig Unmanaged(AppConfig config, string saveRoot, params string[] unmanaged)
+    {
+        var profiles = config.Settings.Profiles;
+        List<Profile> list = [.. profiles.List.Select(p => p with { ManageSaves = !unmanaged.Contains(p.Id) })];
+        return config with { Settings = config.Settings with { Profiles = profiles with { List = list, Current = list[0], SaveRoot = saveRoot } } };
+    }
+
+    [Theory]
+    [InlineData("mame")]
+    [InlineData("eden")]
+    [InlineData("pcsx2")]
+    [InlineData("retroarch")]
+    [InlineData("cemu")]
+    public async Task A_player_whose_saves_aren_t_managed_gets_the_emulator_s_own_folders_and_a_play_of_their_own(string kind)
+    {
+        Use(Unmanaged(LoadConfig(kind), _dir.Combine("unplugged"), "anna"));
+        _launcher.MemoryCards = new MemoryCards(_library);
+        LaunchStartingEventArgs? starting = null;
+        _launcher.Starting += (_, e) => starting = e;
+
+        var outcome = await LaunchAsAnna();
+
+        Assert.Equal(LaunchStatus.Exited, outcome.Status);
+        Assert.Equal(2, outcome.Plan!.Arguments.Count);
+        Assert.Null(starting!.SaveFolder);
+        Assert.Contains("aren't managed", starting.SavesShared, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(_dir.Combine("unplugged")));
+        Assert.False(Directory.Exists(_dir.Combine("data", "saves")));
+        Assert.Equal(1, (await StatsOf("anna"))!.PlayCount);
+
+        // Claudio's still are, so a save root that isn't there stops his.
+        var claudio = await _launcher.LaunchAsync((await _library.GetGameAsync(_key, Ct))!, null, Ct);
+        Assert.Equal(LaunchFailure.MissingFile, claudio.Failure);
+    }
+
+    [Fact]
+    public async Task A_PC_game_s_saves_are_put_away_for_a_player_whose_own_aren_t_managed_only_when_they_re_a_managed_player_s()
+    {
+        var (pcSaves, live) = await PcGame();
+        var runner = new GameRunner(() => File.WriteAllText(Path.Combine(live, "slot2.sav"), "Anna's"));
+
+        // Nobody's saves are managed: the folders are left alone, though the save root isn't there.
+        Use(Unmanaged(LoadConfig("mame"), _dir.Combine("unplugged"), "anna", "claudio"));
+        var launcher = NewLauncher(_launcher.Config, new GameRunner(() => { }));
+        launcher.PcSaves = pcSaves;
+        Assert.Equal(LaunchStatus.Exited, (await LaunchAsAnna(_pcKey, launcher: launcher)).Status);
+        Assert.Equal(["slot1.sav"], Directory.GetFiles(live).Select(Path.GetFileName));
+
+        // Claudio's are, and are in the folders: without the save root, Anna's game would save over them.
+        Use(Unmanaged(LoadConfig("mame"), _dir.Combine("unplugged"), "anna"));
+        launcher = NewLauncher(_launcher.Config, runner);
+        launcher.PcSaves = pcSaves;
+        Assert.Equal(LaunchFailure.Saves, (await LaunchAsAnna(_pcKey, launcher: launcher)).Failure);
+        Assert.Equal(["slot1.sav"], Directory.GetFiles(live).Select(Path.GetFileName));
+
+        // With it, his are put away; hers stay in the folders after her game, not copied.
+        Directory.CreateDirectory(_dir.Combine("unplugged"));
+        Assert.Equal(LaunchStatus.Exited, (await LaunchAsAnna(_pcKey, launcher: launcher)).Status);
+        Assert.Equal("Claudio's", File.ReadAllText(_dir.Combine("unplugged", "claudio", "windows", "Lighthouse", "Saves", "slot1.sav")));
+        Assert.Equal(["slot2.sav"], Directory.GetFiles(live).Select(Path.GetFileName));
+        Assert.False(Directory.Exists(_dir.Combine("unplugged", "anna")));
+    }
+
     [Fact]
     public async Task A_profile_removed_since_it_was_chosen_starts_nothing()
     {

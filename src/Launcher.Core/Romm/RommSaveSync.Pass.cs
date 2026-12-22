@@ -38,7 +38,8 @@ public sealed partial class RommSaveSync
         var reached = false;
         foreach (var profile in _library.Config.Settings.Profiles.List)
         {
-            if (accounts.FirstOrDefault(a => a.Profile == profile.Id && a.Server == server.AbsoluteUri) is not { } account || _profileToken(profile.Id) is not { } token)
+            // Left out whole, not game by game, so what it had still to send is kept for when its saves are managed again (P5).
+            if (!profile.ManageSaves || accounts.FirstOrDefault(a => a.Profile == profile.Id && a.Server == server.AbsoluteUri) is not { } account || _profileToken(profile.Id) is not { } token)
             {
                 continue;
             }

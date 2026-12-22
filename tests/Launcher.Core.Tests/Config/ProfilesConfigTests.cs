@@ -219,6 +219,29 @@ public sealed class ProfilesConfigTests : IDisposable
     }
 
     [Fact]
+    public void A_profile_s_saves_are_managed_unless_it_says_not_and_removing_it_removes_the_key()
+    {
+        var writer = Writer();
+        var added = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "claudio", "name"], "Claudio"),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "name"], "Anna"),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "manage_saves"], false),
+        ]);
+        Assert.True(added.Saved, added.Problem);
+        Assert.Empty(added.Config!.Diagnostics);
+        Assert.Equal([true, false], added.Config.Config.Settings.Profiles.List.Select(p => p.ManageSaves));
+
+        var removed = writer.Save(
+        [
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "name"], null),
+            new ConfigEdit(ConfigFileKind.Settings, ["profiles", "anna", "manage_saves"], null),
+        ]);
+
+        Assert.Equal(["claudio"], removed.Config!.Config.Settings.Profiles.List.Select(p => p.Id));
+    }
+
+    [Fact]
     public void A_profile_s_role_is_admin_or_user_and_anything_else_an_error_and_a_User()
     {
         var result = Load("""

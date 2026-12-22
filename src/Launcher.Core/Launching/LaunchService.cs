@@ -66,7 +66,7 @@ public sealed class LaunchStartingEventArgs(
 {
     public string? SaveFolder { get; } = saveFolder;
 
-    /// <summary>Why a PC game's saves are shared between profiles this launch, for the log; null when they aren't, or there are no profiles.</summary>
+    /// <summary>Why the game's saves are shared between profiles this launch, for the log (a PC game's rule, or a player whose saves aren't managed); null when they aren't, or there are no profiles.</summary>
     public string? SavesShared { get; init; }
 
     /// <summary>The name of the profile playing (A5 Profiles), for the log; null with no profiles.</summary>
@@ -301,6 +301,9 @@ public sealed class LaunchService
         }
 
         player ??= profiles.Current;
+
+        // Whose saves the launcher handles: nobody's when the player's aren't managed (P5); the play is still the player's.
+        var saver = player is { ManageSaves: true } ? player : null;
         if (game.Remote)
         {
             return Fail(game, null, LaunchFailure.MissingFile, $"{game.Title} isn't downloaded: it's on your RomM server.");
@@ -345,7 +348,7 @@ public sealed class LaunchService
 
             titleId = TitleId.Read(target);
             if (emulator.Installs == Vita3KGames.Kind
-                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(game, emulator, profiles, player), titleId)))
+                && (titleId is null || !Vita3KGames.IsInstalled(Vita3KStorage(game, emulator, profiles, saver), titleId)))
             {
                 if (NotInstallable(emulator, target, titleId) is { } notInstalled)
                 {
@@ -383,7 +386,7 @@ public sealed class LaunchService
         MemoryCardChoice? card;
         try
         {
-            card = await ChooseMemoryCardAsync(game, plan, player, cancellationToken).ConfigureAwait(false);
+            card = await ChooseMemoryCardAsync(game, plan, saver, cancellationToken).ConfigureAwait(false);
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {
@@ -395,25 +398,10 @@ public sealed class LaunchService
 
         // A PC game's folders are caught up into their owner's copy before the pull, which may change the player's
         // copy; the copy goes into them after it (R3; A5 Profiles, "PC games", "The swap.").
-        PcPrepared? pcPrepared = null;
-        SaveRule? rule = null;
-        IReadOnlyList<string> notTheGames = [];
-        if (plan.RunFile && PcSaves is { } pcSaves && DataDir is { } dataDir && player is not null)
+        var (pcPrepared, rule, pcError) = await PreparePcSavesAsync(game, plan, profiles, player, cancellationToken).ConfigureAwait(false);
+        if (pcError is not null)
         {
-            if (MissingSaveRoot(profiles, player, dataDir) is { } noRoot)
-            {
-                return Fail(game, plan, LaunchFailure.Saves, noRoot);
-            }
-
-            try
-            {
-                (pcPrepared, rule) = await pcSaves.PrepareAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
-                notTheGames = [dataDir, profiles.SaveRootOf(dataDir)];
-            }
-            catch (PcSaveException e)
-            {
-                return Fail(game, plan, LaunchFailure.Saves, e.Message);
-            }
+            return Fail(game, plan, LaunchFailure.Saves, pcError);
         }
 
         if (player is not null && SaveSync is { } sync && sync.Applies(game, player)
@@ -451,7 +439,10 @@ public sealed class LaunchService
         }
 
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
-        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy) { SavesShared = rule?.Shared, Player = player?.Name });
+        Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy)
+        {
+            SavesShared = player is { ManageSaves: false } ? $"{player.Name}'s saves aren't managed." : rule?.Shared, Player = player?.Name,
+        });
         if (player is not null && SaveSync is { } marked && marked.Applies(game, player))
         {
             await marked.StartingAsync(game, player).ConfigureAwait(false);
@@ -467,8 +458,9 @@ public sealed class LaunchService
         finally
         {
             // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
-            // game's saves go into the profile's copy.
-            savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
+            // game's saves go into the profile's copy, but for an unmanaged player's, which stay in the game's folders
+            // until a managed player's launch puts them away.
+            savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null || saver is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
         }
 
         // The player's saves go to RomM once the emulator's config is back as it was, and a PC game's into the profile's
@@ -484,12 +476,42 @@ public sealed class LaunchService
         }
 
         // A PC game whose saves' place isn't known: where it wrote while it ran is looked at, to be offered.
-        if (rule is { Unknown: true } && outcome.Status == LaunchStatus.Exited && PcSaves is { } finder && player is not null)
+        if (rule is { Unknown: true } && outcome.Status == LaunchStatus.Exited && PcSaves is { } finder && saver is not null && DataDir is { } data)
         {
-            finder.FindAfter(game, player.Id, startedAt, notTheGames);
+            finder.FindAfter(game, saver.Id, startedAt, [data, profiles.SaveRootOf(data)]);
         }
 
         return savesProblem is null ? outcome : outcome with { SavesProblem = savesProblem };
+    }
+
+    /// <summary>
+    /// A PC game's saves made ready for its launch (<see cref="PcSaves.PrepareAsync"/>), its rule, or why it can't start.
+    /// Nothing is looked at when no profile's saves are managed (P5); a player's whose aren't need the save root only
+    /// when a managed profile's saves have to be put away in it.
+    /// </summary>
+    private async Task<(PcPrepared? Prepared, SaveRule? Rule, string? Error)> PreparePcSavesAsync(
+        GameDetails game, LaunchPlan plan, ProfileSettings profiles, Profile? player, CancellationToken cancellationToken)
+    {
+        if (!plan.RunFile || PcSaves is not { } pcSaves || DataDir is not { } dataDir || player is null || !profiles.ManagesSaves)
+        {
+            return (null, null, null);
+        }
+
+        var noRoot = MissingSaveRoot(profiles, player, dataDir);
+        if (player.ManageSaves && noRoot is not null)
+        {
+            return (null, null, noRoot);
+        }
+
+        try
+        {
+            var (prepared, rule) = await pcSaves.PrepareAsync(game, profiles, player, profiles.SaveRootOf(dataDir), cancellationToken).ConfigureAwait(false);
+            return (prepared, rule, prepared is null ? null : noRoot);
+        }
+        catch (PcSaveException e)
+        {
+            return (null, null, e.Message);
+        }
     }
 
     /// <summary>
@@ -599,7 +621,8 @@ public sealed class LaunchService
     /// <summary>
     /// With profiles (A5 Profiles), points the emulator's saves at the playing profile's folder for the game's system,
     /// when the emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops
-    /// the launch, so a game never saves where the player wouldn't find it; the default root is made.
+    /// the launch, so a game never saves where the player wouldn't find it; the default root is made. A player whose
+    /// saves aren't managed (P5) gets the emulator's own folders, a config left at a profile's put back first.
     /// </summary>
     private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card, ProfileSettings profiles, Profile? player)
     {
@@ -610,7 +633,7 @@ public sealed class LaunchService
             return (null, null);
         }
 
-        if (MissingSaveRoot(profiles, profile, dataDir) is { } missing)
+        if (profile.ManageSaves && MissingSaveRoot(profiles, profile, dataDir) is { } missing)
         {
             return (null, missing);
         }
@@ -628,11 +651,19 @@ public sealed class LaunchService
                 RomPath = game.RomPath,
                 Core = plan.Core,
             };
+            if (!profile.ManageSaves)
+            {
+                ProfileSaves.PutBackLeft(kind, context);
+                return (null, null);
+            }
+
             return (ProfileSaves.Prepare(kind, context), null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return (null, $"{profile.Name}'s save folder for this system couldn't be made: {e.Message}");
+            return (null, profile.ManageSaves
+                ? $"{profile.Name}'s save folder for this system couldn't be made: {e.Message}"
+                : $"{emulator.Name}'s settings couldn't be checked for its own save folders: {e.Message}");
         }
     }
 

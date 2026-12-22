@@ -74,6 +74,11 @@ public sealed partial class GameSavesPanel : SyncedSavesPanel
     {
         ClearRows(out var focused);
         AddSection("Now");
+        if (Player is { ManageSaves: false })
+        {
+            AddNote($"The launcher doesn't manage {Player.Name}'s saves, so what's here is only for the other profiles.", UiStyle.Warning);
+        }
+
         AddNote(rule.Swaps
             ? (rule.Own ? "Your save locations below are swapped between profiles." : $"Ludusavi's list knows it as {rule.Entry}: its save locations below are swapped between profiles.")
             : rule.Entry is { } entry ? $"Shared between profiles. Ludusavi's list knows it as {entry}, but: {rule.Shared}"

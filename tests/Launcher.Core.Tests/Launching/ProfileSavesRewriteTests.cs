@@ -80,6 +80,41 @@ public sealed class ProfileSavesRewriteTests : IDisposable
         Assert.Contains("nand_directory=D:/Switch/nand", File.ReadAllText(ini), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(ProfileSaves.Eden, "eden/eden.exe", "eden/user/config/qt-config.ini",
+        "[Data%20Storage]\nnand_directory\\default=true\nnand_directory=\nsave_directory\\default=true\nsave_directory=\nsdmc_directory\\default=true\nsdmc_directory=\n")]
+    [InlineData(ProfileSaves.Pcsx2, "pcsx2/pcsx2-qt.exe", "pcsx2/inis/PCSX2.ini", Pcsx2Ini)]
+    [InlineData(ProfileSaves.DuckStation, "duckstation/duckstation.exe", "duckstation/settings.ini", "[MemoryCards]\nDirectory = memcards\n\n[Folders]\nSaveStates = savestates\n")]
+    public void Keys_a_launch_never_put_back_are_the_emulator_s_own_again_before_a_launch_that_isn_t_managed(string kind, string program, string config, string original)
+    {
+        _dir.File("pcsx2/portable.ini");
+        _dir.File("duckstation/portable.txt");
+        var ini = _dir.File(config, original);
+        var context = Context(program) with { MemoryCard = kind == ProfileSaves.Pcsx2 ? new MemoryCardChoice(MemoryCardMode.Folder, null) : null };
+        ProfileSaves.Prepare(kind, context);
+        Assert.True(ConfigGuard.Names(File.ReadAllText(ini), _dir.Combine("saves")));
+
+        // The launcher closed during that game; the next is another profile's, whose saves aren't managed.
+        ProfileSaves.PutBackLeft(kind, context with { Folder = _dir.Combine("saves", "anna", "switch"), MemoryCard = null });
+
+        Assert.Equal(Lines(original), Lines(File.ReadAllText(ini)));
+        Assert.False(Directory.Exists(_dir.Combine("saves", "anna")));
+    }
+
+    private static IEnumerable<string> Lines(string text) => text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0);
+
+    [Fact]
+    public void An_emulator_s_config_that_names_no_profile_isn_t_written_before_a_launch_that_isn_t_managed()
+    {
+        var ini = Pcsx2();
+        var written = File.GetLastWriteTimeUtc(ini);
+
+        ProfileSaves.PutBackLeft(ProfileSaves.Pcsx2, Context("pcsx2/pcsx2-qt.exe"));
+
+        Assert.Equal((Pcsx2Ini, written), (File.ReadAllText(ini), File.GetLastWriteTimeUtc(ini)));
+        Assert.False(File.Exists(ini + ".odyssey-backup"));
+    }
+
     [Fact]
     public void PCSX2_s_memory_cards_and_savestates_move_to_the_profile_and_back()
     {

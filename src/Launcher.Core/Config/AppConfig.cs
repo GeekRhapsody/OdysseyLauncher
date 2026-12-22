@@ -118,7 +118,14 @@ public sealed record RommSettings(Uri? Url, string? Certificate)
 /// Whether secrets.toml has its PIN (P4: optional, for any profile, whatever its role), as a hash
 /// <see cref="Profiles.Pins"/> could have written. Switching to it asks for it.
 /// </param>
-public sealed record Profile(string Id, string Name, string? Avatar = null, Profiles.ProfileRole Role = Profiles.ProfileRole.User, bool HasPin = false);
+public sealed record Profile(string Id, string Name, string? Avatar = null, Profiles.ProfileRole Role = Profiles.ProfileRole.User, bool HasPin = false)
+{
+    /// <summary>
+    /// <c>manage_saves</c> (P5): the launcher keeps its saves in its own folder and syncs them with RomM; true by default.
+    /// False: its games save where each emulator does by itself, and nothing syncs.
+    /// </summary>
+    public bool ManageSaves { get; init; } = true;
+}
 
 /// <summary>
 /// The players (<c>[profiles]</c>, 2026-12-03, A5 Profiles). The app always has one (P4: its setup makes the first);
@@ -134,6 +141,9 @@ public sealed record ProfileSettings(IReadOnlyList<Profile> List, Profile? Curre
 
     /// <summary><c>start_picker</c> (2026-12-14): when the launcher starts on the profile picker; by default after a profile with a PIN (P4).</summary>
     public Profiles.StartPicker StartPicker { get; init; } = Profiles.StartPicker.Pin;
+
+    /// <summary>Whether any profile's saves are managed (P5): with none, what only managed saves use isn't shown or done.</summary>
+    public bool ManagesSaves => List.Any(p => p.ManageSaves);
 
     /// <summary>Who may do what, for the current profile (P2). Made on each call, so a copy made with <c>with</c> is never stale.</summary>
     public Profiles.ProfileRules Rules => new(this);

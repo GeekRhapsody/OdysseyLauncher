@@ -181,7 +181,8 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
     /// player's copy. When the folders are the player's and changed since the launcher last left them (the game was
     /// played outside it, or never launched before R3), they're copied into the player's copy first, so the copy is
     /// what the game last saved. Folders with no file never replace a copy: a drive not connected looks the same as
-    /// saves deleted. Null when the saves are shared, with the rule.
+    /// saves deleted. Null when the saves are shared, with the rule; and for a player whose saves aren't managed (P5)
+    /// unless the folders hold a managed profile's, which must be put away before the game saves over them.
     /// </summary>
     /// <param name="player">The profile playing: the current one, or another chosen for this game.</param>
     /// <exception cref="PcSaveException">The folders couldn't be copied; the launch should stop. Nothing was lost.</exception>
@@ -201,6 +202,11 @@ public sealed class PcSaves(LibraryService library, SaveLocations locations)
 
         var (recordedOwner, recorded) = await library.ReadAsync(c => PcSaveStore.OwnerAndStamp(c, game.Key), cancellationToken).ConfigureAwait(false);
         var owner = recordedOwner ?? profiles.List[0].Id;
+        if (!player.ManageSaves && profiles.List.Any(p => p.Id == owner && !p.ManageSaves))
+        {
+            return (null, rule);
+        }
+
         var playerCopy = CopyOf(saveRoot, player.Id, game, rule);
         var live = Listing(rule.Locations);
         var stamp = Stamp(live);

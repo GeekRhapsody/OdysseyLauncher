@@ -45,7 +45,7 @@ public abstract partial class SyncedSavesPanel : ListPanel
     protected static async Task<(GameSaveStatus Status, IReadOnlyList<KeptSave> Kept)> ReadSyncAsync(RommSaveSync sync, GameDetails game, Profile? player)
     {
         var status = await sync.StatusAsync(game, player, CancellationToken.None).ConfigureAwait(false);
-        IReadOnlyList<KeptSave> kept = player is null ? [] : await sync.KeptCopiesAsync(game, player, CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<KeptSave> kept = player is not { ManageSaves: true } ? [] : await sync.KeptCopiesAsync(game, player, CancellationToken.None).ConfigureAwait(false);
         return (status, kept);
     }
 

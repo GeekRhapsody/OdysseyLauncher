@@ -12,8 +12,9 @@ using Launcher.Core.Profiles;
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, their RomM account (R2),
-/// their PIN (optional, any profile's: P4) and role, or remove them, each row only where the current profile may
+/// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, whether the launcher
+/// manages their saves (P5), their RomM account (R2), their PIN (optional, any profile's: P4) and role, or remove them,
+/// each row only where the current profile may
 /// (<see cref="ProfileRules"/>, P2). Opened from the Profiles page (A on a player) and from the profile picker (X on a
 /// tile, P1). Also the profiles' shared steps: a name on the on-screen keyboard, adding a profile (its role), and the
 /// first profile's save, which moves the favourites and play history there were into it.
@@ -58,6 +59,9 @@ public static class ProfileEditor
                 case "avatar":
                     from.Layer.Push(new AvatarChooser(settings, profile));
                     break;
+                case "saves":
+                    ChangeManageSaves(settings, from, profile);
+                    break;
                 case "rename":
                     AskName(from.Layer, profile.Name, name =>
                         settings.Save(from, [new ConfigEdit(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], name)], "Renamed."));
@@ -90,10 +94,18 @@ public static class ProfileEditor
             choices.Add(new Choice("rename", "Rename", "Its saves stay where they are"));
         }
 
+        // P5: its own choice, or an Admin's for anyone, as its name is.
+        if (rules.CanEdit(profile))
+        {
+            choices.Add(profile.ManageSaves
+                ? new Choice("saves", "Don't manage saves", own ? "Leave your saves in each emulator's own folders" : "Leave their saves in each emulator's own folders")
+                : new Choice("saves", "Manage saves", own ? "Keep your saves in your own folder and sync them with RomM" : "Keep their saves in their own folder and sync them with RomM"));
+        }
+
         // R2: the RomM user its saves sync with, once there's a server.
         if (settings.Config.Settings.Romm.Url is not null && rules.CanLinkRomm(profile))
         {
-            choices.Add(new Choice("romm", "RomM account", own ? "Your saves sync with your own account on the RomM server" : "Their saves sync with their own account on the RomM server"));
+            choices.Add(new Choice("romm", "RomM account", !profile.ManageSaves ? "Nothing syncs while saves aren't managed" : own ? "Your saves sync with your own account on the RomM server" : "Their saves sync with their own account on the RomM server"));
         }
 
         if (rules.CanSetPin(profile))
@@ -227,6 +239,43 @@ public static class ProfileEditor
         });
     }
 
+    /// <summary>
+    /// Turns <paramref name="profile"/>'s save management off or on (P5), saying first what becomes of the saves there
+    /// are: off, they stay in its folder (never copied back over an emulator's own); on, a copy of the emulators' is offered.
+    /// </summary>
+    private static void ChangeManageSaves(SettingsController settings, UiPanel from, Profile profile)
+    {
+        if (profile.ManageSaves)
+        {
+            var folder = Path.Combine(settings.Services.Config.Settings.Profiles.SaveRootOf(settings.Services.Paths.DataDir), profile.Id);
+            ConfirmDialog.Ask(from.Layer, $"Stop managing {profile.Name}'s saves?",
+                $"Each emulator will use its own save folder, and nothing will sync with RomM. The saves made so far stay in {folder}. They aren't copied back, so games may show older saves or none. " +
+                "Games, updates and DLC installed inside Vita3K, RPCS3, Cemu or Eden may need installing again.",
+                "Don't manage", "Cancel", yes =>
+                {
+                    if (yes)
+                    {
+                        settings.Save(from, [SettingsController.ManageSavesEdit(profile.Id, false)], $"{profile.Name}'s saves are left to the emulators.");
+                    }
+                });
+            return;
+        }
+
+        List<Choice> choices =
+        [
+            new("copy", "Copy in the emulators' saves", "Saves already in the profile are kept, and the emulators keep theirs"),
+            new("leave", "Start with what's in the profile", "The emulators' saves aren't copied"),
+        ];
+        from.Layer.Push(new ChoicePanel($"Manage {profile.Name}'s saves", "Copy the saves your emulators have now into the profile?", choices, null, choice =>
+            settings.Save(from, [SettingsController.ManageSavesEdit(profile.Id, true)], $"The launcher manages {profile.Name}'s saves.", _ =>
+            {
+                if (choice.Id == "copy")
+                {
+                    settings.Jobs.CopySavesInto(profile);
+                }
+            })));
+    }
+
     private static void Remove(SettingsController settings, UiPanel from, Profile profile)
     {
         var profiles = settings.Services.Config.Settings.Profiles;
@@ -244,6 +293,7 @@ public static class ProfileEditor
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "name"], null),
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], null),
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], null),
+                SettingsController.ManageSavesEdit(profile.Id, true),
                 SettingsController.PinEdit(profile.Id, null),
                 new(ConfigFileKind.Secrets, [Launcher.Core.Scraping.ProviderAccounts.ProfilesSection, profile.Id, Launcher.Core.Scraping.ProviderAccounts.ProfileRommTokenKey], null),
             ];

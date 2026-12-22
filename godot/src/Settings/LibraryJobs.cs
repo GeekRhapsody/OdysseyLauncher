@@ -237,7 +237,7 @@ public sealed class LibraryJobs : IDisposable
 
     /// <summary>
     /// Copies each system's saves from its emulator's own folders into <paramref name="profile"/>'s (the first profile,
-    /// which nothing else would give them to), in the background, cancellable. Main thread.
+    /// which nothing else would give them to, or one whose saves are managed again: P5), in the background, cancellable. Main thread.
     /// </summary>
     public void CopySavesInto(Profile profile)
     {

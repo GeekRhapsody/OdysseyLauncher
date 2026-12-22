@@ -43,6 +43,7 @@ public sealed partial class SetupWizard : ListPanel
     private string? _name;
     private string _avatar = Avatars.BuiltIn[0];
     private string? _pinHash;
+    private bool _manageSaves = true;
     private readonly AvatarLoader _avatars;
     private SettingRow? _pictureRow;
 
@@ -284,10 +285,37 @@ public sealed partial class SetupWizard : ListPanel
         AddPictureRow(new Profile(NewId, _name ?? "you", _avatar), ChoosePicture);
         AddRow("PIN", "Optional. Stops others playing as you or changing settings",
             _pinHash is null ? "None" : "Set", ChoosePin);
-        var saveRoot = _settings.Services.Config.Settings.Profiles.SaveRootOf(_settings.Services.Paths.DataDir);
-        AddNote($"You'll be an Admin, so you can change every setting and add players later. Your saves go in {saveRoot}. " +
-            "Saves your emulators already have are copied there once your games are found.");
+        AddManageSavesRow(_manageSaves, manage =>
+        {
+            _manageSaves = manage;
+            Rebuild();
+        });
+        AddNote("You'll be an Admin, so you can change every setting and add players later.");
         AddRow("Next", "Creates your profile", activated: Create);
+    }
+
+    /// <summary>
+    /// "Manage my saves" (P5), on unless it's turned off, and what each means: the launcher moves everyone's saves unless
+    /// told not to, so the setup says so before the first game.
+    /// </summary>
+    private void AddManageSavesRow(bool manage, Action<bool> changed)
+    {
+        var row = AddRow("Manage my saves", manage
+            ? "Your own save folder, which can sync with RomM"
+            : "Off: your emulators keep your saves in their own folders",
+            activated: () => changed(!manage));
+        row.Adjuster = direction =>
+        {
+            if (direction > 0 != manage)
+            {
+                changed(!manage);
+            }
+        };
+        row.Switch = manage;
+        var saveRoot = _settings.Services.Config.Settings.Profiles.SaveRootOf(_settings.Services.Paths.DataDir);
+        AddNote(manage
+            ? $"The launcher keeps your saves in {saveRoot}. Saves your emulators already have are copied there once your games are found; the originals stay where they are."
+            : "The launcher won't move, copy or sync your saves. You can turn this on later in Settings > Library > Profiles.");
     }
 
     /// <summary>The new profile's id, from the name typed (or a stand-in until there's one), for an image's file name.</summary>
@@ -312,7 +340,7 @@ public sealed partial class SetupWizard : ListPanel
             LastFocus = _pictureRow;
         }));
 
-    /// <summary>The profile made: its name, picture and PIN can still be changed here, then Next.</summary>
+    /// <summary>The profile made: its name, picture, PIN and whether its saves are managed can still be changed here, then Next.</summary>
     private void BuildCreated(Profile profile)
     {
         AddNote("Your profile is ready. Change anything here, then press Next.");
@@ -321,6 +349,8 @@ public sealed partial class SetupWizard : ListPanel
         AddPictureRow(profile, () => Layer.Push(new AvatarChooser(_settings, profile)));
         AddRow("PIN", "Optional. Asked when someone switches to you", profile.HasPin ? "Set" : "None", () =>
             PinPad.Choose(_settings.Ui, profile, "4 to 8 digits, asked when someone switches to you", hash => _settings.SavePin(this, profile, hash, "PIN saved.")));
+        AddManageSavesRow(profile.ManageSaves, manage =>
+            _settings.Save(this, [SettingsController.ManageSavesEdit(profile.Id, manage)], manage ? "The launcher manages your saves." : "Your saves are left to your emulators."));
         AddRow("Next", activated: () => GoTo(3));
     }
 
@@ -362,7 +392,7 @@ public sealed partial class SetupWizard : ListPanel
 
         var profiles = _settings.Services.Config.Settings.Profiles;
         var id = profiles.NewId(_name);
-        var profile = new Profile(id, _name, _avatar, ProfileRole.Admin);
+        var profile = new Profile(id, _name, _avatar, ProfileRole.Admin) { ManageSaves = _manageSaves };
         var edits = SettingsController.NewProfileEdits(profile, _pinHash);
         edits.Add(new ConfigEdit(ConfigFileKind.Settings, ["profiles", "current"], id));
         ProfileEditor.SaveMoving(_settings, this, edits, $"Welcome, {_name}.", string.Empty, id, () =>

@@ -117,7 +117,7 @@ public static partial class ProfileSaves
             var profiles = Path.Combine(context.DataDir, "profiles");
             Directory.CreateDirectory(profiles);
 
-            var guards = new[] { ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context)), GuardCoreOptionKeys(context, profiles) };
+            var guards = RetroArchGuards(context, profiles);
             var coreOptions = SegaCdBram(context, profiles);
             return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(profiles, folder, coreOptions)}"], guards);
         }
@@ -162,6 +162,10 @@ public static partial class ProfileSaves
                 return new SaveSetup(folder, StorageArguments(kind, context), Rewrite(kind, context));
         }
     }
+
+    /// <summary>The keys RetroArch may write into its main config on exit, guarded.</summary>
+    private static List<ConfigGuard> RetroArchGuards(SaveContext context, string profiles) =>
+        [ConfigGuard.Record(RetroArchConfig(context), RetroArchKeys, SaveRootOf(context)), GuardCoreOptionKeys(context, profiles)];
 
     /// <summary>
     /// RetroArch's main config, which it may write on exit (<c>config_save_on_exit</c>): beside the program when it's

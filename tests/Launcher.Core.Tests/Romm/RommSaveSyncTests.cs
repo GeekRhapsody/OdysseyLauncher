@@ -415,6 +415,25 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_profile_whose_saves_aren_t_managed_syncs_nothing_and_sends_what_was_waiting_once_they_are()
+    {
+        await _a.Sync.StartingAsync(await _a.GameAsync(), _a.Ana);
+        _a.WriteSave(Bytes(1));
+        _a.ManageSaves(false);
+        _handler.Requests.Clear();
+
+        Assert.False(_a.Sync.Applies(await _a.GameAsync(), _a.Ana));
+        Assert.Equal(SaveSyncState.Off, (await _a.StatusAsync()).State);
+        await _a.BeforeLaunchAsync();
+        await _a.Sync.SendUnsentAsync(null, Ct);
+        await _a.Sync.PassAsync(null, Ct);
+        Assert.Empty(_handler.Requests);
+
+        _a.ManageSaves(true);
+        Assert.Equal(1, (await _a.Sync.SendUnsentAsync(null, Ct)).Uploaded);
+    }
+
+    [Fact]
     public async Task A_game_cut_short_leaves_its_save_to_be_sent_by_the_next_pass()
     {
         await _a.Sync.StartingAsync(await _a.GameAsync(), _a.Ana);
@@ -1075,6 +1094,13 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
             new(Library, id => id == "ana" ? AnaToken : null, (_, _) => new HttpClient(_handler, disposeHandler: false)) { ServerState = state };
 
         public void Use(bool syncSaves = true, bool systemSync = true, string psp = "psp") => Library.Config = Load(_root, syncSaves, systemSync, psp);
+
+        public void ManageSaves(bool manage)
+        {
+            var (config, profiles) = (Library.Config, Library.Config.Settings.Profiles);
+            List<Profile> list = [.. profiles.List.Select(p => p.Id == "ana" ? p with { ManageSaves = manage } : p)];
+            Library.Config = config with { Settings = config.Settings with { Profiles = profiles with { List = list, Current = list[0] } } };
+        }
 
         public async Task<GameDetails> GameAsync(int rom = FZero) =>
             (await Library.GetGameAsync(rom == FZero ? new GameKey("snes", "f-zero (usa).sfc") : new GameKey("psp", "lumines [ulus10041].cso"), Ct))!;

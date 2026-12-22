@@ -61,6 +61,15 @@ public sealed class ConfigGuard
         return new ConfigGuard(file, original, section);
     }
 
+    /// <summary>Whether one of <paramref name="keys"/>' lines names a folder in <paramref name="saveRoot"/>: a launch never put them back.</summary>
+    public static bool IsLeft(string file, IReadOnlyList<string> keys, string saveRoot, string? section)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(saveRoot);
+        var lines = System.IO.File.Exists(file) ? ReadLines(file) : [];
+        return keys.Select(k => IndexOf(lines, k, section)).Any(i => i >= 0 && Names(lines[i], saveRoot));
+    }
+
     /// <summary>
     /// Puts each key's line back as it was (removing one that wasn't there), writing the file only if a key changed.
     /// Returns whether it was written.

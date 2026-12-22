@@ -219,7 +219,10 @@ public sealed partial class SystemPage : GamesViewPanel
                 : $"Saves are shared between profiles: the launcher can't give each profile its own with {profile.Name}.", profile.RunFile ? UiStyle.Dim : UiStyle.Warning);
         }
 
-        if (config.Settings.Profiles.Current is { } player && profile is { Saves: ProfileSaves.Pcsx2 })
+        // Everyone's settings, so they show while anyone's saves are managed (P5), the current profile's or not.
+        var profiles = config.Settings.Profiles;
+        var player = profiles.Current is { ManageSaves: true } current ? current : profiles.List.FirstOrDefault(p => p.ManageSaves);
+        if (player is not null && profile is { Saves: ProfileSaves.Pcsx2 })
         {
             AddMemoryCardRow(config, system, player);
         }
@@ -227,7 +230,7 @@ public sealed partial class SystemPage : GamesViewPanel
         AddProfilePickerRow(config, system);
 
         // R2: only for an emulator whose saves sync (PCSX2's with a card of each game's own).
-        if (config.Settings.Profiles.Current is not null && config.Settings.Romm.Url is not null && SyncedSaves.Supports(profile?.Saves, MemoryCardMode.File))
+        if (player is not null && config.Settings.Romm.Url is not null && SyncedSaves.Supports(profile?.Saves, MemoryCardMode.File))
         {
             AddRommSyncRow(system);
         }

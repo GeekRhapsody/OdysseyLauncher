@@ -305,7 +305,7 @@ public sealed class RommLink : IDisposable
     /// </summary>
     public bool PassSaves(bool all = false)
     {
-        if (SyncingSaves || !_services.Config.Settings.Romm.SyncSaves || _services.Config.Settings.Profiles.List.Count == 0)
+        if (SyncingSaves || !_services.Config.Settings.Romm.SyncSaves || !_services.Config.Settings.Profiles.ManagesSaves)
         {
             return false;
         }

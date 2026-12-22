@@ -175,7 +175,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     /// <summary>
     /// A game's Saves page: a PC game's save places and its saves with RomM (R3), or an emulator game's saves with RomM
-    /// and their kept copies (R2); null for an emulator game with no profiles.
+    /// and their kept copies (R2); null for an emulator game with no profile whose saves are managed (P5).
     /// </summary>
     public static ListPanel? SavesPanel(ItemOptions options, GameDetails game)
     {
@@ -186,12 +186,13 @@ public sealed partial class GameOptionsPanel : ListPanel
             return new GameSavesPanel(options, game);
         }
 
-        return config.Settings.Profiles.Current is { } profile ? new RommSavesPanel(options, game, profile) : null;
+        return config.Settings.Profiles.Current is { ManageSaves: true } profile ? new RommSavesPanel(options, game, profile) : null;
     }
 
     /// <summary>
     /// Whether the game has a Saves tab: a game that runs its own file (A5 Profiles, "PC games") saves in its own
-    /// folders, and an emulator's whose saves sync with RomM has the profile's saves and their kept copies (R2).
+    /// folders, and an emulator's whose saves sync with RomM has the profile's saves and their kept copies (R2), unless they
+    /// aren't managed (P5).
     /// </summary>
     public static bool HasSaves(ItemOptions options, GameDetails game)
     {
@@ -199,7 +200,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         var system = config.FindSystem(game.Key.SystemId);
         config.Emulators.TryGetValue(game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
         return runs is { RunFile: true }
-            || (config.Settings.Profiles.Current is not null && !game.Remote && SyncedSaves.Supports(runs?.Saves, MemoryCardMode.File));
+            || (config.Settings.Profiles.Current is { ManageSaves: true } && !game.Remote && SyncedSaves.Supports(runs?.Saves, MemoryCardMode.File));
     }
 
     private void ShowGame()
@@ -230,7 +231,7 @@ public sealed partial class GameOptionsPanel : ListPanel
         config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
 
         // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
-        _memoryCard.Visible = config.Settings.Profiles.Current is not null && runs?.Saves == ProfileSaves.Pcsx2;
+        _memoryCard.Visible = config.Settings.Profiles.ManagesSaves && runs?.Saves == ProfileSaves.Pcsx2;
         var systemCards = system?.MemoryCard ?? MemoryCardMode.Folder;
         _memoryCard.Value = _card is null ? "The system's" : "Its own";
         _memoryCard.Detail = MemoryCardText(_card ?? systemCards);

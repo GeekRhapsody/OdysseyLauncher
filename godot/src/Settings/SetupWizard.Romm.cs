@@ -27,7 +27,8 @@ public sealed partial class SetupWizard
     private void BuildRomm()
     {
         SetStep("Your RomM server", "your RomM server (optional)");
-        AddNote("RomM (romm.app) is a game library server you run at home. Its games show beside yours, ready to download, and your saves follow you between computers. No server? Press Finish. You can add one later in Settings > Library.");
+        AddNote("RomM (romm.app) is a game library server you run at home. Its games show beside yours, ready to download" +
+            (Created is { ManageSaves: false } ? ". No server?" : ", and your saves follow you between computers. No server?") + " Press Finish. You can add one later in Settings > Library.");
         var romm = _settings.Romm;
         var url = _settings.Services.Config.Settings.Romm.Url;
         AddRow("Address", url is null ? "Its address and port, such as http://192.168.0.10:8080" : null, url?.AbsoluteUri ?? "Not set",
@@ -52,6 +53,12 @@ public sealed partial class SetupWizard
 
         if (romm.Status.State == RommState.Online)
         {
+            // Nothing would sync while its saves aren't managed (P5): its edit screen links it later.
+            if (!profile.ManageSaves)
+            {
+                return;
+            }
+
             AddRow($"Link {profile.Name}'s saves", "So your saves sync with your RomM account", activated: () => Layer.Push(new RommAccountPanel(_settings, profile)));
             return;
         }

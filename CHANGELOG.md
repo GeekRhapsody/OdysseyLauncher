@@ -14,6 +14,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - A short setup the first time you start the launcher: your ROMs folder, emulators, profile and RomM server. Only the ROMs folder and profile are required, and you can change everything later in Settings.
 - Everyone who plays now has a profile, with its own saves. If you didn't use profiles, the setup opens at your next start to make one. Your settings are kept, and your emulators' existing saves are copied into the profile once your games are found.
+- You can stop the launcher managing your saves. Turn off Manage my saves in the setup, or choose Don't manage saves on your profile (Settings, Library, Profiles). Your emulators then use their own save folders, and nothing syncs with RomM.
 - The settings have a new look: full screen, with their pages as tabs down the left side.
 - Each game has its own screen (X on the game), with its video, description, details, manual, options, saves, media and scraping on tabs. A system's options (X on its card) have tabs too. The RetroAchievements tab doesn't do anything yet.
 - Switch, Switch 2, GameCube, Wii, 3DS, Wii U and Vita saves sync with RomM. This works with Eden, Lichii, Eglantine, Anka, Dolphin, Azahar, Cemu and Vita3K, and with RetroArch's Dolphin and Azahar cores.

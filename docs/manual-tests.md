@@ -1011,6 +1011,22 @@ This checks the setup (ARCHITECTURE.md A5 Profiles, "The setup"; ROADMAP.md P4) 
 - Part 3: whether every system's saves were copied (the card's count), and the log's `Profiles:` and `Setup:` lines.
 - Part 4: whether a Viewer's tokens were made, and what RomM's token list showed; anything RomM refused, with the log's `RomM:` lines.
 
+## Profiles: saves not managed
+
+This checks a profile whose saves the launcher leaves alone (ARCHITECTURE.md A5 Profiles, "Saves not managed"; ROADMAP.md P5), with your real emulators and RomM server, on a copy of your user folder (about 35 minutes). Your emulators' own save folders are used for real: copy them aside first.
+
+1. **The setup** (about 5 minutes). On an empty folder (`godot --path godot -- --user-dir=$PWD\artifacts\unmanaged-setup`), turn off "Manage my saves" on step 3 and finish. No "Copying saves" card shows, and the folder has no `saves`.
+2. **Turning it off** (about 15 minutes). On the copy of your user folder: Settings > Library > Profiles, your profile, Don't manage saves. Play a RetroArch game, a PS2 game (PCSX2) and one on Eden, Cemu, RPCS3 or Vita3K: each shows the saves the emulator has when you start it on its own, and a save made in the game is there in the emulator afterwards. The log says `Launch saves: shared between profiles. <you>'s saves aren't managed.` X on an emulator's game has no Saves tab.
+3. **RomM** (about 3 minutes). Play a game that's on your RomM server and save in it: nothing goes up. Settings > Library > RomM server, Sync all saves: with nobody's saves managed, it says so; with another profile's managed, only theirs sync.
+4. **A PC game with a managed player** (about 7 minutes). A second profile, its saves managed. Play a PC game whose save folder is known as the second, save, and quit; then as yourself: it shows your saves, not theirs. Save, quit, and play as the second again: theirs are as they left them. Then yours again.
+5. **Turning it on again** (about 5 minutes). Manage saves, "Copy in the emulators' saves": the card counts them, and a RetroArch game you hadn't played in the profile has its save. One you had keeps the profile's.
+
+### Send back
+
+- Step 2: any emulator that showed the wrong saves, with the log's `Launch` lines.
+- Step 4: anything that ended up in the other player's saves.
+- Whether the setup's text made clear what the launcher does with saves.
+
 ## Firmware
 
 This checks the firmware list, the prompt before a launch and downloads from your RomM server (ARCHITECTURE.md A5, "Firmware"; ROADMAP.md F1), with your real emulators and server (about 20 minutes). Copy any BIOS you'd rather keep aside first: the launcher never replaces a file unasked, but step 4 replaces one when you say so.

@@ -410,7 +410,7 @@ public sealed partial class RommPage : ListPanel
         var why = !_settings.Services.Config.Settings.Romm.SyncSaves ? "Sync saves is off, above."
             : _romm.Status.State != RommState.Online ? "The server isn't online, so there's nothing to sync with."
             : _romm.SyncingSaves ? "Saves are already syncing: the progress card shows how it's going."
-            : !_romm.PassSaves(all: true) ? "Only profiles' saves sync. Add one in Settings > Library > Profiles, then link it to its RomM account."
+            : !_romm.PassSaves(all: true) ? "The launcher doesn't manage any profile's saves. Turn that on in Settings > Library > Profiles."
             : null;
         ShowStatus(why ?? "Syncing all saves: the progress card shows how it's going.", why is null ? UiStyle.Dim : UiStyle.Warning, 4);
     }

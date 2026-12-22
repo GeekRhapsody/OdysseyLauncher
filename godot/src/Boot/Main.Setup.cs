@@ -43,7 +43,8 @@ public partial class Main
     /// <summary>
     /// The setup's Finish: the scans held back run (a new ROMs folder rescans the systems that use it, every media
     /// folder, as the Library page's change does), and once they end the emulators' saves are copied into
-    /// <paramref name="profile"/>, as they read the library's games, which a new install has none of before.
+    /// <paramref name="profile"/>, as they read the library's games, which a new install has none of before; not when its
+    /// saves aren't managed (P5).
     /// </summary>
     private void FinishSetup(Profile profile, bool romRootChanged)
     {
@@ -59,6 +60,11 @@ public partial class Main
         }
 
         _scansHeld = false;
+        if (!profile.ManageSaves)
+        {
+            return;
+        }
+
         if (!jobs.Scanning)
         {
             jobs.CopySavesInto(profile);
