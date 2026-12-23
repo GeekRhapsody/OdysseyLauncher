@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- You can turn on anti-aliasing (2× or 4×) in Settings, Graphics, for smoother edges on consoles and game boxes. It's off by default, as it makes the graphics card work harder.
+
 ### Changed
 
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
@@ -17,8 +21,11 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- Fixed a rare crash while the launcher was starting, more likely with a theme that has many 3D models, such as Console.
 - The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube have smooth shading. Some of their corners and hollows had hard-edged dark patches.
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
+- Very dark parts of consoles and boxes, such as the Mega Drive's, have their true colour. Some had a slight blue tint.
+- Consoles and games no longer make a small jump once an hour while the launcher is open.
 
 ## 2.0.0 (2026-12-23)
 

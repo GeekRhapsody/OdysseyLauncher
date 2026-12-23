@@ -2,7 +2,7 @@
 // draw call per template MultiMesh and no variants, and item_clear.gdshader (CLEAR_PASS), which blends a template's
 // see-through materials over it (A7 See-through materials) and is drawn only for a template that has any. Every model
 // is remapped onto it (Models/ModelConverter.cs):
-//   COLOR     = the material's base colour (linear) and roughness
+//   COLOR     = the square root of the material's base colour (linear), as it's stored in 8 bits, and roughness
 //   UV        = the face's own UV (0..1 across a slot face, upright seen from outside)
 //   UV2       = (face code, the face's width over its height; a see-through material's opacity), where the face code
 //               is (media slot + 1) * 8 + (authored texture + 1), 0 meaning none in either part, plus CLEAR_CODE for a
@@ -35,6 +35,10 @@ const float SHAPE_MIDDLE = 0.002;
 // Added to a see-through material's face code. Each pass draws only its own triangles: it moves the other's corners to
 // one point, so they cover no pixel.
 const int CLEAR_CODE = 128;
+
+// The idle bob's speed, in radians a second: whole cycles in the 3,600 s after which Godot starts TIME again, so
+// nothing jumps then.
+const float BOB_SPEED = TAU * 745.0 / 3600.0;
 
 // Media, one layer per pool cell and slot channel, BC7 with mips. The whole image is squeezed into the square and
 // cropped here to the face. The cover's layers are 512²; every other slot's are 256² (Grid/SlotLayout.cs).
@@ -176,12 +180,12 @@ void vertex() {
 	float animated = custom.a;
 	float packed = custom.g;
 	v_plain = to_linear(vec3(floor(packed / 65536.0), mod(floor(packed / 256.0), 256.0), mod(packed, 256.0)) / 255.0);
-	v_base = COLOR.rgb;
+	v_base = COLOR.rgb * COLOR.rgb;
 	v_roughness = COLOR.a;
 
 	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3).
 	if (custom.b >= 0.0 && animated < 0.5) {
-		VERTEX.y += sin(TIME * 1.3 + custom.b) * 0.012 * idle_bob;
+		VERTEX.y += sin(TIME * BOB_SPEED + custom.b) * 0.012 * idle_bob;
 	}
 
 	// A generated spine or back, or the generated backing of art drawn whole, takes its colour from the cover once the

@@ -1371,7 +1371,7 @@ public partial class Main : Node3D
 
     /// <summary>
     /// settings.toml's <c>[display]</c> graphics settings (2026-10-08): the screen mode and window size, the 3D
-    /// resolution and the anisotropic filtering, each applied only when it changed. At boot the window is left as the
+    /// resolution, the anisotropic filtering and the anti-aliasing, each applied only when it changed. At boot the window is left as the
     /// command line made it, if it chose one, and a debug facility measuring a window never has it changed. The driver
     /// can only change at start-up: when settings.toml's isn't the one running, the override the next start reads is
     /// brought in line (off the main thread), unless the command line chose the driver or this is an editor run.
@@ -1386,6 +1386,14 @@ public partial class Main : Node3D
             GetViewport().AnisotropicFilteringLevel = anisotropy;
             ModelView.Anisotropy = anisotropy;
         }
+
+        // A details screen's model view reads this from the main viewport when it's shown.
+        GetViewport().Msaa3D = display.AntiAliasing switch
+        {
+            >= 4 => Viewport.Msaa.Msaa4X,
+            >= 2 => Viewport.Msaa.Msaa2X,
+            _ => Viewport.Msaa.Disabled,
+        };
 
         var windowChanged = previous is null || previous.ScreenMode != display.ScreenMode || previous.WindowSize != display.WindowSize;
         if (windowChanged && !_options.IsActive && !(boot && CommandLineHas(WindowArguments)))

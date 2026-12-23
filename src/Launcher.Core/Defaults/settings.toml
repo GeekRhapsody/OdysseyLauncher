@@ -44,6 +44,8 @@ window_size = "1280x800"
 rendering_driver = "d3d12"
 # Anisotropic filtering: 0 (off), 2, 4, 8 or 16 (the most graphics cards support).
 anisotropic_filtering = 16
+# Anti-aliasing: 0 (off), 2 or 4. Smoother edges on the 3D, for more GPU time and video memory.
+anti_aliasing = 0
 # The systems grid leaves out systems with no games, so the long built-in list only shows what you have.
 # false shows every enabled system, empty or not.
 hide_empty_systems = true

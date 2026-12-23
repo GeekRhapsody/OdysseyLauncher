@@ -112,7 +112,7 @@ public sealed class ConvertedModel
 /// Remaps a model onto the item shader (A7). A material named after a media kind is a slot (<see cref="MediaSlots"/>);
 /// every other material is plain, and a plain one whose <c>alphaMode</c> is <c>BLEND</c> is see-through. Base colour
 /// (linear, times any vertex colour), roughness, the base colour texture and a see-through material's opacity are kept;
-/// anything else is ignored. Per vertex: COLOR = (base colour, roughness); UV2 = (face code, face aspect, or a
+/// anything else is ignored. Per vertex: COLOR = (base colour's square root, roughness); UV2 = (face code, face aspect, or a
 /// see-through material's opacity), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in
 /// either part, plus <see cref="ClearCode"/> for a see-through material (item.gdshaderinc). Textures are decoded from
 /// the file here, with mipmaps (Godot's runtime glTF import makes none), so Godot's parser is told to discard its own.
@@ -525,7 +525,8 @@ public static class ModelConverter
                 data.Normals.Add(normals.Length > v ? (toRoot.Basis * normals[v]).Normalized() : Vector3.Up);
                 data.Uvs.Add(uvs.Length > v ? uvs[v] : Vector2.Zero);
                 var tint = colours.Length > v ? colour * colours[v] : colour;
-                data.Colours.Add(new Color(tint.R, tint.G, tint.B, roughness));
+                // The mesh keeps 8 bits a channel, too coarse for a dark linear colour: its square root, which the shader squares.
+                data.Colours.Add(new Color(Mathf.Sqrt(tint.R), Mathf.Sqrt(tint.G), Mathf.Sqrt(tint.B), roughness));
                 data.Codes.Add(code);
             }
 
@@ -823,11 +824,14 @@ public sealed class MeshData
         }
 
         var mesh = new ArrayMesh { ResourceName = name };
-        Godot.Collections.Array<Godot.Collections.Array>? blendShapes = null;
+
+        // Never null to AddSurfaceFromArrays: Godot's wrapper would make empty ones that nothing holds during the call, so
+        // a collection then frees them while the engine reads them, a rare crash at start-up (A7 Runtime handling).
+        Godot.Collections.Array<Godot.Collections.Array> blendShapes = [];
+        using var lods = new Godot.Collections.Dictionary();
         if (_shapeVertices is not null && _shapeNames is not null)
         {
             mesh.BlendShapeMode = _shapeMode;
-            blendShapes = [];
             for (var b = 0; b < _shapeVertices.Length; b++)
             {
                 mesh.AddBlendShape(_shapeNames[b]);
@@ -839,19 +843,16 @@ public sealed class MeshData
             }
         }
 
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, null, flags);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, lods, flags);
 
         // The arrays were copied into the mesh; free them now rather than whenever the GC finalises them.
         arrays.Dispose();
-        if (blendShapes is not null)
+        foreach (var shape in blendShapes)
         {
-            foreach (var shape in blendShapes)
-            {
-                shape.Dispose();
-            }
-
-            ((Godot.Collections.Array)blendShapes).Dispose();
+            shape.Dispose();
         }
+
+        ((Godot.Collections.Array)blendShapes).Dispose();
 
         return mesh;
     }
