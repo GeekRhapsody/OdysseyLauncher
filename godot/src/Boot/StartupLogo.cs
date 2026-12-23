@@ -23,6 +23,19 @@ public partial class StartupLogo : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
+    /// <summary>What <see cref="_Draw"/> draws, as an image of the window's size.</summary>
+    public static Image Picture(Vector2I size)
+    {
+        var side = Mathf.RoundToInt(Mathf.Min(size.X, size.Y) * LogoShare);
+        using var logo = GD.Load<Texture2D>("res://icon.svg").GetImage();
+        logo.Convert(Image.Format.Rgba8);
+        logo.Resize(side, side, Image.Interpolation.Lanczos);
+        var picture = Image.CreateEmpty(size.X, size.Y, false, Image.Format.Rgba8);
+        picture.Fill(ProjectSettings.GetSetting("application/boot_splash/bg_color").AsColor());
+        picture.BlendRect(logo, new Rect2I(0, 0, side, side), (size - new Vector2I(side, side)) / 2);
+        return picture;
+    }
+
     public override void _Draw()
     {
         var side = Mathf.Min(Size.X, Size.Y) * LogoShare;

@@ -160,6 +160,7 @@ public partial class Main : Node3D
             return;
         }
 
+        HoldLogo(true);
         NavInput.RegisterActions();
         MousePointer.Start();
         StartButtonPrompts();
@@ -304,6 +305,7 @@ public partial class Main : Node3D
             if (!_headless)
             {
                 _startupLogo?.QueueFree();
+                HoldLogo(false);
                 _overlay?.SetStatus($"Odyssey Launcher couldn't open its library. {failure.Message}");
             }
 
@@ -376,7 +378,6 @@ public partial class Main : Node3D
             return;
         }
 
-        HoldLogo(true);
         BuildScene(services);
         _stage = Stage.WaitingForFrame;
         _waitingForFirstFrame = true;
@@ -384,18 +385,33 @@ public partial class Main : Node3D
     }
 
     /// <summary>
-    /// The grid's first frame compiles every pipeline, many seconds on a CPU. Without a GPU, an X server keeps the logo in
-    /// the window meanwhile, whatever happens to the window (2026-12-23).
+    /// The first frames take seconds each on a CPU (the grid's first compiles every pipeline). Without a GPU, an X server
+    /// keeps the logo in the window until <c>interactive</c>, whatever happens to the window (2026-12-23).
     /// </summary>
     private static void HoldLogo(bool hold)
     {
-        if (DisplayServer.GetName() == "X11" && RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu)
+        if (DisplayServer.GetName() != "X11" || RenderingServer.GetVideoAdapterType() != RenderingDevice.DeviceType.Cpu)
         {
-            PlatformServices.HoldX11Picture(
-                (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.DisplayHandle),
-                (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle),
-                hold);
+            return;
         }
+
+        var display = (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.DisplayHandle);
+        var window = (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle);
+        if (!hold)
+        {
+            PlatformServices.ReleaseX11Picture(display, window);
+            return;
+        }
+
+        var size = DisplayServer.WindowGetSize();
+        using var picture = StartupLogo.Picture(size);
+        var pixels = picture.GetData();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        }
+
+        PlatformServices.HoldX11Picture(display, window, pixels, size.X, size.Y);
     }
 
     private void BuildScene(AppServices services)

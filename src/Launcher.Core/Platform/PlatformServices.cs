@@ -13,21 +13,21 @@ public static class PlatformServices
         OperatingSystem.IsWindows() ? new WindowsWindowFocus() : NullWindowFocus.Instance;
 
     /// <summary>
-    /// On an X server, has it repaint what the launcher's window shows now while the launcher draws nothing
-    /// (<paramref name="hold"/>), or stops that. Main thread; the handles are Xlib's, so only with Godot's X11 driver.
+    /// On an X server, has it paint a picture (<paramref name="bgra"/>: opaque, four bytes a pixel) in the launcher's
+    /// window whenever the launcher draws nothing. Main thread; the handles are Xlib's, so only with Godot's X11 driver.
     /// </summary>
-    public static void HoldX11Picture(nint display, nint window, bool hold)
+    public static void HoldX11Picture(nint display, nint window, ReadOnlySpan<byte> bgra, int width, int height)
     {
-        if (!OperatingSystem.IsLinux())
+        if (OperatingSystem.IsLinux())
         {
-            return;
+            X11Window.HoldPicture(display, window, bgra, width, height);
         }
+    }
 
-        if (hold)
-        {
-            X11Window.HoldPicture(display, window);
-        }
-        else
+    /// <summary>Ends <see cref="HoldX11Picture"/>. Main thread.</summary>
+    public static void ReleaseX11Picture(nint display, nint window)
+    {
+        if (OperatingSystem.IsLinux())
         {
             X11Window.ReleasePicture(display, window);
         }
