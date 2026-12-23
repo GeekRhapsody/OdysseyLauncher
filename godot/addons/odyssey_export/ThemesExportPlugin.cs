@@ -9,7 +9,7 @@ namespace Launcher.App.Tools;
 /// Copies <c>godot/themes/</c> to <c>themes/</c> beside the exported executable when an export ends (A6 Locations).
 /// The app reads its own themes from there, outside the PCK; Godot ignores the folder (its <c>.gdignore</c>), so it's
 /// neither imported nor packed. The export's <c>themes/</c> is replaced whole, so a theme or model removed from the
-/// project doesn't linger in it.
+/// project doesn't linger in it. The console theme's textures are compressed there (<see cref="ThemeTextures"/>).
 /// </summary>
 [Tool]
 public partial class ThemesExportPlugin : EditorExportPlugin
@@ -46,6 +46,7 @@ public partial class ThemesExportPlugin : EditorExportPlugin
 
             var files = Copy(source, target);
             GD.Print($"Odyssey export: copied the themes ({files} files) to {target}");
+            ThemeTextures.Compress(Path.Combine(target, ThemeTextures.Theme));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

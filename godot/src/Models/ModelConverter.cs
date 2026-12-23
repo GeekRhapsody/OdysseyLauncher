@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using Godot;
 using Launcher.Core.Models;
@@ -131,7 +132,7 @@ public static class ModelConverter
         "its video material has no texture, so a video can't play on it: give it one of its own, which shows while no video plays";
 
     /// <summary>A model's textures are scaled down to at most this on their longer side when loaded (2026-10-08).</summary>
-    public const int MaxTextureSide = 1024;
+    public const int MaxTextureSide = CompressedTextures.MaxSide;
 
     /// <summary>
     /// Converts a <c>.glb</c> whose bytes are <paramref name="glb"/> (already checked by <see cref="ModelInspector"/>
@@ -572,54 +573,15 @@ public static class ModelConverter
                 return known;
             }
 
-            var bytes = ModelInspector.ImageBytes(file, image).Span;
-            using var decoded = new Image();
-            var png = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == (byte)'P';
-            var loaded = png ? decoded.LoadPngFromBuffer(bytes) : decoded.LoadJpgFromBuffer(bytes);
-            Texture2D? texture = null;
-            if (loaded == Error.Ok && !decoded.IsEmpty())
+            using var picture = ReadImage(file, image, out var error);
+            var texture = picture is null ? null : ImageTexture.CreateFromImage(picture);
+            if (texture is null)
             {
-                CapSize(decoded);
-                decoded.GenerateMipmaps();
-                texture = ImageTexture.CreateFromImage(decoded);
-            }
-            else
-            {
-                model.Warnings.Add($"image {image} couldn't be decoded ({loaded}), so its material shows its colour");
+                model.Warnings.Add($"image {image} couldn't be read ({error}), so its material shows its colour");
             }
 
             _images[image] = texture;
             return texture;
-        }
-
-        /// <summary>
-        /// Scales an image down to at most <see cref="MaxTextureSide"/> on its longer side, keeping its aspect
-        /// (2026-10-08). Textures are uncompressed on the GPU (an export can't compress at run time), so a 2048² one
-        /// costs 21 MB with its mips and a 1024² one 5 MB; a model is drawn no taller than 1080p, and at most two thirds
-        /// of that in a system's details, so the larger image added memory, not detail.
-        /// </summary>
-        private static void CapSize(Image image)
-        {
-            // Halving averages 2×2 blocks, which is fast; Lanczos (several times slower on a 2048² image, and on the
-            // boot path) only takes what's left, from the smaller image.
-            while (Math.Max(image.GetWidth(), image.GetHeight()) >= MaxTextureSide * 2)
-            {
-                image.ShrinkX2();
-            }
-
-            var width = image.GetWidth();
-            var height = image.GetHeight();
-            var longer = Math.Max(width, height);
-            if (longer <= MaxTextureSide)
-            {
-                return;
-            }
-
-            var scale = (double)MaxTextureSide / longer;
-            image.Resize(
-                Math.Max(1, (int)Math.Round(width * scale)),
-                Math.Max(1, (int)Math.Round(height * scale)),
-                Image.Interpolation.Lanczos);
         }
 
         /// <summary>The authored texture's index (shared by materials using the same texture), or -1.</summary>
@@ -647,6 +609,90 @@ public static class ModelConverter
             model.Warnings.Add($"the material '{material}' has a texture, but only {ItemTemplate.MaxAuthoredTextures} textures are supported, so it shows its base colour");
             return -1;
         }
+    }
+
+    /// <summary>
+    /// One of a file's images as its texture has it, with mipmaps: its compressed copy where it has one (an export's
+    /// console theme, <see cref="CompressedTextures"/>), else decoded, at most <see cref="MaxTextureSide"/>. Null, with a
+    /// reason, if it can't be read. Any thread but the main one.
+    /// </summary>
+    private static Image? ReadImage(GlbFile file, int index, out string? error)
+    {
+        var length = CompressedTextures.DdsLength(file, index);
+        if (length == 0)
+        {
+            return DecodeImage(file, index, out error);
+        }
+
+        var buffer = ArrayPool<byte>.Shared.Rent(length);
+        try
+        {
+            var dds = buffer.AsSpan(0, length);
+            var image = new Image();
+            if (CompressedTextures.TryRead(file, index, dds) && image.LoadDdsFromBuffer(dds) == Error.Ok)
+            {
+                error = null;
+                return image;
+            }
+
+            image.Dispose();
+            error = "its compressed copy is damaged";
+            return null;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>An image decoded from its PNG or JPEG, at most <see cref="MaxTextureSide"/>, with mipmaps (the export compresses these).</summary>
+    public static Image? DecodeImage(GlbFile file, int index, out string? error)
+    {
+        var bytes = ModelInspector.ImageBytes(file, index).Span;
+        var image = new Image();
+        var png = bytes.Length > 4 && bytes[0] == 0x89 && bytes[1] == (byte)'P';
+        var loaded = png ? image.LoadPngFromBuffer(bytes) : image.LoadJpgFromBuffer(bytes);
+        if (loaded != Error.Ok || image.IsEmpty())
+        {
+            image.Dispose();
+            error = loaded.ToString();
+            return null;
+        }
+
+        CapSize(image);
+        image.GenerateMipmaps();
+        error = null;
+        return image;
+    }
+
+    /// <summary>
+    /// Scales an image down to at most <see cref="MaxTextureSide"/> on its longer side, keeping its aspect
+    /// (2026-10-08). Uncompressed on the GPU, as all but the console theme's are (an export can't compress at run time), a 2048² one
+    /// costs 21 MB with its mips and a 1024² one 5 MB; a model is drawn no taller than 1080p, and at most two thirds
+    /// of that in a system's details, so the larger image added memory, not detail.
+    /// </summary>
+    private static void CapSize(Image image)
+    {
+        // Halving averages 2×2 blocks, which is fast; Lanczos (several times slower on a 2048² image, and on the
+        // boot path) only takes what's left, from the smaller image.
+        while (Math.Max(image.GetWidth(), image.GetHeight()) >= MaxTextureSide * 2)
+        {
+            image.ShrinkX2();
+        }
+
+        var width = image.GetWidth();
+        var height = image.GetHeight();
+        var longer = Math.Max(width, height);
+        if (longer <= MaxTextureSide)
+        {
+            return;
+        }
+
+        var scale = (double)MaxTextureSide / longer;
+        image.Resize(
+            Math.Max(1, (int)Math.Round(width * scale)),
+            Math.Max(1, (int)Math.Round(height * scale)),
+            Image.Interpolation.Lanczos);
     }
 
     /// <summary><c>extras.aspect</c> if the material has it, else the slot mesh's bounds across its facing (A7).</summary>

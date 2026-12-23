@@ -31,14 +31,9 @@ public static class Bc7DdsWriter
     /// <summary>148 bytes of header plus 349,552 of blocks: the same file size as M1's derivatives.</summary>
     public const int FileLength = HeaderLength + 349_552;
 
-    private const int HeaderLength = 148;
+    internal const int HeaderLength = 148;
 
-    /// <summary>
-    /// The header of every derivative: "DDS ", a 512×512 surface with 10 mips, pixel format "DX10", then
-    /// DXGI_FORMAT_BC7_UNORM (98) as a 2D texture. Byte for byte the header of M1's derivatives, which Godot's
-    /// <c>Image.LoadDdsFromBuffer</c> reads in exports.
-    /// </summary>
-    private static readonly byte[] Header = BuildHeader();
+    private static readonly byte[] DerivativeHeader = Header(Size, Size, MipLevels);
 
     /// <summary>Encodes 512×512 RGBA pixels into a complete DDS file, written to <paramref name="output"/>.</summary>
     /// <param name="rgba">512 × 512 × 4 bytes; used as scratch for the smaller mips, so its content is lost.</param>
@@ -50,7 +45,7 @@ public static class Bc7DdsWriter
             throw new ArgumentException("needs 512×512 RGBA pixels", nameof(rgba));
         }
 
-        output.Write(Header);
+        output.Write(DerivativeHeader);
         var at = HeaderLength;
         Span<byte> row = stackalloc byte[Size / 4 * 16];
         var size = Size;
@@ -95,17 +90,22 @@ public static class Bc7DdsWriter
         }
     }
 
-    private static byte[] BuildHeader()
+    /// <summary>
+    /// A BC7 file's header: "DDS ", a surface of this size with its mips, pixel format "DX10", then
+    /// DXGI_FORMAT_BC7_UNORM (98) as a 2D texture. For a derivative (512×512, 10 mips), byte for byte the header of M1's,
+    /// which Godot's <c>Image.LoadDdsFromBuffer</c> reads in exports.
+    /// </summary>
+    internal static byte[] Header(int width, int height, int mips)
     {
         var h = new byte[HeaderLength];
         var s = h.AsSpan();
         "DDS "u8.CopyTo(s);
         BinaryPrimitives.WriteInt32LittleEndian(s[4..], 124);                  // dwSize
         BinaryPrimitives.WriteInt32LittleEndian(s[8..], 0x000A100F);           // caps, height, width, pitch, pixel format, mip count, linear size
-        BinaryPrimitives.WriteInt32LittleEndian(s[12..], Size);                // height
-        BinaryPrimitives.WriteInt32LittleEndian(s[16..], Size);                // width
-        BinaryPrimitives.WriteInt32LittleEndian(s[20..], Size * Size);         // linear size of the top level (1 byte per pixel in BC7)
-        BinaryPrimitives.WriteInt32LittleEndian(s[28..], MipLevels);
+        BinaryPrimitives.WriteInt32LittleEndian(s[12..], height);
+        BinaryPrimitives.WriteInt32LittleEndian(s[16..], width);
+        BinaryPrimitives.WriteInt32LittleEndian(s[20..], width * height);      // linear size of the top level (1 byte per pixel in BC7)
+        BinaryPrimitives.WriteInt32LittleEndian(s[28..], mips);
         BinaryPrimitives.WriteInt32LittleEndian(s[76..], 32);                  // pixel format size
         BinaryPrimitives.WriteInt32LittleEndian(s[80..], 4);                   // DDPF_FOURCC
         "DX10"u8.CopyTo(s[84..]);

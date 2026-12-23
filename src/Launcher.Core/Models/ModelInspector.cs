@@ -148,10 +148,10 @@ public static class ModelInspector
             : ReadOnlyMemory<byte>.Empty;
     }
 
-    private static JsonNode? Get(JsonObject root, string name, int index) =>
+    internal static JsonNode? Get(JsonObject root, string name, int index) =>
         root[name] is JsonArray array && index >= 0 && index < array.Count ? array[index] : null;
 
-    private static int? Int(JsonObject? node, string name) =>
+    internal static int? Int(JsonObject? node, string name) =>
         node?[name] is JsonValue value && value.TryGetValue<int>(out var result) ? result : null;
 
     private static string? Str(JsonObject? node, string name) =>

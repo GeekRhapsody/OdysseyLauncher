@@ -126,7 +126,7 @@ public static class ModelProcessor
     /// Rebuilds the binary chunk view by view, each on a 4-byte boundary, with the replaced views' new bytes; every
     /// accessor keeps its offset within its view, so nothing else changes.
     /// </summary>
-    private static void Repack(GlbFile file, Dictionary<int, byte[]> replaced)
+    internal static void Repack(GlbFile file, Dictionary<int, byte[]> replaced)
     {
         using var binary = new MemoryStream();
         var views = file.Json["bufferViews"] as JsonArray ?? [];
