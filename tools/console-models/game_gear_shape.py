@@ -5,7 +5,7 @@ function takes numbers or arrays of them.
 
 It's a black console on a dark grid: its shape shows only by how the light falls on it. So the light is in its print, as
 bright as in a studio photograph where the surface faces a lamp over the viewer's left shoulder, and black elsewhere. It's
-in the texture, not in the vertex colours, as the launcher's shader gives a triangle one vertex's colour, not a blend.
+in the texture, not in the vertex colours, which are only as fine as the mesh.
 """
 
 import math

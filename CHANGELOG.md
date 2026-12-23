@@ -17,6 +17,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube have smooth shading. Some of their corners and hollows had hard-edged dark patches.
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
 
 ## 2.0.0 (2026-12-23)
