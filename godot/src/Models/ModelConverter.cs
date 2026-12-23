@@ -112,7 +112,7 @@ public sealed class ConvertedModel
 /// Remaps a model onto the item shader (A7). A material named after a media kind is a slot (<see cref="MediaSlots"/>);
 /// every other material is plain, and a plain one whose <c>alphaMode</c> is <c>BLEND</c> is see-through. Base colour
 /// (linear, times any vertex colour), roughness, the base colour texture and a see-through material's opacity are kept;
-/// anything else is ignored. Per vertex: COLOR = (base colour, roughness); UV2 = (face code, face aspect, or a
+/// anything else is ignored. Per vertex: COLOR = (base colour's square root, roughness); UV2 = (face code, face aspect, or a
 /// see-through material's opacity), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in
 /// either part, plus <see cref="ClearCode"/> for a see-through material (item.gdshaderinc). Textures are decoded from
 /// the file here, with mipmaps (Godot's runtime glTF import makes none), so Godot's parser is told to discard its own.
@@ -525,7 +525,8 @@ public static class ModelConverter
                 data.Normals.Add(normals.Length > v ? (toRoot.Basis * normals[v]).Normalized() : Vector3.Up);
                 data.Uvs.Add(uvs.Length > v ? uvs[v] : Vector2.Zero);
                 var tint = colours.Length > v ? colour * colours[v] : colour;
-                data.Colours.Add(new Color(tint.R, tint.G, tint.B, roughness));
+                // The mesh keeps 8 bits a channel, too coarse for a dark linear colour: its square root, which the shader squares.
+                data.Colours.Add(new Color(Mathf.Sqrt(tint.R), Mathf.Sqrt(tint.G), Mathf.Sqrt(tint.B), roughness));
                 data.Codes.Add(code);
             }
 

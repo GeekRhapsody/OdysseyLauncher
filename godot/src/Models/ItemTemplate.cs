@@ -6,9 +6,9 @@ namespace Launcher.App.Models;
 
 /// <summary>
 /// A model remapped onto the launcher's one item shader (A7): every surface merged into one, so a MultiMesh of it is a
-/// single draw call. Per vertex, COLOR carries the material's base colour (linear) and roughness, and UV2 the face
-/// code (which media slot the material is, and which of the template's authored textures it samples) and the face's
-/// aspect ratio. A model with idle, focused or launch clips also has its node tree (<see cref="Scene"/>), which the
+/// single draw call. Per vertex, COLOR carries the material's base colour (its linear value's square root) and
+/// roughness, and UV2 the face code (which media slot the material is, and which of the template's authored textures it
+/// samples) and the face's aspect ratio. A model with idle, focused or launch clips also has its node tree (<see cref="Scene"/>), which the
 /// grid duplicates for the cells that play a clip. Built by <see cref="ModelConverter"/>; shared by every grid cell
 /// that uses it.
 /// </summary>

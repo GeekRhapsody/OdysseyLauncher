@@ -2,7 +2,7 @@
 // draw call per template MultiMesh and no variants, and item_clear.gdshader (CLEAR_PASS), which blends a template's
 // see-through materials over it (A7 See-through materials) and is drawn only for a template that has any. Every model
 // is remapped onto it (Models/ModelConverter.cs):
-//   COLOR     = the material's base colour (linear) and roughness
+//   COLOR     = the square root of the material's base colour (linear), as it's stored in 8 bits, and roughness
 //   UV        = the face's own UV (0..1 across a slot face, upright seen from outside)
 //   UV2       = (face code, the face's width over its height; a see-through material's opacity), where the face code
 //               is (media slot + 1) * 8 + (authored texture + 1), 0 meaning none in either part, plus CLEAR_CODE for a
@@ -176,7 +176,7 @@ void vertex() {
 	float animated = custom.a;
 	float packed = custom.g;
 	v_plain = to_linear(vec3(floor(packed / 65536.0), mod(floor(packed / 256.0), 256.0), mod(packed, 256.0)) / 255.0);
-	v_base = COLOR.rgb;
+	v_base = COLOR.rgb * COLOR.rgb;
 	v_roughness = COLOR.a;
 
 	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3).
