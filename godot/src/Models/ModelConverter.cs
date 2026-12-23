@@ -824,11 +824,14 @@ public sealed class MeshData
         }
 
         var mesh = new ArrayMesh { ResourceName = name };
-        Godot.Collections.Array<Godot.Collections.Array>? blendShapes = null;
+
+        // Never null to AddSurfaceFromArrays: Godot's wrapper would make empty ones that nothing holds during the call, so
+        // a collection then frees them while the engine reads them, a rare crash at start-up (A7 Runtime handling).
+        Godot.Collections.Array<Godot.Collections.Array> blendShapes = [];
+        using var lods = new Godot.Collections.Dictionary();
         if (_shapeVertices is not null && _shapeNames is not null)
         {
             mesh.BlendShapeMode = _shapeMode;
-            blendShapes = [];
             for (var b = 0; b < _shapeVertices.Length; b++)
             {
                 mesh.AddBlendShape(_shapeNames[b]);
@@ -840,19 +843,16 @@ public sealed class MeshData
             }
         }
 
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, null, flags);
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, lods, flags);
 
         // The arrays were copied into the mesh; free them now rather than whenever the GC finalises them.
         arrays.Dispose();
-        if (blendShapes is not null)
+        foreach (var shape in blendShapes)
         {
-            foreach (var shape in blendShapes)
-            {
-                shape.Dispose();
-            }
-
-            ((Godot.Collections.Array)blendShapes).Dispose();
+            shape.Dispose();
         }
+
+        ((Godot.Collections.Array)blendShapes).Dispose();
 
         return mesh;
     }
