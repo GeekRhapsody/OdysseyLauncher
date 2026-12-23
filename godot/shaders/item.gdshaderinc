@@ -36,6 +36,10 @@ const float SHAPE_MIDDLE = 0.002;
 // one point, so they cover no pixel.
 const int CLEAR_CODE = 128;
 
+// The idle bob's speed, in radians a second: whole cycles in the 3,600 s after which Godot starts TIME again, so
+// nothing jumps then.
+const float BOB_SPEED = TAU * 745.0 / 3600.0;
+
 // Media, one layer per pool cell and slot channel, BC7 with mips. The whole image is squeezed into the square and
 // cropped here to the face. The cover's layers are 512²; every other slot's are 256² (Grid/SlotLayout.cs).
 uniform sampler2DArray slots_large : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -181,7 +185,7 @@ void vertex() {
 
 	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3).
 	if (custom.b >= 0.0 && animated < 0.5) {
-		VERTEX.y += sin(TIME * 1.3 + custom.b) * 0.012 * idle_bob;
+		VERTEX.y += sin(TIME * BOB_SPEED + custom.b) * 0.012 * idle_bob;
 	}
 
 	// A generated spine or back, or the generated backing of art drawn whole, takes its colour from the cover once the
