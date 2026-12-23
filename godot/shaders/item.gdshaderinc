@@ -102,7 +102,7 @@ varying flat vec3 v_plain;
 varying flat vec3 v_dominant;
 varying flat vec3 v_ink;
 varying flat float v_face_aspect;
-varying flat vec3 v_base;
+varying vec3 v_base; // Not flat: shade baked into vertex colours blends across a triangle (A7 Materials).
 varying flat float v_roughness;
 varying flat float v_alpha;
 
