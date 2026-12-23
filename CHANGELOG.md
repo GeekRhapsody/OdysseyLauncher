@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 2.0.0 (2026-12-23)
+
 ### New
 
 - A short setup the first time you start the launcher: your ROMs folder, emulators, profile and RomM server. Only the ROMs folder and profile are required, and you can change everything later in Settings.
