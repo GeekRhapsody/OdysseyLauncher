@@ -40,7 +40,7 @@ public sealed partial class RommSavesPanel : SyncedSavesPanel
                         ClearRows(out var focused);
                         AddSyncStatus(status);
                         AddKeptCopies(status, kept);
-                        FocusRow(Math.Max(focused, 0));
+                        FocusRow(focused); // None had it: the focus is on the tab, and stays there.
                     }
                 });
             }
