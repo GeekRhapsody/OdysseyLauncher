@@ -1,26 +1,20 @@
-"""The Mega Drive's printing and its cartridge label, for the console theme's models (mega_drive.py,
-mega_drive_cartridge.py).
+"""The Mega Drive's printing and its cartridge label, for the console theme's models (mega_drive.py, mega_drive_pad.py,
+mega_drive_cartridge.py). mega_drive_layout.py has the measurements and where each part is in the two atlases.
 
-Writes seven images into a folder: - megadrive_print.png: the console's top, as the model's planar UVs map it (x
--140..140 left to right, y -106..106 front to back, seen from above): the black body, the glossier black ring (plain, as
-on the European console, whose ring has no legend), the slot's black lip, the 16-BIT plate and its cream POWER strip,
-the volume, power and reset legends in the control panel, and MEGA DRIVE SEGA on the front slope; the faces that aren't
-printed take the body's or the ring's colour from a spot of it (mega_drive.py's BODY_AT and BLACK_AT). -
-genesis_print.png and megadrivejp_print.png: the same top as the North American and Japanese first models print it
-(TOPS), for the console theme's Sega CD and Mega-CD (JP) cards (mega_cd.py): the Genesis with the SEGA GENESIS badge
-on the disc, a silver 16-BIT, a red POWER strip, HIGH DEFINITION GRAPHICS round the ring and nothing on the front
-slope; the Japanese Mega Drive with a magenta strip and, in red round the ring's front either side of it, AV
-INTELLIGENT TERMINAL and HIGH GRADE MULTIPURPOSE USE (from Evan-Amos's photographs on Wikimedia Commons). -
-megadrive_label.png: mega_drive_label.png (the cartridge label) as plain RGB, for the inserted cartridge. -
-megadrive_band.png: the label's bottom band (the grid and the MEGA DRIVE logo under the grey border), for the cartridge
-template, whose art shows above it. What's above the border's curve is painted the border's grey, so filtering never
-brings the label's art in at the edge. - megadrive_odyssey.png: a label in the same layout for the console's card, with
-a made-up game, Odyssey (space, the ship, the ringed planet, its title) over a band of its own (the grid, the grey
-border with its bump, SEGA and MEGA DRIVE in plain lettering), for the cartridge its focused clip puts in. -
-megadrive_pad.png: the control pad's printing and the swatches its small parts take their colour from, laid out as
-mega_drive_layout.py's PAD_REGIONS and SWATCHES say.
+Writes five images into a folder:
+- megadrive_print.png: what is printed on the console: the control panel (its legends, read off the flattened photograph),
+  the cream POWER strip, the two controller sockets in their recess, the back's sockets, SEGA's mark, the made-up game's
+  label for the cartridge the focused clip puts in, and swatches. The panel's and the mark's ground is the console's own
+  black with the light in it (mega_drive_layout.sheen), so it meets the parts round it without an edge.
+- megadrive_pad.png: the control pad's face from above, and swatches.
+- megadrive_odyssey.png: the card's cartridge label at full size, in the layout of mega_drive_label.png with a made-up game,
+  Odyssey (space, the ship, the ringed planet, its title) over a band of its own (the grid, the grey border with its bump,
+  SEGA and MEGA DRIVE in plain lettering).
+- megadrive_label.png and megadrive_band.png: mega_drive_label.png as plain RGB, and its bottom band (the grid and the MEGA
+  DRIVE logo under the grey border), for the cartridge template, whose art shows above it. What's above the border's curve
+  is painted the border's grey, so filtering never brings the label's art in at the edge.
 
-Run it with the system Python (Pillow):
+Run it with the system Python (Pillow) and ImageMagick (SEGA's mark):
 
     python tools/console-models/mega_drive_print.py <out folder>
 """
@@ -29,37 +23,18 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
-WIDTH_MM, DEPTH_MM = 280.0, 212.0
-SCALE = 16  # pixels per millimetre while drawing; the result is resampled to OUT
-OUT = (2048, 1552)
-FONTS = "C:/Windows/Fonts/"
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mega_drive_layout as L  # noqa: E402
+from dreamcast_print import mask, stamp  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-BODY = "#1A1B1E"
-BLACK = "#0B0B0D"
-SLOT = "#050506"
-WHITE = "#ECECEC"
-STRIP = "#E6E2D4"
-GOLD = "#DDBE68"
-LEGEND = "#C9CBCF"
-RED = "#C8201E"
-
-# As in mega_drive.py.
-RING_CENTRE, RING_INNER, RING_OUTER = (34.0, 17.4), 74.0, 88.0
-LIP = (34.0, 38.0, 134.0, 23.0)          # the slot's lip: centre, length, width
-PLATE = (1.6, 65.4, -1.6)                # the 16-BIT plate: left, right, back edge
-PANEL = (-121.0, -50.0, -98.0, -37.5)    # the control panel's recess: left, right, front, back
-
-# What each region's first model prints differently on its top: the 16-BIT's colour, the POWER strip's and its legend's,
-# and its own marks (top_print).
-TOPS = {
-    "megadrive": dict(digits=GOLD, strip=STRIP, strip_ink="#3A3A3A"),
-    "genesis": dict(digits="#E2E3E6", strip="#9A2233", strip_ink="#1A1A1A"),
-    "megadrivejp": dict(digits=GOLD, strip="#B3245E", strip_ink="#1A1A1A"),
-}
-RING_LEGEND = (RING_INNER + RING_OUTER) / 2   # the radius the ring's legends are set on
+FONTS = "C:/Windows/Fonts/"
+LEGEND = (222, 223, 224)
 
 # The label's grey border, in the label's pixels (600 x 500): straight at its sides, with a bump under the SEGA badge.
 LABEL_SIZE = (600, 500)
@@ -77,173 +52,295 @@ def is_grey(rgb):
     return 120 < r < 185 and abs(r - g) < 12 and abs(g - b) < 14
 
 
-def px(x, y):
-    """A point in millimetres (x from the centre, y from the centre towards the back) as canvas pixels."""
-    return ((x + WIDTH_MM / 2) * SCALE, (DEPTH_MM / 2 - y) * SCALE)
+def rgb(hex_colour):
+    return tuple(int(hex_colour[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def circle(draw, x, y, r, fill):
-    cx, cy = px(x, y)
-    draw.ellipse([cx - r * SCALE, cy - r * SCALE, cx + r * SCALE, cy + r * SCALE], fill=fill)
+def linear(c):
+    c /= 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def rect(draw, x0, y0, x1, y1, fill, r=0.0):
-    (a, b), (c, d) = px(x0, y1), px(x1, y0)
-    if r:
-        draw.rounded_rectangle([a, b, c, d], radius=r * SCALE, fill=fill)
-    else:
-        draw.rectangle([a, b, c, d], fill=fill)
+def srgb(v):
+    return round(255 * (v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055))
 
 
-def face(font, cap_mm, variation=None):
-    """A font sized so its capitals are cap_mm high."""
-    probe = ImageFont.truetype(FONTS + font, 200)
-    if variation:
-        probe.set_variation_by_name(variation)
-    left, top, right, bottom = probe.getbbox("H")
-    f = ImageFont.truetype(FONTS + font, int(200 * cap_mm * SCALE / (bottom - top)))
-    if variation:
-        f.set_variation_by_name(variation)
-    return f
+def black_at(y, height, yaw, pitch):
+    """The console's black where its top, height(y) high, is at y, with the light in it: the vertex colours' own (lit())."""
+    lean = (height(y + 1.0) - height(y - 1.0)) / 2.0
+    share = L.sheen("body", L.seen(L.unit((0.0, -lean, 1.0)), yaw, pitch))
+    return tuple(srgb(linear(c) * share) for c in rgb(L.COLOURS["body"]))
 
 
-def text(canvas, s, font, cap_mm, x, y, fill, anchor="centre", shear=0.0, stretch=1.0, degrees=0.0, variation=None):
-    """Text whose capitals are cap_mm high, its centre (or left edge) at x and its middle at y."""
-    f = face(font, cap_mm, variation)
-    left, top, right, bottom = f.getbbox(s)
-    pad = int(cap_mm * SCALE)
-    layer = Image.new("RGBA", (right - left + 2 * pad, bottom - top + 2 * pad), (0, 0, 0, 0))
-    ImageDraw.Draw(layer).text((pad - left, pad - top), s, font=f, fill=fill)
-    if stretch != 1.0:
-        layer = layer.resize((int(layer.width * stretch), layer.height), Image.LANCZOS)
-    if shear:
-        # Leans the tops to the right (italic), about the layer's middle.
-        layer = layer.transform(layer.size, Image.AFFINE, (1, shear, -shear * layer.height / 2, 0, 1, 0), resample=Image.BICUBIC)
-    if degrees:
-        layer = layer.rotate(degrees, resample=Image.BICUBIC, expand=True)
-    layer = layer.crop(layer.getbbox())
-    cx, cy = px(x, y)
-    left_px = cx - layer.width / 2 if anchor == "centre" else cx
-    canvas.alpha_composite(layer, (int(left_px), int(cy - layer.height / 2)))
+def grounded(name, w, h, top_y, height, yaw, pitch):
+    """A region of the top, its ground the console's black with the light in it."""
+    reg = Region(L.REGIONS[name], w, h, (0, 0, 0))
+    steps = 60
+    for k in range(steps):
+        reg.rect_(0, h * k / steps, w, h * (k + 1) / steps + 0.1, black_at(top_y - h * (k + 0.5) / steps, height, yaw, pitch))
+    return reg
 
 
-def arc_text(canvas, s, font, cap_mm, start, fill, outward=True):
-    """
-    Text round the ring at RING_LEGEND, from the angle start (degrees anticlockwise from the right, seen from above):
-    outward, its letters' tops away from the centre, reading clockwise; else their tops to the centre, reading
-    anticlockwise. Each letter is set on its own, turned to the ring.
-    """
-    f = face(font, cap_mm)
-    angle = math.radians(start)
-    sign = -1 if outward else 1
-    for ch in s:
-        step = f.getlength(ch) / SCALE / RING_LEGEND
-        mid = angle + sign * step / 2
-        if ch != " ":
-            x, y = RING_CENTRE[0] + RING_LEGEND * math.cos(mid), RING_CENTRE[1] + RING_LEGEND * math.sin(mid)
-            text(canvas, ch, font, cap_mm, x, y, fill, degrees=math.degrees(mid) + (-90 if outward else 90))
-        angle += sign * step
+def caps(reg, s, cap, x, y, ink=LEGEND, font="arial.ttf", stretch=1.0, turn=0.0):
+    """Text whose capitals are cap high, its middle at (x, y), stretched across and turned (degrees anticlockwise)."""
+    face = ImageFont.truetype(FONTS + font, max(1, round(cap / 0.716 * reg.sy)))
+    left, top, right, bottom = face.getbbox(s, anchor="ls")
+    pad = 4
+    layer = Image.new("L", (right - left + 2 * pad, face.size + 2 * pad), 0)
+    base = pad + round(cap * reg.sy) + (face.size - round(cap * reg.sy)) // 2
+    ImageDraw.Draw(layer).text((pad - left, base), s, font=face, fill=255, anchor="ls")
+    middle = base - cap * reg.sy / 2
+    layer = layer.crop((0, round(middle - layer.height / 2), layer.width, round(middle + layer.height / 2)))
+    layer = layer.resize((round(layer.width * stretch * reg.sx / reg.sy), layer.height), Image.LANCZOS)
+    if turn:
+        layer = layer.rotate(turn, resample=Image.BICUBIC, expand=True)
+    px, py = reg.p(x, y)
+    reg.img.paste(Image.new("RGBA", layer.size, tuple(ink) + (255,)), (round(px - layer.width / 2), round(py - layer.height / 2)), layer)
 
 
-def genesis_badge(canvas, draw):
-    """The SEGA GENESIS badge across the disc between the slot and the plate: GENESIS in black on a silver plate with
-    cut corners and a black rule inside its edge, SEGA on a tab at its top."""
-    silver, x, y, w, h, cut = "#D4D5D8", 39.0, 11.0, 108.0, 17.0, 5.0
-    tab_w, tab_h = 30.0, 5.5
+# ---- The console -------------------------------------------------------------------------------------------------------
 
-    def plate(inset):
-        x0, x1, y0, y1, c = x - w / 2 + inset, x + w / 2 - inset, y - h / 2 + inset, y + h / 2 - inset, cut - inset * 0.4
-        tx = tab_w / 2 - inset
-        return [px(*p) for p in ((x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c), (x1 - c, y1), (x + tx + 2.5, y1),
-                                 (x + tx, y1 + tab_h - inset), (x - tx, y1 + tab_h - inset), (x - tx - 2.5, y1),
-                                 (x0 + c, y1), (x0, y1 - c), (x0, y0 + c))]
-    draw.polygon(plate(0.0), fill=BLACK)
-    draw.polygon(plate(0.7), fill=silver)
-    draw.line(plate(1.6) + plate(1.6)[:1], fill=BODY, width=int(0.35 * SCALE))
-    text(canvas, "GENESIS", "ariblk.ttf", 10.0, x, y - 0.6, BODY, stretch=1.32, shear=0.12)
-    text(canvas, "SEGA", "ariblk.ttf", 3.4, x, y + h / 2 + 1.6, BODY, stretch=1.1)
-
-
-def top_print(out, kind="megadrive"):
-    look = TOPS[kind]
-    canvas = Image.new("RGBA", (int(WIDTH_MM * SCALE), int(DEPTH_MM * SCALE)), BODY)
-    draw = ImageDraw.Draw(canvas)
-
-    # The ring (black, gloss on the model); the disc inside it keeps the body colour.
-    circle(draw, *RING_CENTRE, RING_OUTER + 0.6, BLACK)
-    circle(draw, *RING_CENTRE, RING_INNER - 0.3, BODY)
-
-    # The slot's lip, black like the ring.
-    x, y, length, width = LIP
-    rect(draw, x - length / 2 - 0.5, y - width / 2 - 0.5, x + length / 2 + 0.5, y + width / 2 + 0.5, BLACK, width / 2)
-
-    # The 16-BIT plate: black over the disc, the white POWER strip over the ring.
-    left, right, back = PLATE
-    strip = Image.new("L", canvas.size, 0)
-    sd = ImageDraw.Draw(strip)
-    cx, cy = px(*RING_CENTRE)
-    r = (RING_OUTER + 0.6) * SCALE
-    sd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-    r = RING_INNER * SCALE
-    sd.ellipse([cx - r, cy - r, cx + r, cy + r], fill=0)
-    plate_mask = Image.new("L", canvas.size, 0)
-    rect(ImageDraw.Draw(plate_mask), left - 0.4, -80, right + 0.4, back + 0.4, 255, 3.0)
-    black = Image.new("L", canvas.size, 0)
-    r = RING_INNER * SCALE
-    ImageDraw.Draw(black).ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-    canvas.paste(BLACK, mask=ImageChops.multiply(plate_mask, black))
-    canvas.paste(look["strip"], mask=ImageChops.multiply(plate_mask, strip))
-    text(canvas, "16-BIT", "arialbd.ttf", 6.6, 33.6, -34.6, look["digits"], stretch=1.08)
-    ink = look["strip_ink"]
-    text(canvas, "POWER", "arial.ttf", 1.7, 24.4, -64.2, ink, degrees=-6)
-    circle(draw, 33.4, -65.2, 1.35, "#2A2A2A")
-    circle(draw, 33.4, -65.2, 0.75, RED)
-    draw.line([px(37.0, -65.0), px(44.0, -64.4)], fill=ink, width=int(0.3 * SCALE))
-    text(canvas, "ON", "arial.ttf", 1.7, 47.6, -64.0, ink, degrees=6)
-
-    # Each region's own marks: the Genesis's badge and its ring's legend; the Japanese console's legends either side of
-    # the strip.
-    if kind == "genesis":
-        genesis_badge(canvas, draw)
-        arc_text(canvas, "HIGH DEFINITION GRAPHICS", "arial.ttf", 2.2, 80.0, "#9C9EA3")
-    elif kind == "megadrivejp":
-        arc_text(canvas, "AV INTELLIGENT TERMINAL", "arialbd.ttf", 2.2, 203.0, RED, outward=False)
-        arc_text(canvas, "HIGH GRADE MULTIPURPOSE USE", "arialbd.ttf", 2.2, -62.0, RED, outward=False)
-
-    # The control panel: the volume slider's and power switch's slots, their knobs' red stripes, and the legends.
-    rect(draw, -110.0, -92.5, -96.0, -45.5, SLOT, 0.8)
-    rect(draw, -108.6, -73.6, -97.4, -72.6, RED)
-    for k, label in enumerate(("10", "5", "0")):
-        y = -50.6 - k * 10.3
-        text(canvas, label, "arial.ttf", 1.8, -115.2, y, LEGEND)
+def panel(yaw, pitch):
+    """The control panel: the volume's scale, ON and OFF, POWER, RESET, VOLUME under its headphones."""
+    (x0, x1), (y0, y1) = L.PANEL["x"], L.PANEL["y"]
+    reg = grounded("panel", x1 - x0, y1 - y0, y1, L.panel_z, yaw, pitch)
+    at = lambda x, y: (x - x0, y1 - y)  # noqa: E731
     for k in range(11):
-        y = -50.6 - k * 2.06
-        draw.line([px(-113.2, y), px(-111.6 if k % 5 else -110.8, y)], fill=LEGEND, width=int(0.25 * SCALE))
-    text(canvas, "VOLUME", "arial.ttf", 1.7, -98.4, -94.6, LEGEND)
-    hx, hy = -108.4, -94.4  # a headphone mark
-    draw.arc([*px(hx - 1.4, hy + 1.6), *px(hx + 1.4, hy - 1.2)], 180, 360, fill=LEGEND, width=int(0.35 * SCALE))
-    rect(draw, hx - 1.6, hy - 1.4, hx - 0.9, hy + 0.2, LEGEND)
-    rect(draw, hx + 0.9, hy - 1.4, hx + 1.6, hy + 0.2, LEGEND)
+        y = -49.6 - 1.83 * k
+        reg.line([at(-109.8, y), at(-108.4, y)], LEGEND, 0.3)
+    for s, x, y in (("10", -111.9, -49.6), ("5", -111.3, -59.0), ("0", -111.2, -67.9)):
+        caps(reg, s, 2.0, *at(x, y), stretch=1.1)
+    caps(reg, "VOLUME", 2.25, *at(-97.7, -93.7), stretch=1.05)
+    hx, hy = at(-107.8, -93.4)                             # the headphones over it
+    reg.draw.arc(reg.box(hx - 2.6, hy - 2.7, hx + 2.6, hy + 3.4), 180, 360, fill=LEGEND, width=reg.width(0.55))
+    for side in (-1, 1):
+        reg.rect_(hx + side * 2.2 - 0.65, hy + 0.2, hx + side * 2.2 + 0.65, hy + 2.3, LEGEND, r=0.5)
+    caps(reg, "ON", 2.2, *at(-81.0, -59.7))
+    caps(reg, "OFF", 2.2, *at(-60.3, -59.6))
+    for x in (-72.1, -68.1):
+        reg.line([at(x, -57.8), at(x, -60.5)], LEGEND, 0.65)
+    for s, y, lines in (("POWER", -65.2, ((-82.8, -76.2), (-63.6, -56.9))), ("RESET", -93.2, ((-82.2, -74.8), (-63.9, -56.3)))):
+        caps(reg, s, 2.3, *at(-69.6 if s == "POWER" else -69.2, y), stretch=1.05)
+        for a, b in lines:
+            reg.line([at(a, y), at(b, y)], LEGEND, 0.35)
+    return reg
 
-    rect(draw, -86.0, -57.7, -58.0, -45.6, SLOT, 0.8)
-    rect(draw, -67.4, -56.4, -66.4, -47.0, RED)
-    text(canvas, "ON", "arial.ttf", 1.7, -82.6, -61.4, LEGEND)
-    for x in (-74.4, -72.2):
-        draw.line([px(x, -60.4), px(x, -62.4)], fill=LEGEND, width=int(0.3 * SCALE))
-    text(canvas, "OFF", "arial.ttf", 1.7, -61.6, -61.4, LEGEND)
-    for label, y, (x0, x1) in (("POWER", -67.2, (-85.0, -59.0)), ("RESET", -94.2, (-85.0, -59.0))):
-        text(canvas, label, "arial.ttf", 1.7, -72.0, y, LEGEND)
-        draw.line([px(x0, y), px(-78.6, y)], fill=LEGEND, width=int(0.25 * SCALE))
-        draw.line([px(-65.4, y), px(x1, y)], fill=LEGEND, width=int(0.25 * SCALE))
 
-    # MEGA DRIVE and SEGA on the front slope, right (the Genesis has its name on the disc instead).
-    if kind != "genesis":
-        text(canvas, "MEGA DRIVE", "bahnschrift.ttf", 4.0, 56.4, -97.0, WHITE, anchor="left", shear=0.32, stretch=1.35,
-             variation="Bold")
-        text(canvas, "SEGA", "ariblk.ttf", 4.8, 104.4, -96.8, WHITE, anchor="left", shear=0.2, stretch=1.05)
+def power_strip():
+    """The strip on the ring: POWER, the light's place, a dash and ON, following the ring."""
+    x0, x1, y0, y1 = L.STRIP_VIEW
+    reg = Region(L.REGIONS["strip"], x1 - x0, y1 - y0, rgb(L.COLOURS["cream"]))
+    ink, r = (58, 56, 52), 76.0
+    spot = lambda x: (x - x0, y1 - (L.CENTRE[1] - math.sqrt(r * r - (x - L.CENTRE[0]) ** 2)))  # noqa: E731
+    lean = lambda x: math.degrees(math.asin((x - L.CENTRE[0]) / r))  # noqa: E731
+    for s, middle, pitch in (("POWER", 18.7, 2.3), ("ON", 43.0, 2.3)):
+        for k, ch in enumerate(s):
+            x = middle + (k - (len(s) - 1) / 2) * pitch
+            caps(reg, ch, 2.0, *spot(x), ink, turn=lean(x))
+    reg.line([spot(33.8), spot(36.5), spot(39.2)], ink, 0.22)
+    return reg
 
-    canvas.convert("RGB").resize(OUT, Image.LANCZOS).save(out, optimize=True)
 
+def socket(reg, x, z):
+    """A nine-pin socket's opening seen from in front: a dark D, wider at its top, its lit rim and its pins."""
+    d = lambda grow: [(x + a * (1 + grow / 9), z + b * (1 + grow / 5)) for a, b in (  # noqa: E731
+        (-8.6, -5.0), (8.6, -5.0), (9.6, -3.9), (8.3, 4.0), (7.0, 5.0), (-7.0, 5.0), (-8.3, 4.0), (-9.6, -3.9))]
+    reg.poly(d(0.5), (52, 53, 56))
+    reg.poly(d(0.0), (7, 7, 8))
+    reg.poly([(x - 6.9, z - 3.4), (x + 6.9, z - 3.4), (x + 6.0, z + 2.8), (x - 6.0, z + 2.8)], (15, 15, 17))
+    for row, count, z_ in ((0, 5, -1.8), (1, 4, 1.2)):
+        for k in range(count):
+            reg.circle(x + (k - (count - 1) / 2) * 2.75, z + z_, 0.42, (206, 204, 196))
+
+
+def ports():
+    """The controllers' two sockets in their recess."""
+    (x0, x1), (z0, z1) = L.PORTS["x"], L.PORTS["z"]
+    reg = Region(L.REGIONS["ports"], x1 - x0, z1 - z0, (30, 31, 33))
+    for x in L.PORTS["sockets"]:
+        socket(reg, x - x0, z1 - L.PORTS["at"])
+    return reg
+
+
+def rear():
+    """The back's panel, seen from behind: RF OUT, the A/V socket and the adaptor's."""
+    (x0, x1), (z0, z1) = L.REAR["x"], L.REAR["z"]
+    reg = Region(L.REGIONS["rear"], x1 - x0, z1 - z0, (32, 33, 35))
+    at = lambda a, z: (a + x1, z1 - z)  # noqa: E731  (a: across from the middle, seen from behind)
+    moulded = (62, 63, 67)
+    for a, z, r in ((73.5, 17.0, 6.6), (92.5, 18.6, 8.6), (116.0, 17.0, 5.0)):
+        reg.circle(*at(a, z), r + 0.5, (66, 67, 71))
+        reg.circle(*at(a, z), r, (8, 8, 9))
+    reg.circle(*at(73.5, 18.0), 4.0, (150, 150, 152))
+    reg.circle(*at(73.5, 18.0), 2.9, (152, 40, 36))
+    reg.circle(*at(73.5, 18.0), 1.4, (20, 14, 14))
+    reg.circle(*at(92.5, 18.6), 6.9, (34, 35, 38))
+    for k in range(8):
+        a = math.radians(-20 + 220 / 7 * k)
+        x, y = at(92.5, 18.6)
+        reg.circle(x + 4.3 * math.cos(a), y - 4.3 * math.sin(a), 0.8, (3, 3, 4))
+    reg.circle(*at(116.0, 17.0), 1.5, (170, 168, 160))
+    for s, a, z in (("RF OUT", 73.5, 27.2), ("A/V OUT", 104.0, 28.4), ("ADAPTOR", 114.0, 25.2)):
+        caps(reg, s, 2.0, *at(a, z), moulded, stretch=1.1)
+    return reg
+
+
+def console_print(out, label, yaw=L.YAW, pitch=L.PITCH):
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (36, 37, 39))     # near the printed parts' own, so none has a light edge
+    x0, x1, y0, y1 = L.MARK
+    mark = grounded("mark", x1 - x0, y1 - y0, y1, L.base_z, yaw, pitch)
+    word = mask("sega_logo.svg", 600)                      # without its registered mark, which this console doesn't have
+    word.paste(0, (round(word.width * 0.934), 0, word.width, round(word.height * 0.19)))
+    word = word.crop(word.getbbox())
+    stamp(mark, word, (x1 - x0) / 2, (y1 - y0) / 2, y1 - y0 - 0.1, (233, 232, 226))
+    for reg in (panel(yaw, pitch), power_strip(), ports(), rear(), mark):
+        reg.paste(image)
+    x, y, w, h = L.REGIONS["label"]
+    image.paste(Image.open(label).resize((w, h), Image.LANCZOS), (x, y))
+    swatches(ImageDraw.Draw(image), L.SWATCHES, L.COLOURS)
+    image.save(out, optimize=True)
+
+
+def swatches(draw, where, colours):
+    for name, (x, y) in where.items():
+        draw.rectangle([x - 15, y - 15, x + 14, y + 14], fill=rgb(colours[name]))
+
+
+# ---- The control pad ---------------------------------------------------------------------------------------------------
+
+def light(normals, tone, yaw, pitch, lamps=L.LAMPS):
+    """mega_drive_layout.sheen over a picture of normals (rows, columns, 3), as the viewer sees them."""
+    a, b = math.radians(yaw), math.radians(pitch)
+    x, y, z = np.moveaxis(normals / np.linalg.norm(normals, axis=-1, keepdims=True), -1, 0)
+    x, y = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+    n = np.stack([x, y * math.sin(b) + z * math.cos(b), z * math.sin(b) - y * math.cos(b)], -1)
+    if tone == "body":
+        return L.BLACK[tone] + sum(power * np.maximum(0.0, n @ np.array(L.unit(lamp))) ** sharp for lamp, power, sharp in lamps)
+    bounce = 2 * n[..., 2:] * n - np.array([0.0, 0.0, 1.0])
+    value = np.full(x.shape, L.BLACK[tone])
+    for way, wide, power in L.BOXES:
+        t = np.clip((bounce @ np.array(L.unit(way)) - wide) / 0.05, 0.0, 1.0)
+        value += power * t * t * (3 - 2 * t)
+    return value
+
+
+def slopes(heights, step):
+    dy, dx = np.gradient(heights, step)
+    return np.stack([-dx, dy, np.ones_like(heights)], -1)     # rows run towards the player
+
+
+class Face:
+    """The pad's face from above, in its own millimetres, twice its size while it's drawn."""
+
+    def __init__(self):
+        x0, x1, y0, y1 = L.PAD_VIEW
+        self.w, self.h = L.PAD_REGIONS["face"][2] * 2, L.PAD_REGIONS["face"][3] * 2
+        self.scale, self.x0, self.y1 = self.w / (x1 - x0), x0, y1
+        self.xs, self.ys = np.meshgrid(x0 + (np.arange(self.w) + 0.5) / self.scale, y1 - (np.arange(self.h) + 0.5) / self.scale)
+
+    def at(self, x, y):
+        return (x - self.x0) * self.scale, (self.y1 - y) * self.scale
+
+    def inside(self, points):
+        m = Image.new("L", (self.w, self.h), 0)
+        ImageDraw.Draw(m).polygon([self.at(*p) for p in points], fill=255)
+        return np.asarray(m) > 127
+
+    def depth(self, points):
+        """How far inside an outline each pixel is, in millimetres."""
+        return distance_transform_edt(self.inside(points)) / self.scale
+
+
+def smooth_loop(points, n=6):
+    """A closed smooth curve through points."""
+    out, k = [], len(points)
+    for i in range(k):
+        a, b, c, d = (np.array(points[(i + j) % k]) for j in (-1, 0, 1, 2))
+        for t in np.arange(n) / n:
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out
+
+
+def pad_print(out, yaw=L.YAW, pitch=L.PITCH):
+    """The control pad's face with the light on it (its body's, the D-pad's ring's and the buttons' plate's), its lettering,
+    and the swatches."""
+    f, P = Face(), L.PAD
+    d = f.depth(smooth_loop(L.pad_outline()))
+    height = np.vectorize(L.pad_height)(f.xs[::4, ::4], f.ys[::4, ::4], d[::4, ::4])
+    height = np.asarray(Image.fromarray(height.astype("f4")).resize((f.w, f.h), Image.BICUBIC))
+    mask_ = (d > 0).astype("f4")                           # as mega_drive_pad.top_z: smoother the further from the edge
+    soft = gaussian_filter(height * mask_, 40) / np.maximum(gaussian_filter(mask_, 40), 1e-3)
+    height = height + (soft - height) * np.clip(d / 9.0, 0.0, 1.0)
+    turn = yaw + P["at"][2]
+    value = light(slopes(gaussian_filter(height, 8), 1 / f.scale), "body", turn, pitch) * np.clip(0.55 + d / 9.0, 0.55, 1.0)
+    colour = np.array([linear(c) for c in rgb(L.PAD_COLOURS["body"])])
+    picture = value[..., None] * colour
+    glossy = np.array([linear(c) for c in rgb(L.PAD_COLOURS["gloss"])])
+
+    # The ring round the D-pad: flat, its outer edge rounded, then its bevel down to the well.
+    ring = P["dpad"]
+    dx, dy = f.xs - ring["at"][0], f.ys - ring["at"][1]
+    r = np.maximum(np.hypot(dx, dy), 0.01)
+    lean = np.where(r > ring["ring"] - 1.2, (r - ring["ring"] + 1.2) * 0.7, np.where(r < ring["well"], -1.0, 0.0))
+    normals = np.stack([dx / r * lean, dy / r * lean, np.ones_like(r)], -1)
+    shine = light(normals, "gloss", turn, pitch)[..., None] * glossy
+    on = (r < ring["ring"])[..., None]
+    picture = np.where(on, shine, picture)
+    line = np.abs(r - ring["ring"]) < 0.22
+    # The plate round the buttons: it follows the face, dished towards its middle.
+    plate = f.depth(smooth_loop(P["trigger"]))
+    bowl = height - 1.6 * np.clip((plate - 1.2) / 4.0, 0.0, 1.0)
+    shine = light(slopes(gaussian_filter(bowl, 5), 1 / f.scale), "gloss", turn, pitch)[..., None] * glossy
+    picture = np.where((plate > 0)[..., None], shine, picture)
+    line |= (plate > 0) & (plate < 0.35)
+    picture = np.where(line[..., None], picture * 0.25, picture)
+    grey = np.where(picture <= 0.0031308, picture * 12.92, 1.055 * np.maximum(picture, 1e-6) ** (1 / 2.4) - 0.055)
+    image = Image.fromarray(np.uint8(np.clip(grey * 255, 0, 255) + 0.5)).convert("RGBA")
+
+    reg = Region((0, 0, f.w, f.h), L.PAD_VIEW[1] - L.PAD_VIEW[0], L.PAD_VIEW[3] - L.PAD_VIEW[2], (0, 0, 0))
+    reg.img, reg.draw, reg.sx, reg.sy = image, ImageDraw.Draw(image), f.scale, f.scale
+    pad_words(reg, lambda x, y: (x - L.PAD_VIEW[0], L.PAD_VIEW[3] - y))
+    x, y, w, h = L.PAD_REGIONS["face"]
+    sheet = Image.new("RGB", L.PAD_ATLAS, (12, 12, 13))
+    sheet.paste(image.convert("RGB").resize((w, h), Image.LANCZOS), (x, y))
+    draw = ImageDraw.Draw(sheet)
+    for name, (sx, sy) in L.PAD_SWATCHES.items():
+        draw.rectangle([sx - 15, sy - 15, sx + 14, sy + 14], fill=rgb(L.PAD_COLOURS[name]))
+    sheet.save(out, optimize=True)
+
+
+def pad_words(reg, at):
+    """The pad's lettering: MEGA DRIVE CONTROL PAD along its top, SEGA, START, TRIGGER, A, B and C, and the ring's marks."""
+    P = L.PAD
+    words, r = "MEGA DRIVE CONTROL PAD", 170.0             # along an arc under the top edge
+    face = ImageFont.truetype(FONTS + "arial.ttf", 100)
+    widths = [face.getlength(c) for c in words]
+    angle = -sum(widths) / 2
+    for c, width in zip(words, widths):
+        a = (angle + width / 2) * 39.6 / sum(widths) / r
+        if c != " ":
+            caps(reg, c, 2.1, *at(-0.4 + r * math.sin(a), 34.7 - r + r * math.cos(a)), turn=-math.degrees(a))
+        angle += width
+    word = mask("sega_logo.svg", 600)
+    word.paste(0, (round(word.width * 0.934), 0, word.width, round(word.height * 0.19)))
+    stamp(reg, word.crop(word.getbbox()), *at(1.8, 6.9), 5.7, (226, 226, 222))
+    caps(reg, "START", 2.0, *at(29.6, 28.3), turn=22.0)
+    caps(reg, "TRIGGER", 2.4, *at(52.4, -15.7), turn=24.0)
+    for c, (x, y), turn in zip("ABC", ((22.0, 1.6), (38.8, 12.0), (56.0, 15.6)), (38.0, 22.0, 8.0)):
+        caps(reg, c, 2.4, *at(x, y), font="arialbd.ttf", turn=turn, stretch=1.15)
+    (cx, cy), out = P["dpad"]["at"], (P["dpad"]["ring"] + P["dpad"]["well"]) / 2
+    for k in range(8):
+        a = math.radians(45 * k)
+        ux, uy = math.cos(a), math.sin(a)
+        x, y = cx + ux * out, cy + uy * out
+        if k % 2:
+            reg.circle(*at(x, y), 0.62, LEGEND)
+        else:
+            reg.poly([at(x + ux * 1.6, y + uy * 1.6), at(x - ux * 1.5 - uy * 1.15, y - uy * 1.5 + ux * 1.15),
+                      at(x - ux * 1.5 + uy * 1.15, y - uy * 1.5 - ux * 1.15)], LEGEND)
+
+
+# ---- The cartridge's label ---------------------------------------------------------------------------------------------
 
 def label_images(label_out, band_out):
     label = Image.open(os.path.join(HERE, "mega_drive_label.png")).convert("RGBA").convert("RGB")
@@ -264,7 +361,6 @@ def label_images(label_out, band_out):
 def odyssey_label(out):
     """The card's cartridge label, in the label's layout (600 x 500 pixels): Odyssey's art and title above, a band of
     its own below the grey border's curve."""
-    sys.path.insert(0, HERE)
     from psp_print import ship, space
     w, h = LABEL_SIZE
     label = space((w, h)).convert("RGB")
@@ -288,50 +384,11 @@ def odyssey_label(out):
     label.save(out, optimize=True)
 
 
-def pad_print(out):
-    """The control pad from above (x across, -80 at the left; y down from its top, 50) and the swatches."""
-    sys.path.insert(0, HERE)
-    import mega_drive_layout as L
-    from windows_pc_print import Region
-    body = (26, 26, 30)
-    reg = Region(L.PAD_REGIONS["pad"], 168.0, 100.0, body)
-
-    def at(x, y):
-        return x + 84.0, 50.0 - y
-
-    (dx, dy), dr = L.PAD["disc"]
-    reg.circle(*at(dx, dy), dr + 1.4, (16, 16, 18))
-    reg.circle(*at(dx, dy), dr, (34, 34, 38))
-    for k, ang in enumerate((90, 0, 270, 180)):             # the D-pad's arrows round its disc
-        import math
-        a = math.radians(ang)
-        cx, cy = dx + math.cos(a) * (dr - 3.0), dy + math.sin(a) * (dr - 3.0)
-        side = (-math.sin(a) * 1.6, math.cos(a) * 1.6)
-        tip = (cx + math.cos(a) * 1.8, cy + math.sin(a) * 1.8)
-        reg.poly([at(*tip), at(cx + side[0], cy + side[1]), at(cx - side[0], cy - side[1])], (200, 200, 204))
-    reg.text("MEGA DRIVE CONTROL PAD", "arial.ttf", 2.8, *at(-26.0, 33.0), (190, 190, 196))
-    reg.text("SEGA", "ariblk.ttf", 7.0, *at(-6.0, 14.0), (226, 226, 230))
-    (sx, sy), (sw, sh) = L.PAD["start"]
-    reg.text("START", "arialbd.ttf", 2.6, *at(sx, sy + sh / 2 + 3.0), (190, 190, 196))
-    for c, (x, y) in zip("ABC", L.PAD["abc"]):
-        reg.circle(*at(x, y), L.PAD["abc_r"] + 1.2, (16, 16, 18))
-        reg.text(c, "arialbd.ttf", 3.2, *at(x - L.PAD["abc_r"] - 3.0, y + 2.0), (190, 190, 196))
-    reg.text("TRIGGER", "arialbd.ttf", 2.8, *at(48.0, -20.0), (190, 190, 196))
-    image = Image.new("RGB", (L.PAD_ATLAS, L.PAD_ATLAS), body)
-    reg.paste(image)
-    d = ImageDraw.Draw(image)
-    colours = dict(pad=body, button=(30, 30, 34), black=(14, 14, 16), lit=(255, 50, 36), off=(70, 20, 20),
-                   start=(150, 150, 156))
-    for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
-    image.save(out, optimize=True)
-
 
 if __name__ == "__main__":
     folder = os.path.abspath(sys.argv[1])
     os.makedirs(folder, exist_ok=True)
-    for kind in TOPS:
-        top_print(os.path.join(folder, f"{kind}_print.png"), kind)
     label_images(os.path.join(folder, "megadrive_label.png"), os.path.join(folder, "megadrive_band.png"))
     odyssey_label(os.path.join(folder, "megadrive_odyssey.png"))
+    console_print(os.path.join(folder, "megadrive_print.png"), os.path.join(folder, "megadrive_odyssey.png"))
     pad_print(os.path.join(folder, "megadrive_pad.png"))
