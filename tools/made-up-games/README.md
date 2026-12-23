@@ -9,11 +9,13 @@ scripts from the paintings, the same on every run: the logos, each system's pack
 
 ## What there is
 
-71 game concepts and 91 releases: 20 Mega Drive, 15 SNES, 12 N64, 23 arcade, 18 PS2, and one each on the PlayStation,
+78 game concepts and 100 releases: 24 Mega Drive, 15 SNES, 15 N64, 23 arcade, 20 PS2, and one each on the PlayStation,
 the Dreamcast and the PSP (for the Console theme's All games card, tools/console-models/all_games_layout.py). A concept can come out on
 several systems (Stormfist is on four), each release with its own box. The arcade spans its eras: five early-1980s 8-bit
 games, sixteen of the 1990s, a late-1990s 3D fighter and a 2010s HD one. The PS2's are of 2001 to 2005: three
-role-playing games, a first-person shooter, two ninja games and two samurai ones among them. To list them:
+role-playing games, a first-person shooter, two ninja games and two samurai ones among them. Six are jokes, played straight on the box: Professor Crumpet's
+Emergency Dentistry, Moose Control Tower, Flat-Pack Fury, Orderly Queue 64, Operation Breadcrumb and Kettle of Destiny.
+To list them all:
 
 ```powershell
 python -c "import tomllib; [print(g['id'], g['genre'], [v['system'] for v in g['versions']]) for g in tomllib.load(open('tools/made-up-games/games.toml','rb'))['games']]"
@@ -43,7 +45,7 @@ layout fills the screen with. Not made: videos and manuals.
 2. **Paint** what's missing: `python tools/made-up-games/codex_art.py` (`--dry-run` lists the runs first). The
    paintings go to `artifacts/made-up-games/paintings/<game>/`, each with its prompt beside it.
 3. **Look at every painting** (below, "Rules"). Repaint any that fails.
-4. **Make** every piece: `python tools/made-up-games/make_games.py` (about two and a half minutes for all 91). It writes the library and
+4. **Make** every piece: `python tools/made-up-games/make_games.py` (about two and a half minutes for all 100). It writes the library and
    the review sheets.
 5. **Review** `artifacts/made-up-games/sheets/<system>-<kind>.jpg` (every game's piece of one kind side by side).
 6. **Bring them into the app**, once, from the repo root (the library's `README.txt` has the exact lines):
@@ -52,20 +54,30 @@ layout fills the screen with. Not made: videos and manuals.
    .\tools\scrape-cli\bin\Debug\net10.0\odyssey-scrape.exe --user-dir=$PWD\artifacts\made-up-games\library import-gamelist megadrive
    ```
    and `import-gamelist` for `snes`, `n64`, `arcade`, `ps2`, `psx`, `dreamcast` and `psp` too. Run `scan` again after making new pieces.
-7. **Capture** the README's images: `python tools/made-up-games/readme_captures.py` (about fifteen minutes; leave the
-   machine alone while it runs, since a window that loses focus can stop its nav script). It copies the library into
-   `artifacts/made-up-games/readme/library/` with empty ROMs for 20 more systems (named after these games, so the
-   systems screen shows their cards; no capture enters them) and a few favourites and plays (written to `userdata.db`,
-   so the Favourites and Recently played cards show without launching anything), maps that folder to `R:` while it
-   runs (the system details show `R:\ROMs\megadrive`, not a path with your user name), and records each capture in
-   Godot's movie mode (`--write-movie` at `--fixed-fps 60`, driven by `--nav-script`), with `--boot-frames=90` so
-   that boot lasts the same number of frames on every run, and `--button-icons` so that the hints show Xbox or
-PlayStation buttons (`buttons` in `CAPTURES`), not the keyboard's keys the nav script's presses would. Each image is cut from the frame the log gives for the nav
-   script's first step: a still is one frame (a 1280 × 800 JPEG), an animation every fourth frame (a 720 × 450 WebP
-   at 15 fps). The animations hide the clock, which shows the time of the run. It writes `docs/readme/` and a contact sheet
-   (`artifacts/made-up-games/readme/contact-sheet.jpg`, and `contact-sheet.html`, which plays the animations).
+7. **Capture** the README's images: `python tools/made-up-games/readme_captures.py` (leave the machine alone while it
+   runs: about a minute for the stills and six for the animations; `--setup` takes minutes more, most of them baking
+   textures the first time). It copies the library into `artifacts/made-up-games/readme/library/` with empty ROMs for 20 more systems
+   (named after these games, so the systems screen shows their cards; no capture enters them), four profiles with
+   built-in avatars (`PROFILES`), a few favourites and plays, and one game's saves, savestates and kept copies with
+   their RomM records (`SAVES`), so every screen has something to show without launching anything. It maps that folder
+   to `R:` while it runs (the screens show `R:\ROMs\megadrive`, not a path with your user name), and records the
+   captures three at a time (`--jobs`), each in a user folder of its own over the same ROMs, media and saves. Each runs
+   at `--fixed-fps 60`, driven by `--nav-script`, with
+   `--boot-frames=90` so that boot lasts the same number of frames on every run, and `--button-icons` so that the hints
+   show Xbox or PlayStation buttons (`buttons` in `CAPTURES`), not the keyboard's keys the nav script's presses would.
+   A still is the one frame `--capture` saves (a 1280 × 800 JPEG), counted from the nav script's first step, whose frame
+   the log gives. An animation is recorded in Godot's movie mode (`--write-movie`, a PNG a frame) and cut to every fourth
+   frame (a 720 × 450 WebP at 15 fps); it hides the clock, which shows the time of the run. The script writes
+   `docs/readme/` and a contact sheet (`artifacts/made-up-games/readme/contact-sheet.jpg`, and `contact-sheet.html`,
+   which plays the animations).
+
+   The RomM captures (`romm=True`) connect to a made-up RomM server, `fake_romm.py`, which the script runs on this
+   computer alone: it answers the launcher's checks and syncs from `games.toml` and serves the library's art. It has
+   every game; those in `ON_ROMM` have no file in the capture library, so they show as "On RomM".
+
    `--only=<name>,...` makes only those; `--check` records each animation twice and compares the frames; `--setup`
-   builds its library again (after `make_games.py`). What each capture shows is `CAPTURES` in the script. A single
+   builds its library again (after `make_games.py`). What each capture shows is `CAPTURES` in the script, which names the
+   game a capture starts on, so adding games doesn't move it. A single
    capture by hand (CLAUDE.md, "Debug facilities"), for example:
    ```powershell
    $lib = "$PWD\artifacts\made-up-games\library"
@@ -209,12 +221,13 @@ words, an invented publisher, a made-up age badge, and a barcode whose digits do
   Stormfist's first fighters (Chun-Li and Zangief), Wyrmspire's first hero (Link), Bubble Barrage's first dragons
   (Puzzle Bobble's), Steel Lotus's first fighter (Chun-Li's dress again: name what a fighter wears, and what not),
   Pitch Kings' first kit (a real club's hoops: invent a kit no club wears), Scrapheap Commandos' first commandos (a
-  famous run-and-gun series' look: hide their faces) and Silverstream Heist's first pair (a 1960s spy film poster).
+  famous run-and-gun series' look: hide their faces), Flat-Pack Fury's first N64 fitters (a famous plumber's red cap and
+  overalls) and Silverstream Heist's first pair (a 1960s spy film poster).
   Keep the art fit for the README too: Spike Fever's first players, Vesperline's first android and Foxfire Kunoichi's
   first outfit were too revealing (say what they wear: board shorts and vests, a long coat, loose trousers). To repaint, move the painting to `paintings/rejected/` (named for why), delete a key art's
   `keyart.prompt.txt` or a screen's `screen-<look>.source.txt`, change the prompt in games.toml, and paint again: only
   what's missing is painted.
-- **Check every title** with a web search ("<title>" video game). None of the 71 is a game; four are near: Hoop
+- **Check every title** with a web search ("<title>" video game). None of the 78 is a game; four are near: Hoop
   Heroes (a 2014 mobile game, HoopHero), Stormfist (an armour set in The Elder Scrolls Online), Gloamdeep (a
   tabletop module, Escape from the Gloamingdeep) and Emberwild (an AI-made browser game and a game-jam entry). Rejected as taken: Shadow Sprint, Rust Raiders, Rooftop Rascal (small
   released games) and Seraph Engine (The Seraph Engine, 2025).
@@ -250,7 +263,8 @@ words, an invented publisher, a made-up age badge, and a barcode whose digits do
 | `logos.py` | The logo styles. |
 | `screens.py` | Native resolution, palettes and HUDs. |
 | `paint.py` | Drawing helpers: gradients, shapes from SVG-style paths, masks, layers, text. |
-| `readme_captures.py` | The README's images, from the library (`--only`, `--setup`, `--check`, `--keep-frames`). |
+| `readme_captures.py` | The README's images, from the library (`--only`, `--setup`, `--check`, `--jobs`, `--keep-frames`). |
+| `fake_romm.py` | The made-up RomM server the RomM captures connect to. |
 
 Output, in `artifacts/made-up-games/`: `paintings/` (keep), `library/` (a portable user folder: `ROMs/` with empty files
 and a `gamelist.xml` per system, `media/` in the app's layout), `sheets/`, `captures/`, and `readme/`

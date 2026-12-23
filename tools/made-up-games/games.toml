@@ -1795,3 +1795,225 @@ A hunter in layered armour made from scales and bone, with a long lance and a ro
 
 [games.screens]
 psp = """A 3D monster-hunting game on a handheld console, seen from behind the hunter: a hunter in scale armour with a lance faces a huge beast of black stone and glowing lava in a jungle clearing with giant ferns, steam rising from cracks in the ground. Leave the top eighth and the bottom eighth as plain dark jungle: the interface will be drawn over them later."""
+
+# December 2026: a platformer, and joke titles ------------------------------------------------------------------------
+
+[[games]]
+id = "canopy-runners"
+title = "Canopy Runners"
+genre = "Platform"
+developer = "Fernhill"
+publisher = "Zephyrix"
+players = "1-2"
+rating = 0.84
+age = 3
+description = """The rainforest floor belongs to the machines now, so nobody touches the ground. Tala and Bo run, swing \
+and glide through the treetops of Ombera, waking the old wind bells and cutting the loggers' cables one by one before \
+the last great tree comes down."""
+features = ["Run, swing and glide without touching the ground", "Six kingdoms of the canopy", "Two players share one rope"]
+logo = { style = "cartoon_arch", title = "Canopy", subtitle = "Runners", face = "green", ribbon = "red" }
+versions = [
+  { system = "megadrive", released = "1994-05-13", hud = "text", hud_items = [["BELLS 12", "tl", "#ffe060"], ["TIME 1'48", "tr"]] },
+  { system = "n64", title = "Canopy Runners 64", logo = { style = "cartoon_arch", title = "Canopy", subtitle = "Runners", face = "green", ribbon = "red", badge = "64" }, released = "1998-09-18", hud = "text", hud_items = [["BELLS 31", "tl", "#ffe060", 2], ["x3", "tr", "#ffffff", 2]] },
+]
+keyart = """Painted key art for a fictional 1994 16-bit platform game, in the style of a mid-1990s video game box \
+illustration (airbrush, lush emerald greens, golden shafts of sunlight). Landscape, 3:2.
+
+Two original young explorers leap together from a huge mossy branch high in a rainforest canopy towards the viewer: a \
+girl in a yellow rain poncho and rubber boots holding a coil of rope, and a stocky boy with a leaf-shaped glider on his \
+back, wearing dungarees. Bronze bells hang from vines round them, parrots scatter, and far below a rusty logging \
+machine shines its lamps through the mist. Fully clothed, original designs, not any existing characters. Keep the main \
+subject in the middle third of the picture and the top quarter plain bright leaves and light: a title will be printed \
+there later."""
+
+[games.screens]
+16bit = """A side-scrolling platform screen high in rainforest treetops: a small girl in a yellow rain poncho swings on a \
+rope between broad mossy branches, bronze bells hang from vines to collect, a red parrot flies past, wooden rope \
+bridges, a small rusty flying machine with a saw blade, layers of green leaves and sunbeams behind. Leave the top \
+eighth as plain leaves: the score will be drawn over it later."""
+n64 = """A 3D platform game seen from behind a small girl in a yellow rain poncho running along a wide mossy branch high \
+in a rainforest, a rope bridge ahead, floating bronze bells to collect, giant leaves used as platforms, a waterfall in \
+the misty distance. Leave the top eighth plain: the score will be drawn over it later."""
+
+[[games]]
+id = "professor-crumpet"
+title = "Professor Crumpet's Emergency Dentistry"
+genre = "Puzzle"
+developer = "Pebbleglass"
+publisher = "Velvet Comet"
+players = "1"
+rating = 0.79
+age = 3
+description = """Every monster in the kingdom has toothache, and only one man is unqualified enough to help. Board the \
+Dental Omnibus with Professor Crumpet, choose from forty alarming instruments, and drill, polish and apologise your way \
+through eight sets of enormous teeth. Dragons must be reminded not to breathe out."""
+features = ["Forty instruments, three of them safe", "Eight very large patients", "Free sticker for brave dragons"]
+logo = { style = "cartoon_arch", title = "Crumpet's", subtitle = "Emergency Dentistry", face = "orange", ribbon = "blue" }
+versions = [{ system = "megadrive", released = "1993-11-05", hud = "text", hud_items = [["TEETH 27/32", "tl", "#ffffff"], ["OUCH 03", "tr", "#ff8080"]], dress = "sidebar" }]
+keyart = """Painted key art for a fictional 1993 16-bit comedy puzzle game, in the style of an early-1990s European \
+cartoon video game box illustration (airbrush, bright and silly). Portrait, 2:3.
+
+An original eccentric elderly professor with a huge ginger moustache, brass goggles and a mustard tweed waistcoat stands \
+on a stepladder inside the wide-open mouth of an enormous, very nervous purple dragon, holding an absurdly large \
+toothbrush in one hand and a steam-powered brass dental drill in the other; the dragon grips the arms of a giant \
+dentist's chair and sweats. No blood. Keep the top third of the picture a plain pale green surgery wall: a title will be \
+printed there later."""
+
+[games.screens]
+16bit = """A comedy puzzle game's screen: a close view into the open mouth of a giant purple dragon, two rows of big \
+square cartoon teeth, some with green spots, a tiny professor with a ginger moustache standing on the tongue with a big \
+toothbrush, brass dental tools in a tray along the bottom. Bright cartoon pixel art, no blood. Leave the top eighth as a \
+plain pale green wall: the score will be drawn over it later."""
+
+[[games]]
+id = "moose-control-tower"
+title = "Moose Control Tower"
+genre = "Simulation"
+developer = "Hollowbrook"
+publisher = "Brightmoor"
+players = "1"
+rating = 0.82
+age = 3
+description = """Air traffic control at Little Tundra Airport has been handed to a moose. Guide forty flights a day on \
+to the only runway, keep the snow ploughs out of the way, and try not to switch off the landing lights with your antlers \
+again. The union has been informed."""
+features = ["Forty flights a day and one runway", "Realistic antler physics", "Answer the phone, if you can hold it"]
+logo = { style = "sports_block", title = "Moose Control Tower", colours = ["#ffd24a", "#c8402a"] }
+versions = [{ system = "megadrive", released = "1995-02-24", hud = "text", hud_items = [["FLIGHTS 14", "tl", "#80ff90"], ["LATE 13", "tr", "#ffb040"]] }]
+keyart = """Painted key art for a fictional 1995 16-bit comedy simulation game, in the style of a mid-1990s video game \
+box illustration (airbrush, crisp winter light, warm lamps). Portrait, 2:3.
+
+An original large, serious-looking brown moose wearing an air traffic controller's headset, a white short-sleeved shirt \
+and a red tie sits at the desk of an airport control tower, hooves on the radar console, its wide antlers tangled in the \
+cables of several desk lamps; through the panoramic windows behind it, small propeller planes queue in a snowy pink sky \
+above a single runway. Keep the top third of the picture plain sky and ceiling: a title will be printed there later."""
+
+[games.screens]
+16bit = """A top-down airport game screen: one long snowy runway across the middle, small colourful propeller planes \
+circling and landing, a red-and-white control tower with moose antlers sticking out of its windows, a snow plough, pine \
+trees, a small terminal building. Leave the top eighth as plain snow: the score will be drawn over it later."""
+
+[[games]]
+id = "flat-pack-fury"
+title = "Flat-Pack Fury"
+genre = "Party"
+developer = "Fernhill"
+publisher = "Quayside"
+players = "1-4"
+rating = 0.77
+age = 3
+description = """Two players, one wardrobe, no words in the instructions. Race to put together forty pieces of \
+furniture before your rival does, steal their dowels, and find out what the spare screw was for when you sit down. \
+Relationships not included."""
+features = ["Forty pieces of furniture to assemble", "One hex key between two players", "There is always a screw left over"]
+logo = { style = "sports_block", title = "Flat-Pack Fury", colours = ["#ffe14a", "#2060d0"] }
+versions = [
+  { system = "megadrive", released = "1995-09-08", hud = "text", hud_items = [["1P SHELF", "tl", "#ffe060"], ["2P RUBBLE", "tr", "#80c0ff"]] },
+  { system = "n64", released = "1999-03-26", hud = "text", hud_items = [["STEP 7/64", "tl", "#ffe060", 2], ["SCREWS -1", "tr", "#ff8080", 2]] },
+]
+keyart = """Painted key art for a fictional 1995 comedy party game, in the style of a mid-1990s video game box \
+illustration (airbrush, explosive action-film drama used for something very ordinary). Landscape, 3:2.
+
+Two original cartoon rivals, a tall woman in orange overalls and a round man in a green cardigan, lunge at each other \
+over a half-built wobbling wooden wardrobe like duelling warriors, she wielding a giant hex key, he a chair leg; planks, \
+screws and dowels fly outwards from an explosion of cardboard behind them. Warm orange and teal light. Keep the main \
+subject in the middle third of the picture and the top quarter a plain warm glow: a title will be printed there later."""
+
+[games.screens]
+16bit = """A two-player side-by-side comedy game screen: a living room split down the middle, on the left a woman in \
+orange overalls building a neat wooden bookshelf, on the right a man in a green cardigan beside a collapsing crooked \
+wardrobe, planks, screws and open cardboard boxes on a patterned carpet. Bright cartoon pixel art. Leave the top eighth \
+as plain wallpaper: the score will be drawn over it later."""
+n64 = """A 3D comedy party game: four bare-headed low-polygon cartoon people (a tall woman in orange overalls, a round man \
+in a green cardigan, a granny in a lilac dressing gown and a man in a striped jumper; no caps, no hats) scramble round a \
+large bare room carrying planks and giant screws, a crooked half-built wooden wardrobe in the middle, open cardboard \
+boxes, the granny hitting a table leg with a hammer. Leave the top eighth plain wall: the score will be drawn over it later."""
+
+[[games]]
+id = "orderly-queue"
+title = "Orderly Queue 64"
+genre = "Simulation"
+developer = "Hollowbrook"
+publisher = "Brightmoor"
+players = "1-4"
+rating = 0.91
+age = 3
+description = """The first game to capture the full excitement of standing in line. Shuffle forward, check your watch, \
+and tut at anyone who pushes in. Twelve authentic queues, from the post office to the last ferry home, and a four-player \
+mode in which nobody wants to go first."""
+features = ["Twelve authentic queues in full 3D", "Tut, sigh and look at your watch", "Four players, one at a time"]
+logo = { style = "gold_serif", title = "Orderly Queue", emblem = "none", badge = "64" }
+versions = [{ system = "n64", released = "1997-10-31", hud = "text", hud_items = [["47TH", "tl", "#ffd040", 3], ["TUTS 09", "tr", "#ffffff", 2]] }]
+keyart = """Key art for a fictional 1997 comedy game, in the style of late-1990s CG box art (glossy pre-rendered 3D), \
+staged like an epic adventure film although nothing is happening. Landscape, 3:2.
+
+A very long line of original cartoon people and one patient penguin with a briefcase winds over green hills towards a \
+tiny post office glowing gold on the horizon at sunset; at the front of the picture, in the middle, a heroic man in a \
+beige raincoat and flat cap holds a parcel under one arm and looks sternly at his wristwatch, lit dramatically from \
+behind. Keep the main subject in the middle third of the picture and the top quarter open sunset sky: a title will be \
+printed there later."""
+
+[games.screens]
+n64 = """A 3D game seen from behind a man in a beige raincoat and flat cap standing in a long queue of low-polygon \
+people outside a red-brick post office on a drizzly street, rope barriers, a penguin with a briefcase in the queue, a \
+pigeon on a bollard, puddles. Leave the top eighth as plain grey sky: the interface will be drawn over it later."""
+
+[[games]]
+id = "operation-breadcrumb"
+title = "Operation Breadcrumb"
+genre = "Stealth"
+developer = "Ninebolt"
+publisher = "Zephyrix"
+players = "1"
+rating = 0.88
+age = 7
+description = """Agent Coo is the city's finest undercover pigeon, and nobody has ever suspected a thing. Slip past the \
+guards of the Grand Bakery, bug the boardroom, and recover the stolen sourdough starter before it is baked. If you are \
+spotted, act natural: you are a pigeon."""
+features = ["Eleven missions of feathered espionage", "Blend in with any flock", "Forty gadgets, all of them bread"]
+logo = { style = "steel_flare", title = "Operation", subtitle = "Breadcrumb", steel = "gold" }
+versions = [{ system = "ps2", released = "2003-10-24", hud = "text", hud_items = [["SUSPICION", "tl", "#ffd040"], ["CRUMBS 14", "tr"], ["BAR 0.2", "tl2"]] }]
+keyart = """Key art for a fictional 2003 stealth game, in the style of early-2000s spy thriller game box art: cold blue \
+moonlight, sharp shadows, completely serious in tone. Portrait, 2:3.
+
+A big close portrait: an original, unmistakable grey city pigeon with orange eyes, wearing a tiny black turtleneck jumper \
+and an earpiece, stands upright and faces the viewer three-quarters on with a cold, determined stare, filling the middle \
+of the picture; one wing holds a single golden breadcrumb up in tweezers, lit like a diamond. Behind it, a dark bakery \
+vault with a loaf on a lit pedestal crossed by thin red laser beams. Photorealistic, dramatic, original. Keep the top quarter of the picture dark plain skylight and \
+night sky: a title will be printed there later."""
+
+[games.screens]
+ps2 = """A 3D stealth game seen from behind a pigeon in a tiny black jumper, hiding beside a flour sack in a dim \
+moonlit industrial bakery at night, a guard in a white baker's hat patrolling with a torch whose light cone sweeps the \
+tiled floor, racks of loaves, blue shadows. Leave the top eighth as plain dark ceiling: the interface will be drawn over \
+it later."""
+
+[[games]]
+id = "kettle-of-destiny"
+title = "Kettle of Destiny"
+genre = "Role-playing"
+developer = "Hollowbrook"
+publisher = "Moonquill"
+players = "1"
+rating = 0.93
+age = 7
+description = """For a thousand years the Kettle has been cold. When the last teabag in the realm is stolen, Dame \
+Marjory Fenwick puts down her knitting, picks up her late husband's sword and sets out to bring the water to the boil. \
+An eighty-hour epic of courage, sacrifice and remembering who takes sugar."""
+features = ["Eighty hours, with regular tea breaks", "Recruit eleven heroes and a biscuit tin", "Milk first or last: your choice matters"]
+logo = { style = "gold_serif", title = "Kettle", subtitle = "of Destiny", emblem = "crown" }
+dialogue = "MARJORY: One sugar for the warlock, none for the bear. Then we march on the volcano."
+versions = [{ system = "ps2", released = "2004-11-19", hud = "dialogue" }]
+keyart = """Key art for a fictional 2004 fantasy role-playing game, in the style of early-2000s epic fantasy game box \
+art: a grand, painterly, golden scene, completely serious in tone. Portrait, 2:3.
+
+An original elderly lady warrior in ornate silver armour with a knitted lilac shawl, grey hair in a bun and half-moon \
+glasses stands heroically on a mountain peak, raising a glowing, rune-covered copper kettle to the heavens; golden steam \
+pours from its spout and curls into the shape of a vast dragon behind her; a bear in armour holding a teacup kneels at \
+her side. Keep the top quarter of the picture open golden cloud: a title will be printed there later."""
+
+[games.screens]
+ps2 = """A 3D fantasy role-playing game: an elderly lady in silver armour with a lilac shawl, a bear in armour and a \
+hooded warlock sit round a campfire in a mountain meadow at dusk with a copper kettle hanging over the flames, teacups, \
+tall snowy peaks and a distant castle behind. Leave the bottom quarter as plain grass: a dialogue window will be drawn \
+over it later."""
