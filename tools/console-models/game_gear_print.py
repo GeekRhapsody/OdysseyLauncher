@@ -3,22 +3,22 @@ video (game_gear_video.py). game_gear_layout.py has the measurements and where e
 
 Writes two images into a folder:
 - game_gear_print.png, laid out as game_gear_layout.REGIONS says, each region in millimetres as the model's UVs map it:
-  the face (the matt grips; the island's gloss; START's blue drop, the bracket and 1 and 2; the D-pad's cross cut by its
-  X; the wells' shadows), the back (the battery covers with OPEN, the rating sticker, the serial plate, the screws, the
-  accessory slots, CARTRIDGE under the notch), the top edge (POWER, DC 9V, EXT, PHONE, VOLUME), the cartridge's label
-  side (a made-up game from tools/made-up-games: its key art and logo under a GAME GEAR band, the grip's ridges, SEGA
-  moulded in its frame) and swatches.
+  the light on the front (game_gear_shape.py), on the back (CARTRIDGE and OPEN moulded in it), on the D-pad and on 1 and
+  2; the top edge (POWER, DC 9V, EXT., PHONE, VOLUME moulded), the rating label and the serial plate, the EXT connector,
+  the cartridge's label side (a made-up game from tools/made-up-games: its key art and logo under a GAME GEAR band, the
+  grip's ridges, SEGA moulded in its frame) and swatches.
 - game_gear_lens.png: the lens with the Game Gear switched off, the texture of the model's `video` material and the
   first and last frames of its video.
 
 The lens and the screens are drawn here for game_gear_video.py too: the lens's black acrylic and its printing (the
-coloured ovals, GAME GEAR, the power light and POWER, SEGA, PORTABLE VIDEO GAME SYSTEM, the LCD's grey frame), and the
-LCD at the Game Gear's 160 x 144 in its 4096 colours (four bits a channel): a made-up publisher's splash, the made-up
-game's title and its play, a ninja drawn here running, leaping and throwing knives over the game's painting, scrolled
-a whole pixel at a time as the console scrolls. Every game and mark on them is made up.
+coloured ovals, GAME GEAR, the power light and POWER, SEGA, PORTABLE VIDEO GAME SYSTEM: the console's own shapes, from
+game_gear_lettering.svg and sega_logo.svg), the LCD's grey frame, and the LCD at the Game Gear's 160 x 144 in its 4096
+colours (four bits a channel): a made-up publisher's splash, the made-up game's title and its play, a ninja drawn here
+running, leaping and throwing knives over the game's painting, scrolled a whole pixel at a time as the console scrolls.
+Every game on them is made up.
 
 Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow,
-numpy, scipy):
+numpy, scipy) and ImageMagick (SEGA's mark):
 
     python tools/console-models/game_gear_print.py artifacts/made-up-games artifacts/gamegear
 """
@@ -30,10 +30,13 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
+from scipy.ndimage import gaussian_filter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_gear_layout as L  # noqa: E402
+import game_gear_shape as S  # noqa: E402
 from arcade_print import Game  # noqa: E402
+from dreamcast_print import mask  # noqa: E402
 
 FONTS = "C:/Windows/Fonts/"
 SS = 4                                  # supersampling while drawing
@@ -60,7 +63,7 @@ def back_out(t, s=2.2):
 
 C = {name: rgb(value) for name, value in L.COLOURS.items()}
 WHITE = (236, 236, 232)
-OVALS = [(-57.3, (214, 40, 46)), (-51.8, (26, 163, 122)), (-46.7, (35, 102, 209))]
+OVALS = [(x, rgb(colour)) for x, colour in L.OVALS]
 
 
 class Sheet:
@@ -103,10 +106,9 @@ class Sheet:
         self.draw.line([self.p(x, z) for x, z in points], fill=fill, width=max(1, round(width * self.sz)),
                        joint="curve")
 
-    def text(self, s, font, cap, x, z, fill, anchor="m", shear=0.0, stretch=1.0, degrees=0.0, inline=None):
+    def text(self, s, font, cap, x, z, fill, anchor="m", stretch=1.0):
         """Text whose capitals are cap millimetres tall on the model, its middle (or, anchor "l", its left end) at
-        (x, z); shear leans it, stretch widens it, degrees turns it anticlockwise; inline draws a line of that colour
-        inside each stroke (SEGA's letters)."""
+        (x, z); stretch widens it."""
         probe = ImageFont.truetype(FONTS + font, 400)
         top, bottom = probe.getbbox("H")[1], probe.getbbox("H")[3]
         face = ImageFont.truetype(FONTS + font, max(4, round(400 * cap * self.sz / (bottom - top))))
@@ -115,23 +117,30 @@ class Sheet:
         mask = Image.new("L", (box[2] - box[0] + 2 * pad, box[3] - box[1] + 2 * pad), 0)
         ImageDraw.Draw(mask).text((pad - box[0], pad - box[1]), s, font=face, fill=255)
         mask = mask.resize((max(1, round(mask.width * stretch * self.sx / self.sz)), mask.height), Image.LANCZOS)
-        if shear:
-            mask = mask.transform(mask.size, Image.AFFINE, (1, shear, -shear * mask.height / 2, 0, 1, 0),
-                                  resample=Image.BICUBIC)
         layer = Image.new("RGBA", mask.size, tuple(fill) + (0,))
         layer.putalpha(mask)
-        if inline is not None:
-            w = max(1, round(cap * self.sz * 0.04))
-            inner = mask.filter(ImageFilter.MinFilter(2 * w + 1))
-            ring = ImageChops.subtract(inner, inner.filter(ImageFilter.MinFilter(2 * w + 1)))
-            dark = Image.new("RGBA", mask.size, tuple(inline) + (255,))
-            layer.paste(dark, (0, 0), ring)
-        if degrees:
-            layer = layer.rotate(degrees, resample=Image.BICUBIC, expand=True)
         layer = layer.crop(layer.getbbox())
         px, pz = self.p(x, z)
         left = px if anchor == "l" else px - layer.width / 2
         self.img.alpha_composite(layer, (round(left), round(pz - layer.height / 2)))
+
+    def shape(self, loops, fill, dx=0.0, dz=0.0, k=1.0):
+        """Outlines filled even-odd, so that a letter's holes stay open, scaled by k about the origin, then moved."""
+        ink = Image.new("L", self.img.size, 0)
+        for loop in loops:
+            layer = Image.new("L", self.img.size, 0)
+            ImageDraw.Draw(layer).polygon([self.p(x * k + dx, z * k + dz) for x, z in loop], fill=255)
+            ink = ImageChops.difference(ink, layer)
+        self.img.paste(Image.new("RGBA", self.img.size, tuple(fill) + (255,)), (0, 0), ink)
+
+    def sega(self, x0, x1, z0, fill):
+        """SEGA's mark from x0 to x1 as it's read, its foot at z0."""
+        mark = mask("sega_logo.svg", 600)
+        ImageDraw.Draw(mark).rectangle([mark.width * 0.94, 0, mark.width, mark.height * 0.2], fill=0)     # its (R)
+        mark = mark.crop(mark.getbbox())
+        w, h = round(abs(x1 - x0) * self.sx), round(abs(x1 - x0) * mark.height / mark.width * self.sz)
+        px, pz = self.p(x1 if self.mirror else x0, z0)
+        self.img.paste(Image.new("RGBA", (w, h), tuple(fill) + (255,)), (round(px), round(pz) - h), mark.resize((w, h), Image.LANCZOS))
 
     def image(self):
         return self.img.convert("RGB").resize(self.size, Image.LANCZOS)
@@ -159,139 +168,200 @@ def paste(atlas, region, img, grow=4):
     atlas.paste(padded.crop((crop[0], crop[1], padded.width, padded.height)), (x0 + crop[0], y0 + crop[1]))
 
 
-# ---- The face, the back, the top edge --------------------------------------------------------------------------------
+# ---- The back, the top edge, the D-pad, the labels -------------------------------------------------------------------
 
-def dpad_top(s):
-    """The D-pad seen from the front: a glossy black disc, its cross standing up, the X between the arms."""
-    x, z = L.DPAD["at"]
-    r, arm, half = L.DPAD["r"], L.DPAD["arm"], L.DPAD["half"]
-    s.circle(x, z, r + 0.4, C["black"])
-    s.circle(x, z, r - 0.5, shade(C["black"], 0.05))
-    cross = shade(C["black"], 0.09)
-    s.rect(x - arm, z - half, x + arm, z + half, cross, r=1.4)
-    s.rect(x - half, z - arm, x + half, z + arm, cross, r=1.4)
-    groove = (0, 0, 0)
-    for dx, dz in ((1, 1), (1, -1)):
-        s.line([(x - dx * 7.4, z - dz * 7.4), (x + dx * 7.4, z + dz * 7.4)], groove, 0.45)
-    for k in range(4):                                     # the arrows' ticks, on the arms' ends
-        a = math.pi / 2 * k
-        cx, cz = x + math.cos(a) * (arm - 2.6), z + math.sin(a) * (arm - 2.6)
-        tx, tz = -math.sin(a) * 1.3, math.cos(a) * 1.3
-        s.line([(cx - tx, cz - tz), (cx + tx, cz + tz)], (70, 72, 78), 0.3)
+CASE = dict(black=0.075, start=0.60, full=0.97)             # the light on the matt case, on the glossy island and on the
+GLOSS = dict(black=0.03, start=0.80, full=0.95)            # controls (game_gear_shape.studio())
+CONTROLS = dict(black=0.035, start=0.66, full=0.92)
+MOULDED = (52, 53, 57)                                     # lettering standing out of the plastic in its own colour
 
 
-def creases(s):
-    """The grips' sculpting, where their raised plates fall away to the face's lower bulge: a soft light along each
-    plate's edge, a soft shadow under it."""
-    for line in L.CREASES:
-        for offset, colour, alpha, blur in ((0.9, (255, 255, 255), 22, 0.8), (-1.4, (0, 0, 0), 60, 1.6)):
-            layer = Image.new("RGBA", s.img.size, colour + (0,))
-            ImageDraw.Draw(layer).line([s.p(x, z + offset) for x, z in line], fill=colour + (alpha,),
-                                       width=round(1.6 * s.sz), joint="curve")
-            s.img.alpha_composite(layer.filter(ImageFilter.GaussianBlur(blur * s.sz)))
+def grid(region, span, mirror=False):
+    """The middles of a region's pixels, in millimetres."""
+    w, h = L.REGIONS[region][2:]
+    x0, x1, z0, z1 = span
+    x, z = np.meshgrid(x0 + (np.arange(w) + 0.5) * (x1 - x0) / w, z1 - (np.arange(h) + 0.5) * (z1 - z0) / h)
+    return (x[:, ::-1] if mirror else x), z
+
+
+def lit(colour, level):
+    """A colour under the light: level of it, in linear light."""
+    linear = (np.array(C[colour]) / 255.0) ** 2.2
+    return ((linear * level[..., None]) ** (1 / 2.2) * 255).round().clip(0, 255).astype(np.uint8)
+
+
+def hollow(outline, x, z, reach, strength):
+    """The shade a hole or a groove casts round its edge: 1 away from it, 1 - strength at it."""
+    d = S.nearest(outline, x, z, closed=True)[0]
+    return 1 - strength * (1 - S.ramp(d / reach))
+
+
+def moulded(s, text, size, x, z):
+    s.text(text, "arial.ttf", size, x, z, MOULDED)
+
+
+def chevron(s, x, z, half, rise):
+    s.line([(x - half, z), (x, z + rise), (x + half, z)], MOULDED, 0.4)
+
+
+FACE = (-L.WIDTH / 2, L.WIDTH / 2, 0.0, L.HEIGHT)
+
+
+def slopes(depth, x, z, face=-1.0):
+    """A grid of depths' normals (game_gear_shape.normals(), from the grid's own steps)."""
+    dx = np.gradient(depth, axis=1) / np.gradient(x, axis=1)
+    dz = np.gradient(depth, axis=0) / np.gradient(z, axis=0)
+    n = np.sqrt(1 + dx * dx + dz * dz)
+    return -face * dx / n, face / n, -face * dz / n
+
+
+def case_slopes(depth, x, z, face=-1.0):
+    """slopes() of the case: its creases eased a little away from the outline, its rim turned outwards."""
+    t = S.edge_of(x, z, L.ROUND)[0]
+    px = 1 / abs(x[0, 1] - x[0, 0])
+    eased = S.mix(depth, gaussian_filter(depth, 0.8 * px), S.ramp((t - 2.0) / 2.5))
+    return S.turned_out(slopes(eased, x, z, face), x, z, face, 0.45)
+
+
+def cavity(depth, px):
+    """The shade where a surface lies below what's round it: depth's grid against its own blur, px pixels a millimetre."""
+    return 1 - np.clip((depth - gaussian_filter(depth, 5.0 * px)) * 0.16, 0.0, 0.45)
 
 
 def face():
-    s = Sheet(L.REGIONS["face"][2:], (-L.WIDTH / 2, L.WIDTH / 2, 0.0, L.HEIGHT), C["shell"])
-    creases(s)
-    s.poly(L.rounded(*L.ISLAND, inset=-0.7, segments=12), C["band"])
-    s.poly(L.rounded(*L.PANEL, inset=-0.3, segments=12), C["dark"])
-    well = shade(C["shell"], -0.3)
-    s.circle(*L.DPAD["at"], L.DPAD["well"] + 0.3, well)
-    for name in ("one", "two"):
-        s.circle(*L.BUTTONS[name], L.BUTTONS["well"] + 0.3, well)
-    dpad_top(s)
-    for name in ("one", "two"):
-        s.circle(*L.BUTTONS[name], L.BUTTONS["r"] + 0.4, C["black"])
-    s.poly(L.drop(), C["blue"])
-    cx, cz = L.START["at"]
-    s.circle(cx + 2.6, cz + 0.6, 0.45, shade(C["blue"], -0.35))
-    s.line(L.BRACKET, C["legend"], 0.5)
-    s.text("1", "arialbd.ttf", 2.3, *L.LEGENDS["one"], C["legend"], degrees=40.0)
-    s.text("2", "arialbd.ttf", 2.5, *L.LEGENDS["two"], C["legend"], degrees=40.0)
-    s.text("START", "arialbd.ttf", 2.4, *L.LEGENDS["start"], C["legend"], anchor="l")
-    return s.image()
+    """The light on the front: the matt grips, and the glossy island between them."""
+    x, z = grid("face", FACE)
+    px = L.REGIONS["face"][2] / L.WIDTH
+    depth = S.front_depth(x, z)
+    case = S.studio(case_slopes(depth, x, z), **CASE) * cavity(depth.clip(-5.0, 2.0), px)
+    dx, dz = L.DPAD["at"]
+    for hx, hz, r in ((dx, dz, L.DPAD["well"]), *((*at, L.BUTTON["well"]) for at in L.BUTTONS.values())):
+        case *= 1 - 0.5 * (1 - S.ramp((np.hypot(x - hx, z - hz) - r) / 3.0))
+    case *= hollow(L.smooth_loop(L.START), x, z, 1.6, 0.5) * hollow(S.GROOVE, x, z, 1.8, 0.4)
+    gloss = S.studio(case_slopes(S.island_depth(x, z), x, z), **GLOSS) * hollow(L.lens(), x, z, 1.5, 0.35)
+    inside = S.within(S.ISLAND, x, z)[..., None]
+    return Image.fromarray(np.where(inside, lit("gloss", gloss), lit("shell", case)))
+
+
+def button():
+    """The light on 1 and 2, from in front."""
+    r = L.BUTTON["r"]
+    x, z = grid("button", (-r, r, -r, r))
+    return Image.fromarray(lit("black", S.studio(slopes(S.button_depth(np.minimum(np.hypot(x, z), r)), x, z), **CONTROLS)))
 
 
 def back():
-    s = Sheet(L.REGIONS["back"][2:], (-L.WIDTH / 2, L.WIDTH / 2, 0.0, L.HEIGHT), C["shell"], mirror=True)
-    seam = shade(C["shell"], -0.45)
-    w, h = L.COVERS["size"]
+    x, z = grid("back", FACE, mirror=True)
+    level = S.studio(case_slopes(S.back_depth(x, z), x, z, face=1.0), 0.09, 0.1, 0.8)
+    s = Sheet(L.REGIONS["back"][2:], FACE, C["shell"], mirror=True)
+    s.img.paste(Image.fromarray(lit("shell", level)).resize(s.img.size, Image.BICUBIC))
+    moulded(s, "CARTRIDGE", 1.9, 0.0, 74.2)
+    chevron(s, 0.0, 70.2, 6.2, -2.9)
     for side in (-1, 1):
-        x = side * L.COVERS["x"]
-        s.rect(x - w / 2 - 0.4, L.COVERS["z"] - h / 2 - 0.4, x + w / 2 + 0.4, L.COVERS["z"] + h / 2 + 0.4, seam,
-               r=L.COVERS["r"] + 0.4)
-        s.rect(x - w / 2, L.COVERS["z"] - h / 2, x + w / 2, L.COVERS["z"] + h / 2, shade(C["shell"], 0.03),
-               r=L.COVERS["r"])
-        z = L.COVERS["z"] - h / 2 + 5.0
-        s.text("OPEN", "arial.ttf", 1.6, x, z + 2.6, shade(C["shell"], 0.22))
-        s.line([(x - 2.4, z + 0.4), (x, z - 1.2), (x + 2.4, z + 0.4)], shade(C["shell"], 0.22), 0.3)
-    s.rect(-23.0, 45.0, 23.0, 61.0, (150, 152, 156))      # the rating sticker
-    s.rect(-22.4, 45.6, 22.4, 60.4, (178, 180, 184))
-    for k, line in enumerate(("SEGA   GAME GEAR  MODEL 2110", "RATING: DC 9V  6 AA BATTERIES",
-                              "AC ADAPTOR: USE 2110 AC ADAPTOR ONLY", "SEGA ENTERPRISES, LTD.   MADE IN TAIWAN")):
-        s.text(line, "arialbd.ttf" if k == 0 else "arial.ttf", 1.15, 21.0, 58.0 - 3.2 * k, (52, 54, 58), anchor="l")
-    s.rect(-15.0, 64.0, 15.0, 69.6, (232, 232, 228))     # the serial plate
-    s.rect(-14.4, 64.6, 14.4, 69.0, (24, 24, 26))
-    s.rect(-14.0, 65.0, 14.0, 68.6, (232, 232, 228))
-    s.text("0127 10942", "consola.ttf", 2.2, 0.0, 66.8, (24, 24, 26))
-    hole = (8, 8, 9)
-    for x, z in ((-50.0, 99.0), (50.0, 99.0), (-98.0, 20.0), (98.0, 20.0), (-44.0, 18.0), (44.0, 18.0)):
-        s.circle(x, z, 1.7, hole)
-    for side in (-1, 1):                                   # the accessories' T slots
-        x = side * 31.0
-        s.rect(x - 1.4, 64.0, x + 1.4, 71.0, hole)
-        s.rect(x - 4.0, 70.0, x + 4.0, 72.4, hole)
-    s.circle(0.0, 38.0, 1.7, C["gold"])
-    s.circle(0.0, 38.0, 0.7, shade(C["gold"], -0.5))
-    s.text("CARTRIDGE", "arial.ttf", 1.6, 0.0, 93.6, shade(C["shell"], 0.2))
-    s.line([(-3.0, 91.6), (0.0, 89.8), (3.0, 91.6)], shade(C["shell"], 0.2), 0.3)
-    s.rect(-L.NOTCH["x"], L.NOTCH["z"], L.NOTCH["x"], L.HEIGHT, C["dark"])
+        moulded(s, "OPEN", 1.9, side * 76.0, 17.4)
+        chevron(s, side * 76.0, 20.3, 4.0, 2.3)
     return s.image()
 
 
 def top():
-    """The top edge from above, its back at the region's top: y back from the face plays z's part."""
-    s = Sheet(L.REGIONS["top"][2:], (-L.WIDTH / 2, L.WIDTH / 2, 0.0, L.DEPTH), C["shell"])
-    ink = shade(C["shell"], 0.24)
-    x0, x1, y0, y1 = L.POWER["recess"]
-    s.rect(x0, y0, x1, y1, C["dark"], r=0.6)
-    s.text("POWER", "arial.ttf", 1.5, (x0 + x1) / 2, y0 - 2.6, ink)
-    x, y, r = L.JACKS["dc"]
-    s.circle(x, y, r + 0.6, shade(C["shell"], -0.4))
-    s.text("DC 9V", "arial.ttf", 1.4, x - 9.0, y, ink)
-    x, y, r = L.JACKS["phone"]
-    s.circle(x, y, r + 0.6, shade(C["shell"], -0.4))
-    s.text("PHONE", "arial.ttf", 1.4, x, y - 5.4, ink)
-    x, y, w, h = L.JACKS["ext"]
-    s.rect(x - w / 2 - 0.4, y - h / 2 - 0.4, x + w / 2 + 0.4, y + h / 2 + 0.4, C["dark"], r=0.5)
-    s.text("EXT.", "arial.ttf", 1.4, x, y - 5.0, ink)
-    v = L.VOLUME
-    s.rect(v["x"] - v["r"] - 1.2, v["y"][0] - 1.0, v["x"] + v["r"] + 1.2, v["y"][1] + 1.0, C["dark"], r=0.6)
-    s.text("VOLUME", "arial.ttf", 1.4, v["x"] + 1.0, v["y"][0] - 3.4, ink)
-    s.rect(-L.NOTCH["x"], L.NOTCH["y"], L.NOTCH["x"], L.DEPTH, C["dark"])
+    """The top edge from above, its back at the region's top: y back from the lens plays z's part."""
+    x0, _, w, h = L.REGIONS["top"]
+    s = Sheet((w, h), (-L.WIDTH / 2, L.WIDTH / 2, L.TOP_FROM, L.TOP_FROM + h * L.WIDTH / w), (40, 41, 44))
+    a, b, y0, _ = L.POWER["slot"]
+    moulded(s, "POWER", 1.7, (a + b) / 2, y0 - 2.4)
+    moulded(s, "DC9V", 1.6, L.DC["block"][0] - 4.0, 16.6)
+    moulded(s, "EXT.", 1.6, -48.0, 17.2)
+    moulded(s, "PHONE", 1.6, -66.0, 17.4)
+    moulded(s, "VOLUME", 1.6, (L.VOLUME[0] + L.VOLUME[1]) / 2, 17.4)
+    return s.image()
+
+
+def dpad():
+    """The D-pad's face: the light on it, the X cut at its middle, a tick on each quarter between the arms."""
+    d = L.DPAD
+    x, z = d["at"]
+    span = (x - 12.5, x + 12.5, z - 12.5, z + 12.5)
+    gx, gz = grid("dpad", span)
+    level = S.studio(slopes(S.dpad_depth(gx, gz), gx, gz), **CONTROLS)
+    s = Sheet(L.REGIONS["dpad"][2:], span, C["black"])
+    s.img.paste(Image.fromarray(lit("black", level)).resize(s.img.size, Image.BICUBIC))
+    k = d["arm"]
+    for shift, colour in ((0.0, (4, 4, 5)), (-0.28, (74, 75, 82))):      # each cut dark, its lower edge catching light
+        for dx in (1, -1):
+            s.line([(x - dx * k, z - k + shift), (x + dx * k, z + k + shift)], colour, 0.28)
+    for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        s.line([(x + dx * 6.9, z + dz * 6.9), (x + dx * 7.7, z + dz * 7.7)], (96, 98, 106), 0.35)
+    return s.image()
+
+
+def label():
+    """The rating label (seen from behind): the American console's."""
+    x0, x1, z0, z1 = L.LABEL
+    ink = (186, 188, 190)
+    s = Sheet(L.REGIONS["label"][2:], L.LABEL, (24, 25, 27), mirror=True)
+    left = x1 - 1.6                                         # as it's read, its left is the console's right
+    s.sega(left - 13.0, left, z1 - 5.6, ink)
+    for text, size, x, z in (("RATING: DC 9V  3W   6 AA BATTERIES (LR6)", 1.35, left - 15.0, z1 - 2.6),
+                             ("AC ADAPTOR: USE 2103 AC ADAPTOR ONLY", 1.35, left - 15.0, z1 - 5.4),
+                             ("GAME GEAR  MODEL 2110      SEGA ENTERPRISES, LTD.   MADE IN TAIWAN", 1.1, left, z1 - 8.2),
+                             ("This device complies with Part 15 of the FCC Rules. Operation is subject", 1.05, left - 1.0, z1 - 11.2),
+                             ("to the following two conditions: (1) This device may not cause harmful", 1.05, left - 1.0, z1 - 13.1),
+                             ("interference, and (2) this device must accept any interference received,", 1.05, left - 1.0, z1 - 15.0),
+                             ("including interference that may cause undesired operation.", 1.05, left - 1.0, z1 - 16.9)):
+        s.text(text, "arial.ttf", size, x, z, ink, anchor="l")
+    s.line([(x1 - 1.0, z1 - 9.6), (x0 + 1.0, z1 - 9.6), (x0 + 1.0, z0 + 1.0), (x1 - 1.0, z0 + 1.0), (x1 - 1.0, z1 - 9.6)], ink, 0.2)
+    return s.image()
+
+
+def serial():
+    x0, x1, z0, z1 = L.SERIAL
+    s = Sheet(L.REGIONS["serial"][2:], L.SERIAL, (24, 25, 27), mirror=True)
+    s.rect(x0 + 1.2, z0 + 3.4, x1 - 1.2, z1 - 1.0, (214, 214, 210))
+    s.text("012710942", "arial.ttf", 3.2, 0.0, (z0 + z1) / 2 + 1.2, (24, 24, 26), stretch=1.15)
+    s.text("SEGA OF AMERICA, INC.", "arial.ttf", 1.2, 0.0, z0 + 1.7, (200, 200, 198))
+    return s.image()
+
+
+def ext():
+    """The EXT connector from above: its metal shell round its contacts, the two corners towards the back cut off."""
+    x0, x1, y0, y1 = L.EXT
+    s = Sheet(L.REGIONS["ext"][2:], L.EXT, C["dark"])
+    for grow, colour in ((0.3, C["metal"]), (0.75, (30, 30, 32))):
+        a, b, c, d = x0 + grow, x1 - grow, y0 + grow, y1 - grow
+        s.poly([(a, c), (b, c), (b, d - 1.2), (b - 1.2, d), (a + 1.2, d), (a, d - 1.2)], colour)
+    s.rect(x0 + 2.8, y0 + 2.0, x1 - 2.8, y0 + 2.9, (92, 90, 86))
+    for k in range(10):
+        x = x0 + 3.4 + k * (x1 - x0 - 6.8) / 9
+        s.line([(x, y0 + 1.9), (x, y0 + 2.6)], C["gold"], 0.35)
     return s.image()
 
 
 # ---- The cartridge's label side --------------------------------------------------------------------------------------
 
 def gg_mark(s, x, z, cap, ink=WHITE):
-    """GAME GEAR in one line with its three ovals before it, its left end (as the face is seen) at x."""
+    """GAME GEAR in one line in the console's lettering, its three ovals before it, its left end (as it's read) at x."""
     dx = -1.0 if s.mirror else 1.0
     for k, (_, colour) in enumerate(OVALS):
-        s.ellipse(x + dx * (cap * 0.42 + k * cap * 0.95), z, cap * 0.32, cap * 0.46, colour, degrees=-25.0)
-    s.text("GAME GEAR", "ariblk.ttf", cap, x + dx * cap * 3.1, z, ink, anchor="l", shear=0.12, stretch=0.92)
+        s.ellipse(x + dx * (cap * 0.42 + k * cap * 0.95), z, cap * 0.32, cap * 0.5, colour, degrees=-25.0 * dx)
+    loops = L.lettering("gamegear")
+    line = max(p[1] for loop in loops for p in loop) - 4.6              # GAME's letters stand over this, GEAR's under it
+    at = x + dx * cap * 3.1
+    for word in ([q for q in loops if min(p[1] for p in q) > line], [q for q in loops if min(p[1] for p in q) <= line]):
+        left, right = min(p[0] for q in word for p in q), max(p[0] for q in word for p in q)
+        foot, head = min(p[1] for q in word for p in q), max(p[1] for q in word for p in q)
+        k = cap / (head - foot)
+        s.shape([[(dx * (a - left), b - foot) for a, b in q] for q in word], ink, at, z - cap / 2, k)
+        at += dx * ((right - left) * k + cap * 0.45)
 
 
 def cart_label(game):
     c = L.CART
     w, h = c["width"], c["height"]
     s = Sheet(L.REGIONS["cart"][2:], (-w / 2, w / 2, 0.0, h), C["cart"], mirror=True)
-    g0, g1, gz0, gz1 = c["grip"]
     for k in range(3):                                     # the grip's ridges
-        z = gz1 - 1.6 - 1.7 * k
-        s.line([(-16.0, z), (16.0, z)], shade(C["cart"], -0.5), 0.45)
-        s.line([(-16.0, z - 0.45), (16.0, z - 0.45)], shade(C["cart"], 0.15), 0.25)
+        z = 58.6 - 1.5 * k
+        s.line([(-19.0, z), (19.0, z)], shade(C["cart"], -0.6), 0.45)
+        s.line([(-19.0, z - 0.45), (19.0, z - 0.45)], shade(C["cart"], 0.2), 0.25)
     x0, x1, z0, z1 = c["label"]
     r_top, r_bottom = c["label_r"]
     s.rect(x0, z0, x1, z1, (18, 18, 20), r=r_bottom)
@@ -308,22 +378,21 @@ def cart_label(game):
     logo = logo.resize((round(logo.width * k), round(logo.height * k)), Image.LANCZOS)
     s.img.alpha_composite(logo, (round((box[0] + box[2] - logo.width) / 2), round(box[1] + (box[3] - box[1]) * 0.05)))
     s.rect(x0 + 0.6, band, x1 - 0.6, z1 - 0.6, (14, 14, 16), r=r_top - 0.6)
-    gg_mark(s, x1 - 3.2, (band + z1) / 2 - 0.2, 2.6)       # seen from its label side, its left is the cartridge's +x
-    s.text(game.publisher.upper(), "arialbd.ttf", 1.5, x0 + 9.0, (band + z1) / 2 - 0.2, (190, 190, 196))
+    gg_mark(s, x1 - 4.0, (band + z1) / 2 - 0.3, 3.0)       # seen from its label side, its left is the cartridge's +x
+    s.text(game.publisher.upper(), "arialbd.ttf", 1.5, x0 + 9.0, (band + z1) / 2 - 0.3, (190, 190, 196))
     sx, sz, sw, sh = c["sega"]                            # SEGA, moulded in its frame
-    moulded = shade(C["cart"], 0.12)
-    s.rect(sx - sw / 2, sz - sh / 2, sx + sw / 2, sz + sh / 2, moulded, r=sh / 2)
-    s.rect(sx - sw / 2 + 0.6, sz - sh / 2 + 0.6, sx + sw / 2 - 0.6, sz + sh / 2 - 0.6, C["cart"], r=sh / 2 - 0.6)
-    s.text("SEGA", "ariblk.ttf", 3.6, sx, sz, moulded, stretch=1.25)
+    light = shade(C["cart"], 0.2)
+    s.rect(sx - sw / 2, sz - sh / 2, sx + sw / 2, sz + sh / 2, light, r=sh / 2)
+    s.rect(sx - sw / 2 + 0.5, sz - sh / 2 + 0.5, sx + sw / 2 - 0.5, sz + sh / 2 - 0.5, shade(C["cart"], -0.25), r=sh / 2 - 0.5)
+    s.sega(sx - 7.6, sx + 7.6, sz - 2.25, light)
     return s.image()
 
 
 def print_atlas(game, out):
     atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["shell"])
-    paste(atlas, L.REGIONS["face"], face())
-    paste(atlas, L.REGIONS["back"], back())
-    paste(atlas, L.REGIONS["top"], top())
-    paste(atlas, L.REGIONS["cart"], cart_label(game))
+    for name, draw in (("face", face), ("back", back), ("button", button), ("top", top), ("dpad", dpad), ("label", label), ("serial", serial), ("ext", ext),
+                       ("cart", lambda: cart_label(game))):
+        paste(atlas, L.REGIONS[name], draw())
     swatch_blocks(atlas)
     atlas.save(out, optimize=True)
 
@@ -331,48 +400,50 @@ def print_atlas(game, out):
 # ---- The lens --------------------------------------------------------------------------------------------------------
 
 def lens_sheet():
-    return Sheet(L.LENS_PX, L.LENS, C["dark"], ss=3)
-
-
-def sega_logo(s, x, z, cap):
-    s.text("SEGA", "ariblk.ttf", cap, x, z, WHITE, stretch=0.88, inline=(30, 31, 34))
+    return Sheet(L.LENS_PX, L.LENS, C["dark"], ss=4)
 
 
 def lens_base():
     """The lens switched off: the black acrylic and its printing, the LCD's frame, the LCD itself grey."""
     s = lens_sheet()
-    s.poly(L.rounded(*L.PANEL, segments=12), (30, 31, 34))
-    s.poly(L.rounded(*L.PANEL, inset=0.45, segments=12), C["dark"])
-    for x, colour in OVALS:
-        s.ellipse(x, 95.6, 1.75, 2.7, colour, degrees=-25.0)
-    s.text("GAME", "ariblk.ttf", 3.85, -60.9, 89.4, WHITE, anchor="l", shear=0.1, stretch=0.74)
-    s.text("GEAR", "ariblk.ttf", 3.85, -57.3, 84.85, WHITE, anchor="l", shear=0.1, stretch=0.74)
     x, z, r = L.LED
-    s.circle(x, z, r + 0.35, (40, 40, 44))
-    s.circle(x, z, r, (44, 14, 10))
-    s.circle(x - 0.35, z + 0.35, 0.3, (120, 70, 64))
-    s.text("POWER", "arial.ttf", 1.15, x, 74.75, (204, 204, 204))
-    sega_logo(s, 52.4, 91.2, 4.3)
-    for line, z in (("PORTABLE", 87.1), ("VIDEO GAME", 84.3), ("SYSTEM", 81.4)):
-        s.text(line, "arial.ttf", 1.6, 44.6, z, C["teal"], anchor="l")
-    # The LCD's frame: grey, flat, then its bevel down to the window.
-    ox0, ox1, oz0, oz1 = L.FRAME["outer"]
-    wx0, wx1, wz0, wz1 = L.FRAME["window"]
-    bevel = L.FRAME["bevel"]
-    s.rect(ox0, oz0, ox1, oz1, C["frame"], r=1.2)
-    bx0, bx1, bz0, bz1 = wx0 - bevel, wx1 + bevel, wz0 - bevel, wz1 + bevel
-    s.poly([(bx0, bz1), (bx1, bz1), (wx1, wz1), (wx0, wz1)], shade(C["frame"], -0.22))   # the top, in shadow
-    s.poly([(bx0, bz0), (wx0, wz0), (wx1, wz0), (bx1, bz0)], shade(C["frame"], 0.3))    # the bottom, catching light
-    s.poly([(bx0, bz0), (bx0, bz1), (wx0, wz1), (wx0, wz0)], shade(C["frame"], -0.1))
-    s.poly([(bx1, bz0), (wx1, wz0), (wx1, wz1), (bx1, bz1)], shade(C["frame"], 0.12))
-    s.rect(wx0, wz0, wx1, wz1, C["lcd_off"])
-    img = s.image()
-    return img
+    height, a, b, lean = L.OVAL
+    for at, colour in OVALS:
+        s.ellipse(at, height, a, b, colour, degrees=lean)
+    s.shape(L.lettering("gamegear"), WHITE)
+    s.circle(x, z, r, (52, 50, 48))
+    s.circle(x, z, r - 0.35, (92, 84, 80))
+    s.circle(x - 0.5, z + 0.5, 0.4, (176, 170, 166))
+    s.shape(L.lettering("power"), (206, 206, 204))
+    s.sega(*L.SEGA, WHITE)
+    s.shape(L.lettering("portable"), C["teal"])
+    frame(s)
+    return s.image()
+
+
+def frame(s):
+    """The LCD's frame: a flat lip, then the bevel down to the LCD, its sides lit as from above."""
+    grey, f = C["frame"], L.FRAME
+    s.poly(L.frame(), shade(grey, 0.1))
+    x1, z0, z1 = f["foot"]
+    lip = [L.frame(f["lip"])[k] for k in range(len(L.frame()))]
+    s.poly(lip, grey)
+    top = [p for p in lip if p[1] > 90.0]
+    foot = [p for p in lip if p[1] < 50.0]
+    side = f["half"] - f["lip"]
+    s.poly([p for p in top] + [(-x1, z1), (x1, z1)], shade(grey, -0.18))
+    s.poly([(side, max(p[1] for p in foot)), (x1, z0), (x1, z1), (side, min(p[1] for p in top))], shade(grey, 0.06))
+    s.poly([(-side, max(p[1] for p in foot)), (-x1, z0), (-x1, z1), (-side, min(p[1] for p in top))], shade(grey, -0.05))
+    s.poly([p for p in sorted(foot)] + [(x1, z0), (-x1, z0)], shade(grey, 0.3))
+    x1, z0, z1 = f["lcd"]
+    s.rect(-x1 - 0.5, z0 - 0.4, x1 + 0.5, z1 + 0.4, shade(grey, -0.45))
+    s.rect(-x1, z0, x1, z1, C["lcd_off"])
 
 
 def window_box():
     """The LCD's window in the video's pixels (x0, y0, x1, y1)."""
-    x0, x1, z0, z1 = L.FRAME["window"]
+    x1, z0, z1 = L.FRAME["lcd"]
+    x0 = -x1
     lx0, lx1, lz0, lz1 = L.LENS
     w, h = L.LENS_PX
     return (round((x0 - lx0) / (lx1 - lx0) * w), round((lz1 - z1) / (lz1 - lz0) * h),

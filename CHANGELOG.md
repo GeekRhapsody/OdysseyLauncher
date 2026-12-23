@@ -13,6 +13,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 ### Changed
 
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
+- The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
 
 ### Fixed
 
