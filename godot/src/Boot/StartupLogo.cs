@@ -10,7 +10,7 @@ namespace Launcher.App.Boot;
 public partial class StartupLogo : Control
 {
     /// <summary>The logo's share of the window's shorter side: <c>SPLASH_SHARE</c> in tools/app-icon/make_icon.py.</summary>
-    private const float LogoShare = 0.4f;
+    private const float LogoShare = 0.5f;
 
     private Texture2D _logo = null!;
     private Color _background;

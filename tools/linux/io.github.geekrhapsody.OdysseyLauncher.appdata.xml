@@ -22,6 +22,8 @@
       <li>Finds your games in ES-DE's ROM folders, and your emulators where they're installed: a distribution's package, a Flatpak or an AppImage</li>
       <li>Downloads covers, screenshots, logos, videos and manuals from ScreenScraper, LaunchBox's Games DB, IGDB and SteamGridDB</li>
       <li>Plays a game's video and opens its manual</li>
+      <li>Gives everyone who plays a profile, with their own saves and play time</li>
+      <li>Connects to your RomM server: downloads its games, and syncs saves and savestates between your computers</li>
       <li>Runs Steam games and your own desktop shortcuts and scripts</li>
       <li>Can be driven entirely with a controller, including its settings</li>
       <li>Themes to choose from and download, and your own 3D models for systems and games</li>

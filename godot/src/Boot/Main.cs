@@ -376,10 +376,26 @@ public partial class Main : Node3D
             return;
         }
 
+        HoldLogo(true);
         BuildScene(services);
         _stage = Stage.WaitingForFrame;
         _waitingForFirstFrame = true;
         RenderingServer.FramePostDraw += OnFramePostDraw;
+    }
+
+    /// <summary>
+    /// The grid's first frame compiles every pipeline, many seconds on a CPU. Without a GPU, an X server keeps the logo in
+    /// the window meanwhile, whatever happens to the window (2026-12-23).
+    /// </summary>
+    private static void HoldLogo(bool hold)
+    {
+        if (DisplayServer.GetName() == "X11" && RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu)
+        {
+            PlatformServices.HoldX11Picture(
+                (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.DisplayHandle),
+                (nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle),
+                hold);
+        }
     }
 
     private void BuildScene(AppServices services)
@@ -525,6 +541,7 @@ public partial class Main : Node3D
 
     private void OnInteractive()
     {
+        HoldLogo(false);
         _memoryLog?.Mark("browsing");
         var ourCode = DebugHooks.Timeline.Between(StartupMarks.AutoloadEnterTree, StartupMarks.Interactive);
         var marks = new System.Text.StringBuilder();

@@ -38,7 +38,7 @@ PNG_OUT = 'tools/linux/odyssey-launcher.png'
 WORK = 'artifacts/app-icon'
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SPLASH_SIZE = 1440
-SPLASH_SHARE = 0.4         # the icon's share of the splash: LogoShare in StartupLogo.cs
+SPLASH_SHARE = 0.5         # the icon's share of the splash: LogoShare in StartupLogo.cs
 
 TILE_TOP = '#15152B'
 TILE_BOTTOM = '#04040C'    # the boot splash's colour (project.godot)

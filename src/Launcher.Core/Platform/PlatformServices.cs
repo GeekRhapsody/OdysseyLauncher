@@ -12,6 +12,27 @@ public static class PlatformServices
     public static IWindowFocus CreateWindowFocus() =>
         OperatingSystem.IsWindows() ? new WindowsWindowFocus() : NullWindowFocus.Instance;
 
+    /// <summary>
+    /// On an X server, has it repaint what the launcher's window shows now while the launcher draws nothing
+    /// (<paramref name="hold"/>), or stops that. Main thread; the handles are Xlib's, so only with Godot's X11 driver.
+    /// </summary>
+    public static void HoldX11Picture(nint display, nint window, bool hold)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        if (hold)
+        {
+            X11Window.HoldPicture(display, window);
+        }
+        else
+        {
+            X11Window.ReleasePicture(display, window);
+        }
+    }
+
     /// <summary>The Steam client's state, for following Steam games: the registry on Windows, <c>registry.vdf</c> on Linux.</summary>
     public static ISteamClient CreateSteamClient() =>
         OperatingSystem.IsWindows()
