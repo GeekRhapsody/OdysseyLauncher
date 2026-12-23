@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### Changed
+
+- The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
+
 ### Fixed
 
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.

@@ -67,12 +67,13 @@ def materials(colours, roughness, textures=None):
     return {n: material(n, colours[n], r, textures.get(n)) for n, r in roughness.items()}
 
 
-def finish(name, whole, parts, timeline, length, yaw, pitch, out, label, shaded=False):
+def finish(name, whole, parts, timeline, length, yaw, pitch, out, label, shaded=False, turns=False):
     """Builds the card's node tree, keys its `focused` clip and exports it. whole: the set. parts: {name: (object,
     place)} or {name: (object, place, holder)}, each moving part, its origin where it moves from, placed in the set
     (or in the holder, another of the parts). timeline(f) gives the parts' poses over length frames. The root turns the
     card to the three-quarter view (yaw degrees about the vertical, then pitch about the horizontal) and fits its rest
-    pose; shaded keeps the parts' vertex colours (relief.shade's)."""
+    pose; shaded keeps the parts' vertex colours (relief.shade's); with turns, the set moves too, its poses under its own
+    name."""
     scene = bpy.context.scene
     root = bpy.data.objects.new(name + "_root", None)
     scene.collection.objects.link(root)
@@ -83,7 +84,7 @@ def finish(name, whole, parts, timeline, length, yaw, pitch, out, label, shaded=
         obj.parent = parts[spec[2]][0] if len(spec) > 2 else whole
         obj.location = where
         nodes[part] = obj
-    key("focused", nodes, timeline, length)
+    key("focused", dict(nodes, **{whole.name: whole}) if turns else nodes, timeline, length)
     bpy.context.view_layer.update()
 
     tilt = Matrix.Rotation(math.radians(pitch), 4, "X") @ Matrix.Rotation(math.radians(yaw), 4, "Z")

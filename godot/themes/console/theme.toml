@@ -56,10 +56,12 @@ model = "models/systems/gba.glb"              # built by tools/console-models/gb
 video = "videos/gba.mp4"                      # drawn by tools/console-models/gba_video.py: the lens through the clip (the start-up, then Kaleidrop), played on its video material
 
 [systems.wonderswan]
-model = "models/systems/wonderswan.glb"       # built by tools/console-models/wonderswan.py, turned to a three-quarter view; its focused clip somersaults a cartridge into the back, then hops onto its end for a game played upright
+model = "models/systems/wonderswan.glb"       # built by tools/console-models/wonderswan.py: the Skeleton Green WonderSwan, clear plastic with its insides showing; its focused clip somersaults a cartridge (a made-up game) into its back, switches on, then hops onto its left end to play it upright, and takes the cartridge out
+video = "videos/wonderswan.mp4"               # drawn by tools/console-models/wonderswan_video.py: the window through the clip (the start-up, then Nebula Swarm upright in its eight greys), played on its video material
 
 [systems.wonderswancolor]
-model = "models/systems/wonderswancolor.glb"  # built by tools/console-models/wonderswan.py, turned to a three-quarter view; its focused clip swoops a cartridge in, then leaps onto its end in a full twirl
+model = "models/systems/wonderswancolor.glb"  # built by tools/console-models/wonderswan.py: the Crystal Blue WonderSwan Color, its back clear; its focused clip rolls a cartridge (a made-up game) in, presses POWER, then twirls onto its left end to play it upright, and takes the cartridge out
+video = "videos/wonderswancolor.mp4"          # drawn by tools/console-models/wonderswan_video.py: the window through the clip (the start-up, then Vermilion Squadron upright), played on its video material
 
 [systems.nds]
 model = "models/systems/nds.glb"                # built by tools/console-models/nintendo_ds.py: a DS Lite open, turned to a three-quarter view; its focused clip lights both screens, and the stylus taps TOUCH TO START

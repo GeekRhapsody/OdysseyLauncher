@@ -215,6 +215,18 @@ PAINTINGS = {
     "in the dusty main street of a Wild West town at sunset, two cartoonish outlaws peeking out from behind a barrel "
     "and a saloon window, a big low orange sun and red rock mesas behind. Keep the top third calm warm sky: a title "
     "will be printed there later. Landscape 3:2.",
+    "ws_verm_ground": "The scrolling ground of a fictional 1994 vertical-scrolling arcade shooting game, seen from "
+    "straight above, in crisp 16-bit pixel art with big clear shapes: green woods, a winding blue river, yellow and "
+    "green fields, two tiny villages with red roofs, a few small white clouds. Nothing flying: no aircraft, bullets, "
+    "ships, people or interface at all. Tall portrait 1:2, the picture's top and bottom edges plain green woods.",
+    "ws_verm_sprites": "Four sprites from a fictional 1994 vertical-scrolling arcade shooting game, in crisp 16-bit "
+    "pixel art with dark outlines and big clear shapes, seen from straight above, in a 2x2 grid of four equal square "
+    "panels, each centred with a margin round it. Every panel's background is the same plain flat pure magenta "
+    "(#FF00FF), with no shadow, scenery or lines between the panels, so they can be cut out. Nothing pink or magenta "
+    "anywhere else. Top left: the hero's bright red biplane, its nose pointing straight up. Top right: an enemy olive "
+    "green biplane, its nose pointing straight down. Bottom left: a round orange and yellow explosion fireball. "
+    "Bottom right: a wide brass and steel flying battleship with four propellers and gun turrets, its nose pointing "
+    "straight down.",
 }
 
 

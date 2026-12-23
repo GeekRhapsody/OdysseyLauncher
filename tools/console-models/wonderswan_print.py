@@ -1,442 +1,609 @@
-"""The WonderSwans' printing, for the console theme's models (tools/console-models/wonderswan.py).
+"""The WonderSwans' printing, for the console theme's WonderSwan and WonderSwan Color cards (wonderswan.py).
+wonderswan_layout.py has the measurements and where each part is in the textures.
 
-Draws each handheld's print atlas, its regions as wonderswan_layout.py places them, each in millimetres as the model's
-planar UVs map it: the front (the body's colour with what shows through its clear plastic, the screen's surround, the
-switched-off screen, the legends, the buttons' wells and tops, the speaker), the back (the empty cartridge slot, the
-screws, the sticker), the cartridge's label side (a made-up game, Odyssey) and its other side, the start-up screen,
-and a game played upright, drawn a quarter turn clockwise. The screens are drawn at the WonderSwan's 224 x 144 pixels
-and pasted one texel a pixel. Run it with the system Python (Pillow):
+Writes three images for each into a folder:
+- <kind>_shell.png: the clear plastic, its colour and how much it hides (alpha): the face from the front (the wells
+  round the buttons and their moulded crosses, the legends moulded beside them, the speaker's slots, the shade the
+  buttons and the screen's surround hold) and the back from behind (the battery's door, the moulded lines). Denser
+  round the edges, where a real case is seen through more of itself.
+- <kind>_print.png: everything solid: what shows through the plastic (`inside`, the main board's front, and `board`, its
+  back), the screen's surround with its printing, the sticker, the buttons' tops, the cartridge's two sides (a made-up
+  game) and swatches.
+- <kind>_screen.png: the window with the screen switched off, the `video` material's own texture.
 
-    python tools/console-models/wonderswan_print.py <out folder>
+WonderSwan's name, its swan and Color are Bandai's own shapes (wonderswan_logo.svg: Wikimedia Commons'
+Wonderswan-Color-Logo.svg, public domain), in the colours the consoles have them. Run it with the system Python (Pillow,
+numpy, ImageMagick for the SVG):
 
-It writes wonderswan_print.png and wonderswancolor_print.png there.
+    python tools/console-models/wonderswan_print.py artifacts/made-up-games artifacts/wonderswans
 """
 
+import io
 import math
 import os
+import subprocess
 import sys
+from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import wonderswan_layout as L  # noqa: E402
-from game_boy_print import FONTS, SCALE, Face, rgb, rounded_polygon  # noqa: E402
+from gba_print import Canvas, circle, mix, rgb, rounded_rect, stadium  # noqa: E402
 
-LCD = ["#A3AA92", "#79806C", "#4D5345", "#262A20"]  # the WonderSwan's four shades, lightest first
-INK = "#3E434B"
-
-
-def grown(corners, centre, amount):
-    """Corners moved away from centre by amount (millimetres)."""
-    cx, cz = centre
-    out = []
-    for x, z in corners:
-        d = math.hypot(x - cx, z - cz)
-        out.append((x + (x - cx) / d * amount, z + (z - cz) / d * amount))
-    return out
+WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+LOGO_VIEW = (2659.3, 2159.0)      # the SVG's own size, and where its three parts are in it
+LOGO_PARTS = dict(swan=(490, 0, 2170, 1420), name=(0, 1470, 2659, 1700), color=(480, 1750, 2170, 2159))
 
 
-def petal_outline(m, x, z, degrees, grow=0.0):
-    corners, radii = L.petal_corners(m, x, z, degrees)
-    if grow:
-        corners = grown(corners, (x, z), grow)
-        radii = [r + grow * 0.6 for r in radii]
-    return rounded_polygon(corners, radii, 12)
+# ---- Bandai's lettering -----------------------------------------------------------------------------------------------
+
+@lru_cache
+def drawn_logo():
+    png = subprocess.run(["magick", "-background", "white", "-density", "96", os.path.join(HERE, "wonderswan_logo.svg"),
+                          "-flatten", "-resize", "2659x", "png:-"], check=True, capture_output=True).stdout
+    return Image.open(io.BytesIO(png)).convert("RGB")
 
 
-def screw(face, x, z, colour, r=1.6):
-    face.circle(x, z, r, rgb(colour, 0.78))
-    face.circle(x, z, r * 0.62, rgb(colour, 0.62))
-    face.line(x - r * 0.45, z, x + r * 0.45, z, 0.25, rgb(colour, 0.9))
-    face.line(x, z - r * 0.45, x, z + r * 0.45, 0.25, rgb(colour, 0.9))
+@lru_cache
+def logo(part):
+    """One part of the logo as a mask, cropped to its ink."""
+    img = drawn_logo()
+    k = img.width / LOGO_VIEW[0]
+    cut = img.crop([round(v * k) for v in LOGO_PARTS[part]])
+    ink = ImageChops.invert(cut.convert("HSV").getchannel("S")) if part != "name" else cut.convert("L")
+    ink = ImageChops.invert(ink)
+    return ink.crop(ink.point(lambda v: 255 if v > 40 else 0).getbbox())
 
 
-def insides(face, m, kind):
-    """What shows through the clear plastic, faintly: the board's edge, screw posts, the speaker's magnet, a few holes."""
-    case = m["colours"]["case"]
-    w, h = m["width"], m["height"]
-    face.rounded(-w / 2 + 9.0, w / 2 - 9.0, 6.0, h - 6.0, 6.0, rgb(case, 0.95))
-    face.rounded(-w / 2 + 10.0, w / 2 - 10.0, 7.0, h - 7.0, 5.0, rgb(case))
-    for x, z in ((-w / 2 + 6.5, 6.5), (-w / 2 + 6.5, h - 7.0), (w / 2 - 7.0, 8.5), (w / 2 - 7.0, h - 8.0),
-                 (-30.0, 36.0), (40.0, 36.0)):
-        face.circle(x, z, 2.2, rgb(case, 0.88))
-        face.circle(x, z, 1.1, rgb(case, 1.08))
-    for k in range(5):
-        face.circle(42.0 + 2.2 * (k % 2), 30.0 + k * 2.6, 0.55, rgb(case, 0.82))
-    for cluster in ("Y", "X"):
-        cx, cz = m["clusters"][cluster]
-        face.circle(cx, cz, 10.8, rgb(case, 0.93))
-        face.circle(cx, cz, 2.2, rgb(case, 0.85))
-    if kind == "wonderswancolor":
-        for z in range(4):
-            for x in range(3):
-                face.circle(46.0 + x * 2.0, 40.0 + z * 2.0, 0.45, rgb(case, 0.8))
+def stamp(c, mask, x0, x1, z0, z1, colour):
+    """A mask drawn in colour across a box of the canvas."""
+    (px0, py0), (px1, py1) = c.p(x0, z1), c.p(x1, z0)
+    size = (round(px1 - px0), round(py1 - py0))
+    c.img.paste(Image.new("RGBA", size, colour + (255,)), (round(px0), round(py0)), mask.resize(size, Image.LANCZOS))
 
 
-def bezel(face, m):
-    b = m["bezel"]
-    (x0, x1), (top_left, top_right), bottom, tab = b["x"], b["top"], b["bottom"], b["tab"]
-    colour = b["colour"]
-    face.polygon(rounded_polygon([(x1, bottom), (x1, top_right), (x0, top_left), (x0, bottom)], [3.5, 3.5, 3.5, 3.5], 12),
-                 rgb(colour))
-    (tx0, tx1) = tab["x"]
-    face.polygon(rounded_polygon([(tx1, tab["bottom"]), (tx1 + 3.0, bottom + 6.0), (tx0, bottom + 6.0), (tx0, tab["bottom"])],
-                                 [3.0, 0.3, 0.3, 3.0], 10), rgb(colour))
-    # A soft sheen along the top, as the silver catches the light.
-    if colour == "#C3C7CE":
-        for k in range(10):
-            z = top_right - 1.0 - k * 0.5
-            face.line(x0 + 4.0, z + (top_left - top_right) * 0.5, x1 - 4.0, z, 0.5, rgb(colour, 1.06 - k * 0.006))
+def soft(c, draw, colour, alpha, blur):
+    """draw(ImageDraw) in white on black, blurred by blur mm, laid over the canvas as colour at alpha."""
+    mask = Image.new("L", c.img.size, 0)
+    draw(ImageDraw.Draw(mask))
+    if blur:
+        mask = mask.filter(ImageFilter.GaussianBlur(blur * c.sx))
+    layer = Image.new("RGBA", c.img.size, colour + (0,))
+    layer.putalpha(mask.point(lambda v: round(v * alpha)))
+    c.over(layer)
 
 
-def glass(face, m):
-    g, s = m["glass"], m["screen"]
-    (x0, x1), (z0, z1) = g["x"], g["z"]
-    face.rounded(x0, x1, z0, z1, 1.6, rgb(g["colour"]))
-    sx0, sx1, sz0, sz1 = L.screen_box(s["x"], s["z"], s["width"], s["height"])
-    face.rounded(sx0 - 0.5, sx1 + 0.5, sz0 - 0.5, sz1 + 0.5, 0.4, rgb(s["colour"], 0.9))
-    face.rounded(sx0, sx1, sz0, sz1, 0.3, rgb(s["colour"]))
+# ---- The clear plastic ------------------------------------------------------------------------------------------------
+
+class Clear:
+    """A region of the shell: its colour, and beside it how much it hides, 0 to 255, drawn together."""
+
+    def __init__(self, rect, box, colour, hides):
+        self.colour = Canvas(rect, box, colour)
+        self.hides = Canvas(rect, box, (hides,) * 3)
+
+    def shape(self, points, colour, hides, blur=0.0, strength=1.0):
+        for c, tone in ((self.colour, colour), (self.hides, (hides,) * 3)):
+            soft(c, lambda d, c=c: d.polygon([c.p(*p) for p in points], fill=255), tone, strength, blur)
+
+    def stroke(self, points, width, colour, hides, blur=0.0, strength=1.0):
+        for c, tone in ((self.colour, colour), (self.hides, (hides,) * 3)):
+            soft(c, lambda d, c=c: d.line([c.p(*p) for p in points], fill=255, width=max(1, round(width * c.sx)),
+                                          joint="curve"), tone, strength, blur)
+
+    def letters(self, s, x, z, size, base, turn=0.0, stretch=1.0):
+        """A moulded legend: its dark side, then its lit one."""
+        for d, tone, hides in ((0.14, mix(base, BLACK, 0.6), 235), (-0.08, mix(base, WHITE, 0.25), 200)):
+            self.colour.text(s, "arialbi.ttf", size, x + d, z - d, tone, turn=turn, stretch=stretch)
+            self.hides.text(s, "arialbi.ttf", size, x + d, z - d, (hides,) * 3, turn=turn, stretch=stretch)
+
+    def paste(self, atlas):
+        x, y, w, h = self.colour.rect
+        rgb_, a = (c.img.convert("RGB").resize((w, h), Image.LANCZOS) for c in (self.colour, self.hides))
+        out = np.dstack([np.asarray(rgb_), np.asarray(a)[..., :1]])
+        out = np.pad(out, ((L.PAD, L.PAD), (L.PAD, L.PAD), (0, 0)), mode="edge")
+        atlas.paste(Image.fromarray(out), (x - L.PAD, y - L.PAD))
 
 
-def diagonal_legend(face, name, x, z, colour, degrees=-52.0, cap=1.25):
-    """SOUND, START, POWER: a word slanting down to the right with a line under it, ending at (x, z)."""
+def rim(s, outline, base, hides):
+    """The case's edge: darker and denser, as it's seen through its own depth."""
+    loop = outline + outline[:1]
+    s.stroke(loop, 5.0, mix(base, BLACK, 0.18), hides, blur=1.1, strength=0.8)
+    s.stroke(loop, 1.6, mix(base, BLACK, 0.4), min(255, hides + 25), blur=0.25, strength=0.9)
+
+
+def star(cx, cz, reach, half, degrees):
+    """A thin four-sided spike both ways through (cx, cz): one line of a clover's moulded cross."""
     a = math.radians(degrees)
-    length = 7.5
-    sx, sz = x - length * math.cos(a), z - length * math.sin(a)
-    face.line(sx, sz, x, z, 0.28, colour)
-    nx, nz = -math.sin(a), math.cos(a)  # the side the word sits on, above the line
-    mx, mz = (sx + x) / 2 + nx * 1.1, (sz + z) / 2 + nz * 1.1
-    face.text(name, "arialbd.ttf", cap, mx, mz, colour, anchor="centre", degrees=degrees)
+    c, s = math.cos(a), math.sin(a)
+    return [(cx + x * c - z * s, cz + x * s + z * c) for x, z in ((reach, 0), (2.5, half), (-2.5, half), (-reach, 0),
+                                                                  (-2.5, -half), (2.5, -half))]
 
 
-def speaker_ws(face, m):
+def clover(s, m, name, base):
+    """The well a clover (or A and B) sits in: the shade round its buttons, its cross, on the Color its round key pad."""
+    cx, cz = m["clovers"][name]
+    dark = mix(base, BLACK, 0.62)
+    leaves = [n for n, (c, _) in L.LEAVES.items() if c == name]
+    if "disc" in m and name != "AB":
+        ring = circle(cx, cz, m["disc"], 72)
+        s.shape(ring, mix(base, BLACK, 0.22), 150)
+        s.stroke(ring + ring[:1], 0.55, dark, 225)
+        s.stroke(circle(cx - 0.15, cz + 0.15, m["disc"] - 0.6, 72), 0.25, mix(base, WHITE, 0.4), 190, strength=0.8)
+    elif "disc" in m:
+        well = stadium(*[(a + b) / 2 for a, b in zip(L.leaf_middle(m, "A"), L.leaf_middle(m, "B"))], 23.5, 14.0, 45.0)
+        s.shape(well, mix(base, BLACK, 0.22), 150)
+        s.stroke(well + well[:1], 0.5, dark, 220)
+    for n in leaves:
+        s.shape(L.leaf(m, n, 1.5), dark, 215, blur=0.7, strength=0.75)
+    if name != "AB":
+        for degrees in (45.0, 135.0):
+            s.shape(star(cx, cz, 10.6, 0.95, degrees), mix(base, BLACK, 0.72), 235, blur=0.12)
+            s.shape(star(cx - 0.25, cz + 0.3, 10.0, 0.22, degrees), mix(base, WHITE, 0.35), 205, blur=0.08)
+    for n in leaves:
+        s.shape(L.leaf(m, n, 0.42), mix(base, BLACK, 0.82), 250)
+
+
+def dots(s, m, name, base):
+    """The dots moulded outside each of the WonderSwan's leaves: one to four."""
+    cx, cz = m["clovers"][name]
+    for k in range(4):
+        a = math.radians(90.0 - 90.0 * k)
+        for i in range(k + 1):
+            u, v = 11.2, (i - k / 2) * 1.5
+            x, z = cx + u * math.cos(a) - v * math.sin(a), cz + u * math.sin(a) + v * math.cos(a)
+            s.shape(circle(x + 0.1, z - 0.1, 0.42, 16), mix(base, BLACK, 0.6), 230)
+            s.shape(circle(x - 0.08, z + 0.08, 0.2, 12), mix(base, WHITE, 0.4), 220)
+
+
+def legends(s, m, base):
+    """What's moulded into the WonderSwan's face: the clovers' letters and dots, A, B, ON and OFF."""
+    for name in "YX":
+        dots(s, m, name, base)
+        cx, cz = m["clovers"][name]
+        s.letters(name, cx - 8.4, cz - 8.7, 3.0, base, turn=-45.0)
+    ax, az = L.leaf_middle(m, "A")
+    bx, bz = L.leaf_middle(m, "B")
+    s.letters("A", ax - 4.4, az + 4.9, 2.9, base)
+    s.letters("B", bx - 4.6, bz + 4.8, 2.9, base)
+    s.letters("ON", -57.6, 43.2, 1.9, base, turn=-90.0)
+    s.letters("OFF", -57.7, 35.2, 1.9, base, turn=-90.0)
+    fin = [(46.8, 44.6), (50.0, 41.0), (53.6, 37.4), (55.8, 34.2), (56.8, 29.0), (56.8, 21.0), (55.4, 16.4), (52.4, 13.0),
+           (48.0, 11.2), (44.6, 11.0)]
+    s.stroke(fin, 0.7, mix(base, BLACK, 0.55), 215, blur=0.2, strength=0.9)
+    s.stroke([(x + 0.6, z - 0.4) for x, z in fin], 0.35, mix(base, WHITE, 0.35), 180, blur=0.15, strength=0.8)
+
+
+def speaker(s, m, base):
+    """The disc over the speaker, the clearest part of the case, and the slots over the edge beside it."""
     x, z, r = m["speaker"]
-    case = m["colours"]["case"]
-    face.circle(x, z, r + 0.6, rgb(case, 0.82))
-    face.circle(x, z, r, rgb(case, 0.9))
-    face.circle(x, z, r * 0.62, rgb(case, 0.74))
-    face.circle(x, z, r * 0.3, rgb(case, 0.66))
-    for k in range(6):
-        zz = z - 3.75 + k * 1.5
-        face.line(x + 2.2, zz, x + r + 2.6, zz, 0.6, rgb(case, 0.55))
-
-
-def speaker_wsc(face, m):
-    x, z, r = m["speaker"]
-    case = m["colours"]["case"]
-    face.circle(x, z, r + 0.7, rgb(case, 0.8))
-    face.circle(x, z, r, rgb(case, 1.12))
-    for k, shade in enumerate((1.02, 0.94, 0.86)):
-        face.ring(x, z, r * (0.85 - 0.22 * k), 0.35, rgb(case, shade))
-    face.circle(x, z, r * 0.25, rgb(case, 0.78))
-
-
-def buttons(face, m, kind):
-    """The petals' wells and tops (their tops are this texture, projected onto the buttons), with the Color's legends."""
-    case, top = m["colours"]["case"], m["colours"]["buttons"]
-    petals = L.petal_centres(m)
-    if kind == "wonderswancolor":
-        top = "#C9D8E8"
-        for cluster in ("Y", "X"):
-            cx, cz = m["clusters"][cluster]
-            face.circle(cx, cz, m["disc"] + 0.5, rgb(case, 0.8))
-            face.circle(cx, cz, m["disc"], rgb(case, 1.16))
-            face.circle(cx, cz, m["disc"] - 1.0, rgb(case, 1.24))
-        # A and B share a well along the diagonal between them.
-        reach = m["petal"][0]
-        cx, cz = m["clusters"]["AB"]
-        face.pill(cx + reach / 2, cz - reach / 2, 2 * reach + 10.5, 10.5, 45.0, rgb(case, 0.8))
-        face.pill(cx + reach / 2, cz - reach / 2, 2 * reach + 9.5, 9.5, 45.0, rgb(case, 1.14))
-    for name, x, z, a in petals:
-        face.polygon(petal_outline(m, x, z, a, 0.7), rgb(case, 0.62))
-    for name, x, z, a in petals:
-        face.polygon(petal_outline(m, x, z, a), rgb(top))
-        if kind == "wonderswancolor":
-            lx, lz = x + 0.5 * math.cos(math.radians(a)), z + 0.5 * math.sin(math.radians(a))
-            face.text(name, "arialbd.ttf", 1.55, lx, lz, "#2B4C86", anchor="centre", stretch=0.95)
-
-    # The diamonds' letters beside them on the WonderSwan.
-    if kind == "wonderswan":
-        for cluster, dx, dz in (("Y", -9.5, -9.0), ("X", -9.5, -9.0)):
-            cx, cz = m["clusters"][cluster]
-            face.text(cluster, "arialbd.ttf", 1.6, cx + dx, cz + dz, rgb(case, 0.55), anchor="centre")
-        cx, cz = m["clusters"]["AB"]
-        face.text("A", "arialbd.ttf", 1.6, cx + 6.6, cz + 6.2, rgb(case, 0.55), anchor="centre")
-        face.text("B", "arialbd.ttf", 1.6, cx - 6.4, cz - 6.6, rgb(case, 0.55), anchor="centre")
-
-
-def pills(face, m, kind):
-    length, width = m["pill"]
-    bez = m["bezel"]["colour"]
-    for name, x, z in m["pills"]:
-        face.pill(x, z, length + 1.6, width + 1.6, 0.0, rgb(bez, 0.72))
-        face.pill(x, z, length, width, 0.0, rgb(m["colours"]["buttons"]))
-        diagonal_legend(face, name, x - length / 2 + 0.6, z + width / 2 + 1.4, INK if kind == "wonderswan" else "#9A9DA6")
-    if kind == "wonderswancolor":
-        x, z, length, width = m["power"]
-        face.pill(x, z, length + 1.8, width + 1.8, 0.0, rgb(m["colours"]["dark"]))
-        face.pill(x, z, length, width, 0.0, rgb(m["colours"]["power"]))
-        diagonal_legend(face, "POWER", x - length / 2 + 0.6, z + width / 2 + 1.6, "#2F7FD8")
-
-
-def front_wonderswan(m):
-    face = Face(m["regions"]["front"]["mm"], rgb(m["colours"]["case"]))
-    insides(face, m, "wonderswan")
-    bezel(face, m)
-    glass(face, m)
-    face.text("WonderSwan", "arialbi.ttf", 2.5, 19.5, 60.6, INK, anchor="centre", shear=0.18, stretch=1.05)
-    speaker_ws(face, m)
-    buttons(face, m, "wonderswan")
-    pills(face, m, "wonderswan")
-    return face
-
-
-def front_wonderswancolor(m):
-    face = Face(m["regions"]["front"]["mm"], rgb(m["colours"]["case"]))
-    insides(face, m, "wonderswancolor")
-    bezel(face, m)
-    glass(face, m)
-    face.text("WonderSwan", "arialbi.ttf", 2.0, -12.6, 69.8, "#8A8E97", anchor="centre", shear=0.18, stretch=1.05)
-    face.text("Color", "arialbi.ttf", 3.6, -12.6, 65.6, "#1590C8", anchor="centre", shear=0.1, stretch=1.1)
-    speaker_wsc(face, m)
-    buttons(face, m, "wonderswancolor")
-    pills(face, m, "wonderswancolor")
-    return face
-
-
-# ---- The back --------------------------------------------------------------------------------------------------------
-
-def rear(m, kind):
-    """The back, seen from behind (x is the front's, negated): the empty slot the cartridge slides into from the top,
-    the board and screws through the plastic, the sticker."""
-    case = m["colours"]["case"]
-    face = Face(m["regions"]["rear"]["mm"], rgb(case))
-    w, h = m["width"], m["height"]
-    c = m["cart"]
-    cx = -c["x"]
-    face.rounded(-w / 2 + 8.0, w / 2 - 8.0, 5.0, h - 5.0, 6.0, rgb(case, 0.92))
-    face.rounded(-w / 2 + 9.0, w / 2 - 9.0, 6.0, h - 6.0, 5.0, rgb(case, 0.97))
-    for x, z in ((-w / 2 + 6.5, 6.5), (-w / 2 + 6.5, h - 7.0), (w / 2 - 7.0, 8.5), (w / 2 - 7.0, h - 8.0),
-                 (cx - c["width"] / 2 - 5.0, h - 22.0), (cx + c["width"] / 2 + 5.0, h - 22.0)):
-        screw(face, x, z, case)
-
-    # The slot: open at the top, the board's green and its connector at the bottom.
-    x0, x1, z0 = cx - c["width"] / 2 - 1.0, cx + c["width"] / 2 + 1.0, h - c["height"] - 1.5
-    face.rounded(x0 - 0.8, x1 + 0.8, z0 - 0.8, h + 2.0, 2.0, rgb(case, 0.7))
-    face.rounded(x0, x1, z0, h + 2.0, 1.5, rgb("#22282A"))
-    face.rounded(x0 + 3.0, x1 - 3.0, z0 + 7.0, h - 4.0, 1.0, rgb("#2E4A36"))
+    s.shape(circle(x, z, r - 0.4, 64), mix(base, WHITE, 0.22), 70, blur=0.2)
+    s.stroke(circle(x, z, r, 64), 0.6, mix(base, BLACK, 0.5), 205, blur=0.08)
+    end = m["width"] / 2
+    start = 49.4 if "disc" not in m else 58.6
     for k in range(5):
-        face.rounded(x0 + 6.0 + k * 9.0, x0 + 12.0 + k * 9.0, z0 + 12.0 + (k % 2) * 6, z0 + 18.0 + (k % 2) * 6, 0.4,
-                     rgb("#1A1C1E"))
-    face.rounded(x0 + 3.0, x1 - 3.0, z0 + 1.0, z0 + 5.0, 0.5, rgb("#3A3A3A"))
-    for k in range(24):
-        x = x0 + 4.5 + k * (x1 - x0 - 9.0) / 23
-        face.line(x, z0 + 1.6, x, z0 + 4.4, 0.6, rgb("#C9A54A"))
-
-    # The sticker below it, and the battery cover's RELEASE arrow.
-    face.rounded(cx - 24.0, cx + 16.0, z0 - 8.0, z0 - 1.5, 0.4, rgb("#F2F2EE"))
-    face.rounded(cx - 23.0, cx - 17.5, z0 - 7.2, z0 - 2.3, 0.2, rgb("#101010"))
-    face.text("BAN", "arialbd.ttf", 1.4, cx - 20.25, z0 - 3.6, "#F2F2EE", anchor="centre")
-    face.text("DAI", "arialbd.ttf", 1.4, cx - 20.25, z0 - 5.9, "#F2F2EE", anchor="centre")
-    model = "WSC-001" if kind == "wonderswancolor" else "WS-001"
-    face.text(f"©BANDAI {1999 if kind == 'wonderswan' else 2000}   BATTERY LR6(AA)×1", "arial.ttf", 0.9,
-              cx - 16.0, z0 - 3.3, "#303030")
-    face.text(f"MODEL No.{model}   MADE IN JAPAN", "arial.ttf", 0.9, cx - 16.0, z0 - 5.9, "#303030")
-    face.text("←RELEASE", "arialbd.ttf", 1.1, cx - 12.0, 3.4, rgb(case, 0.62), anchor="centre")
-    return face
+        zz = z + 4.1 - 2.04 * k
+        if "disc" not in m:
+            s.shape(rounded_rect(start, zz - 0.62, end - 1.2, zz + 0.62, 0.6), mix(base, BLACK, 0.3), 120)
+        s.shape(rounded_rect(max(start, end - 4.2), zz - 0.55, end + 1.0, zz + 0.55, 0.3), mix(base, BLACK, 0.85), 245)
 
 
-# ---- The cartridge ---------------------------------------------------------------------------------------------------
+def shell_front(atlas, m, outline, surround):
+    base = rgb(m["colours"]["shell"])
+    s = Clear(L.SHELL_REGIONS["front"], L.FACE_BOX, base, 122)
+    rim(s, outline, base, 170)
+    flat = [(x, z) for x, z in outline if z < 9.0]
+    s.stroke([(x, max(z + 6.0, 6.6)) for x, z in flat], 0.35, mix(base, WHITE, 0.35), 170, blur=0.2, strength=0.5)
+    speaker(s, m, base)
+    for name in ("Y", "X", "AB"):
+        clover(s, m, name, base)
+    if "disc" not in m:
+        legends(s, m, base)
+    s.stroke(surround + surround[:1], 2.6, mix(base, BLACK, 0.55), 215, blur=0.5, strength=0.8)
+    s.stroke(surround + surround[:1], 1.3, mix(base, BLACK, 0.8), 250)
+    length, width, _ = m["pill"]
+    for x, z in m["pills"].values():
+        s.shape(stadium(x, z, length + 2.4, width + 2.4), mix(base, BLACK, 0.6), 230, blur=0.3)
+        s.shape(stadium(x, z, length + 0.9, width + 0.9), mix(base, BLACK, 0.85), 252)
+    s.paste(atlas)
 
-def emblem(draw, cx, cy, r, colours, width):
-    """The WonderSwan's swan: a ring with a swirl curling into it, in pixels on a PIL draw."""
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], outline=colours[0], width=width)
-    draw.arc([cx - r * 0.62, cy - r * 0.75, cx + r * 0.62, cy + r * 0.5], 200, 520, fill=colours[1 % len(colours)],
-             width=width)
-    draw.ellipse([cx - r * 0.18 + r * 0.3, cy - r * 0.45 - r * 0.18, cx + r * 0.18 + r * 0.3, cy - r * 0.45 + r * 0.18],
-                 fill=colours[-1])
+
+def flipped(points):
+    return [(-x, z) for x, z in points]
 
 
-def cart_label_side(m, kind):
-    """The label side, seen looking at it (wonderswan.py mirrors it onto the cartridge's +y face)."""
-    colour = m["colours"]["cart"]
-    face = Face(m["regions"]["cart"]["mm"], rgb(colour))
-    c = m["cart"]
-    hw, height, contacts = c["width"] / 2, c["height"], c["contacts"]
+def shell_back(atlas, m, outline):
+    """The back from behind: x is the front's, negated."""
+    base = rgb(m["colours"]["back"])
+    clear = m["colours"]["back"] != m["colours"]["shell"] and "disc" in m
+    s = Clear(L.SHELL_REGIONS["back"], L.FACE_BOX, base, 62 if clear else 125)
+    line, hides = mix(base, BLACK, 0.55), 190
+    rim(s, flipped(outline), mix(base, BLACK, 0.1), 130 if clear else 175)
+    x0, x1 = -m["door"][1], -m["door"][0]
+    s.stroke([(x0, -1.0), (x0, 26.2), (x1, 26.2), (x1, -1.0)], 0.45, line, hides)
+    b0, b1 = -m["bulge"][1], -m["bulge"][0]
+    pill = stadium((b0 + b1) / 2, 14.7, b1 - b0, 17.0)
+    s.stroke(pill + pill[:1], 1.2, line, 140, blur=0.4, strength=0.8)
+    s.letters("RELEASE", (x0 + x1) / 2 - 12.0, 2.4 if not clear else 3.4, 1.7, base)
+    c0, c1 = -m["bay"][1], -m["bay"][0]
+    s.stroke([(c0, 75.0), (c0, 43.6), (c1, 43.6), (c1, 75.0)], 0.7, line, hides + 20)
+    plate = rounded_rect((c0 + c1) / 2 - 15.5, 46.3, (c0 + c1) / 2 + 15.5, 48.9, 0.3)
+    s.stroke(plate + plate[:1], 0.25, line, hides)
+    s.letters(f"© BANDAI {'2000' if clear else '1998'} MADE IN JAPAN", (c0 + c1) / 2, 47.6, 1.45, base, stretch=1.1)
+    for x, z in m["screws"]:
+        s.shape(circle(-x, z, 2.9, 32), mix(base, BLACK, 0.45), 200, blur=0.2)
+    s.paste(atlas)
 
-    # The smoky body: a little lighter where it's thin, the grip slot along the top.
-    face.rounded(-hw + 0.8, hw - 0.8, contacts + 0.5, height - 0.8, 1.2, rgb(colour, 1.18))
-    face.rounded(-11.0, 11.0, height - 3.2, height - 1.6, 0.8, rgb(colour, 0.7))
 
-    # The contacts: the board's edge, gold strips.
-    face.rounded(-hw + 2.4, hw - 2.4, 0.0, contacts + 0.3, 0.3, rgb("#3F7A4E"))
+# ---- What's inside ----------------------------------------------------------------------------------------------------
+
+def traces(c, rng, box, colour, count):
+    """A board's tracks: short runs at 0, 45 and 90 degrees between vias."""
+    x0, x1, z0, z1 = box
+    for _ in range(count):
+        x, z = rng.uniform(x0, x1), rng.uniform(z0, z1)
+        points = [(x, z)]
+        for _ in range(rng.integers(2, 5)):
+            a, d = math.radians(45.0 * rng.integers(0, 8)), rng.uniform(1.5, 6.0)
+            x = min(x1, max(x0, x + d * math.cos(a)))
+            z = min(z1, max(z0, z + d * math.sin(a)))
+            points.append((x, z))
+        c.line(points, colour, 0.22)
+        for p in (points[0], points[-1]):
+            c.ellipse(*p, 0.42, 0.42, mix(colour, WHITE, 0.5))
+            c.ellipse(*p, 0.18, 0.18, mix(colour, BLACK, 0.5))
+
+
+def tracks(c, box, k):
+    """The board beside the screen: a bundle of tracks down it, bending round its test pads."""
+    x0, x1, z0, z1 = box
+    dark = mix(k["board"], BLACK, 0.4)
+    for i in range(6):
+        x = x0 + 1.4 + 0.75 * i
+        c.line([(x, z1 - 2.0), (x, z0 + 21.0 - 0.9 * i), (x + 3.4, z0 + 17.6 - 0.9 * i), (x + 3.4, z0 + 1.0)], dark, 0.24)
+    for x, z, r in ((6.0, 21.0, 1.0), (9.0, 22.0, 1.0), (9.4, 18.6, 1.0), (6.2, 18.0, 0.5), (7.2, 16.8, 0.5),
+                    (9.2, 15.4, 0.5), (8.2, 20.4, 0.45), (6.0, 37.6, 0.9), (8.4, 37.6, 0.9)):
+        c.ellipse(x0 + x, z0 + z, r, r, mix(k["board"], WHITE, 0.55))
+        c.ellipse(x0 + x, z0 + z, r * 0.45, r * 0.45, mix(k["board"], BLACK, 0.5))
+
+
+def inside_front(atlas, m, outline):
+    """The front of what's inside: the board behind the buttons and beside the screen, the battery's place under it. The
+    WonderSwan's green plastic is frosted, so it blurs."""
+    k = {n: rgb(v) for n, v in m["colours"].items() if v}
+    c = Canvas(L.REGIONS["inside"], L.FACE_BOX, k["liner"])
+    left, right = min(m["surround"])[0] - 1.0, max(m["surround"])[0] - 3.0
+    x_end = m["width"] / 2
+    boards = [(-x_end + 8.5, left + 1.0, 14.0, 64.0), (right, x_end - 7.0, 11.5, 51.5)]
+    for x0, x1, z0, z1 in boards:
+        c.poly(rounded_rect(x0, z0, x1, z1, 1.0), k["board"])
+    tracks(c, boards[1], k)
+    for x, z in ((-x_end + 13.0, 42.3), (-x_end + 17.0, 41.4), (-x_end + 15.6, 37.8), (-x_end + 15.6, 35.0),
+                 (-x_end + 21.6, 38.0), (-x_end + 23.0, 35.8)):
+        c.ellipse(x, z, 1.0, 1.0, mix(k["board"], WHITE, 0.45))
+        c.ellipse(x, z, 0.45, 0.45, k["dark"])
+    # Under the screen: the battery's cradle, its two halves clear and green.
+    c.poly(rounded_rect(-x_end + 8.0, 2.0, -4.0, 8.4, 0.6), mix(k["liner"], k["board"], 0.35))
+    c.poly(rounded_rect(5.0, 2.4, 12.6, 10.0, 0.4), k["dark"])
+    c.poly(rounded_rect(13.4, 1.0, 26.0, 10.4, 0.6), mix(k["liner"], WHITE, 0.42))
+    c.poly(rounded_rect(28.0, 1.0, x_end - 10.0, 10.4, 0.6), k["board"])
+    for x in (-x_end + 27.0, -14.0, 6.0, 26.8, 39.5):
+        c.line([(x, 0.0), (x + 0.6, 9.0)], k["dark"], 0.8)
+    # Over it: the light the top edge lets in, and the shield's flap.
+    c.poly(rounded_rect(left + 6.0, 69.6, 34.0, 73.6, 0.6), mix(k["liner"], WHITE, 0.12))
+    c.poly(rounded_rect(-x_end + 26.5, 64.0, -x_end + 28.3, 74.0, 0.3), k["dark"])
+    c.poly(rounded_rect(36.0, 66.0, 37.4, 74.0, 0.3), k["dark"])
+    # The speaker's magnet lets the light through; its wires run to the board.
+    x, z, r = m["speaker"]
+    c.ellipse(x, z, r + 1.6, r + 1.6, k["dark"])
+    c.ellipse(x, z, r, r, k["glow"])
+    c.poly([(x - r * 0.9, z + 2.0), (x - 1.0, z + r * 0.92), (x + 2.0, z + r * 0.9), (x - r * 0.55, z - r * 0.75)],
+           mix(k["glow"], WHITE, 0.22))
+    for dx, colour in ((0.0, (150, 40, 70)), (0.9, (20, 20, 30))):
+        c.line([(x - 3.2 + dx, z - r - 1.0), (x - 5.0 + dx, z - r - 9.0), (x - 4.6 + dx, z - r - 13.5),
+                (x - 3.0 + dx, z - r - 11.0), (x - 2.8 + dx, z - r - 3.0)], mix(colour, k["board"], 0.35), 0.45)
+    for dx in (-4.6, -1.2):
+        c.poly(rounded_rect(x + dx, 40.4, x + dx + 1.9, 43.4, 0.6), (188, 206, 214))
+    # The link port's housing at the right.
+    z0, z1 = m["link"]
+    c.poly(rounded_rect(x_end - 11.5, z0 - 0.6, x_end - 1.5, z1 + 0.6, 0.6), k["dark"])
+    c.poly(rounded_rect(x_end - 10.6, z0 + 0.4, x_end - 1.5, z1 - 0.4, 0.4), mix(k["liner"], WHITE, 0.3))
+    for i in range(3):
+        zz = z0 + 3.4 + 3.2 * i
+        c.line([(x_end - 10.0, zz), (x_end - 1.5, zz)], k["dark"], 0.6)
+    if "disc" not in m:
+        c.poly(rounded_rect(-x_end + 4.2, 25.0, -x_end + 6.6, 50.0, 0.5), mix(k["liner"], WHITE, 0.4))
+    loop = [(px, pz) for px, pz in outline]
+    c.line(loop + loop[:1], mix(k["liner"], k["dark"], 0.6), 4.4)
+    c.img = c.img.filter(ImageFilter.GaussianBlur((0.15 if "disc" in m else 0.55) * c.sx))
+    c.paste(atlas)
+
+
+def chip(c, x, z, w, h, pins, colour=(30, 31, 34)):
+    """A chip from above: its legs on the sides pins names, its body."""
+    leg = (176, 182, 184)
+    for k in range(int(w / 0.8)):
+        for side in (-1, 1):
+            if "tb" in pins:
+                u = x - w / 2 + 0.6 + k * 0.8
+                c.line([(u, z + side * h / 2), (u, z + side * (h / 2 + 0.8))], leg, 0.34)
+    for k in range(int(h / 0.8)):
+        for side in (-1, 1):
+            if "lr" in pins:
+                v = z - h / 2 + 0.6 + k * 0.8
+                c.line([(x + side * w / 2, v), (x + side * (w / 2 + 0.8), v)], leg, 0.34)
+    c.poly(rounded_rect(x - w / 2, z - h / 2, x + w / 2, z + h / 2, 0.25), colour)
+    c.ellipse(x - w / 2 + 1.0, z + h / 2 - 1.0, 0.35, 0.35, mix(colour, WHITE, 0.25))
+
+
+def tint_of(m):
+    """What the green shell does to what's behind it; the Color's back is clear."""
+    return (lambda colour, t=0.0: colour) if "disc" in m else \
+        (lambda colour, t=0.42: mix(colour, rgb(m["colours"]["board"]), t))
+
+
+def board(atlas, m):
+    """The main board's back, from behind."""
+    green = (74, 134, 92) if "disc" in m else rgb(m["colours"]["board"])
+    tint = tint_of(m)
+    c = Canvas(L.REGIONS["board"], L.FACE_BOX, mix(green, BLACK, 0.12))
+    rng = np.random.default_rng(11)
+    half = m["width"] / 2 - 4.0
+    c.poly(rounded_rect(-half, 5.0, half, 72.0, 5.0), green)
+    traces(c, rng, (-half + 2, half - 2, 8.0, 70.0), mix(green, WHITE, 0.16), 70 if "disc" in m else 16)
+    traces(c, rng, (-half + 2, half - 2, 8.0, 70.0), mix(green, BLACK, 0.3), 50 if "disc" in m else 12)
+    silver = tint((196, 200, 200))
+    for _ in range(90):
+        x, z = rng.uniform(-half + 3, 4.0), rng.uniform(45.0, 70.0)
+        w, h = ((1.7, 0.9), (0.9, 1.7))[rng.integers(0, 2)]
+        c.poly(rounded_rect(x - w / 2, z - h / 2, x + w / 2, z + h / 2, 0.1), silver)
+        c.poly(rounded_rect(x - w * 0.22, z - h * 0.22, x + w * 0.22, z + h * 0.22, 0.05), tint((52, 46, 44)))
+    chip(c, -17.0, 63.0, 5.4, 6.4, "tb", tint((36, 37, 40)))
+    chip(c, -21.6, 50.0, 3.4, 5.0, "lr", tint((36, 37, 40)))
+    chip(c, 0.5, 56.2, 14.0, 14.0, "tblr", tint((38, 39, 42)))
+    chip(c, 13.4, 47.2, 4.0, 4.6, "tb", tint((36, 37, 40)))
+    c.poly(rounded_rect(-11.2, 55.4, -8.2, 62.2, 0.8), tint((206, 208, 204)))
+    c.poly(rounded_rect(-10.5, 56.0, -8.9, 61.6, 0.5), tint((42, 42, 46)))
+    # The screen's ribbon, over the top and into its connector.
+    ribbon = tint((196, 138, 72))
+    c.poly([(10.0, 75.0), (18.0, 75.0), (18.0, 66.0), (21.4, 65.0), (21.4, 53.0), (10.0, 53.0)], ribbon)
+    for k in range(12):
+        c.line([(11.0 + 0.55 * k, 75.0), (11.0 + 0.55 * k, 62.0 - 0.6 * k), (21.4, 61.0 - 0.6 * k)],
+               mix(ribbon, BLACK, 0.22), 0.16)
+    c.poly(rounded_rect(21.4, 52.0, 26.6, 66.0, 0.3), tint((208, 210, 206)))
+    c.poly(rounded_rect(22.6, 52.8, 25.0, 65.2, 0.2), tint((150, 154, 152)))
+    # The cartridge's connector, under the sticker's plate, and the capacitors in the blocks.
+    c.poly(rounded_rect(-34.0, 39.6, 34.0, 44.2, 0.4), tint((28, 28, 30)))
+    for x, z, r in ((-41.0, 30.0, 3.4), (-49.0, 20.0, 2.8), (41.0, 49.0, 3.4), (-46.0, 62.0, 5.0)):
+        c.ellipse(x, z, r, r, tint((60, 62, 66)))
+        c.ellipse(x, z, r * 0.8, r * 0.8, silver if r < 5 else tint((40, 40, 44)))
+    c.paste(atlas)
+
+
+# ---- The screen's surround --------------------------------------------------------------------------------------------
+
+def slanted(c, m, s, name, colour, size):
+    """SOUND, START and POWER: along a line falling to the button at 43 degrees."""
+    x, z = m["pills"][name]
+    length, _, _ = m["pill"]
+    top = m["window"][2] - (0.6 if "disc" not in m else 2.4)
+    x1, z1 = x - length / 2 + 0.4, 13.1 if "disc" not in m else 13.9
+    x0 = x1 - (top - z1) / math.tan(math.radians(43.0))
+    c.line([(x0, top), (x1, z1)], colour, 0.16)
+    c.text(s, "arial.ttf", size, (x0 + x1) / 2 + 0.95, (top + z1) / 2 + 0.7, colour, turn=-43.0)
+
+
+def surround(atlas, m, outline):
+    k = m["colours"]
+    base, ink = rgb(k["surround"]), rgb(k["ink"])
+    c = Canvas(L.REGIONS["surround"], L.SURROUND_BOX, base)
+    if "disc" not in m:                                     # silver paint: a fine metal grain, a little light at the top
+        grain = np.random.default_rng(3).normal(0.0, 13.0, (L.REGIONS["surround"][3] * 2, L.REGIONS["surround"][2] * 2))
+        grain = np.asarray(Image.fromarray(grain.astype("float32")).resize(c.img.size, Image.BILINEAR))
+        fall = np.linspace(7.0, -9.0, c.img.height)[:, None]
+        a = np.asarray(c.img).astype("float32")
+        a[..., :3] += (grain + fall)[..., None]
+        c.img = Image.fromarray(a.clip(0, 255).astype("uint8"))
+        c.draw = ImageDraw.Draw(c.img)
+    loop = outline + outline[:1]
+    soft(c, lambda d: d.line([c.p(*p) for p in loop], fill=255, width=round(1.2 * c.sx)), mix(base, BLACK, 0.45), 0.7, 0.2)
+    soft(c, lambda d: d.line([c.p(*p) for p in loop], fill=255, width=round(0.35 * c.sx)), mix(base, BLACK, 0.7), 0.9, 0.05)
+    if "frame" in m:
+        c.poly(L.smooth_loop(m["frame"], 4), rgb(k["frame"]))
+    x0, x1, z0, z1 = m["window"]
+    c.poly(rounded_rect(x0, z0, x1, z1, 0.3), (16, 16, 20))
+    stamp(c, logo("name"), *m["logo"], ink)
+    if "logo_color" in m:
+        stamp(c, logo("color"), *m["logo_color"], rgb(k["colour_ink"]))
+    legend = 2.0 if "disc" not in m else 1.9
+    for s in m["pills"]:
+        slanted(c, m, s.upper(), s, rgb(k["colour_ink"]) if s == "power" else ink, legend)
+    c.paste(atlas)
+
+
+# ---- The buttons, the sticker and the cartridge -----------------------------------------------------------------------
+
+def tops(atlas, m):
+    """Each button's top, square on, its middle at its leaf's. The Color's are clear caps over a pale blue inlay, their
+    letters turned a little, so that they read either way up."""
+    k = m["colours"]
+    base = rgb(k["leaf"])
+    half = L.TOP / 2 / 6.6
+    for name in L.LEAVES:
+        x, z = L.leaf_middle(m, name)
+        c = Canvas(L.top_region(name), (x - half, x + half, z - half, z + half), base)
+        if "disc" in m:
+            inlay = L.leaf(m, name, -1.05)
+            soft(c, lambda d: d.polygon([c.p(*p) for p in L.leaf(m, name, -0.55)], fill=255), mix(base, BLACK, 0.35), 0.8, 0.12)
+            c.poly(inlay, rgb(k["inlay"]))
+            alone = len(name) == 1
+            c.text(name, "arialbd.ttf", 3.3 if alone else 2.9, x + (0.0 if alone else 0.1), z, (112, 122, 130),
+                   turn=0.0 if alone else -45.0)
+        else:
+            soft(c, lambda d: d.polygon([c.p(*p) for p in L.leaf(m, name, -1.6)], fill=255), mix(base, WHITE, 0.35), 0.6, 0.8)
+        x_, y_, w, h = c.rect
+        atlas.paste(c.img.convert("RGB").resize((w, h), Image.LANCZOS), (x_, y_))
+
+
+def sticker(atlas, m):
+    x0, x1, z0, z1 = m["sticker"]
+    w, h = x1 - x0, z1 - z0
+    paper = (214, 217, 222) if "disc" not in m else (232, 232, 230)
+    ink = (30, 30, 34)
+    c = Canvas(L.REGIONS["sticker"], (0.0, w, 0.0, h), paper)
+    c.poly(rounded_rect(2.6, 2.2, 10.0, 9.4, 0.8), ink)
+    c.text("BAN", "ariblk.ttf", 3.6, 6.3, 7.4, paper)
+    c.text("DAI", "ariblk.ttf", 3.6, 6.3, 4.4, paper)
+    year, model = ("1998", "SW-001") if "disc" not in m else ("2000", "WSC-001")
+    for k, s in enumerate((f"©BANDAI {year}", "BATTERY:LR6(AA)×1", "RATING:DC1.5V 0.3W")):
+        c.text(s, "arial.ttf", 1.75, 11.4, 9.9 - 1.95 * k, ink, anchor="lm")
+    for k, s in enumerate((f"MODEL No.{model}", "Pat.Issued and pend.  MADE IN JAPAN")):
+        c.text(s, "arial.ttf", 1.75, 36.4, 9.9 - 1.95 * k, ink, anchor="lm")
+    c.text("S/N: 0000000001", "arial.ttf", 2.9, 41.0, 4.4, ink, anchor="lm", stretch=1.1)
+    c.paste(atlas)
+
+
+def cart_box():
+    c = L.CART
+    return (-c["width"] / 2, c["width"] / 2, 0.0, c["height"])
+
+
+def picture(game):
+    """The label's picture: the made-up game's own screen, the sky over it left out."""
+    img = game.keyart
+    return img.crop((0, round(img.height * 0.14), img.width, img.height))
+
+
+def cart_label(atlas, m, game):
+    """The label side: the smoky shell, WonderSwan sunk in its finger grip, the label, the contacts under it."""
+    base = rgb(m["colours"]["cart"])
+    c = Canvas(L.REGIONS["label"], cart_box(), base)
+    w, h, foot = L.CART["width"] / 2, L.CART["height"], L.CART["foot"] / 2
+    split = h - L.CART["body"]
+    c.poly([(-foot, 0.0), (foot, 0.0), (foot, split), (-foot, split)], mix(base, BLACK, 0.5))
+    c.poly([(-foot + 1.0, 1.0), (foot - 1.0, 1.0), (foot - 1.0, split), (-foot + 1.0, split)], (66, 140, 116))
+    c.poly([(-foot + 1.0, split - 1.4), (foot - 1.0, split - 1.4), (foot - 1.0, split), (-foot + 1.0, split)], (206, 214, 204))
+    pitch = 2 * (foot - 1.6) / 48
     for k in range(48):
-        x = -hw + 3.4 + k * (2 * hw - 6.8) / 47
-        face.line(x, 0.6, x, contacts - 0.6, 0.55, rgb("#D9B356"))
-
-    # The label: a picture from the made-up game, its title, the swan, BANDAI.
-    x0, x1, z0, z1 = -hw + 3.0, hw - 3.0, contacts + 2.2, height - 4.8
-    face.rounded(x0, x1, z0, z1, 0.8, rgb("#F3F3EE"))
-    picture = Image.new("RGBA", (96, 40))
-    d = ImageDraw.Draw(picture)
-    if kind == "wonderswan":
-        for y in range(40):
-            d.line([(0, y), (96, y)], fill=(250 - y * 2, 190 - y * 2, 120 + y, 255))
-        d.ellipse([60, 8, 80, 28], fill="#FFE9A8")
-        d.rectangle([0, 28, 96, 40], fill="#2B5E9C")
-        for k in range(4):
-            d.line([(54 - k * 6, 30 + k * 2), (86 + k * 4, 30 + k * 2)], fill="#FFE9A8")
-        d.polygon([(18, 18), (30, 12), (26, 18), (40, 16), (24, 22)], fill="#FFFFFF")
-    else:
-        for y in range(40):
-            d.line([(0, y), (96, y)], fill=(40 + y * 3, 30 + y, 110 + y * 2, 255))
-        for x, y in ((6, 4), (20, 9), (34, 3), (50, 6), (70, 2), (88, 8), (12, 15), (80, 16)):
-            d.point((x, y), fill="#FFFFFF")
-        d.ellipse([58, 10, 88, 40], fill="#F27A3B")
-        d.arc([46, 18, 100, 32], 160, 380, fill="#E8E0FF", width=2)
-        d.polygon([(14, 30), (30, 14), (34, 18), (20, 34)], fill="#E6ECF6")
-        d.polygon([(14, 30), (20, 34), (8, 38)], fill="#FFB23C")
-    pz1 = z1 - 0.7
-    pz0 = z0 + 6.0
-    face.paste(picture, -2.0, x1 - 0.7, pz0, pz1, Image.NEAREST)
-    face.text("ODYSSEY", "ariblk.ttf", 3.0, -12.0, (pz0 + pz1) / 2 + 2.2, "#1B1F4A", anchor="centre", shear=0.15)
-    face.text("SWAN OF THE STARS" if kind == "wonderswan" else "COLOR VOYAGE", "arialbd.ttf", 0.95, -12.0,
-              (pz0 + pz1) / 2 - 1.6, "#1B1F4A", anchor="centre")
-    layer = Image.new("RGBA", (64, 64))
-    emblem(ImageDraw.Draw(layer), 32, 32, 26, ["#E83A2E", "#E83A2E", "#E83A2E"], 7)
-    face.paste(layer, x0 + 1.0, x0 + 5.0, pz1 - 4.6, pz1 - 0.6)
-    face.text("SWJ-ODY01" if kind == "wonderswan" else "SWJ-ODY01C", "arialbd.ttf", 0.9, -12.0, z0 + 3.6, "#303030",
-              anchor="centre")
-    face.text("©ODYSSEY LAUNCHER   MADE IN JAPAN", "arial.ttf", 0.75, -6.0, z0 + 1.6, "#505050", anchor="centre")
-    face.rounded(x1 - 7.5, x1 - 1.0, z0 + 0.8, z0 + 5.4, 0.3, rgb("#D7261F"))
-    face.text("BAN", "arialbd.ttf", 1.3, x1 - 4.25, z0 + 4.0, "#FFFFFF", anchor="centre")
-    face.text("DAI", "arialbd.ttf", 1.3, x1 - 4.25, z0 + 2.0, "#FFFFFF", anchor="centre")
-    return face
+        x = -foot + 1.6 + pitch * (k + 0.5)
+        c.poly([(x - pitch * 0.36, 1.3), (x + pitch * 0.36, 1.3), (x + pitch * 0.36, 8.0), (x - pitch * 0.36, 8.0)], (214, 170, 70))
+    c.line([(-w, split), (w, split)], mix(base, BLACK, 0.6), 0.5)
+    grip = rounded_rect(-14.6, h - 4.4, 14.6, h - 1.0, 1.6)
+    c.poly(grip, mix(base, BLACK, 0.4))
+    stamp(c, logo("name"), -11.8, 11.8, h - 3.9, h - 1.6, mix(base, WHITE, 0.16))
+    x0, x1, z0, z1 = L.CART["label"]
+    colour = "disc" in m
+    c.poly(rounded_rect(x0, z0, x1, z1, 1.0), (246, 246, 244))
+    # The picture at the right, fading into the white; the swan at the left; the game's logo over both.
+    (px0, py0), (px1, py1) = c.p(x0 + 17.0, z1), c.p(x1, z0)
+    size = (round(px1 - px0), round(py1 - py0))
+    art = picture(game)
+    k = max(size[0] / art.width, size[1] / art.height)
+    art = art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+    top = round((art.height - size[1]) * (0.02 if colour else 0.05))
+    art = art.crop((0, top, size[0], top + size[1])).convert("RGBA")
+    fade = np.clip(np.linspace(0.0, 3.2, size[0]), 0.0, 1.0) * 255
+    mask = Image.fromarray(np.repeat(fade[None, :].astype("uint8"), size[1], 0))
+    corners = Image.new("L", size, 0)
+    ImageDraw.Draw(corners).rounded_rectangle([-40, 0, size[0] - 1, size[1] - 1], round(1.0 * c.sx), fill=255)
+    c.img.paste(art, (round(px0), round(py0)), ImageChops.multiply(mask, corners))
+    stamp(c, logo("swan"), x0 + 4.0, x0 + 11.0, z1 - 8.6, z1 - 2.6, (222, 32, 44))
+    stamp(c, logo("name"), x0 + 2.4, x0 + 12.6, z1 - 10.4, z1 - 9.5, (24, 24, 28))
+    if colour:
+        stamp(c, logo("color"), x0 + 4.4, x0 + 10.8, z1 - 12.6, z1 - 10.9, rgb(m["colours"]["colour_ink"]))
+    mark = game.logo.crop(game.logo.getbbox())
+    width = 30.0
+    height = min(10.0, width * mark.height / mark.width)
+    width = height * mark.width / mark.height
+    (a, b), (a1, b1) = c.p(x0 + 2.6, z0 + 2.0 + height), c.p(x0 + 2.6 + width, z0 + 2.0)
+    layer = c.layer()
+    layer.alpha_composite(mark.resize((round(a1 - a), round(b1 - b)), Image.LANCZOS), (round(a), round(b)))
+    c.over(layer)
+    c.text("SWJ-ZPXC01" if colour else "SWJ-ARW001", "arialbd.ttf", 1.5, x1 - 1.6, z1 - 1.6, WHITE,
+           anchor="rm")
+    c.text("MADE IN JAPAN", "arialbd.ttf", 1.3, x1 - 1.6, z0 + 1.3, WHITE, anchor="rm")
+    c.paste(atlas)
 
 
-def cart_rear(m):
-    """The other side, towards the console's front: the screw, WonderSwan moulded in, the arrow."""
-    colour = m["colours"]["cart"]
-    face = Face(m["regions"]["cart_rear"]["mm"], rgb(colour))
-    c = m["cart"]
-    hw, height, contacts = c["width"] / 2, c["height"], c["contacts"]
-    face.rounded(-hw + 0.8, hw - 0.8, contacts + 0.5, height - 0.8, 1.2, rgb(colour, 1.12))
-    face.rounded(-hw + 2.4, hw - 2.4, 0.0, contacts + 0.3, 0.3, rgb("#2F5A3B"))
-    screw(face, 0.0, height * 0.5, colour, 2.0)
-    face.text("WonderSwan", "arialbi.ttf", 2.2, 0.0, height * 0.8, rgb(colour, 1.6), anchor="centre", shear=0.15)
-    face.polygon([(-2.4, contacts + 6.0), (2.4, contacts + 6.0), (0.0, contacts + 3.4)], rgb(colour, 1.6))
-    return face
+def cart_plain(atlas, m):
+    """The other side, towards the console: the shell, its two screws, the moulded line."""
+    base = rgb(m["colours"]["cart"])
+    c = Canvas(L.REGIONS["plain"], cart_box(), mix(base, WHITE, 0.05))
+    w, h = L.CART["width"] / 2, L.CART["height"]
+    c.poly(rounded_rect(-w + 3.0, 11.6, w - 3.0, h - 3.0, 1.0), mix(base, (40, 90, 70), 0.25))
+    for x in (-w + 5.2, w - 5.2):
+        c.ellipse(x, 14.6, 2.2, 2.2, mix(base, BLACK, 0.5))
+        c.ellipse(x, 14.6, 1.5, 1.5, (150, 152, 156))
+        c.line([(x - 1.0, 14.6), (x + 1.0, 14.6)], (60, 60, 64), 0.35)
+        c.line([(x, 13.6), (x, 15.6)], (60, 60, 64), 0.35)
+    c.text("© BANDAI 1998 MADE IN JAPAN", "arialbd.ttf", 1.5, 0.0, h - 11.0, mix(base, WHITE, 0.22))
+    c.line([(-w, h - L.CART["body"]), (w, h - L.CART["body"])], mix(base, BLACK, 0.5), 0.5)
+    c.paste(atlas)
 
 
-# ---- The screens -----------------------------------------------------------------------------------------------------
-
-def pixel_text(img, s, font, cap_px, x, y, fill, threshold=100, anchor="centre"):
-    """Text in whole pixels: rendered at the screen's size, its edges thresholded; (x, y) its centre, or left middle."""
-    probe = ImageFont.truetype(FONTS + font, 200)
-    left, top, right, bottom = probe.getbbox("H")
-    size = max(6, round(200 * cap_px / (bottom - top)))
-    f = ImageFont.truetype(FONTS + font, size)
-    left, top, right, bottom = f.getbbox(s)
-    layer = Image.new("L", (right - left + 2, bottom - top + 2), 0)
-    ImageDraw.Draw(layer).text((1 - left, 1 - top), s, font=f, fill=255)
-    mask = layer.point(lambda a: 255 if a > threshold else 0)
-    ox = round(x - layer.width / 2) if anchor == "centre" else round(x)
-    img.paste(Image.new("RGBA", layer.size, fill), (ox, round(y - layer.height / 2)), mask)
+def swatches(atlas, m):
+    extra = dict(black="#0A0A0C", metal="#A9ADB2", gold="#D0A046", white="#D9DCDC", power="#F4553C")
+    d = ImageDraw.Draw(atlas)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=rgb(m["colours"].get(name) or extra[name]))
 
 
-def boot_screen(kind):
-    """The start-up screen, 224 x 144: the swan and the name."""
-    if kind == "wonderswan":
-        img = Image.new("RGBA", (224, 144), LCD[0])
-        d = ImageDraw.Draw(img)
-        emblem(d, 112, 50, 24, [LCD[3], LCD[2], LCD[3]], 5)
-        pixel_text(img, "WonderSwan", "arialbi.ttf", 13, 112, 96, LCD[3])
-        pixel_text(img, "BANDAI", "arialbd.ttf", 6, 112, 124, LCD[2])
-    else:
-        img = Image.new("RGBA", (224, 144), "#F5F7FB")
-        d = ImageDraw.Draw(img)
-        for k, colour in enumerate(("#E8213A", "#F48A1C", "#F4C21C", "#2DB84A", "#2F6CE0")):
-            r = 26 - k * 3
-            d.arc([112 - r, 46 - r, 112 + r, 46 + r], 200 + k * 22, 200 + k * 22 + 250, fill=colour, width=3)
-        d.ellipse([118, 30, 128, 40], fill="#2F6CE0")
-        pixel_text(img, "WonderSwan", "arialbi.ttf", 11, 112, 90, "#6A6E78")
-        pixel_text(img, "Color", "arialbi.ttf", 15, 112, 112, "#1E9FD4")
-        pixel_text(img, "BANDAI", "arialbd.ttf", 6, 112, 133, "#9A9EA8")
-    return img
+# ---- The screen's window ----------------------------------------------------------------------------------------------
+
+def window(m, picture_=None, lit=0.0):
+    """The window as the video has it: the screen (a 224 x 144 picture, or None) lit by lit (0 to 1), its border, the
+    WonderSwan's icon strip, and the shade its edge throws on the glass."""
+    w, h = L.video_size(m)
+    mono = "disc" not in m
+    off = (146, 156, 148) if mono else (40, 38, 54)
+    img = Image.new("RGB", (w, h), off)
+    sx, sy = L.screen_at(m)
+    if picture_ is not None and lit > 0.0:
+        big = picture_.convert("RGB").resize((L.SCREEN_PX[0] * L.SCALE, L.SCREEN_PX[1] * L.SCALE), Image.NEAREST)
+        img.paste(Image.blend(Image.new("RGB", big.size, off), big, lit), (sx, sy))
+        if mono:                                            # the strip's icons: the sound, the battery, which way up
+            d = ImageDraw.Draw(img)
+            y = sy + L.SCREEN_PX[1] * L.SCALE + 5
+            ink = mix(off, (30, 38, 36), lit)
+            d.ellipse([sx + 4, y, sx + 9, y + 7], fill=ink)
+            d.rectangle([w - 40, y + 1, w - 26, y + 7], outline=ink, width=1)
+            d.rectangle([w - 38, y + 3, w - 32, y + 5], fill=ink)
+    edge = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(edge)
+    d.rectangle([0, 0, w, 7], fill=190)
+    d.rectangle([0, 0, 5, h], fill=150)
+    d.rectangle([w - 2, 0, w, h], fill=90)
+    edge = edge.filter(ImageFilter.GaussianBlur(2.2))
+    return Image.composite(Image.new("RGB", (w, h), (24, 28, 30) if mono else (6, 5, 12)), img, edge)
 
 
-def upright_game(kind):
-    """A game played upright (144 x 224, then turned a quarter clockwise): Odyssey, a made-up shooter."""
-    img = Image.new("RGBA", (144, 224))
-    d = ImageDraw.Draw(img)
-    if kind == "wonderswan":
-        bg, star, mid, ink = LCD[0], LCD[2], LCD[1], LCD[3]
-        d.rectangle([0, 0, 144, 224], fill=bg)
-    else:
-        for y in range(224):
-            t = y / 224
-            d.line([(0, y), (144, y)], fill=(int(18 + 50 * t), int(14 + 20 * t), int(60 + 70 * t), 255))
-        star, mid, ink = "#FFFFFF", "#F27A3B", "#FFE45C"
-    for x, y in ((12, 40), (40, 70), (100, 52), (130, 90), (24, 120), (70, 104), (118, 150), (8, 180), (60, 160),
-                 (136, 30), (88, 196), (30, 210)):
-        d.rectangle([x, y, x + 1, y + 1], fill=star)
-    # A planet, three enemies, the player's swan-winged ship and its shot.
-    d.ellipse([88, 60, 132, 104], fill=mid)
-    d.arc([76, 74, 144, 90], 160, 380, fill=ink if kind == "wonderswan" else "#E8E0FF", width=2)
-    for x, y in ((30, 70), (62, 92), (44, 120)):
-        d.polygon([(x, y), (x + 10, y), (x + 5, y + 8)], fill=ink if kind == "wonderswan" else "#7CF0A0")
-        d.rectangle([x + 3, y - 3, x + 7, y], fill=ink if kind == "wonderswan" else "#7CF0A0")
-    sx, sy = 66, 182
-    ship = "#FFFFFF" if kind == "wonderswancolor" else ink
-    d.polygon([(sx, sy - 14), (sx + 5, sy), (sx - 5, sy)], fill=ship)
-    d.polygon([(sx - 5, sy - 4), (sx - 16, sy + 4), (sx - 4, sy + 2)], fill=ship)
-    d.polygon([(sx + 5, sy - 4), (sx + 16, sy + 4), (sx + 4, sy + 2)], fill=ship)
-    d.rectangle([sx - 1, sy - 26, sx + 1, sy - 20], fill=ink)
-    d.rectangle([sx - 1, sy - 40, sx + 1, sy - 34], fill=ink)
-    d.rectangle([sx - 2, sy + 1, sx + 2, sy + 4], fill="#FF8A3C" if kind == "wonderswancolor" else mid)
-    pixel_text(img, "SCORE 004190", "arialbd.ttf", 6, 4, 8, ink, anchor="left")
-    pixel_text(img, "ODYSSEY", "ariblk.ttf", 11, 72, 28, ink)
-    return img.rotate(-90, expand=True)
-
-
-def screen_face(m, image):
-    """A screen's region: the image itself, a texel a pixel (its region is 224 x 144)."""
-    face = Face((0, 1, 0, 1), (0, 0, 0, 255))
-    face.img = image
-    return face
-
-
-FRONTS = {"wonderswan": front_wonderswan, "wonderswancolor": front_wonderswancolor}
-
-
-def atlas(kind):
-    m = L.MODELS[kind]
-    image = Image.new("RGBA", (L.ATLAS, L.ATLAS), rgb(m["colours"]["case"]))
-    faces = {
-        "front": FRONTS[kind](m),
-        "rear": rear(m, kind),
-        "cart": cart_label_side(m, kind),
-        "cart_rear": cart_rear(m),
-        "screen": screen_face(m, boot_screen(kind)),
-        "screen_v": screen_face(m, upright_game(kind)),
-    }
-    for name, face in faces.items():
-        # Each region bleeds 4 pixels into the gap round it, so filtering and mipmaps at its edges see its own colours.
-        x, y, w, h = m["regions"][name]["px"]
-        smooth = name not in ("screen", "screen_v")
-        region = face.img.resize((w, h), Image.LANCZOS if smooth else Image.NEAREST)
-        image.paste(region.resize((w + 8, h + 8), Image.NEAREST), (x - 4, y - 4))
-        image.paste(region, (x, y))
-    return image.convert("RGB")
-
-
-def main(out):
+def main():
+    from screens_print import made_up
+    folder, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     os.makedirs(out, exist_ok=True)
-    for kind in L.MODELS:
-        path = os.path.join(out, f"{kind}_print.png")
-        atlas(kind).save(path, optimize=True)
-        print(path)
+    for kind, m in L.MODELS.items():
+        outline, edge = L.smooth_loop(m["outline"], 4), L.smooth_loop(m["surround"], 4)
+        shell = Image.new("RGBA", (L.SHELL, L.SHELL), rgb(m["colours"]["shell"]) + (150,))
+        shell_front(shell, m, outline, edge)
+        shell_back(shell, m, outline)
+        shell.save(os.path.join(out, f"{kind}_shell.png"), optimize=True)
+        atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), rgb(m["colours"]["board"]))
+        game = made_up(m["game"][1], "arcade", folder)
+        surround(atlas, m, edge)
+        inside_front(atlas, m, outline)
+        board(atlas, m)
+        cart_label(atlas, m, game)
+        cart_plain(atlas, m)
+        sticker(atlas, m)
+        tops(atlas, m)
+        swatches(atlas, m)
+        atlas.save(os.path.join(out, f"{kind}_print.png"), optimize=True)
+        window(m).save(os.path.join(out, f"{kind}_screen.png"), optimize=True)
+        print(kind, "done")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()

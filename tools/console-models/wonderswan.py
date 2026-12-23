@@ -1,40 +1,37 @@
 """The console theme's WonderSwan and WonderSwan Color system models
-(godot/themes/console/models/systems/wonderswan.glb and wonderswancolor.glb).
+(godot/themes/console/models/systems/wonderswan.glb and wonderswancolor.glb): Bandai's Skeleton Green WonderSwan and
+Crystal Blue WonderSwan Color, standing up.
 
-Built in Blender from the real handhelds' proportions (wonderswan_layout.py has the measurements, taken from
-photographs): a Skeleton Green WonderSwan with its silver screen surround and off-white buttons, and a Crystal Blue
-WonderSwan Color with its white lens, its buttons on raised discs and its orange POWER button. Each body is its front
-outline (the grip at the left end hanging a little lower than the rest) lofted back, its front and back edges rounded
-over, with the two diamonds of four buttons at the left end, A and B at the right, SOUND and START (and POWER) below the
-screen, the cartridge slot's opening along the top at the back, and the battery cover on the back; the printing (the
-surround, the switched-off screen, the legends, the speaker, the buttons' tops, what shows through the clear plastic,
-and the back) is one 1024 x 1024 texture, drawn by wonderswan_print.py and projected onto the front and the back.
+Built in Blender from the real ones' measurements (wonderswan_layout.py: plans from flattened photographs, depths from
+solved ones). Both cases are clear plastic, and are drawn so: the shell is a see-through material (alphaMode BLEND,
+docs/ARCHITECTURE.md A7, "See-through materials"), two halves meeting at the seam, and what shows through it is solid
+behind it: the main board, its chips, the screen's ribbon and the cartridge's connector at the back, the battery in its
+cover, the screw posts, the speaker with its bright disc, the ribs. The face's edge falls away to the sides, further
+along the bottom's S; the back is two raised blocks with the cartridge's bay between them, open at the top, over the
+sticker's plate and the battery's cover with its bulge. The screen's surround is a plate of its own, its window sunk in
+it; the buttons are wedges in tight clovers, on the Color clear caps over pale blue inlays.
 
-Each is a small node tree: a root (the three-quarter view and the model spec's fit) holding the console, and the
-console holding its cartridge (Odyssey, a made-up game) and two screens switched on, the start-up screen and a game
-played upright, so they ride along when the console moves. At rest the three children are shrunk to nothing inside
-the console, so it stands with its screen off and no cartridge, and the rest pose's bounds are the console's. The
-`focused` clip (7 s, looping) plays a game, a little differently on each, and both turn the console on its end, as
-the WonderSwan's own vertical games do (its buttons are laid out for it):
+The window is the `video` material (A6 Card videos): while the card is focused the launcher plays the theme's video for
+it there (godot/themes/console/videos/<kind>.mp4, drawn by wonderswan_video.py), frame for frame with the clip; its own
+texture is the screen switched off.
 
-- WonderSwan: the cartridge pops up above the console showing its label, wiggles, somersaults backwards turning its
-  label to the slot, and drops into the back; the console squashes under it, the start-up screen comes on; the console
-  crouches and hops onto its end, the upright game on its screen, rocks to the game for a while, and hops back. Then
-  the screen goes off and the cartridge jumps out, spins and vanishes.
-- WonderSwan Color: the cartridge swoops in from the right on a barrel roll and clicks in, the console shimmies and the
-  start-up screen zooms in; then it leaps up in a full twirl and lands on its end, bounces to the game three times and
-  turns back with a flourish; the cartridge leaves to the left.
+A node tree (card.finish()): the root holding the console; the console holding the cartridge (waiting in its bay, shrunk
+to nothing), the Y clover's left and right leaves and X's top one, START, and what switches it on: the WonderSwan's
+slider on its left end, the Color's orange POWER.
 
-The model is turned to a three-quarter view (TILT: its left end towards the viewer and its face tipped up, as the
-handhelds look lying in front of you), then fitted to the model spec (A7): standing on y = 0, centred, the largest side
-1 m. The turn and the fit are the root's transform, so the clip moves its parts in millimetres.
+The `focused` clip (12 s, looping; its timing is wonderswan_layout.py's, which the video follows) is what the WonderSwan
+is known for. A cartridge appears over the console showing its label (the WonderSwan's somersaults, the Color's rolls
+in), drops into the back; the console is switched on and its name comes up; then it hops round onto its left end and
+the game plays upright, moved with the Y clover and fired with X1 in step with the picture; it is switched off, turns
+back onto its feet, and the cartridge leaves.
 
-Five or six materials and one texture each, within the system model budget. Run from the repo root:
+Three materials (case, shell, video) and three textures, within the system model budget. Run from the repo root:
 
-    python tools/console-models/wonderswan_print.py artifacts/wonderswans
+    python tools/console-models/wonderswan_print.py artifacts/made-up-games artifacts/wonderswans
+    python tools/console-models/wonderswan_video.py artifacts/made-up-games wonderswan godot/themes/console/videos/wonderswan.mp4
     blender -b --factory-startup --python tools/console-models/wonderswan.py -- artifacts/wonderswans wonderswan godot/themes/console/models/systems/wonderswan.glb
 
-and the same with wonderswancolor.
+and the last two with wonderswancolor.
 """
 
 import math
@@ -46,455 +43,454 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import handheld as H  # noqa: E402
 import wonderswan_layout as L  # noqa: E402
-from clip import HIDDEN, Pose, back_in, back_out, bump, ease_in, ease_out, hop, key, phase, smooth, wobble  # noqa: E402
-from game_gear import ellipse, rectangle, rounded_polygon  # noqa: E402
-from mega_drive_cartridge import export, material, triangles  # noqa: E402
+from amiga import paint, solid  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
+from clip import HIDDEN, Pose, back_out, bump, ease_in, ease_out, hop, phase, smooth, wobble  # noqa: E402
+from emblems import plate  # noqa: E402
+from mega_drive_cartridge import bevel, boolean, box, join  # noqa: E402
+from relief import Sheet, inside, shade, strip  # noqa: E402
+from saturn import inset  # noqa: E402
 
-TILT = {"wonderswan": (20.0, 10.0), "wonderswancolor": (20.0, 10.0)}  # degrees: yaw (left end nearer), pitch (face up)
-FPS = 30
-LENGTH = 210              # the focused clip's frames
-MATERIALS = {             # never "back" or "label": those are media slots (A7)
-    "wonderswan": ["case", "print", "buttons", "dark", "cart"],
-    "wonderswancolor": ["case", "print", "buttons", "power", "dark", "cart"],
-}
-ROUGHNESS = dict(case=0.5, print=0.55, buttons=0.6, power=0.5, dark=0.5, cart=0.45)
+TILT_YAW = 28.0      # degrees about the vertical: its left end, with the clovers, comes towards the viewer
+TILT_PITCH = 14.0    # degrees about the horizontal: seen a little from above
+ROUGHNESS = dict(case=0.45, shell=0.3, video=0.25)
+ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
+SHELL = Atlas(L.SHELL, L.SHELL_REGIONS)
+FRONT, BACK = H.face_uv(SHELL, "front", L.FACE_BOX), H.back_uv(SHELL, "back", L.FACE_BOX)
+INSIDE, BOARD = H.face_uv(ATLAS, "inside", L.FACE_BOX), H.back_uv(ATLAS, "board", L.FACE_BOX)
 
-
-# ---- Geometry --------------------------------------------------------------------------------------------------------
-
-def at(outline, y):
-    """An (x, z) outline at depth y."""
-    return [(x, y, z) for x, z in outline]
+everywhere = lambda c, n, kind: True  # noqa: E731
 
 
-def region_uv(m, name, mirror=False, dz=0.0):
-    """The planar projection of a point (x, z in millimetres) into the atlas region name; mirror for a face seen from
-    behind (+y). dz moves the mesh's z back to the region's."""
-    x, y, w, h = m["regions"][name]["px"]
-    x0, x1, z0, z1 = m["regions"][name]["mm"]
+# ---- The clear shell ------------------------------------------------------------------------------------------------
 
-    def uv(co):
-        cx = -co.x if mirror else co.x
-        return ((x + (cx - x0) / (x1 - x0) * w) / L.ATLAS, 1 - (y + (z1 - co.z - dz) / (z1 - z0) * h) / L.ATLAS)
-    return uv
-
-
-class Model:
-    """One mesh, built from lofts: rings of points joined by quads, closed by caps."""
-
-    def __init__(self, names):
-        self.names = names
-        self.bm = bmesh.new()
-        self.uv = self.bm.loops.layers.uv.new("UVMap")
-
-    def face(self, verts, mat, smooth=False, uv=None):
-        face = self.bm.faces.new(verts)
-        face.material_index = self.names.index(mat)
-        face.smooth = smooth  # caps are flat, so their big polygons shade evenly
-        if uv is not None:
-            for loop in face.loops:
-                loop[self.uv].uv = uv(loop.vert.co)
-        return face
-
-    def loft(self, rings, bands, caps, uvs=(None, None)):
-        """rings: lists of points; bands: a material per gap between rings; caps: (first ring's, last ring's) or None."""
-        verts = [[self.bm.verts.new(p) for p in ring] for ring in rings]
-        for k, mat in enumerate(bands):
-            a, b = verts[k], verts[k + 1]
-            for j in range(len(a)):
-                self.face([a[j], a[(j + 1) % len(a)], b[(j + 1) % len(b)], b[j]], mat, smooth=True)
-        if caps[0]:
-            self.face(verts[0], caps[0], uv=uvs[0])
-        if caps[1]:
-            self.face(verts[-1], caps[1], uv=uvs[1])
-
-    def slab(self, outline_at, front, back, front_round, back_round, side, caps, uvs=(None, None), steps=5):
-        """A solid from front to back whose front and back edges are rounded over: outline_at(inset) is its outline,
-        front_round and back_round (inset, depth) the roundings."""
-        rings = []
-        for k in range(steps + 1):
-            a = math.pi / 2 * (1 - k / steps)
-            rings.append(at(outline_at(front_round[0] * (1 - math.cos(a))), front + front_round[1] * (1 - math.sin(a))))
-        for k in range(steps + 1):
-            a = math.pi / 2 * k / steps
-            rings.append(at(outline_at(back_round[0] * (1 - math.cos(a))), back - back_round[1] * (1 - math.sin(a))))
-        self.loft(rings, [side] * (len(rings) - 1), caps, uvs)
-
-    def button(self, outline_at, front, height, dome, side, top=None, uv=None, rings=4):
-        """A button standing out of the face at depth front: straight sides, then a dome; outline_at(inset) is its rim.
-        Its top is the material top (the side's if None), projected through uv."""
-        stack = [at(outline_at(0), front + 0.6), at(outline_at(0), front - height)]
-        for k in range(1, rings + 1):
-            a = math.pi / 2 * k / rings
-            stack.append(at(outline_at(dome[0] * (1 - math.cos(a))), front - height - dome[1] * math.sin(a)))
-        self.loft(stack, [side] * (len(stack) - 1), (side, top or side), (None, uv))
-
-    def block(self, x0, x1, y0, y1, z0, z1, mat):
-        outline = [(x1, z0), (x1, z1), (x0, z1), (x0, z0)]
-        self.loft([at(outline, y0), at(outline, y1)], [mat], (mat, mat))
-
-    def finish(self, name, mats, outward=True):
-        """The mesh object: normals outward (for closed solids), edges sharper than 35 degrees sharp."""
-        bm = self.bm
-        if outward:
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        for e in bm.edges:
-            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(35):
-                e.smooth = False
-        mesh = bpy.data.meshes.new(name)
-        bm.to_mesh(mesh)
-        bm.free()
-        for n in self.names:
-            mesh.materials.append(mats[n])
-        obj = bpy.data.objects.new(name, mesh)
-        bpy.context.scene.collection.objects.link(obj)
-        return obj
-
-
-def densify(points, counts):
-    """The outline with its i-th side cut into counts[i] pieces."""
-    out = []
-    for i, (ax, az) in enumerate(points):
-        bx, bz = points[(i + 1) % len(points)]
-        for k in range(counts[i]):
-            t = k / counts[i]
-            out.append((ax + (bx - ax) * t, az + (bz - az) * t))
+def edges(outline):
+    """How far in the face's flat part starts at each point of the outline, by which way the edge faces there."""
+    out, n = [], len(outline)
+    for i in range(n):
+        (ax, az), (bx, bz) = outline[i - 1], outline[(i + 1) % n]
+        d = math.hypot(bx - ax, bz - az)
+        nx, nz = (bz - az) / d, -(bx - ax) / d             # outwards, the outline running anticlockwise
+        side = L.EDGE["right"] if nx > 0 else L.EDGE["left"]
+        end = L.EDGE["top"] if nz > 0 else max(2.6, L.FACE_FOOT - outline[i][1])
+        out.append((nx, nz, side * nx * nx + end * nz * nz))
     return out
 
 
-def body_outline(m):
-    """outline_at(inset) for the body: the rounded rectangle, its long sides cut fine, the right of its bottom raised."""
-    w, h = m["width"], m["height"]
-    corners = [(w / 2, 0), (w / 2, h), (-w / 2, h), (-w / 2, 0)]
-    base = rounded_polygon(corners, m["corners"], 0.0, 12)
-    counts = []
-    for i, (ax, az) in enumerate(base):
-        bx, bz = base[(i + 1) % len(base)]
-        counts.append(max(1, round(math.hypot(bx - ax, bz - az) / 3.0)))
-    return lambda inset: [(x, z + L.outline_lift(m, x, z)) for x, z in
-                          densify(rounded_polygon(corners, m["corners"], inset, 12), counts)]
+def set_in(outline, normals, t):
+    """The outline moved in by t of each point's edge."""
+    return [(x - nx * w * t, z - nz * w * t) for (x, z), (nx, nz, w) in zip(outline, normals)]
 
 
-def body(model, m):
-    d = m["depth"]
-    model.slab(body_outline(m), -d / 2, d / 2, m["front_round"], m["back_round"], "case", ("print", "print"),
-               (region_uv(m, "front"), region_uv(m, "rear", mirror=True)))
+def front_shell(m, outline, mat):
+    """The front half: its side from the seam, the edge rounding in to the face, and the face with its hole for the
+    screen's surround, edged round the buttons so that the shade they hold can be baked."""
+    normals = edges(outline)
+    rings = [[(x, L.SEAM, z) for x, z in outline]]
+    steps = 6
+    for k in range(steps):
+        a = math.pi / 2 * k / steps
+        leaning = inset(outline, L.LEAN * (1 - k / steps))
+        rings.append([(x, L.EDGE_DROP * (1 - math.sin(a)), z) for x, z in set_in(leaning, normals, 1 - math.cos(a))])
+    flat = set_in(outline, normals, 1.0)
+    rings.append([(x, 0.0, z) for x, z in flat])
+    side = strip("side", rings, mat, closed=True)
+    sheet, hole = Sheet(), L.smooth_loop(m["surround"])
+    sheet.line(flat, lambda x, z: 0.0, closed=True)
+    sheet.line(hole, lambda x, z: 0.0, closed=True)
+    for name in L.LEAVES:
+        sheet.line(L.leaf(m, name, 0.5)[::2], lambda x, z: 0.0, closed=True)
+    keep = lambda x, z: inside(flat, x, z) and not inside(hole, x, z)  # noqa: E731
+    sheet.fill(keep, lambda x, z: 0.0, 3.6)
+    face = sheet.build("face", keep, mat, place=lambda x, z, y: (x, y, z))
+    part = join([side, face], "front")
+    weld(part)
+    paint(part, mat, FRONT, everywhere)
+    return part
 
 
-def petals(model, m, base):
-    """Every petal, standing out of base (the face, or the Color's discs), its top the front's printing."""
-    front_uv = region_uv(m, "front")
-    for _, x, z, a in L.petal_centres(m):
-        corners, radii = L.petal_corners(m, x, z, a)
-        lift = base(x, z)
-        model.button(lambda i, c=corners, r=radii: rounded_polygon(c, r, i, 6), lift, 1.5, (0.7, 0.6), "buttons",
-                     "print", front_uv)
+def weld(obj):
+    """Merges the points where an object's pieces meet, and turns its faces outwards."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
-def pills(model, m):
-    front, front_uv = -m["depth"] / 2, region_uv(m, "front")
-    length, width = m["pill"]
-    for _, x, z in m["pills"]:
-        model.button(lambda i, x=x, z=z: rectangle(x, z, length, width, width * 0.48, i, 6), front, 1.0, (0.5, 0.4),
-                     "buttons", "print", front_uv)
-    if "power" in m:
-        x, z, length, width = m["power"]
-        model.button(lambda i: rectangle(x, z, length, width, width * 0.48, i, 6), front, 1.1, (0.5, 0.4),
-                     "power", "print", front_uv)
+def back_depth(m, x):
+    """How far back the case reaches at x: the raised blocks across the middle, sloping down to the ends."""
+    reach = m["width"] / 2
+    flat, end = reach - 15.0, reach - 5.0
+    return L.BLOCK_BACK - (L.BLOCK_BACK - L.END_BACK) * smooth(phase(abs(x), flat, end))
 
 
-def slot(model, m):
-    """The cartridge slot's opening along the top, at the back: a dark block meeting the back's printed slot."""
-    c, h, back = m["cart"], m["height"], m["depth"] / 2
-    model.block(c["x"] - c["width"] / 2 - 0.5, c["x"] + c["width"] / 2 + 0.5, back - c["thickness"] - 0.8, back - 0.2,
-                h - 6.0, h + 0.15, "dark")
+def back_shell(m, outline, mat):
+    """The back half: from the seam round to the raised back, the cartridge's bay cut out of its top."""
+    rings, r = [[(x, L.SEAM, z) for x, z in outline]], 2.6
+    for k in range(5):
+        a = math.pi / 2 * k / 4
+        edge = inset(outline, 0.6 + r * (1 - math.cos(a)))
+        rings.append([(x, back_depth(m, x) - r * (1 - math.sin(a)), z) for x, z in edge])
+    side = strip("side", list(reversed(rings)), mat, closed=True)
+    flat = [(x, z) for x, _, z in rings[-1]]
+    sheet = Sheet()
+    sheet.line(flat, lambda x, z: back_depth(m, x), closed=True)
+    keep = lambda x, z: inside(flat, x, z)  # noqa: E731
+    sheet.fill(keep, lambda x, z: back_depth(m, x), 6.0)
+    back = sheet.build("face", keep, mat, place=lambda x, z, y: (x, y, z), flip=True)
+    lid = plate("lid", list(outline), L.SEAM, L.SEAM + 0.001, mat)
+    keep_front(lid)
+    part = join([side, back, lid], "back")
+    weld(part)
+    outwards(part)
+    x0, x1 = m["bay"]
+    boolean(part, box("bay", x0, x1, L.FLOOR, L.DEPTH + 5.0, 43.8, L.HEIGHT + 5.0, mat))
+    drop(part, lambda c, n: n.y < -0.9 and c.y < L.SEAM + 0.05)
+    paint(part, mat, BACK, everywhere)
+    return part
 
 
-def battery_cover(model, m):
-    """The battery cover standing out of the back, below the slot: an AA lies across under it."""
-    back = m["depth"] / 2
-    outline = lambda i: rectangle(m["cart"]["x"], 16.0, 60.0, 20.0, 4.0, i, 6)
-    model.loft([at(outline(0), back - 0.8), at(outline(0), back + 1.2), at(outline(1.4), back + 2.2)],
-               ["case", "case"], ("case", "case"))
+def drop(obj, unwanted):
+    """Deletes the faces unwanted(centre, normal) accepts."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if unwanted(f.calc_center_median(), f.normal)], context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
-def build_wonderswan(model, m):
-    body(model, m)
-    front = -m["depth"] / 2
-    petals(model, m, lambda x, z: front)
-    pills(model, m)
-    slot(model, m)
-    model.block(-m["width"] / 2 - 1.0, -m["width"] / 2 + 2.0, -2.6, 2.6, 31.0, 40.0, "dark")  # the power switch
-    battery_cover(model, m)
+def keep_front(obj):
+    drop(obj, lambda c, n: n.y > -0.9)
 
 
-def build_wonderswancolor(model, m):
-    body(model, m)
-    front, front_uv = -m["depth"] / 2, region_uv(m, "front")
-    r = m["disc"]
-    for cluster in ("Y", "X"):
-        cx, cz = m["clusters"][cluster]
-        model.button(lambda i, cx=cx, cz=cz: ellipse(cx, cz, r - i, r - i, 0, 48), front, 0.7, (0.4, 0.3), "case",
-                     "print", front_uv, rings=2)
-    on_disc = lambda x, z: front - (1.0 if x < 0 else 0.0)
-    petals(model, m, on_disc)
-    pills(model, m)
-    slot(model, m)
-    battery_cover(model, m)
+def outwards(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
-BUILDERS = {"wonderswan": build_wonderswan, "wonderswancolor": build_wonderswancolor}
+def bulge(m, mat):
+    """The battery cover's bulge: a long pill rounding over to its top."""
+    x0, x1 = m["bulge"]
+    x, z, length, width = (x0 + x1) / 2, 14.7, x1 - x0, 17.4
+    rise, r = L.DEPTH - L.BLOCK_BACK, 5.4
+    rings = [[(px, L.BLOCK_BACK - 0.05, pz) for px, pz in H.stadium(x, z, length, width, n=8)]]
+    for k in range(6):
+        a = math.pi / 2 * k / 5
+        d = 2 * r * (1 - math.cos(a))
+        rings.append([(px, L.BLOCK_BACK + rise - r * (1 - math.sin(a)), pz)
+                      for px, pz in H.stadium(x, z, length - d, width - d, n=8)])
+    part = solid("bulge", rings, mat)
+    drop(part, lambda c, n: n.y < -0.9)
+    paint(part, mat, BACK, everywhere)
+    return part
 
 
-def cartridge(m, names, mats):
-    """The cartridge, its middle at its origin, its label side facing +y (the console's back), as it goes in."""
-    c = m["cart"]
-    hw, h, t = c["width"] / 2, c["height"], c["thickness"]
-    corners = [(hw - 2.4, 0), (hw, c["contacts"]), (hw, h), (-hw, h), (-hw, c["contacts"]), (-hw + 2.4, 0)]
-    radii = [0.4, 0.8, 1.6, 1.6, 0.8, 0.4]
-    outline = lambda i: [(x, z - h / 2) for x, z in rounded_polygon(corners, radii, i, 6)]
-    model = Model(names)
-    model.slab(outline, -t / 2, t / 2, (0.6, 0.6), (0.6, 0.6), "cart", ("print", "print"),
-               (region_uv(m, "cart_rear", dz=h / 2), region_uv(m, "cart", mirror=True, dz=h / 2)))
-    return model.finish("cartridge", mats)
+# ---- What shows through it --------------------------------------------------------------------------------------------
+
+def tube(name, x, z, r, y0, y1, mat, swatch, n=14, width=None):
+    """A round post from y0 back to y1; width: a wall this thick instead, open in the middle."""
+    circle = H.circle(x, z, r, n)
+    holes = (H.circle(x, z, r - width, n),) if width else ()
+    return coloured(plate(name, circle, y0, y1, mat, holes), mat, ATLAS, swatch)
 
 
-def quad(m, names, mats, name):
-    """A flat face facing the front, showing the atlas region name (a screen switched on), its middle at its origin."""
-    model = Model(names)
-    x0, x1, z0, z1 = m["regions"][name]["mm"]
-    verts = [model.bm.verts.new(p) for p in ((x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1))]  # wound to face -y
-    model.face(verts, "print", uv=region_uv(m, name))
-    return model.finish(name, mats, outward=False)
+def slab(name, x0, x1, y0, y1, z0, z1, mat, swatch):
+    return coloured(box(name, x0, x1, y0, y1, z0, z1, mat), mat, ATLAS, swatch)
+
+
+def insides(m, outline, mat):
+    """The main board and what stands on it: its front seen through the face, its back through the back."""
+    core = solid("core", [[(x, y, z) for x, z in inset(outline, L.WALL)] for y in (5.4, 9.4)], mat)
+    coloured(core, mat, ATLAS, "liner")
+    paint(core, mat, INSIDE, lambda c, n, kind: n.y < -0.9)
+    paint(core, mat, BOARD, lambda c, n, kind: n.y > 0.9)
+    parts = [core]
+    parts += [tube("post", x, z, 2.1, 0.8, 5.5, mat, "dark", width=1.1) for x, z in m["posts"]]
+    x, z, r = m["speaker"]
+    parts.append(tube("speaker", x, z, r + 0.9, 1.6, 5.5, mat, "dark", 28, width=0.9))
+    parts.append(tube("disc", x, z, r - 0.1, 3.6, 5.5, mat, "glow", 28))
+    left = min(m["surround"])[0]
+    parts.append(slab("rib", left - 3.6, left - 2.8, 3.0, 5.5, 25.0, 68.0, mat, "dark"))
+    # Behind the board: the main chip, the ribbon's connector, the cartridge's, and the battery with its contacts.
+    parts.append(slab("chip", -7.0, 6.0, 9.4, 10.6, 49.8, 62.8, mat, "black"))
+    parts.append(slab("ribbon", -26.4, -21.6, 9.4, 10.7, 52.0, 66.0, mat, "white"))
+    b0, b1 = m["bay"]
+    parts.append(slab("connector", b0 + 2.0, b1 - 2.0, 9.4, L.BLOCK_BACK - 1.0, 34.0, 43.4, mat, "black"))
+    for x in (m["door"][0] - 4.2, m["door"][1] + 4.2):
+        parts.append(slab("lock", x - 2.4, x + 2.4, 9.4, L.BLOCK_BACK - 1.4, 7.0, 21.5, mat, "black"))
+    x0, x1 = m["bulge"]
+    parts += battery((x0 + x1) / 2, mat)
+    parts += [slab("contact", x - 0.6, x + 0.6, 10.0, 21.0, 9.0, 20.4, mat, "metal") for x in (x0 + 5.6, x1 - 5.6)]
+    return parts
+
+
+def battery(x, mat):
+    """An AA battery on its side behind the bulge: 50.5 by 14.5 mm, its positive end the last quarter."""
+    out, y, z = [], 15.4, 14.7
+    for x0, x1, r, swatch in ((x - 24.6, x + 11.0, 7.25, "battery"), (x + 11.0, x + 24.6, 7.25, "battery_end"),
+                              (x + 24.6, x + 25.9, 2.6, "metal")):
+        rings = [[(px, y + r * math.cos(2 * math.pi * k / 20), z + r * math.sin(2 * math.pi * k / 20)) for k in range(20)]
+                 for px in (x0, x1)]
+        out.append(coloured(solid("battery", rings, mat), mat, ATLAS, swatch))
+    return out
+
+
+# ---- What's on the shell ----------------------------------------------------------------------------------------------
+
+def surround(m, mat, video):
+    """The screen's surround, its window sunk in it, and the window: the video's surface."""
+    x0, x1, z0, z1 = m["window"]
+    outline = inset(L.smooth_loop(m["surround"]), 0.45)
+    hole = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+    part = plate("surround", outline, -0.35, 5.5, mat, (hole,))
+    bevel(part, 0.25, segments=1, angle=60.0)
+    coloured(part, mat, ATLAS, "surround")
+    bx0, bx1, bz0, bz1 = L.SURROUND_BOX
+    uv = ATLAS.uv("surround", bx1 - bx0, bz1 - bz0)
+    paint(part, mat, lambda co: uv(co.x - bx0, bz1 - co.z), lambda c, n, kind: n.y < -0.5)
+    paint(part, mat, ATLAS.swatch("black"), lambda c, n, kind: c.y > 0.0 and x0 - 0.1 < c.x < x1 + 0.1
+          and z0 - 0.1 < c.z < z1 + 0.1)
+    glass = plate("glass", hole, 0.9, 2.0, mat)
+    keep_front(glass)
+    paint(glass, video, lambda co: ((co.x - x0) / (x1 - x0), (co.z - z0) / (z1 - z0)), everywhere)
+    return [part, glass]
+
+
+def domed(name, rings_of, height, round_, mat, swatch):
+    """A button standing height out of the face, its edge rounded: rings_of(d) its outline moved d in."""
+    rings = [[(x, 1.0, z) for x, z in rings_of(0.0)]]
+    for k in range(4):
+        a = math.pi / 2 * k / 3
+        rings.append([(x, -height + round_ * (1 - math.sin(a)), z) for x, z in rings_of(round_ * (1 - math.cos(a)))])
+    part = solid(name, rings, mat)
+    drop(part, lambda c, n: n.y > 0.9)
+    return coloured(part, mat, ATLAS, swatch)
+
+
+def leaf(m, name, mat):
+    """A button, where it is on the face, and the place it moves from."""
+    part = domed("leaf_" + name, lambda d: L.leaf(m, name, -d), L.LEAF["height"], L.LEAF["round"], mat, "leaf")
+    x, z = L.leaf_middle(m, name)
+    rx, ry, rw, rh = L.top_region(name)
+    half = L.TOP / 2 / 6.6
+    uv = lambda co: ((rx + (co.x - x + half) / (2 * half) * rw) / L.ATLAS,  # noqa: E731
+                     1 - (ry + (z + half - co.z) / (2 * half) * rh) / L.ATLAS)
+    paint(part, mat, uv, lambda c, n, kind: n.y < -0.5)
+    return smoothed(part, 50.0), Vector((x, 0.0, z))
+
+
+def pill(m, name, mat):
+    x, z = m["pills"][name]
+    length, width, height = m["pill"]
+    part = domed(name, lambda d: H.stadium(x, z, length - 2 * d, width - 2 * d, n=7), height, 0.9, mat,
+                 "power" if name == "power" else "pill")
+    return smoothed(part, 50.0), Vector((x, 0.0, z))
+
+
+def details(m, mat):
+    """The sticker on its plate, the screws, the link port in the right end, and the wheel in the bottom or left."""
+    x0, x1, z0, z1 = m["sticker"]
+    mid, notch = (x0 + x1) / 2 + 2.0, 10.5
+    tab = [(mid - notch, z0), (mid - notch + 2.4, z0 + 3.3), (mid + notch - 2.4, z0 + 3.3), (mid + notch, z0)]
+    label = plate("sticker", [(x0, z0)] + tab + [(x1, z0), (x1, z1), (x0, z1)], L.BLOCK_BACK - 0.2, L.BLOCK_BACK + 0.12, mat)
+    coloured(label, mat, ATLAS, "white")
+    uv = ATLAS.uv("sticker", x1 - x0, z1 - z0)
+    paint(label, mat, lambda co: uv(x1 - co.x, z1 - co.z), lambda c, n, kind: n.y > 0.9)
+    parts = [label]
+    for x, z in m["screws"]:
+        y = back_depth(m, x)
+        parts.append(tube("screw", x, z, 1.7, y - 0.6, y + 0.06, mat, "metal", 14))
+        parts.append(slab("slot", x - 1.1, x + 1.1, y, y + 0.14, z - 0.22, z + 0.22, mat, "black"))
+        parts.append(slab("slot", x - 0.22, x + 0.22, y, y + 0.14, z - 1.1, z + 1.1, mat, "black"))
+    end, (l0, l1) = m["width"] / 2, m["link"]
+    parts.append(slab("link", end - 6.0, end - 1.2, 5.8, 9.8, l0, l1, mat, "dark"))
+    parts.append(slab("link", end - 5.0, end - 1.1, 6.4, 9.2, l0 + 1.0, l1 - 1.0, mat, "black"))
+    for k in range(4):
+        zz = l0 + 2.6 + (l1 - l0 - 5.2) * k / 3
+        parts.append(slab("pin", end - 5.0, end - 1.0, 7.0, 7.8, zz - 0.5, zz + 0.5, mat, "gold"))
+    if "disc" in m:                                        # the Color's contrast wheel, in its left end
+        parts.append(tooth_wheel((-end + 4.6, 9.4, 38.0), mat))
+    else:                                                  # the WonderSwan's, in its bottom, and its slider's slot
+        parts.append(tooth_wheel((33.0, 9.6, 5.7), mat))
+        a, b = m["slider"]
+        parts.append(slab("slot", -end - 0.1, -end + 3.0, 7.4, 10.8, b - 3.4, a + 3.4, mat, "dark"))
+    return parts
+
+
+def tooth_wheel(at, mat):
+    x, y, z = at
+    rings = [[(x + r * math.cos(2 * math.pi * k / 24), yy, z + r * math.sin(2 * math.pi * k / 24)) for k in range(24)]
+             for yy, r in ((y - 1.4, 4.7), (y + 1.4, 4.7))]
+    return coloured(solid("wheel", rings, mat), mat, ATLAS, "black")
+
+
+def slider(m, mat):
+    """The WonderSwan's power switch, in its left end, at OFF."""
+    end, (_, off) = m["width"] / 2, m["slider"]
+    part = slab("switch", -end - 0.8, -end + 2.0, 7.8, 10.4, off - 2.2, off + 2.2, mat, "pill")
+    bevel(part, 0.35, segments=2)
+    return smoothed(part), Vector((-end, 9.1, off))
+
+
+def cartridge(mat):
+    """The cartridge standing on its contacts, its foot's middle at its origin, its label to the back (+y)."""
+    c = L.CART
+    w, h, t, foot = c["width"], c["height"], c["thickness"], c["foot"]
+    split = h - c["body"]
+    body = box("cartridge", -w / 2, w / 2, -t / 2, t / 2, split, h, mat)
+    bevel(body, 0.6, segments=2, angle=40.0)
+    base = box("foot", -foot / 2, foot / 2, -t / 2 + 0.7, t / 2 - 0.7, 0.0, split + 0.5, mat)
+    part = coloured(join([body, base], "cartridge"), mat, ATLAS, "cart")
+    label, plain = ATLAS.uv("label", w, h), ATLAS.uv("plain", w, h)
+    paint(part, mat, lambda co: label(w / 2 - co.x, h - co.z), lambda c_, n, kind: n.y > 0.9)
+    paint(part, mat, lambda co: plain(co.x + w / 2, h - co.z), lambda c_, n, kind: n.y < -0.9)
+    return smoothed(part, 40.0)
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
 
-def appear(f, f0, f1):
-    """A part popping in from nothing between f0 and f1."""
-    return HIDDEN + (1 - HIDDEN) * back_out(phase(f, f0, f1)) if f >= f0 else HIDDEN
+def tap(f, f0, hold=2):
+    """A press at f0: in over two frames, held, out over three."""
+    return smooth(phase(f, f0, f0 + 2)) * (1 - smooth(phase(f, f0 + 2 + hold, f0 + 5 + hold)))
 
 
-def vanish(f, f0, f1):
-    return 1 - (1 - HIDDEN) * back_in(phase(f, f0, f1)) if f < f1 else HIDDEN
+def pressed(f, what):
+    return max([tap(f, f0, hold) for f0, name, hold in L.INPUTS + L.FIRE if name == what] + [0.0])
 
 
-def flat(v):
-    """A screen squeezed to v of its height (switching on or off)."""
-    return Pose(axes=(1.0, 1.0, max(HIDDEN, v)))
+def cart_pose(f, seat, colour):
+    """The cartridge: in over the top, seated through the game, out again."""
+    c0, c1, c2, c3 = L.CART_IN
+    o0, o1, o2 = L.CART_OUT
+    over = L.HEIGHT + 5.0 - seat.z
+    if f < c0 or f >= o2:
+        return Pose(scale=HIDDEN)
+    if f < c1:
+        return Pose(x=34.0 * colour, z=over + 3.0, spin=180.0, scale=HIDDEN + (1 - HIDDEN) * back_out(phase(f, c0, c1 - 1)))
+    if f < c2:                                             # the WonderSwan's turns head over heels, the Color's rolls in
+        t = smooth(phase(f, c1 + 6, c2 - 2))
+        up = over + 3.0 * (1 - t) + 4.0 * math.sin(math.pi * t)
+        a, half = 2 * math.pi * t * (1 - colour), L.CART["height"] / 2          # head over heels about its middle
+        return Pose(x=34.0 * (1 - t) * colour, y=-half * math.sin(a), z=up + half * (1 - math.cos(a)), spin=180.0 * (1 - t),
+                    pitch=-math.degrees(a), roll=-28.0 * math.sin(math.pi * t) * colour)
+    if f < c3:
+        return Pose(z=over * (1 - ease_in(phase(f, c2, c3))))
+    if f < o0:
+        return Pose(z=1.0 * math.exp(-(f - c3) / 3.0) * abs(math.sin(math.pi * (f - c3) / 5.0)))
+    if f < o1:
+        return Pose(z=(over + 6.0) * ease_out(phase(f, o0, o1)))
+    return Pose(z=over + 6.0, scale=max(HIDDEN, 1 - ease_in(phase(f, o1, o2 - 2))))
 
 
-def on_end(m, degrees, lift=0.0, **kw):
-    """The console turned by degrees about its line of sight (negative: its left end down), moved so it still stands
-    on the floor, centred, lift above it."""
-    t = math.radians(degrees)
-    s, c = math.sin(t), math.cos(t)
-    w, h = m["width"], m["height"]
-    stand = w / 2 * abs(s) + h / 2 * abs(c)
-    return Pose(x=-h / 2 * s, z=stand - h / 2 * c + lift, roll=degrees, **kw)
+def on_end(degrees, lift=0.0, **more):
+    """The console turned by degrees about the line of sight (90: onto its left end), its middle where it was, so that
+    it stays in its cell, and lift above that. Its origin is its bottom's middle, at the depth of its middle."""
+    a, h = math.radians(degrees), L.HEIGHT
+    return Pose(x=h / 2 * math.sin(a), z=h / 2 * (1 - math.cos(a)) + lift, roll=-degrees, **more)
 
 
-def timeline_wonderswan(f, m, c):
-    hover = c["hover"]
-
-    # The cartridge: it pops up, wiggles, somersaults backwards turning its label to the slot, and drops in.
-    if f == 0 or f >= 197:
-        cart = Pose(scale=HIDDEN)
-    elif f < 6:
-        cart = Pose(z=hover, spin=180, scale=HIDDEN)
-    elif f < 14:
-        cart = Pose(z=hover, spin=180, scale=appear(f, 6, 14))
-    elif f < 34:
-        t = (f - 14) / 20
-        cart = Pose(z=hover + 2.0 * math.sin(2 * math.pi * t), spin=180,
-                    roll=9 * math.sin(2 * math.pi * t * 2) * math.sin(math.pi * t))
-    elif f < 52:
-        t = smooth(phase(f, 34, 52))
-        cart = Pose(z=hover + 12.0 * math.sin(math.pi * t), spin=180 + 180 * t, pitch=-360 * t)
-    elif f < 58:
-        cart = Pose(z=hover + 1.5 * math.sin(math.pi * phase(f, 52, 58)), spin=360)
-    elif f < 66:
-        t = ease_in(phase(f, 58, 66))
-        cart = Pose(z=hover * (1 - t), spin=360, squash=-0.1 * t)
-    elif f < 186:
-        cart = Pose(spin=360)
-    elif f < 192:
-        t = phase(f, 186, 192)
-        cart = Pose(z=(hover + 10) * ease_out(t), spin=360 + 360 * smooth(t), squash=-0.08 * math.sin(math.pi * t))
-    elif f < 197:
-        cart = Pose(z=hover + 10 + 4 * phase(f, 192, 197), spin=720, scale=vanish(f, 192, 196))
-    else:
-        cart = Pose(scale=HIDDEN)
-
-    # The console: squashed by the cartridge landing; a crouch, a hop onto its end, rocking to the game, a hop back.
-    if f < 116:
-        console = Pose(squash=wobble(f, 66, 0.1))
-    elif f < 122:
-        console = Pose(squash=0.09 * math.sin(math.pi * phase(f, 116, 122)))
-    elif f < 142:
-        console = on_end(m, -90 * back_out(phase(f, 122, 142), 1.4), hop(f, 122, 140, 16.0))
-    elif f < 168:
-        console = on_end(m, -90 + wobble(f, 140, 7.0, 12, 6) + 5 * math.sin(2 * math.pi * (f - 146) / 11) * bump(f, 146, 166))
-    elif f < 186:
-        console = on_end(m, -90 * (1 - smooth(phase(f, 168, 184))), hop(f, 168, 184, 10.0))
-    else:
-        console = Pose(squash=wobble(f, 184, 0.08))
-
-    # The screens: the start-up screen, then the upright game while the console is on its end.
-    if f < 72 or f >= 130:
-        boot = Pose(scale=HIDDEN)
-    elif f < 80:
-        boot = flat(0.02 + 0.98 * ease_out(phase(f, 72, 80)))
-    elif f < 124:
-        boot = Pose()
-    else:
-        boot = flat(1 - ease_in(phase(f, 124, 130)))
-    if f < 132 or f >= 174:
-        game = Pose(scale=HIDDEN)
-    elif f < 140:
-        game = flat(0.02 + 0.98 * ease_out(phase(f, 132, 140)))
-    elif f < 168:
-        game = Pose()
-    else:
-        game = flat(1 - ease_in(phase(f, 168, 174)))
-    return {"cartridge": cart, "console": console, "screen": boot, "screen_v": game}
+def console_pose(f, colour):
+    """The console: a give as the cartridge lands, a crouch, the hop onto its left end (the Color's with a full twirl
+    first), a rock with the game's moves, and back onto its feet."""
+    t0, t1 = L.TURN
+    b0, b1 = L.BACK_UP
+    around = 360.0 * colour
+    if f < t0 - 6:
+        return Pose(squash=wobble(f, L.CART_IN[3], 0.05, 8, 5))
+    if f < t0:
+        return Pose(squash=0.08 * math.sin(math.pi * phase(f, t0 - 6, t0)))
+    if f < t1:
+        t = phase(f, t0, t1)
+        turn = 90.0 * back_out(t, 1.2) if not colour else 90.0 * smooth(t)
+        return on_end(turn, hop(f, t0, t1 - 2, 14.0 + 8.0 * colour), spin=around * smooth(t))
+    if f < b0:
+        rock = 2.6 * (pressed(f, "left") - pressed(f, "right"))
+        return on_end(90.0 + wobble(f, t1, 4.0, 11, 6) + rock * bump(f, L.GAME, L.POWER_OFF[0]), spin=around)
+    if f < b1:
+        return on_end(90.0 * (1 - smooth(phase(f, b0, b1 - 2))), hop(f, b0, b1 - 2, 9.0), spin=around)
+    return Pose(squash=wobble(f, b1 - 2, 0.05, 8, 5), spin=around)
 
 
-def timeline_wonderswancolor(f, m, c):
-    hover, start_x, start_z = c["hover"], 70.0, c["hover"] + 18.0
+def timeline_of(kind, m, seat):
+    colour = 1.0 if "disc" in m else 0.0
 
-    # The cartridge: a swoop in from the right on a barrel roll, a dip, and a click into the slot.
-    if f == 0 or f >= 197:
-        cart = Pose(scale=HIDDEN)
-    elif f < 6:
-        cart = Pose(x=start_x, z=start_z, spin=180, scale=HIDDEN)
-    elif f < 14:
-        cart = Pose(x=start_x, z=start_z, spin=180, scale=appear(f, 6, 14))
-    elif f < 44:
-        t = smooth(phase(f, 14, 44))
-        cart = Pose(x=start_x * (1 - t), z=hover + 18 * (1 - t) + 12 * math.sin(math.pi * t), spin=180 + 540 * t,
-                    roll=-26 * math.sin(math.pi * t))
-    elif f < 52:
-        cart = Pose(z=hover + 2.5 * math.sin(math.pi * phase(f, 44, 52)), spin=720)
-    elif f < 60:
-        cart = Pose(z=hover * (1 - ease_in(phase(f, 52, 60))) - 1.2 * phase(f, 52, 60), spin=720,
-                    squash=-0.08 * phase(f, 52, 60))
-    elif f < 64:
-        cart = Pose(z=-1.2 * (1 - smooth(phase(f, 60, 64))), spin=720)
-    elif f < 186:
-        cart = Pose(spin=720)
-    elif f < 194:
-        t = phase(f, 186, 194)
-        cart = Pose(x=-34 * smooth(t), z=(hover + 10) * ease_out(t), spin=720 + 360 * smooth(t),
-                    roll=22 * math.sin(math.pi * t))
-    elif f < 197:
-        t = phase(f, 194, 197)
-        cart = Pose(x=-34 - 8 * t, z=hover + 10 + 3 * t, spin=1080, scale=vanish(f, 192, 197))
-    else:
-        cart = Pose(scale=HIDDEN)
+    def timeline(f):
+        on = smooth(phase(f, *L.POWER_ON)) * (1 - smooth(phase(f, *L.POWER_OFF)))
+        poses = {
+            kind: console_pose(f, colour),
+            "cartridge": cart_pose(f, seat, colour),
+            "start": Pose(y=0.9 * tap(f, L.START, 3)),
+        }
+        for what, name in L.UPRIGHT.items():
+            poses["leaf_" + name] = Pose(y=1.1 * pressed(f, what))
+        if colour:
+            poses["power"] = Pose(y=0.9 * max(tap(f, L.POWER_ON[0], 3), tap(f, L.POWER_OFF[0], 3)))
+        else:
+            poses["switch"] = Pose(z=(m["slider"][0] - m["slider"][1]) * on)
+        return poses
 
-    # The console: a shimmy at the click; a crouch, a leap in a full twirl onto its end, three bounces to the game,
-    # and a turn back with a flourish.
-    if f < 64:
-        console = Pose(squash=wobble(f, 60, 0.06, 8, 5))
-    elif f < 118:
-        t = phase(f, 64, 92)
-        console = Pose(spin=10 * math.sin(2 * math.pi * t * 3) * (1 - t) if f < 92 else 0.0,
-                       squash=wobble(f, 60, 0.06, 8, 5))
-    elif f < 124:
-        console = Pose(squash=0.1 * math.sin(math.pi * phase(f, 118, 124)))
-    elif f < 150:
-        console = on_end(m, -450 * smooth(phase(f, 124, 148)), hop(f, 124, 148, 26.0))
-    elif f < 170:
-        bounce = hop(f, 152, 158, 4.0) + hop(f, 158, 164, 4.0) + hop(f, 164, 170, 4.0)
-        console = on_end(m, -450 + wobble(f, 148, 8.0, 10, 5), bounce)
-    elif f < 188:
-        console = on_end(m, -450 + 90 * back_out(phase(f, 170, 186), 1.8), hop(f, 170, 182, 8.0))
-    else:
-        console = on_end(m, -360, 0.0, squash=wobble(f, 186, 0.07, 8, 5))
-
-    # The screens: the start-up screen zooms in; the upright game comes on in the twirl.
-    if f < 70 or f >= 128:
-        boot = Pose(scale=HIDDEN)
-    elif f < 82:
-        boot = Pose(scale=max(HIDDEN, back_out(phase(f, 70, 82), 1.6)))
-    elif f < 122:
-        boot = Pose()
-    else:
-        boot = flat(1 - ease_in(phase(f, 122, 128)))
-    if f < 130 or f >= 176:
-        game = Pose(scale=HIDDEN)
-    elif f < 140:
-        game = Pose(scale=max(HIDDEN, back_out(phase(f, 130, 140), 1.6)))
-    elif f < 170:
-        game = Pose()
-    else:
-        game = flat(1 - ease_in(phase(f, 170, 176)))
-    return {"cartridge": cart, "console": console, "screen": boot, "screen_v": game}
-
-
-TIMELINES = {"wonderswan": timeline_wonderswan, "wonderswancolor": timeline_wonderswancolor}
+    return timeline
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
+
+def shell_material(mat):
+    """The shell's opacity is its print's alpha; Blended is what the glTF exporter writes as alphaMode BLEND."""
+    nodes = mat.node_tree.nodes
+    mat.node_tree.links.new(nodes["Image Texture"].outputs["Alpha"], nodes["Principled BSDF"].inputs["Alpha"])
+    mat.surface_render_method = "BLENDED"
+
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, kind, out = os.path.abspath(args[0]), args[1], os.path.abspath(args[2])
     m = L.MODELS[kind]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = FPS
-    image = bpy.data.images.load(os.path.join(images, f"{kind}_print.png"))
-    names = MATERIALS[kind]
-    colours = dict(m["colours"], print="#FFFFFF")
-    mats = {n: material(n, colours[n], ROUGHNESS[n], image if n == "print" else None) for n in names}
+    bpy.context.scene.render.fps = L.FPS
+    load = lambda name: bpy.data.images.load(os.path.join(images, f"{kind}_{name}.png"))  # noqa: E731
+    mats = materials(dict.fromkeys(ROUGHNESS, "#FFFFFF"), ROUGHNESS,
+                     dict(case=load("print"), shell=load("shell"), video=load("screen")))
+    shell_material(mats["shell"])
+    case, clear = mats["case"], mats["shell"]
 
-    model = Model(names)
-    BUILDERS[kind](model, m)
-    console = model.finish(kind, mats)
-    cart = cartridge(m, names, mats)
-    screen = quad(m, names, mats, "screen")
-    upright = quad(m, names, mats, "screen_v")
+    outline = L.smooth_loop(m["outline"], 2)
+    moving = {("leaf_" + n): leaf(m, n, case) for n in L.UPRIGHT.values()}
+    moving["start"] = pill(m, "start", case)
+    if "power" in m["pills"]:
+        moving["power"] = pill(m, "power", case)
+    else:
+        moving["switch"] = slider(m, case)
+    still = [leaf(m, n, case)[0] for n in L.LEAVES if "leaf_" + n not in moving]
+    still += [pill(m, n, case)[0] for n in m["pills"] if n not in moving]
+    solids = [smoothed(p, 40.0) for p in insides(m, outline, case) + surround(m, case, mats["video"]) + details(m, case)]
+    shells = [smoothed(p, 38.0) for p in (back_shell(m, outline, clear), bulge(m, clear), front_shell(m, outline, clear))]
+    fixed = solids + still + shells
+    buttons = [obj for obj, _ in moving.values()]
+    glass = [o for o in solids if o.name.startswith("glass")]     # it lights itself
+    shade([o for o in fixed + buttons if o not in glass], solids + still + buttons, reach=9.0, strength=0.6, rays=48)
+    shade(glass, glass, strength=0.0)
 
-    # The node tree: root (the view and the fit), console, and its parts at their rest places, shrunk to nothing.
-    c, s = m["cart"], m["screen"]
-    front, back = -m["depth"] / 2, m["depth"] / 2
-    screen_at = Vector((s["x"], front - 0.25, s["z"]))
-    rests = {
-        "cartridge": Vector((c["x"], back - c["thickness"] / 2 + 0.4, m["height"] + c["protrudes"] - c["height"] / 2)),
-        "screen": screen_at,
-        "screen_v": screen_at + Vector((0.0, -0.05, 0.0)),
-    }
-    root = bpy.data.objects.new(f"{kind}_root", None)
-    scene.collection.objects.link(root)
-    console.parent = root
-    for name, part in (("cartridge", cart), ("screen", screen), ("screen_v", upright)):
-        part.parent = console
-        part.location = rests[name]
-    nodes = {"console": console, "cartridge": cart, "screen": screen, "screen_v": upright}
-
-    # The three-quarter view, then the spec's fit (on y = 0, Blender's z; centred; the largest side 1 m) of the console
-    # at rest, as the root's transform.
-    yaw, pitch = TILT[kind]
-    tilt = Matrix.Rotation(math.radians(yaw), 4, "Z") @ Matrix.Rotation(math.radians(-pitch), 4, "X")
-    points = [tilt @ v.co for v in console.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    fit = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
-    root.matrix_world = fit @ tilt
-
-    bonk = c["height"] - c["protrudes"]  # how far above its seat the cartridge's bottom meets the top
-    context = {"hover": bonk + 6.0}
-    key("focused", nodes, lambda f: TIMELINES[kind](f, m, context), LENGTH)
-
-    meshes = [console, cart, screen, upright]
-    tris = sum(triangles(o.data) for o in meshes)
-    print(f"{m['name']}: {tris} triangles ({triangles(cart.data)} the cartridge), {len(names)} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    whole = join(fixed, kind)
+    middle = Vector((0.0, (L.BLOCK_BACK) / 2, 0.0))        # it turns about the middle of its depth
+    whole.data.transform(Matrix.Translation(-middle))
+    parts = {}
+    for name, (obj, where) in moving.items():
+        obj.data.transform(Matrix.Translation(-where))
+        parts[name] = (obj, where - middle)
+    seat = Vector(L.seat(m))
+    cart = cartridge(case)
+    shade([cart], [cart], strength=0.0)
+    parts["cartridge"] = (cart, seat - middle)
+    finish(kind, whole, parts, timeline_of(kind, m, seat), L.LENGTH, TILT_YAW, TILT_PITCH, out, m["name"], shaded=True,
+           turns=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
