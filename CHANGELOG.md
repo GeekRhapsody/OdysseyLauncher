@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- You can turn on anti-aliasing (2× or 4×) in Settings, Graphics, for smoother edges on consoles and game boxes. It's off by default, as it makes the graphics card work harder.
+
 ### Changed
 
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.

@@ -266,6 +266,8 @@ public sealed partial class ModelView : Control
             _viewport.Size = pixels;
         }
 
+        _viewport.Msaa3D = root.Msaa3D;
+
         // A new view binds the grid again (SetView); an unbound one is bound.
         var height = 2 * Main.CameraDistance * Mathf.Tan(Mathf.DegToRad(Main.FieldOfView / 2));
         var aspect = Size.X / Size.Y;

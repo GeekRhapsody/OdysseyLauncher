@@ -74,7 +74,8 @@ public sealed partial class ConfigLoader
             var renderResolution = RenderResolutionSetting(tree, defaults);
             var windowSize = WindowSizeSetting(tree, defaults);
             var renderingDriver = (RenderingDriver)SettingName(tree, defaults, "rendering_driver", DisplayNames.RenderingDrivers, [], "rendering driver", string.Empty);
-            var anisotropic = AnisotropicSetting(tree, defaults);
+            var anisotropic = SamplesSetting(tree, defaults, "anisotropic_filtering", DisplaySettings.AnisotropicLevels, "0 (off), 2, 4, 8 or 16", 16);
+            var antiAliasing = SamplesSetting(tree, defaults, "anti_aliasing", DisplaySettings.AntiAliasingLevels, "0 (off), 2 or 4", 0);
             var hideEmptySystems = SettingBool(tree, defaults, "display", "hide_empty_systems") ?? true;
             var groupSystems = SettingBool(tree, defaults, "display", "group_systems") ?? true;
             var systemsLayout = SettingLayout(tree, defaults, "systems_layout", Layouts.SystemsNames, Layouts.GamesNames);
@@ -156,6 +157,7 @@ public sealed partial class ConfigLoader
                     WindowSize = windowSize,
                     RenderingDriver = renderingDriver,
                     AnisotropicFiltering = anisotropic,
+                    AntiAliasing = antiAliasing,
                     SystemsLayout = (SystemsLayout)systemsLayout,
                     SystemsGrid = systemsGrid,
                     GamesLayout = (GamesLayout)gamesLayout,
@@ -264,25 +266,25 @@ public sealed partial class ConfigLoader
             return WindowSize.Default;
         }
 
-        /// <summary><c>[display] anisotropic_filtering</c>: 0 (off), 2, 4, 8 or 16.</summary>
-        private int AnisotropicSetting(TomlTableNode tree, TomlTableNode defaults)
+        /// <summary>A <c>[display]</c> number of samples, one of <paramref name="levels"/>. A bad one is an error and the default is used.</summary>
+        private int SamplesSetting(TomlTableNode tree, TomlTableNode defaults, string key, IReadOnlyList<int> levels, string expected, int fallback)
         {
             foreach (var source in (ReadOnlySpan<TomlTableNode>)[tree, defaults])
             {
-                if (!TryGetSetting(source, "display", "anisotropic_filtering", out var node))
+                if (!TryGetSetting(source, "display", key, out var node))
                 {
                     continue;
                 }
 
-                if (node is TomlScalar { Kind: TomlKind.Integer, Value: long value and >= 0 and <= 16 } && DisplaySettings.AnisotropicLevels.Contains((int)value))
+                if (node is TomlScalar { Kind: TomlKind.Integer, Value: long value and >= 0 and <= 16 } && levels.Contains((int)value))
                 {
                     return (int)value;
                 }
 
-                Error(node, "display.anisotropic_filtering", "expected 0 (off), 2, 4, 8 or 16. Using the default");
+                Error(node, "display." + key, $"expected {expected}. Using the default");
             }
 
-            return 16;
+            return fallback;
         }
 
         /// <summary>

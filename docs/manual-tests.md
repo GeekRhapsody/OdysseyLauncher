@@ -647,6 +647,7 @@ This checks what the scripts can't: exclusive fullscreen around a real emulator,
 3. **3D resolution.** Back in Borderless, step 3D resolution through Automatic, Native and the heights: the boxes get softer or sharper, the menus and text don't.
 4. **Vulkan.** Choose Renderer, Vulkan: the row says "From the next start", and a question offers to restart. Choose Restart now: the launcher closes and opens again, and the row now says "Running now". `override.cfg` beside the executable has the driver line. Browse and launch a game as in step 2.
 5. **Back to Direct3D 12.** Choose Direct3D 12 and Later, then quit and start the launcher: it runs Direct3D 12, and `override.cfg` is gone.
+6. **Anti-aliasing.** On your weakest PC, step Anti-aliasing through Off, 2× and 4×, closing the settings each time: the consoles' edges get smoother, in the grid and in a system's details (Y). Scroll a big system at 4×: it should stay smooth.
 
 ### Send back
 

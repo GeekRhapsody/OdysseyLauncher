@@ -14,8 +14,8 @@ namespace Launcher.App.Settings;
 /// Graphics (2026-10-08), <c>[display]</c> in settings.toml: the screen mode (exclusive fullscreen, borderless or a
 /// window), the resolution (the 3D's in the fullscreen modes, as Godot can't change the display mode; the window's size
 /// in a window), the video driver (on Windows, Direct3D 12 or Vulkan, from the next start: it's written to the
-/// <see cref="RenderingOverride"/> beside the executable, and a restart is offered; Linux has Vulkan only) and anisotropic
-/// filtering. A chooses from a list; left and right step through the values. Each change is saved at once, and everything but the driver applies at once.
+/// <see cref="RenderingOverride"/> beside the executable, and a restart is offered; Linux has Vulkan only), anisotropic
+/// filtering and anti-aliasing. A chooses from a list; left and right step through the values. Each change is saved at once, and everything but the driver applies at once.
 /// </summary>
 public sealed partial class GraphicsPage : ListPanel
 {
@@ -35,6 +35,7 @@ public sealed partial class GraphicsPage : ListPanel
     private readonly SettingRow _resolution;
     private readonly SettingRow _driver;
     private readonly SettingRow _anisotropy;
+    private readonly SettingRow _antiAliasing;
     private readonly string _executableDir;
     private readonly string _running;
 
@@ -47,6 +48,7 @@ public sealed partial class GraphicsPage : ListPanel
     private WindowSize? _pendingSize;
     private RenderingDriver? _pendingDriver;
     private int? _pendingAnisotropy;
+    private int? _pendingAntiAliasing;
 
     public GraphicsPage(SettingsController settings)
         : base("Graphics")
@@ -77,6 +79,8 @@ public sealed partial class GraphicsPage : ListPanel
 
         _anisotropy = AddRow("Anisotropic filtering", activated: ChooseAnisotropy);
         _anisotropy.Adjuster = direction => Step(DisplaySettings.AnisotropicLevels, Anisotropy, direction, SaveAnisotropy);
+        _antiAliasing = AddRow("Anti-aliasing", activated: ChooseAntiAliasing);
+        _antiAliasing.Adjuster = direction => Step(DisplaySettings.AntiAliasingLevels, AntiAliasing, direction, SaveAntiAliasing);
 
         SetHints(CommonHints.ChooseChangeBack);
         _settings.ConfigApplied += OnConfigApplied;
@@ -92,6 +96,7 @@ public sealed partial class GraphicsPage : ListPanel
         _pendingSize = null;
         _pendingDriver = null;
         _pendingAnisotropy = null;
+        _pendingAntiAliasing = null;
         Refresh();
     }
 
@@ -106,6 +111,8 @@ public sealed partial class GraphicsPage : ListPanel
     private RenderingDriver Driver => _pendingDriver ?? Display.RenderingDriver;
 
     private int Anisotropy => _pendingAnisotropy ?? Display.AnisotropicFiltering;
+
+    private int AntiAliasing => _pendingAntiAliasing ?? Display.AntiAliasing;
 
     private void Refresh()
     {
@@ -144,15 +151,15 @@ public sealed partial class GraphicsPage : ListPanel
             _driver.Detail = "The only renderer on Linux";
         }
 
-        var anisotropy = Anisotropy;
-        _anisotropy.Value = AnisotropyTitle(anisotropy);
-        _anisotropy.ShowSlider(Math.Max(0, DisplaySettings.AnisotropicLevels.ToList().IndexOf(anisotropy)), DisplaySettings.AnisotropicLevels.Count);
+        ShowSamples(_anisotropy, DisplaySettings.AnisotropicLevels, Anisotropy);
         _anisotropy.Detail = "Sharper textures on surfaces seen at an angle; 16× is the most graphics cards support";
+        ShowSamples(_antiAliasing, DisplaySettings.AntiAliasingLevels, AntiAliasing);
+        _antiAliasing.Detail = "Smoother edges on consoles and boxes; works the graphics card harder";
     }
 
     /// <summary>A one-line summary for the settings screen's Graphics row.</summary>
     public static string Summary(DisplaySettings display) =>
-        $"{ModeTitle(display.ScreenMode)} · {(display.ScreenMode == ScreenMode.Windowed ? SizeTitle(display.WindowSize) : ResolutionTitle(display.RenderResolution))} · {(DriverChoice ? DriverTitle(display.RenderingDriver) : RunningTitle(RenderingServer.GetCurrentRenderingDriverName()))} · {AnisotropyTitle(display.AnisotropicFiltering)}";
+        $"{ModeTitle(display.ScreenMode)} · {(display.ScreenMode == ScreenMode.Windowed ? SizeTitle(display.WindowSize) : ResolutionTitle(display.RenderResolution))} · {(DriverChoice ? DriverTitle(display.RenderingDriver) : RunningTitle(RenderingServer.GetCurrentRenderingDriverName()))} · {SamplesTitle(display.AnisotropicFiltering)}";
 
     // ---- Screen mode ----------------------------------------------------------------------------------
 
@@ -462,21 +469,33 @@ public sealed partial class GraphicsPage : ListPanel
                 GetTree().Quit();
             });
 
-    // ---- Anisotropic filtering ------------------------------------------------------------------------
+    // ---- Anisotropic filtering and anti-aliasing ------------------------------------------------------
 
-    private static string AnisotropyTitle(int samples) => samples == 0 ? "Off" : samples.ToString(CultureInfo.InvariantCulture) + "×";
+    private static string SamplesTitle(int samples) => samples == 0 ? "Off" : samples.ToString(CultureInfo.InvariantCulture) + "×";
 
-    private void ChooseAnisotropy()
+    private static void ShowSamples(SettingRow row, IReadOnlyList<int> levels, int samples)
+    {
+        row.Value = SamplesTitle(samples);
+        row.ShowSlider(Math.Max(0, levels.ToList().IndexOf(samples)), levels.Count);
+    }
+
+    private void ChooseSamples(string title, IReadOnlyList<int> levels, int current, int byDefault, Action<int> save)
     {
         var choices = new List<Choice>();
-        foreach (var level in DisplaySettings.AnisotropicLevels)
+        foreach (var level in levels)
         {
-            choices.Add(new Choice(level.ToString(CultureInfo.InvariantCulture), AnisotropyTitle(level), level == 16 ? "The default" : null));
+            choices.Add(new Choice(level.ToString(CultureInfo.InvariantCulture), SamplesTitle(level), level == byDefault ? "The default" : null));
         }
 
-        Layer.Push(new ChoicePanel("Anisotropic filtering", null, choices, Anisotropy.ToString(CultureInfo.InvariantCulture), choice =>
-            SaveAnisotropy(int.Parse(choice.Id, CultureInfo.InvariantCulture))));
+        Layer.Push(new ChoicePanel(title, null, choices, current.ToString(CultureInfo.InvariantCulture), choice =>
+            save(int.Parse(choice.Id, CultureInfo.InvariantCulture))));
     }
+
+    private void ChooseAnisotropy() =>
+        ChooseSamples("Anisotropic filtering", DisplaySettings.AnisotropicLevels, Anisotropy, 16, SaveAnisotropy);
+
+    private void ChooseAntiAliasing() =>
+        ChooseSamples("Anti-aliasing", DisplaySettings.AntiAliasingLevels, AntiAliasing, 0, SaveAntiAliasing);
 
     private void SaveAnisotropy(int samples)
     {
@@ -487,7 +506,19 @@ public sealed partial class GraphicsPage : ListPanel
 
         _pendingAnisotropy = samples;
         Refresh();
-        Save([new ConfigEdit(ConfigFileKind.Settings, ["display", "anisotropic_filtering"], (long)samples)], $"Anisotropic filtering: {AnisotropyTitle(samples)}.");
+        Save([new ConfigEdit(ConfigFileKind.Settings, ["display", "anisotropic_filtering"], (long)samples)], $"Anisotropic filtering: {SamplesTitle(samples)}.");
+    }
+
+    private void SaveAntiAliasing(int samples)
+    {
+        if (samples == AntiAliasing)
+        {
+            return;
+        }
+
+        _pendingAntiAliasing = samples;
+        Refresh();
+        Save([new ConfigEdit(ConfigFileKind.Settings, ["display", "anti_aliasing"], (long)samples)], $"Anti-aliasing: {SamplesTitle(samples)}.");
     }
 
     // ---- Helpers --------------------------------------------------------------------------------------

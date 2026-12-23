@@ -34,7 +34,7 @@ public sealed partial class ConfigLoader : IConfigLoader
     private static readonly string[] DisplayKeys =
     [
         "theme", "screen_mode", "fullscreen", "render_resolution", "window_size", "rendering_driver", "anisotropic_filtering",
-        "hide_empty_systems", "group_systems",
+        "anti_aliasing", "hide_empty_systems", "group_systems",
         "systems_layout", "systems_columns", "systems_rows", "games_layout", "games_columns", "games_rows",
         "systems_sort", "systems_sort_order", "games_sort", "games_sort_order",
         FavouritesView, AllGamesView,

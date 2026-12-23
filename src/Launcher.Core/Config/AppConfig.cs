@@ -216,6 +216,9 @@ public sealed record DisplaySettings(string Theme, ScreenMode ScreenMode = Scree
     /// <summary>The anisotropic filtering levels <c>anisotropic_filtering</c> takes; 0 is off.</summary>
     public static IReadOnlyList<int> AnisotropicLevels { get; } = [0, 2, 4, 8, 16];
 
+    /// <summary>The anti-aliasing levels <c>anti_aliasing</c> takes; 0 is off.</summary>
+    public static IReadOnlyList<int> AntiAliasingLevels { get; } = [0, 2, 4];
+
     /// <summary>
     /// <c>render_resolution</c> (2026-10-08): the height the 3D renders at in the fullscreen modes (the 2D UI is always
     /// native). A window always uses <see cref="RenderResolution.Automatic"/>.
@@ -236,6 +239,12 @@ public sealed record DisplaySettings(string Theme, ScreenMode ScreenMode = Scree
     /// <see cref="AnisotropicLevels"/>; 16 by default, the most D3D12 and Vulkan allow.
     /// </summary>
     public int AnisotropicFiltering { get; init; } = 16;
+
+    /// <summary>
+    /// <c>anti_aliasing</c> (2026-12-23): the 3D's MSAA samples a pixel, one of <see cref="AntiAliasingLevels"/>; off by
+    /// default, as it costs GPU time and video memory (A3 Rendering).
+    /// </summary>
+    public int AntiAliasing { get; init; }
 
     /// <summary>The 3D resolution in use: <see cref="RenderResolution"/> in the fullscreen modes, automatic in a window.</summary>
     public RenderResolution EffectiveRenderResolution => ScreenMode == ScreenMode.Windowed ? RenderResolution.Automatic : RenderResolution;
