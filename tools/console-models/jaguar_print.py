@@ -37,9 +37,11 @@ CD_TONES = dict(body=L.SATIN, gloss=L.SATIN, silver=(196, 200, 208), hub=(70, 72
 
 
 class Face:
-    """A region that shows view (from, to, from, to: across it and up), its plastic lit where it faces."""
+    """A region that shows view (from, to, from, to: across it and up), its plastic lit where it faces: by lit(normal, share), or
+    as the Jaguar's card is."""
 
-    def __init__(self, region, view, card, normal, share=lambda x, y: 1.0, coarse=96, lamps=L.LAMPS):
+    def __init__(self, region, view, card, normal, share=lambda x, y: 1.0, coarse=96, lamps=L.LAMPS, lit=None):
+        lit = lit or (lambda n, much: L.lit(n, L.VIEW[card], much, lamps=lamps))
         self.x0, self.x1, self.y0, self.y1 = view
         self.reg = Region(region, self.x1 - self.x0, self.y1 - self.y0, (0, 0, 0))
         rows = max(2, round(coarse * region[3] / region[2]))
@@ -47,7 +49,7 @@ class Face:
         for i in range(coarse):
             for j in range(rows):
                 x, y = self.x0 + (self.x1 - self.x0) * (i + 0.5) / coarse, self.y1 - (self.y1 - self.y0) * (j + 0.5) / rows
-                small.putpixel((i, j), L.lit(normal(x, y), L.VIEW[card], share(x, y), lamps=lamps))
+                small.putpixel((i, j), lit(normal(x, y), share(x, y)))
         self.reg.img = small.resize(self.reg.img.size, Image.BICUBIC).convert("RGBA")
         self.reg.draw = ImageDraw.Draw(self.reg.img)
 

@@ -1,18 +1,17 @@
-"""The Neo Geo AES's printing, for the console theme's Neo Geo model (tools/console-models/neogeo.py).
+"""The Neo Geo AES card's printing (neogeo_print.png, neogeo_stick.png), for the console theme's model (neogeo.py, neogeo_stick.py).
 
-Draws its two atlases, their regions as neogeo_layout.py places them, each in millimetres as the model's planar UVs
-map it. neogeo_print.png: the console seen from above (SNK, the gold NEO-GEO with MAX 330 MEGA, PRO-GEAR SPEC and
-ADVANCED ENTERTAINMENT SYSTEM, the panels' seams, RESET and POWER ON-OFF, MEMORY CARD IN, the slits at the back
-corners) and its front face (the controller ports, PHONES, VOLUME), with the swatches small parts take their colour
-from. neogeo_pad.png: the stick seen from above (SNK, the lever's dish, the dark arc behind the buttons, PAD A to D,
-SELECT and START, NEO-GEO) and the cartridge's label (a made-up game, Odyssey), with swatches. Run it with the system
-Python (Pillow):
+Two images, laid out as neogeo_layout.py says, each face in millimetres as the model's planar UVs map it. `print`: the console from
+above with its panels' seams, the lettering again, larger, its front (the ports' panel, PHONES, VOLUME, the memory card's slot) and
+its back, and swatches. `stick`: the stick from above, its lettering again, larger, and swatches. The parts are black: the light on
+them, as the card is turned, is neogeo_layout.lit()'s, the same as in the model's vertex colours.
+
+NEO-GEO is neogeo_logo.svg and SNK snk_logo.svg (Wikimedia Commons, public domain as text logos). Run it with the system Python
+(Pillow, ImageMagick):
 
     python tools/console-models/neogeo_print.py <out folder>
-
-It writes neogeo_print.png and neogeo_pad.png there.
 """
 
+import functools
 import os
 import sys
 
@@ -20,174 +19,182 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import neogeo_layout as L  # noqa: E402
-from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from jaguar_print import Face  # noqa: E402
+from n64_print import coverage  # noqa: E402
+from retro_pc_print import shade  # noqa: E402
+from windows_pc_print import FONTS  # noqa: E402
+from xbox_print import stamped, swatches  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-GOLD = (176, 156, 104)
-WHITE = (226, 226, 226)
-SEAM = shade(CASE, -0.45)
-
-
-def slanted(reg, text, font, size, x, y, fill, shear=0.2, anchor="mm"):
-    layer = reg.layer()
-    f = ImageFont.truetype(FONTS + font, max(1, round(size * reg.sx)))
-    ImageDraw.Draw(layer).text(reg.p(x, y), text, font=f, fill=fill + (255,), anchor=anchor)
-    yc = reg.p(0, y)[1]
-    reg.over(layer.transform(layer.size, Image.AFFINE, (1, shear, -shear * yc, 0, 1, 0)))
+TONES = dict(body=L.SATIN, gloss=L.SATIN, dark=(4, 5, 7), gap=(8, 9, 11), under=(15, 16, 20), rubber=(24, 24, 26), metal=(168, 156, 104),
+             deep=(11, 12, 15), button=(92, 92, 106))
+STICK_TONES = dict(body=L.SATIN, gloss=L.SATIN, dark=(4, 5, 6), gap=(10, 11, 13), cable=(24, 25, 28), button=(100, 100, 115), ball=(82, 81, 94), shaft=(30, 30, 34))
 
 
-def neo_geo(reg, x, y, size):
-    """NEO-GEO's lettering, its middle at (x, y), size tall: the gold name, MAX 330 MEGA, PRO-GEAR SPEC, ADVANCED
-    ENTERTAINMENT SYSTEM."""
-    reg.text("NEO·GEO", "times.ttf", size * 1.5, x, y, GOLD)
-    slanted(reg, "MAX 330 MEGA", "ariblk.ttf", size * 0.38, x + size * 0.6, y + size * 0.95, WHITE)
-    reg.text("PRO–GEAR SPEC", "arial.ttf", size * 0.38, x + size * 0.6, y + size * 1.45, WHITE)
-    reg.text("ADVANCED ENTERTAINMENT SYSTEM", "arial.ttf", size * 0.38, x + size * 0.6, y + size * 1.95, WHITE)
+@functools.lru_cache
+def mark(svg):
+    return coverage(svg, None, 400)
 
 
-def snk(reg, x, y, size, fill=WHITE):
-    slanted(reg, "SNK", "ariblk.ttf", size, x, y, fill, shear=0.25)
+@functools.lru_cache
+def words(text, font, tall=300):
+    """A line of lettering as ink, cropped."""
+    face = ImageFont.truetype(FONTS + font, tall)
+    ink = Image.new("L", (round(face.getlength(text)) + tall, tall * 2), 0)
+    ImageDraw.Draw(ink).text((tall // 2, tall // 2), text, font=face, fill=255)
+    return ink.crop(ink.getbbox())
 
 
-# ---- The console -------------------------------------------------------------------------------------------------------
+def lettering(face, places):
+    """NEO-GEO and the three lines under it, each stretched to the size it is on the real one."""
+    for name, ink, colour in (("name", mark("neogeo_logo.svg"), L.GOLD), ("max", words("MAX 330 MEGA", "ariblk.ttf"), L.INK), ("spec", words("PRO\u2013GEAR SPEC", "arial.ttf"), L.INK),
+                              ("system", words("ADVANCED ENTERTAINMENT SYSTEM", "arial.ttf"), L.INK)):
+        x, y, w, h = places[name]
+        stamped(face.reg, ink, face.at(x, y), (w, h), colour)
+
+
+def snk(face, place):
+    x, y, w, h = place
+    stamped(face.reg, mark("snk_logo.svg"), face.at(x, y), (w, h), L.INK)
+
+
+def line(face, text, x, y, size, colour=L.INK, font="arial.ttf"):
+    """A small line, size high, its middle at a point."""
+    ink = words(text, font)
+    stamped(face.reg, ink, face.at(x, y), (size * ink.width / ink.height, size), colour)
+
+
+# ---- The console ---------------------------------------------------------------------------------------------------------------
+
+def light_on(height):
+    return lambda x, y: L.normal(height, x, y)
+
+
+def console_top(region, view, coarse):
+    return Face(region, view, None, light_on(L.surface), coarse=coarse, lit=L.lit)
+
+
+def seams(face):
+    """The panels' gaps: a dark line, its far edge catching the light."""
+    half, back = L.INSERT
+    slot = L.SLOT["front"], L.SLOT["back"]
+    lines = [[(s * half, 0.0), (s * half, slot[0])] for s in (-1, 1)]
+    lines.append([(-half, slot[1]), (-half, back), (half, back), (half, slot[1])])
+    lines += [[(-154.0, 0.0), (-154.0, 57.4), (-128.0, 68.2), (-120.0, 66.6)], [(-106.0, 0.0), (-106.0, 49.4), (-102.6, 56.6)]]
+    for shift, change, width in ((0.45, 0.24, 0.5), (0.0, -0.82, 0.85)):
+        for points in lines:
+            tone = face.tone(points[0][0], points[0][1] + 2.0)
+            face.reg.line([face.at(x + shift, y + shift) for x, y in points], shade(tone, change), width)
+
 
 def top():
-    reg = Region(L.REGIONS["top"], L.WIDTH, L.DEPTH, CASE)
+    face = console_top(L.REGIONS["top"], L.TOP_VIEW, 150)
+    seams(face)
+    lettering(face, L.LETTERING)
+    snk(face, L.SNK)
+    line(face, "RESET", -127.4, 48.4, 2.7)
+    line(face, "POWER", -127.6, 14.6, 2.6)
+    line(face, "ON\u2013OFF", -127.6, 11.0, 2.6)
+    line(face, "MEMORY CARD IN", 125.0, 11.0, 2.7)
+    face.reg.poly([face.at(*p) for p in ((123.0, 8.7), (127.0, 8.7), (125.0, 5.9))], L.INK)
+    return face.reg
 
-    def at(x, y):
-        return x + L.WIDTH / 2, L.DEPTH - y
-    # The panels' seams: the corner panel at the front left, the middle panel, the memory card's panel.
-    for (x0, y0), (x1, y1) in (((-112.0, 0.0), (-112.0, 66.0)), ((-112.0, 66.0), (-152.0, 70.0)),
-                               ((-84.0, 0.0), (-72.0, L.TRACK["y"][0])), ((70.0, 0.0), (64.0, L.TRACK["y"][0])),
-                               ((82.0, 0.0), (82.0, 100.0)), ((82.0, 100.0), (162.0, 104.0))):
-        reg.line([at(x0, y0), at(x1, y1)], SEAM, 0.45)
-    rx, ry = L.RESET["at"]
-    reg.circle(*at(rx, ry), L.RESET["dish"], shade(CASE, -0.08))
-    reg.circle(*at(rx, ry), L.RESET["dish"], None, outline=SEAM, width=0.4)
-    reg.text("RESET", "arial.ttf", 2.8, *at(rx - 12.0, ry - 17.0), WHITE)
-    reg.text("POWER", "arial.ttf", 2.8, *at(-140.0, 26.0), WHITE)
-    reg.text("ON–OFF", "arial.ttf", 2.8, *at(-140.0, 22.0), WHITE)
-    neo_geo(reg, *at(4.0, 76.0), 7.0)
-    reg.text("MEMORY CARD IN", "arial.ttf", 2.8, *at(118.0, 30.0), WHITE)
-    mx, my = at(118.0, 25.5)
-    reg.poly([(mx - 1.6, my - 1.2), (mx + 1.6, my - 1.2), (mx, my + 1.4)], WHITE)
-    snk(reg, *at(-142.0, 214.0), 6.4)
-    for x0 in (-158.0, 120.0):                               # the slits at the back corners
-        for k in range(9):
-            x = x0 + k * 4.2
-            reg.rect_(*at(x, 233.0), *at(x + 1.8, 226.0), (8, 8, 9), r=0.6)
-    return reg
+
+def name():
+    face = console_top(L.REGIONS["name"], L.NAME_VIEW, 40)
+    lettering(face, L.LETTERING)
+    return face.reg
 
 
 def front():
-    reg = Region(L.REGIONS["front"], L.WIDTH, L.FRONT_H, CASE)
-
-    def at(x, z):
-        return x + L.WIDTH / 2, L.FRONT_H - z
-    (x0, x1), (z0, z1) = L.POWER["x"], L.POWER["z"]
-    reg.rect_(*at(x0 - 1.5, z1 + 1.5), *at(x1 + 1.5, z0 - 1.5), (10, 10, 11), r=1.0)
-    w, h = L.PORTS["size"]
-    for k, x in enumerate(L.PORTS["x"]):
-        z = L.PORTS["z"]
-        reg.poly([at(x - w / 2, z + h / 2), at(x + w / 2, z + h / 2), at(x + w / 2 - 2.0, z - h / 2),
-                  at(x - w / 2 + 2.0, z - h / 2)], (8, 8, 9))
-        for j in range(8):
-            reg.rect_(*at(x - 9.0 + 2.6 * j, z + 1.2), *at(x - 8.0 + 2.6 * j, z - 1.2), (120, 104, 70))
-        reg.text("CONTROLLER", "arial.ttf", 1.8, *at(x, z - h / 2 - 2.0), shade(CASE, 0.3))
-        reg.text(str(k + 1), "arial.ttf", 2.4, *at(x + w / 2 + 4.0, z + 3.0), shade(CASE, 0.3))
-    reg.circle(*at(-45.0, 11.0), 1.8, (8, 8, 9))
-    reg.text("PHONES", "arial.ttf", 1.9, *at(-45.0, 16.0), shade(CASE, 0.3))
-    reg.rect_(*at(-28.0, 9.5), *at(2.0, 8.0), (8, 8, 9))
-    reg.rect_(*at(-3.0, 11.0), *at(-1.0, 6.5), (200, 200, 200))
-    reg.text("VOLUME", "arial.ttf", 1.9, *at(-13.0, 13.0), shade(CASE, 0.3))
+    face = Face(L.REGIONS["front"], L.FRONT_VIEW, None, lambda x, z: (0.0, -1.0, 0.06), coarse=40, lit=lambda n, share: L.lit(n, share, L.FRONT))
+    reg, at = face.reg, face.at
+    base = face.tone(0.0, 14.0)
+    dark, light = shade(base, -0.75), shade(base, 0.2)
+    for x in (-154.0, -106.5, -87.0, 87.0):
+        reg.line([at(x, 26.0), at(x, L.SEAM)], dark, 0.6)
+    half, low = L.PANEL
+    reg.line([at(-half, low + 1.0), at(half, low + 1.0)], dark, 0.7)
+    reg.line([at(-half - 0.2, 0.0), at(-half - 0.2, 18.0)], dark, 0.7)
+    reg.line([at(half + 0.2, 0.0), at(half + 0.2, 18.0)], dark, 0.7)
+    a, b, z0, z1 = L.SLIDER["well"]
+    reg.rect_(*at(a, z1), *at(b, z0), (5, 6, 7), 0.8)
+    reg.rect_(*at(91.0, 13.0), *at(145.6, 9.5), dark)       # the memory card's slot
+    reg.circle(*at(-25.4, 9.4), 3.7, shade(base, -0.4))
+    reg.circle(*at(-25.4, 9.4), 3.0, light)
+    reg.circle(*at(-25.4, 9.4), 1.7, (4, 4, 5))
+    reg.rect_(*at(-5.0, 10.8), *at(22.4, 8.0), (5, 6, 7))
+    reg.rect_(*at(16.0, 11.2), *at(19.2, 7.6), light)
+    reg.rect_(*at(17.2, 11.2), *at(18.0, 7.6), L.INK)
+    ink = shade(base, 0.22)
+    for word, x, z in (("PHONES", -25.4, 15.0), ("VOLUME", 0.6, 14.0), ("1", -41.0, 12.0), ("2", 40.4, 12.0)):
+        line(face, word, x, z, 2.4, ink)
     return reg
 
 
-def print_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), front()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("dark", rgb(L.COLOURS["dark"])), ("button", rgb(L.COLOURS["button"])), ("gold", GOLD),
-                         ("lit", (255, 60, 40)), ("case", CASE)):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "neogeo_print.png")
-    image.save(path, optimize=True)
-    print(path)
-
-
-# ---- The stick and the label -------------------------------------------------------------------------------------------
-
-def stick():
-    w, d = L.PAD["size"]
-    reg = Region(L.PAD_REGIONS["stick"], w, d, CASE)
-    p = L.PAD
-
-    def at(x, y):
-        return x + w / 2, d / 2 - y
-    dx, dy, r = p["dish"]
-    reg.circle(*at(dx, dy), r, shade(CASE, 0.05))
-    reg.circle(*at(dx, dy), r, None, outline=shade(CASE, -0.4), width=0.5)
-    # The dark arc behind the buttons: a band through them.
-    layer = reg.layer()
-    dl = ImageDraw.Draw(layer)
-    pts = [at(x, y) for x, y in p["buttons"]]
-    dl.line([reg.p(*q) for q in pts], fill=shade(CASE, -0.4) + (255,), width=round(2 * (p["button_r"] + 4.0) * reg.sx),
-            joint="curve")
-    for q in (pts[0], pts[-1]):
-        dl.ellipse(reg.box(q[0] - p["button_r"] - 4.0, q[1] - p["button_r"] - 4.0, q[0] + p["button_r"] + 4.0,
-                           q[1] + p["button_r"] + 4.0), fill=shade(CASE, -0.4) + (255,))
-    reg.over(layer)
-    for (x, y), name in zip(p["buttons"], "ABCD"):
-        reg.text(f"PAD {name}", "arial.ttf", 3.0, *at(x - 6.0, y + p["button_r"] + 6.0), WHITE)
-    for (x, y), name in ((p["select"], "SELECT"), (p["start"], "START")):
-        reg.text(name, "arial.ttf", 3.0, *at(x, y - p["small"][1] / 2 - 4.0), WHITE)
-    snk(reg, *at(-108.0, 76.0), 8.0)
-    neo_geo(reg, *at(-4.0, -42.0), 8.0)
+def back():
+    """The back, as it is looked at: its left is the console's right."""
+    _, x1, _, z1 = L.BACK_VIEW
+    face = Face(L.REGIONS["back"], L.BACK_VIEW, None, lambda x, z: (0.0, -1.0, 0.06), share=lambda x, z: 1.1, coarse=40, lit=L.lit)
+    reg, at = face.reg, lambda x, z: (x1 - x, z1 - z)  # noqa: E731
+    base = face.tone(0.0, 20.0)
+    dark, light = shade(base, -0.75), shade(base, 0.22)
+    a, b, low, high = L.REAR["panel"]
+    reg.rect_(*at(b, high), *at(a, low), shade(base, 0.06), 1.0, dark, 0.5)
+    reg.line([at(b + 1.0, high), at(b + 1.0, L.SEAM)], dark, 1.6)
+    x, z, r = L.REAR["av"]
+    reg.circle(*at(x, z), r + 1.2, dark)
+    reg.circle(*at(x, z), r - 0.6, (26, 27, 30), light, 0.4)
+    for px, pz in ((0.0, 4.4), (0.0, 0.0), (0.0, -4.2), (3.6, 2.4), (-3.6, 2.4), (4.4, -1.0), (-4.4, -1.0), (2.6, -3.8), (-2.6, -3.8)):
+        reg.circle(*at(x + px, z + pz), 0.75, (4, 4, 5))
+    x, z, r = L.REAR["dc"]
+    reg.circle(*at(x, z), r + 1.0, dark)
+    reg.circle(*at(x, z), r - 1.0, (22, 23, 26))
+    reg.circle(*at(x, z), 0.9, (196, 176, 104))
+    font = ImageFont.truetype(FONTS + "arial.ttf", round(3.0 * reg.sx))
+    for word, wx in (("A/V OUT", -109.0), ("DC IN", -139.6)):
+        reg.draw.text(reg.p(*at(wx, 28.6)), word, font=font, fill=light, anchor="mm")
     return reg
 
 
-def label():
-    lw, lh = L.CART["label"]
-    reg = Region(L.PAD_REGIONS["label"], lw, lh, (20, 20, 22))
-    art = space((700, 640))
-    d = ImageDraw.Draw(art)
-    ship(d, 260, 380, 4.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(0.0, 14.0, lw, lh)
-    reg.img.paste(art.convert("RGB").resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 14.0, (12, 12, 14))
-    reg.text("NEO·GEO", "times.ttf", 9.0, lw / 2, 7.4, GOLD)
-    layer = reg.layer()
-    f = ImageFont.truetype(FONTS + "ariblk.ttf", max(1, round(15.0 * reg.sx)))
-    ImageDraw.Draw(layer).text(reg.p(lw / 2, 30.0), "ODYSSEY", font=f, fill=(255, 196, 40, 255), anchor="mm",
-                               stroke_width=max(1, round(1.0 * reg.sx)), stroke_fill=(120, 30, 10, 255))
-    reg.over(layer.transform(layer.size, Image.AFFINE, (1, 0.25, -0.25 * reg.p(0, 30.0)[1], 0, 1, 0)))
-    reg.rect_(0.0, lh - 9.0, lw, lh, (12, 12, 14))
-    reg.text("MAX 330 MEGA  ·  PRO-GEAR SPEC", "arialbd.ttf", 3.6, lw / 2, lh - 4.5, WHITE)
-    return reg
+# ---- The stick -------------------------------------------------------------------------------------------------------------------
+
+def stick_light(n, share=1.0):
+    return L.lit(n, share, lamps=L.STICK_LAMPS)
 
 
-def pad_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (stick(), label()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("dark", rgb(L.COLOURS["dark"])), ("button", rgb(L.COLOURS["button"])),
-                         ("ball", (30, 30, 34))):
-        x, y = L.PAD_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "neogeo_pad.png")
-    image.save(path, optimize=True)
-    print(path)
+def stick_top():
+    face = Face(L.STICK_REGIONS["top"], L.STICK_VIEW, None, light_on(L.bowl), coarse=150, lit=stick_light)
+    ridge = [(-138.0 + 276.0 * k / 46, L.ridge(-138.0 + 276.0 * k / 46)[0] + 0.5) for k in range(47)]
+    face.reg.line([face.at(*p) for p in ridge], shade(face.tone(0.0, 150.0), -0.8), 0.8)
+    lettering(face, L.STICK_LETTERING)
+    snk(face, L.STICK_SNK)
+    for key, (x, y) in L.PADS.items():
+        line(face, "PAD " + key.upper(), x, y, 2.5)
+    for word, x in (("SELECT", -19.4), ("START", 18.2)):
+        line(face, word, x, 152.6, 2.6)
+    for x, y, _ in L.PILLS.values():                        # the gap round each
+        w, h = L.PILL["size"]
+        (px, py) = face.at(x, y)
+        face.reg.rect_(px - w / 2 - 0.9, py - h / 2 - 1.4, px + w / 2 + 0.9, py + h / 2 + 1.4, (6, 6, 7), h / 2)
+    return face.reg
+
+
+def stick_name():
+    face = Face(L.STICK_REGIONS["name"], L.STICK_NAME_VIEW, None, light_on(L.stick_top), coarse=30, lit=stick_light)
+    lettering(face, L.STICK_LETTERING)
+    return face.reg
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    print_atlas(out)
-    pad_atlas(out)
+    for file, regions, places, tones in (("print", (top(), front(), back(), name()), L.SWATCHES, TONES), ("stick", (stick_top(), stick_name()), L.STICK_SWATCHES, STICK_TONES)):
+        image = Image.new("RGB", (L.ATLAS, L.ATLAS), (20, 20, 22))
+        for reg in regions:
+            reg.paste(image)
+        swatches(image, places, tones)
+        path = os.path.join(out, f"neogeo_{file}.png")
+        image.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

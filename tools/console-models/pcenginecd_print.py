@@ -16,21 +16,40 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcenginecd_layout as L  # noqa: E402
 from cdi_print import disc_logo  # noqa: E402
-from neogeocd_print import stretched  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import Region  # noqa: E402
+from windows_pc_print import FONTS, Region  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 INK = (150, 150, 156)
 LAVENDER = (150, 140, 230)
 TEAL = (40, 170, 160)
 BLUE = (70, 110, 220)
+
+
+def stretched(reg, text, font, x0, y0, x1, y1, fill, outline=None):
+    """text drawn to fill the box (x0, y0)-(x1, y1), stretched to it."""
+    mask = Image.new("L", (1600, 260), 0)
+    d = ImageDraw.Draw(mask)
+    f = ImageFont.truetype(FONTS + font, 200)
+    if outline:
+        d.text((20, 130), text, font=f, fill=255, anchor="lm", stroke_width=12, stroke_fill=255)
+        inner = Image.new("L", mask.size, 0)
+        ImageDraw.Draw(inner).text((20, 130), text, font=f, fill=255, anchor="lm")
+        box = mask.getbbox()
+        mask = Image.composite(Image.new("L", mask.size, 0), mask, inner)
+    else:
+        d.text((20, 130), text, font=f, fill=255, anchor="lm")
+        box = mask.getbbox()
+    mask = mask.crop(box)
+    a, b, c, e = reg.box(x0, y0, x1, y1)
+    mask = mask.resize((max(1, round(c - a)), max(1, round(e - b))), Image.LANCZOS)
+    reg.img.paste(Image.new("RGBA", mask.size, fill + (255,)), (round(a), round(b)), mask)
 
 
 # ---- The top -----------------------------------------------------------------------------------------------------------

@@ -14,7 +14,8 @@ its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed rel
 below the port's middle), `xbox` (the Xbox controller's oval
 block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed),
 `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
-its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
+its housing a D in section, tapering to the cable), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
+relief), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
 """
@@ -162,6 +163,17 @@ def jaguar(body, cable):
         w, h, y = 18.0 - 1.9 * k, 12.4 - 0.9 * k, 34.0 + 2.9 * k
         ribs += [(y, rect(w - 3.0, h - 2.6, 2.0)), (y + 1.2, rect(w - 3.0, h - 2.6, 2.0)), (y + 1.2, rect(w, h, 2.6)), (y + 2.9, rect(w - 0.6, h - 0.6, 2.6))]
     return [(body, nose), (body, along("plug", sections, None)), (cable, along("relief", ribs, None))], 48.2
+
+
+def neogeo(body, cable):
+    """The Neo Geo controllers' plug: a wide flat block, four fins behind it, and a ribbed relief."""
+    nose = along("nose", [(-4.0, d_outline(23.6, 20.4, 7.4, 1.6)), (0.6, d_outline(23.6, 20.4, 7.4, 1.6))], None)
+    sections = [(0.6, rect(31.0, 13.4, 1.4)), (17.0, rect(31.0, 13.4, 1.4))]
+    for k in range(4):                                      # each fin after a gap, a little narrower than the last
+        y, w = 17.0 + 2.9 * k, 30.0 - 2.2 * k
+        sections += [(y, rect(w - 5.0, 10.0, 1.2)), (y + 1.1, rect(w - 5.0, 10.0, 1.2)), (y + 1.1, rect(w, 13.0, 1.4)), (y + 2.9, rect(w, 13.0, 1.4))]
+    relief, end = ribbed("relief", 28.0, [(1.6, 5.4), (0.7, 5.4), (0.7, 4.6), (0.7, 5.2), (1.6, 5.2), (0.7, 4.3), (0.7, 4.8), (1.6, 4.8), (0.7, 4.0), (2.0, 4.0), (0.0, 3.2)], None)
+    return [(body, nose), (body, along("plug", sections, None)), (cable, relief)], end
 
 
 def d_outline(w_top, w_bottom, h, r):
