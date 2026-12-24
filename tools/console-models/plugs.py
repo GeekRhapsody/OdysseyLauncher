@@ -10,7 +10,8 @@ The shapes, from photographs: `dreamcast` (the controller's light grey block, a 
 ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey grip, a thumb's hollow in its top, its
 black nose round over a flat bottom), `gamecube` (the GameCube controller's barrel, flat along its top, a ring round
 its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
-`nes` (the NES controller's upright block), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+`nes` (the NES controller's upright ribbed block, a corner cut off its top, and its flanged boot: its cable leaves 4.4
+below the port's middle), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
@@ -100,12 +101,26 @@ def gamecube(body, nose, cable):
 
 
 def nes(body, cable):
-    """The NES controller's plug: an upright block, its end narrowing to the cable."""
-    nose = along("nose", [(-8.0, rect(9.6, 17.0, 2.0)), (0.0, rect(9.6, 17.0, 2.0))], None)
-    shell = along("plug", [(0.0, rect(14.0, 22.0, 2.4)), (24.0, rect(14.0, 22.0, 2.4)), (32.0, rect(10.0, 14.0, 3.0))],
-                  None)
-    relief, end = ribbed("relief", 31.0, [(4.0, 3.8), (4.0, 3.2), (0.0, 2.6)], None)
-    return [(body, nose), (body, shell), (cable, relief)], end
+    """The NES controller's plug: an upright block, the corner that keys it cut off its top right, ribs across its top,
+    sloping down to a flanged boot low at its end."""
+    def block(w, z0, z1, cut, r=1.2):
+        """A section w wide from z0 to z1, its top right corner cut off by cut."""
+        corners = [(-w / 2 + r, z0), (w / 2 - r, z0), (w / 2, z0 + r), (w / 2, z1 - cut * 1.1), (w / 2 - cut, z1),
+                   (-w / 2 + r, z1), (-w / 2, z1 - r), (-w / 2, z0 + r)]
+        return corners
+    nose = along("nose", [(-7.0, block(11.2, -9.4, 9.8, 4.6, 2.6)), (0.4, block(11.2, -9.4, 9.8, 4.6, 2.6))], None)
+    sections = [(0.4, block(14.0, -11.6, 11.0, 3.4)), (3.0, block(14.0, -11.6, 11.0, 3.4))]
+    for k in range(7):                                      # the ribs' hollows, across the top
+        y = 4.0 + 2.2 * k
+        sections += [(y, block(14.0, -11.6, 11.0, 3.4)), (y + 0.3, block(14.0, -11.6, 10.3, 3.4)),
+                     (y + 1.1, block(14.0, -11.6, 10.3, 3.4)), (y + 1.4, block(14.0, -11.6, 11.0, 3.4))]
+    sections += [(20.0, block(14.0, -11.6, 11.0, 3.4)), (31.0, block(10.6, -11.4, 2.6, 1.0)),
+                 (41.0, block(10.6, -11.4, 2.6, 1.0)), (41.4, block(12.6, -12.2, 3.4, 1.0)),
+                 (43.4, block(12.6, -12.2, 3.4, 1.0))]
+    shell = along("plug", sections, None)
+    sleeve = along("sleeve", [(43.0, [(x, z - 4.4) for x, z in circle(2.9)]), (43.6, [(x, z - 4.4) for x, z in circle(2.9)])],
+                   None)
+    return [(body, nose), (body, shell), (cable, sleeve)], 43.4
 
 
 def d_outline(w_top, w_bottom, h, r):

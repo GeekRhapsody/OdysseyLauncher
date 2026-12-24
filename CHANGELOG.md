@@ -18,6 +18,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 - The Console theme uses less than half the video memory it did, and the launcher starts faster with it. With 86 systems it takes about 590 MB instead of 1,290 MB while you browse, and about 420 MB instead of 1,120 MB while a game runs.
 - The Console theme's Mega Drive, its controller, 32X, Mega-CD and Sega CD are remade to match the real ones. The Mega-CD and Sega CD cards now show the later models, beside a Mega Drive II or a Genesis 2. When you focus one, its lid opens and a disc drops in.
+- The Console theme's NES and its controller are remade to match the real ones, lettering included, and the console is drawn about a third larger. When you focus it, the cartridge slides onto its tray and both press down.
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
 - The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
 
