@@ -11,7 +11,8 @@ ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey gri
 black nose round over a flat bottom), `gamecube` (the GameCube controller's barrel, flat along its top, a ring round
 its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
 `nes` (the NES controller's upright ribbed block, a corner cut off its top, and its flanged boot: its cable leaves 4.4
-below the port's middle), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+below the port's middle), `xbox` (the Xbox controller's oval
+block, stepped down to its ribbed relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
@@ -121,6 +122,16 @@ def nes(body, cable):
     sleeve = along("sleeve", [(43.0, [(x, z - 4.4) for x, z in circle(2.9)]), (43.6, [(x, z - 4.4) for x, z in circle(2.9)])],
                    None)
     return [(body, nose), (body, shell), (cable, sleeve)], 43.4
+
+
+def xbox(body, cable):
+    """The Xbox controller's plug: an oval block that fits the port's hollow, a thicker one behind it narrowing in steps to a
+    ribbed relief."""
+    nose = along("nose", [(-4.0, rect(19.6, 11.6, 4.6)), (0.0, rect(19.6, 11.6, 4.6))], None)
+    shell = along("plug", [(0.0, rect(22.6, 14.6, 5.6)), (12.0, rect(22.6, 14.6, 5.6)), (15.0, rect(20.0, 13.4, 5.6)), (20.6, rect(13.0, 11.4, 5.0))], None)
+    relief, end = ribbed("relief", 20.0, [(1.6, 5.6), (0.6, 5.6), (0.6, 4.7), (0.6, 5.2), (1.4, 5.2), (0.6, 4.2), (0.6, 4.6), (1.4, 4.6), (0.6, 3.6),
+                                          (3.0, 3.4), (0.0, 2.5)], None)
+    return [(body, nose), (body, shell), (cable, relief)], end
 
 
 def d_outline(w_top, w_bottom, h, r):
