@@ -91,7 +91,7 @@ video = "videos/psvita.mp4"                   # drawn by tools/console-models/ps
 model = "models/systems/sg-1000.glb"           # built by tools/console-models/sg1000.py: Sega's SG-1000 and its hard-wired SJ-200 joystick; its focused clip drops a cartridge (a made-up game) into the slot, lights the power light and plays on the joystick, presses HOLD, then takes the cartridge out
 
 [systems.mastersystem]
-model = "models/systems/mastersystem.glb"      # built by tools/console-models/master_system.py: the first Master System and its Control Pad; its focused clip drops a cartridge in through the dust flap, presses POWER, plays the pad and PAUSE, and later takes the cartridge out
+model = "models/systems/mastersystem.glb"      # built by tools/console-models/master_system.py: the first Master System, black, its Control Pad plugged in in front of it; its focused clip drops a cartridge (a made-up game) into the slot, presses POWER, which lights the POWER ON window green, plays the pad and PAUSE, then switches off and takes the cartridge out
 
 [systems.megacd]
 model = "models/systems/megacd.glb"            # built by tools/console-models/mega_cd.py: the European Mega-CD II with the Mega Drive II on it, side by side; its focused clip opens the lid, drops a CD in, shuts it, presses POWER while ACCESS flickers, and later takes the CD out
