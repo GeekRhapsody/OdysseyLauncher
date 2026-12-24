@@ -12,7 +12,7 @@ black nose round over a flat bottom), `gamecube` (the GameCube controller's barr
 its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
 `nes` (the NES controller's upright ribbed block, a corner cut off its top, and its flanged boot: its cable leaves 4.4
 below the port's middle), `xbox` (the Xbox controller's oval
-block, stepped down to its ribbed relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
@@ -132,6 +132,20 @@ def xbox(body, cable):
     relief, end = ribbed("relief", 20.0, [(1.6, 5.6), (0.6, 5.6), (0.6, 4.7), (0.6, 5.2), (1.4, 5.2), (0.6, 4.2), (0.6, 4.6), (1.4, 4.6), (0.6, 3.6),
                                           (3.0, 3.4), (0.0, 2.5)], None)
     return [(body, nose), (body, shell), (cable, relief)], end
+
+
+def ps2(body, cable):
+    """The DualShock 2's plug: a wide flat block, ribbed down its sides, its nose in the port lower than its middle."""
+    def block(w, h, up=1.6):
+        return [(x, z + up) for x, z in rect(w, h, 1.6)]
+    nose = along("nose", [(-3.4, rect(34.6, 4.2, 1.9)), (0.0, rect(34.6, 4.2, 1.9))], None)
+    sections = [(0.0, block(39.0, 6.8)), (3.0, block(39.0, 6.8))]
+    for k in range(4):                                      # the ribs' hollows, down its two sides
+        y = 4.0 + 3.2 * k
+        sections += [(y, block(39.0, 6.8)), (y + 0.4, block(37.8, 6.8)), (y + 1.6, block(37.8, 6.8)), (y + 2.0, block(39.0, 6.8))]
+    sections += [(20.0, block(39.0, 6.8)), (24.4, block(38.4, 6.6)), (25.8, block(36.0, 5.4))]
+    relief = along("relief", [(25.4, [(x, z + 1.0) for x, z in circle(3.0)]), (27.4, [(x, z + 0.6) for x, z in circle(2.7)]), (29.0, circle(2.2))], None)
+    return [(body, nose), (body, along("plug", sections, None)), (cable, relief)], 28.6
 
 
 def d_outline(w_top, w_bottom, h, r):
