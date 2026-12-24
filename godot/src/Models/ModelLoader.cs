@@ -360,7 +360,7 @@ public sealed class ModelLoader
                 }
 
                 Interlocked.Add(ref _bytesSinceCollect, bytes.Length);
-                var model = ModelConverter.Convert(bytes, Path.GetFileNameWithoutExtension(path), out var error);
+                var model = ModelConverter.Convert(bytes, Path.GetFileNameWithoutExtension(path), moveParts: kind != ModelKind.PerGame, out var error);
                 if (model is null && !builtIn)
                 {
                     log?.Write(Launcher.Core.Diagnostics.LogLevel.Error, $"{description}: Godot couldn't load it: {error}. The next model in line is used instead");

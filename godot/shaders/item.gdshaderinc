@@ -6,16 +6,19 @@
 //   UV        = the face's own UV (0..1 across a slot face, upright seen from outside)
 //   UV2       = (face code, the face's width over its height; a see-through material's opacity), where the face code
 //               is (media slot + 1) * 8 + (authored texture + 1), 0 meaning none in either part, plus CLEAR_CODE for a
-//               see-through material (never a slot)
+//               see-through material (never a slot) and PART_CODE times the number of the moving part it's in (0 for
+//               none), which is HIDDEN_PARTS more for a part hidden at rest
 // Each instance carries INSTANCE_CUSTOM (or, drawn as its own node, node_custom: a per-game model, or a model playing a
 // clip) =
 //   r: the pool cell, which picks its row of slot_state and its place in the title atlas
-//   g: the plain colour of a box with no art (or of a system card), sRGB packed as r * 65536 + g * 256 + b
-//   b: the idle phase, or -1 when focused
-//   a: 1 when an idle clip animates it, so it doesn't bob as well
+//   g: the idle phase, or -1 when focused
+//   b: 1 when an idle clip animates it, so it doesn't bob as well, or 2 plus its row of part_state when a clip moves
+//      its parts
 // and slot_state holds, per cell (y) and media slot (x): what the slot shows without media (1 generated,
 // 0 authored; plus 2 when the art is drawn whole over that, and 4 more when it's a logo), the media's aspect (0 when
-// none is wanted), its fade in, and its layer. Two more columns per cell reshape a box to its game's art (A6 shape = "media"):
+// none is wanted), its fade in, and its layer. PLAIN_COLUMN is the plain colour of a box with no art (or of a system
+// card), sRGB: not in INSTANCE_CUSTOM, whose half floats on OpenGL can't hold it packed (2026-12-24). Two more columns
+// per cell reshape a box to its game's art (A6 shape = "media"):
 // SHAPE_COLUMN = (half the width's growth, the height's, half the depth's, the height where the top half starts; all 0
 // for every other model), then (the front and back faces' aspect, the spine's, the front's slot: the cover, or a flat
 // card's screenshot).
@@ -27,6 +30,7 @@ const int SLOT_BACK = 1;
 const int SLOT_SPINE = 2;
 const int SLOT_LABEL = 4;
 const int SHAPE_COLUMN = 8;
+const int PLAIN_COLUMN = 10;
 
 // A reshaped box's vertices this close to the middle of its depth stay there: a seam where its halves meet keeps its
 // width (A7). In model units, the largest side being 1: the clamshells' seam is 0.0013 either side.
@@ -35,6 +39,11 @@ const float SHAPE_MIDDLE = 0.002;
 // Added to a see-through material's face code. Each pass draws only its own triangles: it moves the other's corners to
 // one point, so they cover no pixel.
 const int CLEAR_CODE = 128;
+
+// Moving parts (A7): what a face code counts them in, and what the number of one hidden at rest starts from. The mesh
+// has such a part at the size its clip shows it, and at rest its corners are moved to one point, like the other pass's.
+const int PART_CODE = 256;
+const int HIDDEN_PARTS = 64;
 
 // The idle bob's speed, in radians a second: whole cycles in the 3,600 s after which Godot starts TIME again, so
 // nothing jumps then.
@@ -45,6 +54,10 @@ const float BOB_SPEED = TAU * 745.0 / 3600.0;
 uniform sampler2DArray slots_large : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2DArray slots_small : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D slot_state : filter_nearest, repeat_disable;
+
+// Where a clip has the moving parts of the cells playing one (a row each): the three rows of each part's transform, from
+// its place in the mesh (Grid/ItemGrid.Parts.cs).
+uniform sampler2D part_state : filter_nearest, repeat_disable;
 
 // The inspected game's art (R3), read again at 1024² (Textures/InspectTextures.cs): one cell's slots, faded in over the
 // grid's layers. inspect_state = (the cell, or -1 for none; the fade in); inspect_layers_low and _high are slots 0-3's
@@ -143,11 +156,26 @@ vec3 dominant_colour(float layer) {
 	return best * best;
 }
 
+// Moves a vertex with its part (from 1), where the clip in that row has it. The rows' cross products turn the normal, so it
+// stays square to its face however the part is scaled.
+void move_part(int part, int row, inout vec3 vertex, inout vec3 normal) {
+	int column = (part - 1) * 3;
+	vec4 x = texelFetch(part_state, ivec2(column, row), 0);
+	vec4 y = texelFetch(part_state, ivec2(column + 1, row), 0);
+	vec4 z = texelFetch(part_state, ivec2(column + 2, row), 0);
+	vec4 place = vec4(vertex, 1.0);
+	vertex = vec3(dot(x, place), dot(y, place), dot(z, place));
+	vec3 turned = vec3(dot(cross(y.xyz, z.xyz), normal), dot(cross(z.xyz, x.xyz), normal), dot(cross(x.xyz, y.xyz), normal));
+	normal = turned / max(length(turned), 1e-20);
+}
+
 void vertex() {
 	vec4 custom = node_custom.r >= 0.0 ? node_custom : INSTANCE_CUSTOM;
 	v_cell = floor(custom.r + 0.5);
 	int cell = int(v_cell);
 	int code = int(UV2.x + 0.5);
+	int part = code / PART_CODE;
+	code %= PART_CODE;
 	bool clear = code >= CLEAR_CODE;
 #ifdef CLEAR_PASS
 	bool drawn = clear;
@@ -176,16 +204,23 @@ void vertex() {
 		}
 	}
 	v_cover = texelFetch(slot_state, ivec2(SLOT_COVER, cell), 0);
-	v_focus = custom.b < 0.0 ? 1.0 : 0.0;
-	float animated = custom.a;
-	float packed = custom.g;
-	v_plain = to_linear(vec3(floor(packed / 65536.0), mod(floor(packed / 256.0), 256.0), mod(packed, 256.0)) / 255.0);
+	v_focus = custom.g < 0.0 ? 1.0 : 0.0;
+	float animated = custom.b;
+	if (part > 0) {
+		if (animated > 1.5) {
+			move_part(part % HIDDEN_PARTS, int(animated - 1.5), VERTEX, NORMAL);
+		} else if (part > HIDDEN_PARTS) {
+			drawn = false;
+		}
+	}
+	v_plain = to_linear(texelFetch(slot_state, ivec2(PLAIN_COLUMN, cell), 0).rgb);
 	v_base = COLOR.rgb * COLOR.rgb;
 	v_roughness = COLOR.a;
 
-	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3).
-	if (custom.b >= 0.0 && animated < 0.5) {
-		VERTEX.y += sin(TIME * BOB_SPEED + custom.b) * 0.012 * idle_bob;
+	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3). One whose
+	// clip is blending back to rest does too, or it would jump when that ends.
+	if (custom.g >= 0.0 && abs(animated - 1.0) > 0.5) {
+		VERTEX.y += sin(TIME * BOB_SPEED + custom.g) * 0.012 * idle_bob;
 	}
 
 	// A generated spine or back, or the generated backing of art drawn whole, takes its colour from the cover once the
@@ -196,7 +231,7 @@ void vertex() {
 	}
 	v_ink = luminance(v_dominant) > 0.3 ? vec3(0.02) : vec3(0.92);
 
-	// The other pass draws it: its three corners at one point cover no pixel.
+	// The other pass draws it, or it's hidden: its three corners at one point cover no pixel.
 	if (!drawn) {
 		VERTEX = vec3(0.0);
 	}

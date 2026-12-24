@@ -452,7 +452,9 @@ public partial class Main : Node3D
         _gamesGrid.Visible = true;
         var addMs = clock.Elapsed.TotalMilliseconds;
         UpdateGridViews();
-        InstallBootLayout(theme);
+        // With only the cover class, the boot array is enough. Other slots' 256² array comes from a worker: the games grid
+        // isn't on screen before then, and shows each slot's fallback if it is.
+        _streamer?.Prepare(theme.Layout, _queue, _gamesGrid.EnableTextures);
         DebugHooks.Timeline.Mark(BootMarks.SceneBuilt);
 
         ButtonPrompts.Choose(_options.ButtonIcons ?? services.Config.Settings.Ui.ButtonIcons);
@@ -486,62 +488,6 @@ public partial class Main : Node3D
 
         DebugHooks.Library = new BenchLibrary(shownSystems + 2, games, null, 0);
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
-    }
-
-    /// <summary>
-    /// The theme's slot layout for the streamer. With only the cover class, the boot array is enough. Other slots'
-    /// 256² array is made on a worker (creating textures on the main thread can stall for tens of milliseconds), and
-    /// installed when it's ready: the games grid isn't on screen before then, and shows each slot's fallback if it is.
-    /// </summary>
-    private void InstallBootLayout(ThemeRuntime theme)
-    {
-        if (_streamer is not { } streamer)
-        {
-            return;
-        }
-
-        var layout = theme.Layout;
-        var large = streamer.Large;
-        if (layout.SmallCount == 0 && (layout.LargeCount == 0 || large is not null))
-        {
-            streamer.Install(layout, layout.LargeCount > 0 ? large : null, null);
-            _gamesGrid!.EnableTextures();
-            return;
-        }
-
-        streamer.Install(layout, large, null);
-        _ = Task.Run(() =>
-        {
-            if (!GodotWork.TryEnter())
-            {
-                return;
-            }
-
-            var built = System.Diagnostics.Stopwatch.StartNew();
-            (Texture2DArray? Large, Texture2DArray? Small) arrays;
-            try
-            {
-                arrays = streamer.BuildArrays(layout, large, null);
-            }
-            finally
-            {
-                GodotWork.Exit();
-            }
-
-            var builtMs = built.Elapsed.TotalMilliseconds;
-            _queue.Post(() =>
-            {
-                if (_navigator?.ThemeId is { } id && id != theme.Plan.Active.Id)
-                {
-                    return;
-                }
-
-                var installed = System.Diagnostics.Stopwatch.StartNew();
-                streamer.Install(layout, arrays.Large, arrays.Small);
-                _gamesGrid!.EnableTextures();
-                GD.Print(FormattableString.Invariant($"Boot: media arrays for {layout} built and warmed in {builtMs:0.0} ms on a worker, installed in {installed.Elapsed.TotalMilliseconds:0.0} ms."));
-            });
-        });
     }
 
     private void OnFramePostDraw()

@@ -1350,3 +1350,18 @@ This checks the logo shown until the grid appears (ARCHITECTURE.md A3, "Boot pat
 
 1. **The logo.** Start the launcher twice in each screen mode (Settings, Graphics): borderless, fullscreen and windowed. The logo is in the middle, and the grid replaces it with no black or white flash.
 2. **Updating from the old name**, after the first release with the new one. Run the 1.6.0 AppImage and choose Settings, About, Check for updates: it offers the release, installs it and restarts, and checking again says it's the newest.
+
+## The Console theme's cards, and coming back from a real game
+
+This checks what the recordings and the fake emulator couldn't: your own library, a real game that uses the graphics card, and Linux (ARCHITECTURE.md A7, "Moving parts"; docs/perf/moving-parts.md; about 15 minutes). Use the Console theme.
+
+1. **The cards** (about 4 minutes). Walk along every row, resting on each card until its clip has played: nothing is missing, out of place or left behind when you move on. Press Y on a few, WonderSwan among them, and turn them.
+2. **A real game** (about 4 minutes). With Task Manager's Details tab showing Dedicated GPU memory, launch a PlayStation 2 and a PlayStation game: the case opens before the game starts, and the launcher's figure falls once it has. Quit each: the grid is back at once, its covers fade in, and the case closes.
+3. **Around a theme switch** (about 3 minutes). Switch between Console, Slab and Classic View a few times. Launch a game straight after a switch, then quit the launcher straight after one: it closes at once.
+4. **Linux** (about 4 minutes, best on the Steam Deck). Steps 1 and 2 on the AppImage.
+
+### Send back
+
+- The name of any card that looks wrong, and what's wrong with it.
+- Step 2: the figure before each launch and while the game ran, and any pause or missing cover on the way back.
+- The log, if the launcher closed by itself or took more than a second to quit.

@@ -80,7 +80,8 @@ public sealed partial class ItemGrid
             _source!.Describe(item, out var info);
             var template = Math.Clamp(info.Template, 0, _templates.Count - 1);
             _cellItem[cell] = item;
-            _cellPlain[cell] = info.Plain;
+            _stateImage.SetPixel(PlainColumn, cell, info.Plain);
+            _stateDirty = true;
             _cellPhase[cell] = item * 2.39996f % Mathf.Tau;
             ShowModel(cell, template, info.Model ?? _templates[template]);
 
@@ -96,6 +97,21 @@ public sealed partial class ItemGrid
     }
 
     // ---- How a cell is drawn ------------------------------------------------------------------------
+
+    /// <summary>A copy of a model's node tree for one cell: the geometry to give the cell's data, or the parts the shader moves, and its player.</summary>
+    private sealed class SceneInstance(ItemTemplate template, Node3D root, GeometryInstance3D[] geometry, AnimationPlayer? player, Node3D[]? parts)
+    {
+        public ItemTemplate Template { get; } = template;
+
+        public Node3D Root { get; } = root;
+
+        public GeometryInstance3D[] Geometry { get; } = geometry;
+
+        public AnimationPlayer? Player { get; } = player;
+
+        /// <summary>The nodes of the model's <see cref="ItemTemplate.Parts"/>, in their order; null when its geometry is drawn.</summary>
+        public Node3D[]? Parts { get; } = parts;
+    }
 
     /// <summary>
     /// Puts the cell's model on screen: its template's MultiMesh instance, or a node. A per-game model is fitted to the
@@ -137,11 +153,23 @@ public sealed partial class ItemGrid
         return _modelMaterials[model];
     }
 
-    /// <summary>Draws the cell with a copy of its model's node tree (from the model's pool), hiding its batched instance.</summary>
+    /// <summary>
+    /// Gives the cell a copy of its model's node tree (from the model's pool), to play its clips: drawn with it, in place
+    /// of its batched instance, unless the shader moves the model's parts.
+    /// </summary>
     private void UseScene(int cell)
     {
         if (_cellScene[cell] is not null || _cellModel[cell] is not { Scene: not null } model)
         {
+            return;
+        }
+
+        var scene = TakeScene(model);
+        _cellScene[cell] = scene;
+        if (scene.Parts is not null)
+        {
+            _partCells[_partCells[0] < 0 ? 0 : 1] = cell;
+            WriteCustom(cell);
             return;
         }
 
@@ -152,16 +180,6 @@ public sealed partial class ItemGrid
             mesh.Mesh = null;
         }
 
-        if (!_scenePools.TryGetValue(model, out var pool))
-        {
-            _scenePools[model] = pool = new Stack<SceneInstance>();
-        }
-
-        if (!pool.TryPop(out var scene))
-        {
-            scene = Instantiate(model);
-        }
-
         var material = _cellTemplate[cell] >= 0 ? _materials[_templateMaterial[_cellTemplate[cell]]]
             : _modelMaterials.TryGetValue(model, out var prepared) ? prepared : MaterialForUnprepared(model);
         foreach (var geometry in scene.Geometry)
@@ -170,10 +188,19 @@ public sealed partial class ItemGrid
         }
 
         scene.Root.Visible = true;
-        _cellScene[cell] = scene;
         _cellNode[cell] = scene.Root;
         scene.Root.Transform = _cellBase[cell];
         WriteCustom(cell);
+    }
+
+    private SceneInstance TakeScene(ItemTemplate model)
+    {
+        if (!_scenePools.TryGetValue(model, out var pool))
+        {
+            _scenePools[model] = pool = new Stack<SceneInstance>();
+        }
+
+        return pool.TryPop(out var scene) ? scene : Instantiate(model);
     }
 
     /// <summary>Allocates: only the first time a model's node tree is needed in a cell (then it's pooled).</summary>
@@ -185,7 +212,7 @@ public sealed partial class ItemGrid
         AnimationPlayer? player = null;
         Collect(root);
         _root.AddChild(root);
-        return new SceneInstance(model, root, [.. geometry], player);
+        return new SceneInstance(model, root, [.. geometry], player, FindParts(model, root, player));
 
         void Collect(Node node)
         {
@@ -199,14 +226,14 @@ public sealed partial class ItemGrid
                 player ??= p;
             }
 
-            foreach (var child in node.GetChildren())
+            for (var i = 0; i < node.GetChildCount(); i++)
             {
-                Collect(child);
+                Collect(node.GetChild(i));
             }
         }
     }
 
-    /// <summary>Back to the MultiMesh (a batched model's cell whose clip has blended back to its rest pose).</summary>
+    /// <summary>Back to the MultiMesh at rest (a batched model's cell whose clip has blended back to its rest pose).</summary>
     private void UseBatched(int cell)
     {
         var template = _cellTemplate[cell];
@@ -228,6 +255,10 @@ public sealed partial class ItemGrid
             scene.Root.Visible = false;
             _scenePools[scene.Template].Push(scene);
             _cellScene[cell] = null;
+            if (scene.Parts is not null)
+            {
+                _partCells[PartRow(cell)] = -1;
+            }
         }
         else if (_cellNode[cell] is MeshInstance3D mesh)
         {

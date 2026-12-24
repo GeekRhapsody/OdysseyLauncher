@@ -344,7 +344,7 @@ public sealed partial class Navigator : Node
 
         if (_themeCollectDue >= 0 && _clock >= _themeCollectDue)
         {
-            // 2026-10-16: every texture or array the old theme's materials were given went through a Variant, whose
+            // 2026-10-16: every texture the old theme's materials were given went through a Variant, whose
             // disposer holds it until its finaliser runs; the app's SustainedLowLatency mode can put that off for good,
             // which kept a theme switched from in video memory. By now the nodes that drew them are freed and the new
             // theme's arrays are installed, so a background full collection lets them all go.

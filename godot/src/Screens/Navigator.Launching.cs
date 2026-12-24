@@ -175,7 +175,7 @@ public sealed partial class Navigator
 
     /// <summary>
     /// A game is starting: free the media textures for the emulator (A1 Starting). The renderer lets go of them only
-    /// once it draws and the wrappers holding them are collected, which <see cref="CollectAfterFree"/> does a moment on.
+    /// once it draws, which <see cref="CollectAfterFree"/> has it do a moment on.
     /// </summary>
     public void OnGameModeEntered()
     {
@@ -188,21 +188,18 @@ public sealed partial class Navigator
         GetTree().CreateTimer(CollectAfterGameSeconds, processAlways: true).Timeout += CollectAfterFree;
     }
 
-    /// <summary>Back in the launcher: recreate the media arrays and re-request what's on screen.</summary>
+    /// <summary>Back in the launcher: the media arrays are made again on a worker, and what's on screen asked for once they are.</summary>
     public void OnGameModeLeft()
     {
-        Streamer?.Restore();
-        _gamesGrid.EnableTextures();
-        CardStreamer?.Restore();
-        _systemsGrid.EnableTextures();
+        Streamer?.Prepare(Streamer.Layout, _queue, _gamesGrid.EnableTextures);
+        CardStreamer?.Prepare(CardStreamer.Layout, _queue, _systemsGrid.EnableTextures);
     }
 
     /// <summary>
-    /// Main thread, a moment after a game starts: a full collection that waits for the finalisers, then frames drawn by
-    /// hand. The arrays went through a Variant, whose disposer holds them until its finaliser runs (2026-10-16, as
-    /// after a theme switch), and the render loop is off, so the renderer only lets go of what was freed when it draws
-    /// (more frames than it keeps in flight). Without them the first launch of a session freed the arrays but every
-    /// later one freed nothing, and each return added another 171 MB (a Console library, measured 2026-10-28).
+    /// Main thread, a moment after a game starts: frees any arrays a worker was still making, then a full collection that
+    /// waits for the finalisers, for textures that went through a Variant, whose disposer holds them until its finaliser
+    /// runs (2026-10-16, as after a theme switch), then frames drawn by hand: the render loop is off, and the renderer
+    /// only lets go of what was freed when it draws (more frames than it keeps in flight).
     /// </summary>
     private void CollectAfterFree()
     {
@@ -211,6 +208,8 @@ public sealed partial class Navigator
             return;
         }
 
+        Streamer?.Evict();
+        CardStreamer?.Evict();
         GC.Collect(2, GCCollectionMode.Forced, blocking: true);
         GC.WaitForPendingFinalizers();
         for (var frame = 0; frame < ReleaseDraws; frame++)

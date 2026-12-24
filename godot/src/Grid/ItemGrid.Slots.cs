@@ -130,8 +130,8 @@ public sealed partial class ItemGrid
 
     private void SetArrays(ShaderMaterial material)
     {
-        material.SetShaderParameter(ShaderParams.SlotsLarge, _streamer?.Large is { } large ? large : default(Variant));
-        material.SetShaderParameter(ShaderParams.SlotsSmall, _streamer?.Small is { } small ? small : default(Variant));
+        material.SetShaderParameter(ShaderParams.SlotsLarge, _streamer?.Large is { } large ? large.Rid : default(Variant));
+        material.SetShaderParameter(ShaderParams.SlotsSmall, _streamer?.Small is { } small ? small.Rid : default(Variant));
     }
 
     /// <summary>
@@ -261,8 +261,9 @@ public sealed partial class ItemGrid
         cell >= 0 && ((cell == _focusCell && (_inspecting || _inspectBlend > 0)) || (cell == _previousCell && _previousInspect > 0));
 
     /// <summary>
-    /// The cell's per-instance data (item.gdshader): the cell, the plain colour packed into one channel, the idle phase
-    /// (-1: focused), and 1 when a clip animates it (so the shader doesn't bob it too).
+    /// The cell's per-instance data (item.gdshader): the cell, the idle phase (-1: focused), and 1 when an idle clip
+    /// animates it (so the shader doesn't bob it too), or 2 plus its row of the part-state texture when a clip moves its
+    /// parts.
     /// </summary>
     private void WriteCustom(int cell)
     {
@@ -272,14 +273,12 @@ public sealed partial class ItemGrid
         }
 
         var phase = cell == _focusCell ? -1 : _cellPhase[cell];
-        var plain = _cellPlain[cell];
-        var packed = (Math.Clamp(plain.R8, 0, 255) << 16) | (Math.Clamp(plain.G8, 0, 255) << 8) | Math.Clamp(plain.B8, 0, 255);
-        var animated = model.HasClip(ModelClip.Idle) && _cellScene[cell] is not null ? 1 : 0;
+        var animated = _cellScene[cell] is not { } playing ? 0 : playing.Parts is not null ? 2 + PartRow(cell) : model.HasClip(ModelClip.Idle) ? 1 : 0;
 
         // A node's data goes through an instance uniform as a Vector4: Godot converts a Color given to one from sRGB
-        // to linear, which would scramble the cell and the packed colour.
-        var node = new Vector4(cell, packed, phase, animated);
-        if (_cellScene[cell] is { } scene)
+        // to linear, which would scramble the cell and the phase.
+        var node = new Vector4(cell, phase, animated, 0);
+        if (_cellScene[cell] is { Parts: null } scene)
         {
             foreach (var geometry in scene.Geometry)
             {
@@ -292,7 +291,7 @@ public sealed partial class ItemGrid
         }
         else
         {
-            _cellData[cell] = new Color(cell, packed, phase, animated);
+            _cellData[cell] = new Color(cell, phase, animated, 0);
             if (_cellInstance[cell] >= 0 && _multiMeshes[_cellTemplate[cell]] is { } multiMesh)
             {
                 multiMesh.SetInstanceCustomData(_cellInstance[cell], _cellData[cell]);

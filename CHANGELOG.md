@@ -16,15 +16,18 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
-- The Console theme uses far less video memory, and the launcher starts faster with it. With 86 systems it takes about 780 MB instead of 1,290 MB while you browse, and about 610 MB instead of 1,120 MB while a game runs.
+- The Console theme uses less than half the video memory it did, and the launcher starts faster with it. With 86 systems it takes about 590 MB instead of 1,290 MB while you browse, and about 420 MB instead of 1,120 MB while a game runs.
 - The Console theme's Mega Drive, its controller, 32X, Mega-CD and Sega CD are remade to match the real ones. The Mega-CD and Sega CD cards now show the later models, beside a Mega Drive II or a Genesis 2. When you focus one, its lid opens and a disc drops in.
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
 - The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
 
 ### Fixed
 
-- Fixed a rare crash while the launcher was starting, more likely with a theme that has many 3D models, such as Console.
+- Fixed rare crashes while the launcher was starting or changing theme, more likely with a theme that has many 3D models, such as Console.
+- The launcher no longer freezes for about a tenth of a second when you come back from a game.
+- Fixed a graphics driver error that could happen when you closed the launcher after changing theme. The launcher then took a few seconds to close.
 - The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube have smooth shading. Some of their corners and hollows had hard-edged dark patches.
+- On graphics cards without Vulkan or Direct3D 12, games without a cover now have their own colours. They were all black.
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
 - Very dark parts of consoles and boxes, such as the Mega Drive's, have their true colour. Some had a slight blue tint.
 - Consoles and games no longer make a small jump once an hour while the launcher is open.

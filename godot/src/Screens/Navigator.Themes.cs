@@ -120,7 +120,7 @@ public sealed partial class Navigator
 
         var freed = _loader.ReleaseUnused(inUse);
         _themeCollectDue = _clock + ThemeCollectDelay;
-        InstallLayout(theme);
+        Streamer?.Prepare(theme.Layout, _queue, _gamesGrid.EnableTextures);
         InstallCardLayout(theme);
 
         var systemsFocus = _systemsGrid.FocusIndex;
@@ -193,77 +193,8 @@ public sealed partial class Navigator
         GD.Print(FormattableString.Invariant($"Theme: the shown systems' cards applied in {clock.Elapsed.TotalMilliseconds:0.0} ms on the main thread: {_theme.CardTemplates.Count} system model(s), {freed} model(s) freed."));
     }
 
-    /// <summary>The theme's slot layout: its arrays are built on a worker (creating textures can stall), then installed.</summary>
-    private void InstallLayout(ThemeRuntime theme)
-    {
-        if (Streamer is not { } streamer)
-        {
-            return;
-        }
-
-        var layout = theme.Layout;
-        var (large, small) = (streamer.Large, streamer.Small);
-        _ = Task.Run(() =>
-        {
-            var built = System.Diagnostics.Stopwatch.StartNew();
-            var arrays = streamer.BuildArrays(layout, large, small);
-            GD.Print(FormattableString.Invariant($"Theme: media arrays for {layout} ready in {built.Elapsed.TotalMilliseconds:0.0} ms on a worker (reused: large {arrays.Large == large}, small {arrays.Small == small})."));
-            _queue.Post(() =>
-            {
-                if (theme != _theme)
-                {
-                    return;
-                }
-
-                streamer.Install(layout, arrays.Large, arrays.Small);
-                if (Launcher?.InGameMode != true)
-                {
-                    _gamesGrid.EnableTextures();
-                }
-            });
-        });
-    }
-
-    /// <summary>
-    /// The systems grid's layout for its cards' logos: with none, nothing to build; else its array is built on a
-    /// worker, as the games grid's are, then installed.
-    /// </summary>
-    public void InstallCardLayout(ThemeRuntime theme)
-    {
-        if (CardStreamer is not { } streamer)
-        {
-            return;
-        }
-
-        var layout = theme.CardLayout;
-        if (layout.ChannelCount == 0)
-        {
-            streamer.Install(layout, null, null);
-            _systemsGrid.EnableTextures();
-            return;
-        }
-
-        var (large, small) = (streamer.Large, streamer.Small);
-        _ = Task.Run(() =>
-        {
-            var built = System.Diagnostics.Stopwatch.StartNew();
-            var arrays = streamer.BuildArrays(layout, large, small);
-            GD.Print(FormattableString.Invariant($"Theme: card logo arrays for {layout} ready in {built.Elapsed.TotalMilliseconds:0.0} ms on a worker."));
-            _queue.Post(() =>
-            {
-                if (theme != _theme)
-                {
-                    return;
-                }
-
-                streamer.Install(layout, arrays.Large, arrays.Small);
-                if (Launcher?.InGameMode != true)
-                {
-                    _systemsGrid.EnableTextures();
-                }
-            });
-        });
-    }
+    /// <summary>The slot layout of the theme's cards' logos, for the systems grid's streamer (with none, it has nothing to make).</summary>
+    public void InstallCardLayout(ThemeRuntime theme) => CardStreamer?.Prepare(theme.CardLayout, _queue, _systemsGrid.EnableTextures);
 
     private CancellationTokenSource? _logoBake;
     private int _logoRefreshQueued;

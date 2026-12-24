@@ -4,6 +4,11 @@ using Launcher.Core.Theming;
 
 namespace Launcher.App.Models;
 
+/// <summary>One of a model's moving parts (A7, "Moving parts").</summary>
+/// <param name="Path">The node its clips move, from the root of <see cref="ItemTemplate.Scene"/>.</param>
+/// <param name="FromMesh">Takes its vertices from where the merged mesh has them to that node's own space.</param>
+public readonly record struct ItemPart(NodePath Path, Transform3D FromMesh);
+
 /// <summary>
 /// A model remapped onto the launcher's one item shader (A7): every surface merged into one, so a MultiMesh of it is a
 /// single draw call. Per vertex, COLOR carries the material's base colour (its linear value's square root) and
@@ -35,6 +40,7 @@ public sealed class ItemTemplate
         ShapeSlot = model.SlotAspects[MediaSlots.Cover] > 0 || model.SlotAspects[MediaSlots.Screenshot] <= 0 ? MediaSlots.Cover : MediaSlots.Screenshot;
         Mesh = model.Mesh;
         Scene = model.Scene;
+        Parts = model.Parts;
         Size = model.Size;
         Triangles = model.Triangles;
         Authored = model.Authored;
@@ -93,6 +99,12 @@ public sealed class ItemTemplate
     /// <summary>The node tree, for a model with clips (not in the scene tree: duplicate it). Null for a static model.</summary>
     public Node3D? Scene { get; }
 
+    /// <summary>
+    /// The parts of <see cref="Mesh"/> its clips move (A7, "Moving parts"): the focused cell stays drawn with it, and the
+    /// shader moves them. Null when its clips move meshes of <see cref="Scene"/>'s own, or it has none.
+    /// </summary>
+    public ItemPart[]? Parts { get; }
+
     /// <summary>The bounding box: the model stands on y = 0, centred on x and z, its largest side 1 m.</summary>
     public Vector3 Size { get; }
 
@@ -132,7 +144,8 @@ public sealed class ItemTemplate
 
     /// <summary>
     /// A model with an idle clip plays it in every cell, so it's always drawn as nodes; one with only focused or launch
-    /// clips is batched, and the focused cell swaps to a node while it plays them.
+    /// clips is batched, and while the focused cell plays them the shader moves its <see cref="Parts"/>, or without any it
+    /// swaps to a node.
     /// </summary>
     public bool AlwaysNodes => PerGame || HasClip(ModelClip.Idle);
 

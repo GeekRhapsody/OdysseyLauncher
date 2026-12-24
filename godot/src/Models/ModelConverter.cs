@@ -2,15 +2,16 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using Godot;
+using Launcher.App.Boot;
 using Launcher.Core.Models;
 using Launcher.Core.Theming;
 
 namespace Launcher.App.Models;
 
 /// <summary>
-/// A model converted for the item shader, entirely on a worker thread: its merged rest-pose mesh (one surface, for a MultiMesh or a single node), and for a model with clips its node tree too (<see cref="Scene"/>: meshes in the same
-/// format, skeletons and an <see cref="AnimationPlayer"/>), both fitted to the spec (A7: standing on y = 0, centred,
-/// the largest side 1 m).
+/// A model converted for the item shader, entirely on a worker thread: its merged rest-pose mesh (one surface, for a MultiMesh or a single node), and for a model with clips its node tree too (<see cref="Scene"/>: an
+/// <see cref="AnimationPlayer"/> and the nodes it moves, with meshes in the same format and skeletons unless the shader
+/// moves its <see cref="Parts"/>), both fitted to the spec (A7: standing on y = 0, centred, the largest side 1 m).
 /// </summary>
 public sealed class ConvertedModel
 {
@@ -64,6 +65,9 @@ public sealed class ConvertedModel
     /// <summary>For a model with clips: its fitted node tree (not in the scene tree), to duplicate per cell.</summary>
     public Node3D? Scene { get; set; }
 
+    /// <summary>The parts of the merged mesh its clips move (A7, "Moving parts"); null when it has none, or its tree has meshes of its own for them.</summary>
+    public ItemPart[]? Parts { get; set; }
+
     /// <summary>The clips it plays, by <see cref="ModelClip"/>; null where it has none.</summary>
     public Animation?[] Clips { get; } = new Animation?[3];
 
@@ -101,9 +105,9 @@ public sealed class ConvertedModel
                 mesh.Dispose();
             }
 
-            foreach (var child in node.GetChildren())
+            for (var i = 0; i < node.GetChildCount(); i++)
             {
-                DisposeMeshes(child);
+                DisposeMeshes(node.GetChild(i));
             }
         }
     }
@@ -115,7 +119,8 @@ public sealed class ConvertedModel
 /// (linear, times any vertex colour), roughness, the base colour texture and a see-through material's opacity are kept;
 /// anything else is ignored. Per vertex: COLOR = (base colour's square root, roughness); UV2 = (face code, face aspect, or a
 /// see-through material's opacity), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in
-/// either part, plus <see cref="ClearCode"/> for a see-through material (item.gdshaderinc). Textures are decoded from
+/// either part, plus <see cref="ClearCode"/> for a see-through material and <see cref="PartCode"/> times its moving part's
+/// number (item.gdshaderinc). Textures are decoded from
 /// the file here, with mipmaps (Godot's runtime glTF import makes none), so Godot's parser is told to discard its own.
 /// </summary>
 public static class ModelConverter
@@ -125,6 +130,10 @@ public static class ModelConverter
 
     /// <summary>Added to a see-through material's face code (item.gdshaderinc's <c>CLEAR_CODE</c>).</summary>
     private const int ClearCode = 128;
+
+    /// <summary>Added to a face code for each moving part's number, which is <see cref="HiddenParts"/> more for one hidden at rest (item.gdshaderinc's <c>PART_CODE</c> and <c>HIDDEN_PARTS</c>).</summary>
+    private const int PartCode = 256;
+    private const int HiddenParts = 64;
 
     private const float MaxLaunchSeconds = 2;
 
@@ -138,7 +147,8 @@ public static class ModelConverter
     /// Converts a <c>.glb</c> whose bytes are <paramref name="glb"/> (already checked by <see cref="ModelInspector"/>
     /// for a user's file, or committed and tested for a built-in one). Worker thread; returns null with a reason.
     /// </summary>
-    public static ConvertedModel? Convert(byte[] glb, string name, out string? error)
+    /// <param name="moveParts">Whether the shader may move its parts in the merged mesh: not for a model drawn on a node of its own while its clips play.</param>
+    public static ConvertedModel? Convert(byte[] glb, string name, bool moveParts, out string? error)
     {
         // Every Godot wrapper read here is disposed at the end: until its finaliser runs, a wrapper keeps its native
         // object alive, and the GC doesn't see native memory. With hundreds of per-game models (the parsed state, its
@@ -153,10 +163,11 @@ public static class ModelConverter
         }
 
         var model = new ConvertedModel();
-        var context = new Context(glb, state, model);
+        using var collections = new HeldCollections();
+        var context = new Context(glb, state, model, collections);
         try
         {
-            return Convert(document, state, context, model, name, out error);
+            return Convert(document, state, context, model, name, moveParts, out error);
         }
         finally
         {
@@ -164,11 +175,13 @@ public static class ModelConverter
         }
     }
 
-    private static ConvertedModel? Convert(GltfDocument document, GltfState state, Context context, ConvertedModel model, string name, out string? error)
+    private static ConvertedModel? Convert(GltfDocument document, GltfState state, Context context, ConvertedModel model, string name, bool moveParts, out string? error)
     {
         var merged = new MeshData();
-        var nodes = context.TrackArray(state.GetNodes());
-        var meshes = context.TrackArray(state.GetMeshes());
+        var nodes = context.Collections.Hold(state.GetNodes());
+        var meshes = context.Collections.Hold(state.GetMeshes());
+        var animated = context.Collections.Hold(state.GetAnimations()).Count > 0;
+        var parts = animated && moveParts ? context.ReadParts() : null;
         for (var i = 0; i < nodes.Count; i++)
         {
             var node = context.Track(nodes[i]);
@@ -178,13 +191,14 @@ public static class ModelConverter
             }
 
             context.Track(mesh);
-            var transform = node.Xform;
-            for (var parent = node.Parent; parent >= 0 && parent < nodes.Count; parent = context.Track(nodes[parent]).Parent)
-            {
-                transform = context.Track(nodes[parent]).Xform * transform;
-            }
+            var rest = context.Placement(nodes, i);
+            var part = parts?.PartOf(i) ?? 0;
 
-            context.AddMesh(merged, mesh, context.TrackArray(meshes[node.Mesh].InstanceMaterials), transform, withSkin: false);
+            // A part hidden at rest is put in at the size a clip shows it, since it couldn't be unfolded from the speck it
+            // rests as. The shader hides it at rest, and its rest size still counts for the model's bounds.
+            var hidden = part > 0 && parts!.Parts[part - 1].Hidden;
+            var materials = context.Collections.Hold(meshes[node.Mesh].InstanceMaterials);
+            context.AddMesh(merged, mesh, materials, hidden ? context.Placement(nodes, i, parts) : rest, rest, hidden ? part + HiddenParts : part, withSkin: false);
         }
 
         if (merged.Vertices.Count == 0)
@@ -194,7 +208,7 @@ public static class ModelConverter
         }
 
         // Fitted to the spec from the rest pose, the same for the merged mesh and the node tree.
-        var box = merged.Bounds();
+        var box = merged.Rest;
         var largest = Mathf.Max(box.Size.X, Mathf.Max(box.Size.Y, box.Size.Z));
         var scale = largest > 0 ? 1 / largest : 1;
         var offset = new Vector3(box.Position.X + box.Size.X / 2, box.Position.Y, box.Position.Z + box.Size.Z / 2);
@@ -204,9 +218,9 @@ public static class ModelConverter
         model.Size = box.Size * scale;
         model.Triangles = merged.Indices.Count / 3;
 
-        if (context.TrackArray(state.GetAnimations()).Count > 0)
+        if (animated)
         {
-            BuildScene(document, state, context, model, fit, name);
+            BuildScene(document, state, context, model, fit, name, parts);
         }
 
         model.Upload();
@@ -214,8 +228,17 @@ public static class ModelConverter
         return model;
     }
 
-    private static void BuildScene(GltfDocument document, GltfState state, Context context, ConvertedModel model, Transform3D fit, string name)
+    private static void BuildScene(GltfDocument document, GltfState state, Context context, ConvertedModel model, Transform3D fit, string name, ModelParts? parts)
     {
+        if (parts is not null)
+        {
+            // The tree only carries the clips, so Godot needn't make (and upload) a mesh for each of its nodes.
+            foreach (var node in context.Collections.Hold(state.GetNodes()))
+            {
+                context.Track(node).Mesh = -1;
+            }
+        }
+
         if (document.GenerateScene(state) is not Node3D root)
         {
             model.Warnings.Add("its clips couldn't be read, so it doesn't animate");
@@ -229,7 +252,7 @@ public static class ModelConverter
             return;
         }
 
-        foreach (var animation in library.GetAnimationList())
+        foreach (var animation in context.Collections.Hold(library.GetAnimationList()))
         {
             if (ModelClips.OfName(animation) is not { } clip || model.Clips[(int)clip] is not null)
             {
@@ -255,13 +278,37 @@ public static class ModelConverter
             return;
         }
 
-        ReplaceMeshes(root, state, context, model);
+        if (parts is null)
+        {
+            ReplaceMeshes(root, state, context, model);
+        }
+
         library.AddAnimation(RestClip, RestPose(root, player, model.Clips));
         var wrapper = new Node3D { Name = name };
+        root.Name = "Model"; // One Godot makes up is another in every copy, so a part's path wouldn't find it.
         root.Transform = fit * root.Transform;
         wrapper.AddChild(root);
         root.Owner = null;
         model.Scene = wrapper;
+        model.Parts = parts is null ? null : FindParts(wrapper, state, context, parts, fit);
+    }
+
+    /// <summary>Where each moving part's node is in the tree, and what takes the merged mesh's vertices to that node's own space.</summary>
+    private static ItemPart[] FindParts(Node3D wrapper, GltfState state, Context context, ModelParts parts, Transform3D fit)
+    {
+        var nodes = context.Collections.Hold(state.GetNodes());
+        var found = new ItemPart[parts.Parts.Count];
+        for (var p = 0; p < found.Length; p++)
+        {
+            var (node, hidden) = parts.Parts[p];
+
+            // A node of another scene in the file isn't in the tree, so nothing moves its part: it stays as it is at rest.
+            found[p] = state.GetSceneNode(node) is { } moved
+                ? new ItemPart(wrapper.GetPathTo(moved), (fit * context.Placement(nodes, node, hidden ? parts : null)).AffineInverse())
+                : new ItemPart(".", hidden ? new Transform3D(Basis.FromScale(Vector3.Zero), Vector3.Zero) : Transform3D.Identity);
+        }
+
+        return found;
     }
 
     /// <summary>The launch clip's length, capped (A7: the emulator starts when it ends or after 2 s).</summary>
@@ -274,9 +321,9 @@ public static class ModelConverter
             return player;
         }
 
-        foreach (var child in node.GetChildren())
+        for (var i = 0; i < node.GetChildCount(); i++)
         {
-            if (FindPlayer(child) is { } found)
+            if (FindPlayer(node.GetChild(i)) is { } found)
             {
                 return found;
             }
@@ -295,8 +342,8 @@ public static class ModelConverter
     /// </summary>
     private static void ReplaceMeshes(Node3D root, GltfState state, Context context, ConvertedModel model)
     {
-        var nodes = context.TrackArray(state.GetNodes());
-        var meshes = context.TrackArray(state.GetMeshes());
+        var nodes = context.Collections.Hold(state.GetNodes());
+        var meshes = context.Collections.Hold(state.GetMeshes());
         for (var i = 0; i < nodes.Count; i++)
         {
             var gltfNode = context.Track(nodes[i]);
@@ -307,7 +354,7 @@ public static class ModelConverter
 
             context.Track(source);
             var data = new MeshData();
-            context.AddMesh(data, source, context.TrackArray(meshes[gltfNode.Mesh].InstanceMaterials), Transform3D.Identity, withSkin: true);
+            context.AddMesh(data, source, context.Collections.Hold(meshes[gltfNode.Mesh].InstanceMaterials), Transform3D.Identity, Transform3D.Identity, 0, withSkin: true);
             data.Prepare(source.ResourceName, Transform3D.Identity, source);
             MeshInstance3D? target = null;
             var name = gltfNode.ResourceName;
@@ -332,8 +379,9 @@ public static class ModelConverter
                     var index = importer.GetIndex();
                     parent.AddChild(replacement);
                     parent.MoveChild(replacement, index);
-                    foreach (var child in importer.GetChildren())
+                    while (importer.GetChildCount() > 0)
                     {
+                        var child = importer.GetChild(0);
                         importer.RemoveChild(child);
                         replacement.AddChild(child);
                     }
@@ -405,25 +453,21 @@ public static class ModelConverter
     }
 
     /// <summary>What one conversion shares: the file (for its images), the parsed state, and the textures made so far.</summary>
-    private sealed class Context(byte[] glb, GltfState state, ConvertedModel model) : IDisposable
+    private sealed class Context(byte[] glb, GltfState state, ConvertedModel model, HeldCollections collections) : IDisposable
     {
-        private readonly Godot.Collections.Array<Material> _materials = state.GetMaterials();
+        private readonly Godot.Collections.Array<Material> _materials = collections.Hold(state.GetMaterials());
         private readonly Dictionary<int, Texture2D?> _images = [];
         private readonly List<IDisposable> _read = [];
         private bool _disposed;
+
+        /// <summary>Holds every array read from the file, until the conversion ends.</summary>
+        public HeldCollections Collections => collections;
 
         /// <summary>A wrapper to dispose when the conversion ends (never one the model keeps).</summary>
         public T Track<T>(T wrapper) where T : IDisposable
         {
             _read.Add(wrapper);
             return wrapper;
-        }
-
-        /// <summary>A typed array to dispose when the conversion ends (through its untyped array, which owns it).</summary>
-        public Godot.Collections.Array<T> TrackArray<[MustBeVariant] T>(Godot.Collections.Array<T> array)
-        {
-            _read.Add((Godot.Collections.Array)array);
-            return array;
         }
 
         public void Dispose()
@@ -439,7 +483,6 @@ public static class ModelConverter
                 material?.Dispose();
             }
 
-            ((Godot.Collections.Array)_materials).Dispose();
             foreach (var wrapper in _read)
             {
                 wrapper.Dispose();
@@ -448,11 +491,38 @@ public static class ModelConverter
             _read.Clear();
         }
 
-        // Read only for a model with textures: most (every built-in box) have none, and the JSON parse costs start-up.
-        private readonly bool _textured = state.GetTextures().Count > 0;
+        // Read only for a model with textures or clips: most (every built-in box) have neither, and the JSON parse costs start-up.
+        private readonly bool _textured = collections.Hold(state.GetTextures()).Count > 0;
         private GlbFile? _file;
 
-        public void AddMesh(MeshData data, ImporterMesh mesh, Godot.Collections.Array<Material> instanceMaterials, Transform3D toRoot, bool withSkin)
+        private GlbFile? File => _file ??= GlbFile.TryRead(glb, out var read, out _) ? read : null;
+
+        public ModelParts? ReadParts() => File is { } file ? ModelParts.Read(file) : null;
+
+        /// <summary>
+        /// A node's place in the model at rest, or with <paramref name="shown"/> with the parts hidden at rest at the size a
+        /// clip shows them.
+        /// </summary>
+        public Transform3D Placement(Godot.Collections.Array<GltfNode> nodes, int index, ModelParts? shown = null)
+        {
+            var transform = Transform3D.Identity;
+            for (var i = index; i >= 0 && i < nodes.Count;)
+            {
+                var node = Track(nodes[i]);
+                var place = shown?.ShownScale(i) is { } scale
+                    ? new Transform3D(new Basis(node.Rotation).ScaledLocal(new Vector3(scale.X, scale.Y, scale.Z)), node.Position)
+                    : node.Xform;
+                transform = i == index ? place : place * transform;
+                i = node.Parent;
+            }
+
+            return transform;
+        }
+
+        /// <param name="toRoot">Where its vertices go in the merged mesh.</param>
+        /// <param name="rest">Where they are at rest: elsewhere for a part hidden then.</param>
+        /// <param name="part">Its moving part's number, for the face code; 0 for none.</param>
+        public void AddMesh(MeshData data, ImporterMesh mesh, Godot.Collections.Array<Material> instanceMaterials, Transform3D toRoot, Transform3D rest, int part, bool withSkin)
         {
             for (var surface = 0; surface < mesh.GetSurfaceCount(); surface++)
             {
@@ -468,15 +538,15 @@ public static class ModelConverter
                     shapes = new Godot.Collections.Array[mesh.GetBlendShapeCount()];
                     for (var b = 0; b < shapes.Length; b++)
                     {
-                        shapes[b] = Track(mesh.GetSurfaceBlendShapeArrays(surface, b));
+                        shapes[b] = collections.Hold(mesh.GetSurfaceBlendShapeArrays(surface, b));
                     }
                 }
 
-                AddSurface(data, toRoot, Track(mesh.GetSurfaceArrays(surface)), material, withSkin, shapes);
+                AddSurface(data, toRoot, rest, part, collections.Hold(mesh.GetSurfaceArrays(surface)), material, withSkin, shapes);
             }
         }
 
-        private void AddSurface(MeshData data, Transform3D toRoot, Godot.Collections.Array arrays, Material? material, bool withSkin, Godot.Collections.Array[]? shapes)
+        private void AddSurface(MeshData data, Transform3D toRoot, Transform3D rest, int part, Godot.Collections.Array arrays, Material? material, bool withSkin, Godot.Collections.Array[]? shapes)
         {
             var positions = arrays[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
             var normals = arrays[(int)Godot.Mesh.ArrayType.Normal].AsVector3Array();
@@ -519,10 +589,12 @@ public static class ModelConverter
             };
             model.HasClear |= clear;
             var code = clear ? new Vector2(ClearCode + tex + 1, colour.A) : new Vector2((slot + 1) * 8 + tex + 1, aspect);
+            code.X += part * PartCode;
             var first = data.Vertices.Count;
             for (var v = 0; v < positions.Length; v++)
             {
                 data.Vertices.Add(toRoot * positions[v]);
+                data.Include(rest * positions[v]);
                 data.Normals.Add(normals.Length > v ? (toRoot.Basis * normals[v]).Normalized() : Vector3.Up);
                 data.Uvs.Add(uvs.Length > v ? uvs[v] : Vector2.Zero);
                 var tint = colours.Length > v ? colour * colours[v] : colour;
@@ -557,7 +629,7 @@ public static class ModelConverter
         private Texture2D? TextureOf(Material? material)
         {
             var index = material is null || !_textured ? -1 : _materials.IndexOf(material);
-            if (index < 0 || (_file ??= GlbFile.TryRead(glb, out var read, out _) ? read : null) is not { } file)
+            if (index < 0 || File is not { } file)
             {
                 return null;
             }
@@ -700,7 +772,8 @@ public static class ModelConverter
     {
         if (material is not null && material.HasMeta("extras"))
         {
-            var extras = material.GetMeta("extras").AsGodotDictionary();
+            using var collections = new HeldCollections();
+            var extras = collections.Hold(material.GetMeta("extras").AsGodotDictionary());
             if (extras.TryGetValue("aspect", out var value) && value.AsSingle() > 0)
             {
                 return value.AsSingle();
@@ -739,16 +812,13 @@ public sealed class MeshData
     private List<Vector3>[]? _shapeVertices;
     private List<Vector3>[]? _shapeNormals;
 
-    public Aabb Bounds()
-    {
-        var box = new Aabb(Vertices[0], Vector3.Zero);
-        foreach (var vertex in Vertices)
-        {
-            box = box.Expand(vertex);
-        }
+    private Aabb? _rest;
 
-        return box;
-    }
+    /// <summary>The box round its vertices at rest (<see cref="Include"/>).</summary>
+    public Aabb Rest => _rest ?? default;
+
+    /// <summary>Counts where a vertex is at rest in <see cref="Rest"/>: not where it is in the mesh, for a part hidden then.</summary>
+    internal void Include(Vector3 vertex) => _rest = (_rest ?? new Aabb(vertex, Vector3.Zero)).Expand(vertex);
 
     /// <summary>Bones and weights, 4 or 8 a vertex; a surface without them gets bone 0 at weight 0.</summary>
     internal void AddSkin(Godot.Collections.Array arrays, int count)
@@ -850,7 +920,9 @@ public sealed class MeshData
             normals[i] = (fit.Basis * Normals[i]).Normalized();
         }
 
-        var arrays = new Godot.Collections.Array();
+        // Copied into the mesh, so let go of at the end rather than whenever the GC finalises them.
+        using var collections = new HeldCollections();
+        var arrays = collections.Hold(new Godot.Collections.Array());
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
@@ -873,15 +945,15 @@ public sealed class MeshData
 
         // Never null to AddSurfaceFromArrays: Godot's wrapper would make empty ones that nothing holds during the call, so
         // a collection then frees them while the engine reads them, a rare crash at start-up (A7 Runtime handling).
-        Godot.Collections.Array<Godot.Collections.Array> blendShapes = [];
-        using var lods = new Godot.Collections.Dictionary();
+        var blendShapes = collections.Hold(new Godot.Collections.Array<Godot.Collections.Array>());
+        var lods = collections.Hold(new Godot.Collections.Dictionary());
         if (_shapeVertices is not null && _shapeNames is not null)
         {
             mesh.BlendShapeMode = _shapeMode;
             for (var b = 0; b < _shapeVertices.Length; b++)
             {
                 mesh.AddBlendShape(_shapeNames[b]);
-                var shape = new Godot.Collections.Array();
+                var shape = collections.Hold(new Godot.Collections.Array());
                 shape.Resize((int)Mesh.ArrayType.Max);
                 shape[(int)Mesh.ArrayType.Vertex] = _shapeVertices[b].ToArray();
                 shape[(int)Mesh.ArrayType.Normal] = _shapeNormals![b].ToArray();
@@ -890,16 +962,6 @@ public sealed class MeshData
         }
 
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, blendShapes, lods, flags);
-
-        // The arrays were copied into the mesh; free them now rather than whenever the GC finalises them.
-        arrays.Dispose();
-        foreach (var shape in blendShapes)
-        {
-            shape.Dispose();
-        }
-
-        ((Godot.Collections.Array)blendShapes).Dispose();
-
         return mesh;
     }
 }

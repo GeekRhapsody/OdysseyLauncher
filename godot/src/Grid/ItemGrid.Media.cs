@@ -242,7 +242,7 @@ public sealed partial class ItemGrid
 
     /// <summary>
     /// The inspected game's slot art at <see cref="InspectTextures.Size"/> (A3): asked for when it's inspected, faded in
-    /// over the grid's layers once it's made, kept while the item eases back to its place, and freed once it's there.
+    /// over the grid's layers once it's uploaded, kept while the item eases back to its place, and freed once it's there.
     /// </summary>
     private void UpdateInspectArt(float dt)
     {
@@ -276,8 +276,13 @@ public sealed partial class ItemGrid
                 return;
             }
 
-            _inspectArtShown = art;
+            _inspectArtShown = art!;
             _inspectArtFade = 0;
+        }
+
+        if (!_inspectArtShown.Upload())
+        {
+            return;
         }
 
         if (_cellModel[_inspectArtCell] is not { } model || MaterialOf(_inspectArtCell, model) is not { } material)
@@ -289,14 +294,7 @@ public sealed partial class ItemGrid
         if (material != _inspectArtMaterial)
         {
             ClearInspectArtMaterial();
-
-            // Disposed at once: a Variant holding an object keeps a reference until the GC finalises it, and this array
-            // is freed as soon as the item is back in its place.
-            using (var texture = Variant.CreateFrom(_inspectArtShown!.Texture))
-            {
-                material.SetShaderParameter(ShaderParams.SlotsInspect, texture);
-            }
-
+            material.SetShaderParameter(ShaderParams.SlotsInspect, _inspectArtShown.Layers!.Rid);
             material.SetShaderParameter(ShaderParams.InspectLayersLow, _inspectArtShown.LayersLow);
             material.SetShaderParameter(ShaderParams.InspectLayersHigh, _inspectArtShown.LayersHigh);
             _inspectArtMaterial = material;
@@ -329,7 +327,7 @@ public sealed partial class ItemGrid
         _inspectArtStale = false;
         if (count > 0)
         {
-            _inspectArt!.Request(cell, _inspectSlots.AsSpan(0, count), _inspectPaths.AsSpan(0, count));
+            _inspectArt!.Request(_inspectSlots.AsSpan(0, count), _inspectPaths.AsSpan(0, count));
         }
     }
 
@@ -343,7 +341,7 @@ public sealed partial class ItemGrid
 
         _inspectArt?.Cancel();
         ClearInspectArtMaterial();
-        _inspectArtShown?.Texture.Dispose();
+        _inspectArtShown?.Free();
         _inspectArtShown = null;
         _inspectArtCell = -1;
         _inspectArtStale = false;

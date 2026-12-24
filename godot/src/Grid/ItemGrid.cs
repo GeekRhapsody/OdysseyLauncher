@@ -23,9 +23,11 @@ namespace Launcher.App.Grid;
 /// Items that can't share a MultiMesh are drawn on their own nodes beside it (M6 part 2): a game's own model on the
 /// cell's pooled <see cref="MeshInstance3D"/> (created with the grid, so binding one allocates nothing), and a model
 /// with clips on a copy of its node tree, which plays idle while unfocused, focused while focused and launch when the
-/// game starts (A7). A model with only focused or launch clips stays batched, and the focused cell swaps to its node
-/// tree while it plays them, blending back to the rest pose before it swaps back. The shader reads such a node's
-/// per-cell data from an instance uniform instead of INSTANCE_CUSTOM, so it's the same material and no new variant.
+/// game starts (A7). The shader reads such a node's per-cell data from an instance uniform instead of INSTANCE_CUSTOM,
+/// so it's the same material and no new variant. A model with only focused or launch clips stays batched, the focused
+/// one too: a copy of its node tree plays them, and the shader moves the merged mesh's parts as its nodes move
+/// (ItemGrid.Parts.cs). One whose parts the shader can't move swaps to a node tree with meshes for that, and blends
+/// back to the rest pose before it swaps back.
 /// </para>
 /// <para>
 /// Each slot of a cell's model walks its fallback chain (A7, M6) against the item's media: the first media kind it
@@ -123,9 +125,11 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private const float LabelGap = 0.03f;
     private const float LabelledPitchYFactor = 1.18f;
 
-    // The slot-state texture's two columns after the slots: a reshaped box's growth, and its faces' aspects (item.gdshader).
+    // The slot-state texture's columns after the slots: a reshaped box's growth, its faces' aspects, and the plain colour
+    // (item.gdshader).
     private const int ShapeColumn = Slots;
-    private const int StateColumns = Slots + 2;
+    private const int PlainColumn = Slots + 2;
+    private const int StateColumns = Slots + 3;
 
     private static readonly Transform3D Hidden = new(new Basis(Vector3.Zero, Vector3.Zero, Vector3.Zero), Vector3.Zero);
     private static readonly Shader ItemShader = GD.Load<Shader>("res://shaders/item.gdshader");
@@ -173,7 +177,6 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private readonly ItemTemplate?[] _cellModel;
     private readonly float[] _cellFit;
     private readonly float[] _cellPhase;
-    private readonly Color[] _cellPlain;
     private readonly float[] _cellCurve;
     private readonly Transform3D[] _cellBase;
     private readonly MeshInstance3D[] _cellMesh;
@@ -341,18 +344,6 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private bool _rootDirty = true;
     private LookBackdrop _background;
 
-    /// <summary>A copy of a model's node tree for one cell: the geometry to give the cell's data, and its player.</summary>
-    private sealed class SceneInstance(ItemTemplate template, Node3D root, GeometryInstance3D[] geometry, AnimationPlayer? player)
-    {
-        public ItemTemplate Template { get; } = template;
-
-        public Node3D Root { get; } = root;
-
-        public GeometryInstance3D[] Geometry { get; } = geometry;
-
-        public AnimationPlayer? Player { get; } = player;
-    }
-
     /// <param name="streamer">The media streamer, or null for a grid without media (the systems grid).</param>
     /// <param name="systemCards">A grid of system cards: their plain materials can take the system's colour.</param>
     /// <param name="blockSize">The title atlas's block size in pixels.</param>
@@ -375,7 +366,6 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         _cellModel = new ItemTemplate?[maxCells];
         _cellFit = new float[maxCells];
         _cellPhase = new float[maxCells];
-        _cellPlain = new Color[maxCells];
         _cellCurve = new float[maxCells];
         _cellBase = new Transform3D[maxCells];
         _cellMesh = new MeshInstance3D[maxCells];
@@ -413,10 +403,12 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         _root.AddChild(_warmNode);
 
         // One texel per cell and slot (item.gdshader): the fallback shown without media, the media's aspect (0: none
-        // wanted), its fade, and its layer; then two per cell for a reshaped box (WriteShape). Made once; only updated
-        // after that.
+        // wanted), its fade, and its layer; then two per cell for a reshaped box (WriteShape), and its plain colour. Made
+        // once; only updated after that.
         _stateImage = Image.CreateEmpty(StateColumns, maxCells, false, Image.Format.Rgbaf);
         _stateTexture = ImageTexture.CreateFromImage(_stateImage);
+        _partImage = Image.CreateEmpty(ModelParts.Max * PartTexels, _partCells.Length, false, Image.Format.Rgbaf);
+        _partTexture = ImageTexture.CreateFromImage(_partImage);
         _atlas = new TitleAtlas(maxCells, blockSize, spines);
     }
 
@@ -821,6 +813,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         }
 
         material.SetShaderParameter(ShaderParams.SlotState, _stateTexture);
+        material.SetShaderParameter(ShaderParams.PartState, _partTexture);
         for (var i = 0; i < ItemTemplate.MaxAuthoredTextures; i++)
         {
             if (template.Authored[i] is { } texture)
@@ -1450,6 +1443,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             UpdateFocus(dt);
             UpdateLabels();
             UpdateVideo(dt);
+            UpdateParts(dt);
             UpdateGameVideo(dt);
             UpdateInspectArt(dt);
             AnimateFades(dt);

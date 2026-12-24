@@ -4,7 +4,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using Godot;
+using Launcher.App.Boot;
 using Launcher.App.Grid;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
@@ -34,8 +36,8 @@ public interface ITextureSink
 /// whole 512² BC7 chain for the cover class (<c>Image.LoadDdsFromBuffer(span)</c>), or its mip chain from 256² down
 /// for every other slot (<c>Image.SetData(span)</c> past mip 0), so a layer allocates no managed memory once its
 /// derivative's path is known, and one derivative serves any slot.</item>
-/// <item>The arrays are created up front (never while browsing), and the main thread only updates their layers,
-/// within a byte budget and a cap per frame.</item>
+/// <item>The arrays (<see cref="LayerArray"/>) are created up front (never while browsing), and the main thread only
+/// updates their layers, within a byte budget and a cap per frame.</item>
 /// <item>POC (direct source images): a streamer made with <c>directSources</c> reads the media folder's images
 /// themselves (PNG, JPEG, WebP), decodes them with Godot, squeezes them to the layer's square with mips, and keeps
 /// RGBA8 arrays (4× the VRAM of BC7). Workers allocate per image then, and decodes take tens of milliseconds.</item>
@@ -91,8 +93,13 @@ public sealed class TextureStreamer : IDisposable
     private readonly Image?[] _images = new Image?[PoolLimit];
     private int _pooled;
     private readonly ConcurrentDictionary<string, string?> _derivativePaths = new(StringComparer.Ordinal);
-    private Texture2DArray? _largeArray;
-    private Texture2DArray? _smallArray;
+    private LayerArray? _largeArray;
+    private LayerArray? _smallArray;
+
+    // Which Prepare the arrays are for: a later one, or a game, moves it on. And what workers have made for one that
+    // the main thread hasn't taken yet.
+    private int _preparation;
+    private readonly ConcurrentQueue<(int Preparation, LayerArray? Large, LayerArray? Small, Action Ready)> _made = new();
     private bool _stopping;
     private float _viewRow;
     private float _direction = 1;
@@ -183,10 +190,10 @@ public sealed class TextureStreamer : IDisposable
     public SlotLayout Layout { get; private set; } = SlotLayout.Empty;
 
     /// <summary>The cover-class layers (512²); null while evicted or unused.</summary>
-    public Texture2DArray? Large => _largeArray;
+    public LayerArray? Large => _largeArray;
 
     /// <summary>Every other slot's layers (256²); null while evicted or unused.</summary>
-    public Texture2DArray? Small => _smallArray;
+    public LayerArray? Small => _smallArray;
 
     /// <summary>Whether the arrays the layout needs exist (they don't while a game runs, or before they're built).</summary>
     public bool HasArrays => (Layout.LargeCount == 0 || _largeArray is not null) && (Layout.SmallCount == 0 || _smallArray is not null);
@@ -222,120 +229,131 @@ public sealed class TextureStreamer : IDisposable
     public ReadOnlySpan<double> UploadSamples => _uploadMs.AsSpan(0, Math.Min(Uploads, StatsCapacity));
 
     /// <summary>
-    /// A blank array of <paramref name="layers"/> layers with mips, in the streamer's format. Creation can stall the
-    /// main thread for tens of milliseconds (M1), so it's done at boot, or on a worker thread, never while browsing.
+    /// Main thread: switches to a layout (a theme's, or the same one again after a game). The arrays that fit it stay and
+    /// the others are freed; a worker makes those it lacks, since creating a texture can stall for tens of milliseconds
+    /// (M1). <paramref name="ready"/> runs on the main thread once the layout has them all: at once when it lacks none,
+    /// and never when another call or a game (<see cref="Evict"/>) comes first.
     /// </summary>
-    public Texture2DArray? CreateArray(int size, int layers)
+    public void Prepare(SlotLayout layout, MainThreadQueue queue, Action ready)
     {
-        if (layers <= 0)
+        var preparation = ++_preparation;
+        KeepArraysFor(layout);
+        if (HasArrays)
         {
-            return null;
+            ready();
+            return;
         }
 
-        using var blank = Image.CreateEmpty(size, size, true, Format);
-        var images = new Godot.Collections.Array<Image>();
-        for (var i = 0; i < layers; i++)
+        var largeLayers = _largeArray is null ? Cells * layout.LargeCount : 0;
+        var smallLayers = _smallArray is null ? Cells * layout.SmallCount : 0;
+        _ = Task.Run(() =>
         {
-            images.Add(blank);
-        }
+            if (Volatile.Read(ref _preparation) != preparation || !GodotWork.TryEnter())
+            {
+                return;
+            }
 
-        var array = new Texture2DArray();
-        var error = array.CreateFromImages(images);
-        if (error != Error.Ok)
-        {
-            GD.PushError($"Textures: couldn't create a {size}² array of {layers} layers: {error}");
-        }
+            try
+            {
+                var clock = Stopwatch.StartNew();
+                _made.Enqueue((preparation, Make(LargeSize, largeLayers), Make(SmallSize, smallLayers), ready));
+                GD.Print(FormattableString.Invariant($"Textures: arrays for {layout} made in {clock.Elapsed.TotalMilliseconds:0.0} ms on a worker ({largeLayers} layers of {LargeSize}², {smallLayers} of {SmallSize}²)."));
+            }
+            finally
+            {
+                GodotWork.Exit();
+            }
 
-        return array;
+            queue.Post(TakeMade);
+        });
     }
 
     /// <summary>
-    /// The arrays a layout needs, reusing the current ones where they already fit. Any thread: a worker, so a new
-    /// array's creation and first layer update (each can take tens of milliseconds) never land on the main thread.
+    /// Main thread: switches to a layout as <see cref="Prepare"/> does, making the arrays it lacks here and now. Only for
+    /// a pool of a cell or two, whose arrays are quick to make.
     /// </summary>
-    public (Texture2DArray? Large, Texture2DArray? Small) BuildArrays(SlotLayout layout, Texture2DArray? currentLarge, Texture2DArray? currentSmall)
+    public void Install(SlotLayout layout)
     {
-        var large = layout.LargeCount == 0 ? null
-            : currentLarge is not null && currentLarge.GetLayers() == Cells * layout.LargeCount ? currentLarge
-            : Warm(CreateArray(LargeSize, Cells * layout.LargeCount), LargeSize);
-        var small = layout.SmallCount == 0 ? null
-            : currentSmall is not null && currentSmall.GetLayers() == Cells * layout.SmallCount ? currentSmall
-            : Warm(CreateArray(SmallSize, Cells * layout.SmallCount), SmallSize);
-        return (large, small);
+        _preparation++;
+        KeepArraysFor(layout);
+        _largeArray ??= Make(LargeSize, Cells * layout.LargeCount);
+        _smallArray ??= Make(SmallSize, Cells * layout.SmallCount);
     }
 
-    private Texture2DArray? Warm(Texture2DArray? array, int size)
+    private void TakeMade()
     {
-        if (array is not null)
+        while (_made.TryDequeue(out var made))
         {
-            using var blank = Image.CreateEmpty(size, size, true, Format);
-            array.UpdateLayer(blank, 0);
-        }
+            if (made.Preparation != _preparation)
+            {
+                made.Large?.Free();
+                made.Small?.Free();
+                continue;
+            }
 
-        return array;
+            _largeArray ??= made.Large;
+            _smallArray ??= made.Small;
+            if (made.Large is not null)
+            {
+                WarmUpload();
+            }
+
+            made.Ready();
+        }
     }
 
-    /// <summary>
-    /// Main thread: switches to a layout and its arrays (from <see cref="BuildArrays"/>), dropping every request. Arrays
-    /// that aren't kept are freed.
-    /// </summary>
-    public void Install(SlotLayout layout, Texture2DArray? large, Texture2DArray? small)
+    /// <summary>Drops every request, and frees the arrays that don't fit the layout.</summary>
+    private void KeepArraysFor(SlotLayout layout)
     {
         DropAll();
-        if (_largeArray is not null && _largeArray != large)
+        if (_largeArray?.Layers != Cells * layout.LargeCount)
         {
-            _largeArray.Dispose();
+            _largeArray?.Free();
+            _largeArray = null;
         }
 
-        if (_smallArray is not null && _smallArray != small)
+        if (_smallArray?.Layers != Cells * layout.SmallCount)
         {
-            _smallArray.Dispose();
+            _smallArray?.Free();
+            _smallArray = null;
         }
 
         Layout = layout;
-        _largeArray = large;
-        _smallArray = small;
     }
+
+    private LayerArray? Make(int size, int layers) => layers == 0 ? null : LayerArray.Create(size, layers, Format);
 
     /// <summary>
     /// Main thread, at boot: the cover-class array for a whole pool, before the theme's layout is known. Every game
     /// template has a cover (A7), so it's nearly always needed, and making it now overlaps the DB opening.
     /// </summary>
-    public void CreateBootArray() => _largeArray ??= CreateArray(LargeSize, Cells);
+    public void CreateBootArray() => _largeArray ??= Make(LargeSize, Cells);
 
     /// <summary>
-    /// Main thread, during boot: the first layer update can take tens of milliseconds, so it's done once before
-    /// anyone scrolls.
+    /// Main thread: the first layer update of a new cover array can hold a frame up by tens of milliseconds (an idle
+    /// graphics card takes that long to bring its memory in), so it's done once as soon as there is one, before anyone
+    /// scrolls: during boot, and in the first frames after a game.
     /// </summary>
     public void WarmUpload()
     {
-        foreach (var (array, size) in (ReadOnlySpan<(Texture2DArray?, int)>)[(_largeArray, LargeSize), (_smallArray, SmallSize)])
-        {
-            if (array is not null)
-            {
-                using var blank = Image.CreateEmpty(size, size, true, Format);
-                array.UpdateLayer(blank, 0);
-            }
-        }
+        using var blank = Image.CreateEmpty(LargeSize, LargeSize, true, Format);
+        _largeArray?.Update(blank, 0);
     }
 
-    /// <summary>Main thread. Frees the arrays and drops every request (while a game runs). <see cref="Restore"/> brings them back.</summary>
+    /// <summary>
+    /// Main thread. Frees the arrays, those a worker has made for them too, and drops every request (while a game runs).
+    /// <see cref="Prepare"/> brings them back.
+    /// </summary>
     public void Evict()
     {
+        _preparation++;
+        TakeMade();
         DropAll();
         EmptyPool();
-        _largeArray?.Dispose();
+        _largeArray?.Free();
         _largeArray = null;
-        _smallArray?.Dispose();
+        _smallArray?.Free();
         _smallArray = null;
-    }
-
-    /// <summary>Main thread, after a game: recreates the layout's arrays.</summary>
-    public void Restore()
-    {
-        var (large, small) = BuildArrays(Layout, _largeArray, _smallArray);
-        _largeArray = large;
-        _smallArray = small;
     }
 
     /// <summary>Main thread, once per frame: where the view is, for the workers' priorities.</summary>
@@ -463,7 +481,7 @@ public sealed class TextureStreamer : IDisposable
             }
 
             var start = Stopwatch.GetTimestamp();
-            array.UpdateLayer(image, layer);
+            array.Update(image, layer);
             var ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             Recycle(image);
             if (Uploads < StatsCapacity)
@@ -510,11 +528,7 @@ public sealed class TextureStreamer : IDisposable
             DropResult(unit);
         }
 
-        EmptyPool();
-        _largeArray?.Dispose();
-        _largeArray = null;
-        _smallArray?.Dispose();
-        _smallArray = null;
+        Evict();
     }
 
     private void DropAll()
