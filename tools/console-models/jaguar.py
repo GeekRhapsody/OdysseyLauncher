@@ -12,13 +12,13 @@ launcher draws no reflections and no shadows, so both are baked in, as the PlayS
 leave on it, seen as the card shows it, in its vertex colours (mega_drive.lit(), with jaguar_layout.LAMPS) and its printing.
 
 A node tree (card.finish()): the root (the turn to a three-quarter view, jaguar_layout.VIEW; then the model spec's fit) holding the
-set; the set holding the power button, its lit light, the controller's d-pad, A, B, C, 4 and 6, and the Jaguar's claws, or the
-Jaguar CD's lid, disc and OPEN button. What isn't lit is shrunk to nothing.
+set; the set holding the power button, its lit light, the controller's d-pad, A, B, C, 4 and 6, and the Jaguar CD's
+lid, disc and OPEN button. What isn't lit is shrunk to nothing.
 
-The `focused` clip (10 s, looping). The Jaguar's: the power button is pressed and its light comes on, three claws rake the dish in
-red, 6 and 4 are pressed on the keypad and the game is played, the claws rake it once more, and it is switched off. The Jaguar CD's:
+The `focused` clip (10 s, looping). The Jaguar's: the power button is pressed and its light comes on, 6 and 4 are pressed on
+the keypad, the game is played, and it is switched off. The Jaguar CD's:
 power, and the disc already in it spins up, its colours running through the lid's window while the game is played; then OPEN is
-pressed, the lid springs up over the disc still turning, and is shut again. The claws are the card's idea, not the console's.
+pressed, the lid springs up over the disc still turning, and is shut again. Only what the real ones do.
 
 Materials: satin, matte (the hollows), media and gloss, and on the Jaguar CD cd and disc, with a 1024² texture for print, media and cd, within the system
 model budget. Run from the repo root, for each of the two:
@@ -369,39 +369,13 @@ def underneath(m):
     return parts
 
 
-# ---- The claws ---------------------------------------------------------------------------------------------------------------------------
-
-def claws(m):
-    """The three slashes over the dish, each in steps that appear one after another, lying just over the floor."""
-    C, parts = L.CLAWS, {}
-    way = Vector((*C["way"], 0.0)).normalized()
-    across = Vector((-way.y, way.x, 0.0))
-    count = C["steps"]
-    for row, (off, start, end, half) in enumerate(C["lines"]):
-        wide = lambda t, half=half: half * min(1.0, 5.0 * t) ** 0.7 * (1 - t) ** 0.45  # noqa: E731
-        for k in range(count):
-            stations = [(k + j / 3) / count for j in range(4)]
-            rows = []
-            for s in (-1, 0, 1):
-                line = []
-                for t in stations:
-                    p = Vector((0.0, L.DISH["at"], 0.0)) + across * (off + s * wide(t) + 1.6 * math.sin(3.0 * t)) + way * (start + (end - start) * t)
-                    line.append((p.x, p.y, L.floor(p.x, p.y) + C["over"]))
-                rows.append(line)
-            part = strip("claw", rows, m["gloss"])
-            if sum(p.normal.z for p in part.data.polygons) < 0:
-                part.data.flip_normals()
-            at = Vector(rows[1][1])
-            coloured(part, m["gloss"], PRINT, "claw").data.transform(Matrix.Translation(-at))
-            parts[f"claw{row}{k}"] = (part, at)
-    return parts
-
-
 # ---- The focused clips ---------------------------------------------------------------------------------------------------------------------
 
 ON, OFF = 14, 276                                           # power pressed, twice
-RAKES = ((30, 80), (226, 268))                              # the claws come and go
+PLAYED = (108, 226)                                         # the d-pad rocks from here to here, on the Jaguar CD
 HITS = dict(key6=(88,), key4=(102,), a=(116, 140, 164, 196, 220), b=(124, 152, 180, 208), c=(132, 172, 214))
+PLAYED_ALONE = (62, 264)                                    # and on the Jaguar alone, which has longer
+HITS_ALONE = dict(key6=(36,), key4=(50,), a=(72, 96, 122, 150, 184, 212, 244), b=(82, 110, 138, 172, 200, 228), c=(92, 130, 162, 192, 236, 254))
 SPIN = (26, 258)                                            # the disc runs up from here, and down to here
 OPENING = (222, 226, 236, 252, 264)                         # OPEN is pressed; the lid springs up, stays, comes down, is shut
 
@@ -414,28 +388,20 @@ def pressed(f, hits):
     return max(tap(f, f0) for f0 in hits)
 
 
-def playing(f, normals):
+def playing(f, normals, played=PLAYED, presses=HITS):
     """The power button, its light and the controller, on both cards."""
-    t = phase(f, 108, 226)
+    t = phase(f, *played)
     k = min(1.0, 5.0 * t, 5.0 * (1 - t)) if 0 < t < 1 else 0.0
     poses = {"power": Pose(z=-1.7 * max(tap(f, ON), tap(f, OFF))), "led": Pose() if ON + 4 <= f < OFF + 4 else Pose(scale=HIDDEN),
              "dpad": Pose(pitch=6.0 * k * math.sin(2 * math.pi * 4.0 * t), roll=6.0 * k * math.cos(2 * math.pi * 3.0 * t))}
-    for name, hits in HITS.items():
+    for name, hits in presses.items():
         deep = 0.9 if name.startswith("key") else 1.7
         poses[name] = Pose(*(normals[name] * -deep * pressed(f, hits)))
     return poses
 
 
 def timeline_jaguar(f, normals):
-    poses = playing(f, normals)
-    for row in range(3):
-        for k in range(L.CLAWS["steps"]):
-            size = 0.0
-            for start, end in RAKES:                        # each claw a little after the last, tearing across in six frames
-                come, go = start + 3 * row + k, end - 10 + 2 * row + k
-                size = max(size, min(phase(f, come, come + 1), 1 - phase(f, go, go + 1)))
-            poses[f"claw{row}{k}"] = Pose(scale=max(HIDDEN, size))
-    return poses
+    return playing(f, normals, PLAYED_ALONE, HITS_ALONE)
 
 
 def timeline_cd(f, normals):
@@ -485,8 +451,6 @@ def main():
     else:
         parts["power"][0].location = parts["power"][1]
         bake(still + [parts["power"][0]], still, view)
-        parts.update(claws(m))
-        shade([part for name, (part, _) in parts.items() if name.startswith("claw")], still, strength=0.0)
     parts["led"] = light(m, "led_lit", 0.25)
     shade([parts["led"][0]], still, strength=0.0)
     pad, held, normals = jaguar_pad.build(m, view)

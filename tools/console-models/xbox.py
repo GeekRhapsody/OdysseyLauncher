@@ -12,11 +12,10 @@ launcher draws no reflections, so the light a studio's lamps would leave on it, 
 colours (mega_drive.lit(), with xbox_layout.LAMPS) and its printing, with the shade in its hollows (relief.shade).
 
 A node tree (card.finish()): the root (the turn to a three-quarter view, xbox_layout.YAW and PITCH; then the model spec's fit)
-holding the set; the set holding power and eject, eject's lit ring, the jewel's light (rings of it that appear one after another) and the
-light it throws on its dish, and the controller's sticks, d-pad, A, B, X and Y. What isn't lit is shrunk to nothing.
+holding the set; the set holding power and eject, eject's lit ring, and the controller's sticks, d-pad, A, B, X and Y. What isn't lit is shrunk to nothing.
 
-The `focused` clip (10 s, looping): power goes in, eject's ring lights green, and the light spreads over the jewel from its
-middle; the game is played on the controller, the jewel's light swelling with each press; power again, and the light draws back.
+The `focused` clip (10 s, looping): power goes in, eject's ring lights green, the game is played on the controller, and
+power is pressed again and the ring goes out. The ring is its only light, as on the real one: the jewel doesn't light.
 
 Four materials (satin, gloss; pad, pad_gloss) and two 1024² textures, within the system model budget. Run from the repo root:
 
@@ -112,26 +111,15 @@ def jewel(m):
     """The jewel: a low dome, printed, on its green rim."""
     J = L.JEWEL
     side = tint(lathe("jewel", J["side"], m["gloss"], 72), m["gloss"], "jewel_edge")
-    return [finished(side, 60.0), jewel_top(m, "jewel", 0.0)]
+    return [finished(side, 60.0), jewel_top(m)]
 
 
-def dome(r):
-    """The jewel's height at a radius."""
-    line = [L.JEWEL["side"][-1]] + L.JEWEL["top"]
-    for (ra, za), (rb, zb) in zip(line, line[1:]):
-        if r >= rb:
-            return za + (zb - za) * (ra - r) / (ra - rb)
-    return line[-1][1]
-
-
-def jewel_top(m, region, over, reach=None):
-    """The jewel's printed top, or a ring of it, reach (from, to), over it by `over`."""
+def jewel_top(m):
+    """The jewel's printed top."""
     J = L.JEWEL
     r = J["r"]
-    low, high = reach or (0.0, J["side"][-1][0])
-    radii = [high] + [q for q, _ in J["top"] if low < q < high] + [low]
-    top = lathe("jewel_top", [(q, dome(q) + over) for q in radii], m["gloss"], 72)
-    uv = ATLAS.uv(region, 2 * r, 2 * r)
+    top = lathe("jewel_top", [J["side"][-1]] + J["top"], m["gloss"], 72)
+    uv = ATLAS.uv("jewel", 2 * r, 2 * r)
     paint(top, m["gloss"], lambda co: uv(co.x + r, r - co.y), everywhere)
     return finished(top, 60.0)
 
@@ -458,38 +446,22 @@ def back(m):
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
 
-ON, OFF = 26, 262                                          # when power is pressed
-RINGS = [f"glow{k}" for k in range(len(L.JEWEL["rings"]))]
-HITS = dict(a=(74, 98, 130, 166, 190, 222), b=(86, 142, 178, 210), x=(110, 154, 202), y=(120, 234))
+ON, OFF = 14, 274                                          # when power is pressed
+HITS = dict(a=(52, 74, 98, 130, 166, 190, 222, 246), b=(62, 86, 142, 178, 210), x=(110, 154, 202, 254), y=(120, 234))
 
 
 def tap(f, f0, hold=2):
     return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
 
 
-def spread(f):
-    """How much of the jewel is lit, from its middle out."""
-    return smooth(phase(f, ON + 6, ON + 28)) * (1 - smooth(phase(f, OFF + 4, OFF + 24)))
-
-
-def beat(f):
-    """The jewel's light swelling with each press on the controller."""
-    return max(tap(f, f0, 3) for hits in HITS.values() for f0 in hits)
-
-
 def timeline(f, normal):
     """Every part's pose. normal: the way out of the controller's face, which its buttons sink along."""
-    lit_ = spread(f)
-    halo = 0.45 * lit_ + 0.55 * beat(f) if lit_ >= 1.0 else 0.45 * lit_
-    t = phase(f, 62, 240)
+    t = phase(f, 40, 264)
     k = min(1.0, 5.0 * t, 5.0 * (1 - t)) if 0 < t < 1 else 0.0
     poses = {"power": Pose(y=0.8 * max(tap(f, ON), tap(f, OFF))), "ring": Pose() if ON + 4 <= f < OFF + 4 else Pose(scale=HIDDEN),
-             "halo": Pose(scale=HIDDEN) if lit_ == 0.0 else Pose(axes=(0.80 + 0.2 * halo, 0.80 + 0.2 * halo, 1.0), z=-3.4 * (1 - halo)),
              "left": Pose(pitch=13.0 * k * math.sin(2 * math.pi * 4.0 * t), roll=13.0 * k * math.cos(2 * math.pi * 3.0 * t)),
              "right": Pose(pitch=12.0 * k * math.sin(2 * math.pi * 2.0 * t + 1.0), roll=15.0 * k * math.sin(2 * math.pi * 3.0 * t)),
              "dpad": Pose(pitch=5.0 * k * math.sin(2 * math.pi * 2.0 * t), roll=5.0 * k * math.sin(2 * math.pi * 3.0 * t))}
-    for step, name in enumerate(RINGS):
-        poses[name] = Pose() if lit_ * len(RINGS) > step + 0.5 else Pose(scale=HIDDEN)
     for name, hits in HITS.items():
         sink = normal * -1.7 * max(tap(f, f0) for f0 in hits)
         poses[name] = Pose(*sink)
@@ -497,15 +469,6 @@ def timeline(f, normal):
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
-
-def glows(m):
-    """The jewel's light, in rings from its middle out, each with its part of the print, and the light it throws on its dish."""
-    rows = [[(x, y, z + 0.18) for x, y in circle(r - 0.15, 72)] for r, z in ((42.0, 94.0), (41.2, 93.6), (39.6, 92.7), (37.4, 91.6), (34.6, 90.8))]
-    halo = finished(tint(strip("halo", rows, m["gloss"], closed=True), m["gloss"], "halo"), 60.0)
-    where, reach = Vector((0.0, 0.0, 92.0)), (0.0, *L.JEWEL["rings"])
-    out = {name: (jewel_top(m, "jewel_lit", 0.25, between), where) for name, between in zip(RINGS, zip(reach, reach[1:]))}
-    return dict(out, halo=(halo, where))
-
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
@@ -523,8 +486,7 @@ def main():
     lit(still + pressed, still, L.YAW, L.PITCH, L.SWATCHES, (L.ATLAS, L.ATLAS), reach=12.0, strength=0.7, rays=48, boxes=L.BOXES, lamps=L.LAMPS)
     whole = join(still, "xbox")
 
-    moving.update(glows(m))
-    shade([moving[name][0] for name in ("ring", "halo", *RINGS)], [whole], strength=0.0)
+    shade([moving["ring"][0]], [whole], strength=0.0)
     pad, held = xbox_pad.build(m)
     moving.update(held)
     whole = join([whole, pad], "xbox")

@@ -207,7 +207,7 @@ model = "models/systems/atari800.glb"          # built by tools/console-models/a
 model = "models/systems/atarixe.glb"           # built by tools/console-models/xegs.py: the XE Game System, its keyboard and its CX40 joystick; its focused clip drops a cartridge into the slot, presses POWER (its LED lights) and START and plays on the joystick, then switches off and takes the cartridge out
 
 [systems.atarijaguar]
-model = "models/systems/atarijaguar.glb"       # built by tools/console-models/jaguar.py: an Atari Jaguar and its controller; its focused clip presses the power button, rakes three red claws across the dish and plays on the pad
+model = "models/systems/atarijaguar.glb"       # built by tools/console-models/jaguar.py: an Atari Jaguar and its controller; its focused clip presses the power button, lights its light and plays on the keypad and the pad
 
 [systems.atarijaguarcd]
 model = "models/systems/atarijaguarcd.glb"     # built by tools/console-models/jaguar.py: the Jaguar with the Jaguar CD on it, and its controller; its focused clip presses the power button, spins the disc behind the lid's window and plays, then springs the lid open and shuts it
@@ -315,7 +315,7 @@ model = "models/systems/amiga.glb"            # built by tools/console-models/am
 video = "videos/amiga.mp4"                    # drawn by tools/console-models/amiga_video.py: the screen through the clip (Kickstart's hand, the decrunch, the game's title and its play, the reset back to the hand), played on the glass's video material
 
 [systems.xbox]
-model = "models/systems/xbox.glb"              # built by tools/console-models/xbox.py: the original Xbox and its Controller S; its focused clip switches on, slides the tray out, drops a DVD on it and plays on the pad, then takes the DVD out
+model = "models/systems/xbox.glb"              # built by tools/console-models/xbox.py: the original Xbox and its Controller S; its focused clip switches on, lights the ring round eject green and plays on the pad
 
 [systems.xbox360]
 model = "models/systems/xbox360.glb"           # built by tools/console-models/xbox360.py: the first Xbox 360 in white, lying flat, its controller on its top; its focused clip lights the Ring of Light, slides the tray out, drops a disc on it and plays on the controller, then takes the disc out

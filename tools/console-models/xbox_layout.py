@@ -21,7 +21,7 @@ The Controller S is off four more of Evan-Amos's photographs, solved the same wa
 give or take 5%. Its own frame:
 x from its middle, y back from the middle of its jewel, z up from its underside.
 
-Two textures (ATLAS square): `print` (REGIONS: the front, the back, a side's vents, the jewel, dark and lit; swatches) and `pad`
+Two textures (ATLAS square): `print` (REGIONS: the front, the back, a side's vents, the jewel; swatches) and `pad`
 (PAD_REGIONS: the controller from above; swatches). A region is (x, y, width, height) in pixels.
 """
 
@@ -44,7 +44,7 @@ ARM = dict(mouth=37.0, notch=91.5, corner=157.6, tip=100.0, apex=62.5, round=4.5
 EDGE = 1.3                                      # the lid's edge's rounding
 DISH = [(42.0, None), (41.2, 93.6), (39.6, 92.7), (37.4, 91.6), (34.4, 90.8)]       # round the jewel (radius, height)
 JEWEL = dict(r=33.5, side=[(33.5, 88.5), (33.5, 91.1), (33.2, 91.8), (32.3, 92.35)], top=[(28.0, 92.75), (17.0, 93.1), (0.0, 93.25)],
-             word=(50.4, 8.4), rings=(5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0, 32.3))     # rings: how far out each step of its light reaches
+             word=(50.4, 8.4))
 
 
 def crown(x, y):
@@ -197,10 +197,10 @@ def srgb(v):
 # ---- The textures ----------------------------------------------------------------------------------------------------
 
 FRONT_VIEW, SIDE_VIEW = (-160.0, 160.0, 0.0, 92.0), (-82.0, 82.0, 10.0, 84.0)   # x or y, from and to; z, from and to
-REGIONS = dict(front=(0, 0, 1024, 294), back=(0, 302, 1024, 294), jewel=(0, 604, 412, 412), jewel_lit=(420, 604, 412, 412),
+REGIONS = dict(front=(0, 0, 1024, 294), back=(0, 302, 1024, 294), jewel=(0, 604, 412, 412),
                side=(840, 604, 184, 83))
 SWATCHES = {name: (856 + 32 * (k % 5), 710 + 32 * (k // 5)) for k, name in enumerate((
-    "body", "gloss", "dark", "wedge", "gap", "silver", "ring", "ring_lit", "green", "green_lit", "halo", "metal", "rubber", "label",
+    "body", "gloss", "dark", "wedge", "gap", "silver", "ring", "ring_lit", "green", "metal", "rubber", "label",
     "plug", "base", "jewel_edge"))}
 PAD_REGIONS = dict(face=(0, 0, 1024, 794), jewel=(0, 802, 220, 220), a=(228, 802, 96, 96), b=(332, 802, 96, 96), x=(436, 802, 96, 96),
                    y=(540, 802, 96, 96))

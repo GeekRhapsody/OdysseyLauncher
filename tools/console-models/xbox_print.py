@@ -2,7 +2,7 @@
 
 Two images, laid out as xbox_layout.REGIONS and PAD_REGIONS say, each face in millimetres as the model's planar UVs map it.
 `print`: the front (the tray's door with its badge, the four ports' numbers, the marks moulded in it), the back (the recess behind
-the louvres, the sockets), a side's vents, the jewel, dark and lit, and swatches. `pad`: the controller from above (the
+the louvres, the sockets), a side's vents, the jewel, and swatches. `pad`: the controller from above (the
 lines moulded in it, the plate under A, B, X and Y), its jewel, those four buttons, and swatches. The parts are black: the light
 on them, as the card is turned, is xbox_layout.lit()'s, the same as in the model's vertex colours. XBOX and the X are
 xbox_logo.svg and xbox_x.svg, Microsoft's mark microsoft_logo.svg and the disc's compact_disc_logo.svg (all Wikimedia Commons,
@@ -28,9 +28,9 @@ from n64_print import coverage  # noqa: E402
 from retro_pc_print import shade  # noqa: E402
 from windows_pc_print import Region  # noqa: E402
 
-WHITE, GREEN, GREEN_LIT = (226, 228, 230), (104, 178, 36), (196, 255, 92)
+WHITE, GREEN = (226, 228, 230), (104, 178, 36)
 TONES = dict(body=L.SATIN, gloss=L.SATIN, dark=(5, 5, 6), wedge=(20, 20, 23), gap=(9, 9, 10), silver=(196, 199, 201), ring=(34, 35, 38),
-             ring_lit=(150, 255, 70), green=(80, 142, 26), green_lit=(150, 235, 60), halo=(92, 170, 34), metal=(150, 152, 156), rubber=(26, 26, 28),
+             ring_lit=(150, 255, 70), green=(80, 142, 26), metal=(150, 152, 156), rubber=(26, 26, 28),
              label=(176, 178, 182), plug=(40, 46, 34), base=(27, 27, 30), jewel_edge=(48, 92, 16))
 BUTTONS = dict(a=(120, 190, 62), b=(226, 92, 36), x=(96, 118, 232), y=(248, 196, 24))
 PAD_LIGHT = 0.66                                          # the controller is darker than the console, which it lies in front of
@@ -227,36 +227,35 @@ def side():
 
 # ---- The jewel ----------------------------------------------------------------------------------------------------------
 
-def jewel(region, lit):
-    """The jewel from above: green under clear plastic, XBOX set in it in bright edges round grey; lit, it glows from
-    its middle."""
+def jewel():
+    """The jewel from above: green under clear plastic, XBOX set in it in bright edges round grey."""
     r = L.JEWEL["r"]
-    reg = Region(L.REGIONS[region], 2 * r, 2 * r, (GREEN_LIT if lit else shade(GREEN, -0.35)))
+    reg = Region(L.REGIONS["jewel"], 2 * r, 2 * r, shade(GREEN, -0.35))
     size = reg.img.size
     steps = 60
     for k in range(steps):                                  # brighter to its middle
         t = k / steps
-        tone = tuple(round(a + (b - a) * t ** 0.7) for a, b in zip((112, 204, 30) if lit else (82, 148, 24), (206, 255, 118) if lit else (116, 192, 44)))
+        tone = tuple(round(a + (b - a) * t ** 0.7) for a, b in zip((82, 148, 24), (116, 192, 44)))
         reg.circle(r, r, r * (0.985 - 0.985 * t), tone)
-    if not lit:                                             # the room's light in its clear top: a pale band low down, a bright rim behind
-        glow = Image.new("L", size, 0)
-        d = ImageDraw.Draw(glow)
-        d.ellipse(reg.box(0.9, 0.9, 2 * r - 0.9, 2 * r - 0.9), fill=54)
-        d.rectangle(reg.box(0.0, 0.0, 2 * r, r + 19.0), fill=0)
-        rim = Image.new("L", size, 0)
-        e = ImageDraw.Draw(rim)
-        e.ellipse(reg.box(0.9, 0.9, 2 * r - 0.9, 2 * r - 0.9), fill=150)
-        e.ellipse(reg.box(0.2, 2.6, 2 * r - 0.2, 2 * r + 9.0), fill=0)
-        both = ImageChops.lighter(glow, rim).filter(ImageFilter.GaussianBlur(0.25 * reg.sx))
-        reg.img.paste(Image.new("RGBA", size, (226, 255, 190, 255)), (0, 0), both)
-        reg.draw = ImageDraw.Draw(reg.img)
+    # The room's light in its clear top: a pale band low down, a bright rim behind.
+    glow = Image.new("L", size, 0)
+    d = ImageDraw.Draw(glow)
+    d.ellipse(reg.box(0.9, 0.9, 2 * r - 0.9, 2 * r - 0.9), fill=54)
+    d.rectangle(reg.box(0.0, 0.0, 2 * r, r + 19.0), fill=0)
+    rim = Image.new("L", size, 0)
+    e = ImageDraw.Draw(rim)
+    e.ellipse(reg.box(0.9, 0.9, 2 * r - 0.9, 2 * r - 0.9), fill=150)
+    e.ellipse(reg.box(0.2, 2.6, 2 * r - 0.2, 2 * r + 9.0), fill=0)
+    both = ImageChops.lighter(glow, rim).filter(ImageFilter.GaussianBlur(0.25 * reg.sx))
+    reg.img.paste(Image.new("RGBA", size, (226, 255, 190, 255)), (0, 0), both)
+    reg.draw = ImageDraw.Draw(reg.img)
     word, at = L.JEWEL["word"], (r, r - 0.2)
     ink = xbox()
     wide = ink.resize((round(word[0] * reg.sx), round(word[1] * reg.sy)), Image.LANCZOS)
     inner = wide.filter(ImageFilter.MinFilter(2 * round(0.21 * reg.sx) + 1))
-    stamped(reg, wide, (at[0], at[1] + 0.35), word, shade(GREEN, -0.3) if not lit else (150, 225, 60))
+    stamped(reg, wide, (at[0], at[1] + 0.35), word, shade(GREEN, -0.3))
     stamped(reg, wide, at, word, (250, 255, 246))
-    stamped(reg, inner, at, word, (196, 202, 196) if not lit else (240, 252, 226))
+    stamped(reg, inner, at, word, (196, 202, 196))
     return reg
 
 
@@ -365,7 +364,7 @@ def swatches(image, places, tones):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for name, regions, places, tones in (("print", (front(), back(), side(), jewel("jewel", False), jewel("jewel_lit", True)), L.SWATCHES, TONES),
+    for name, regions, places, tones in (("print", (front(), back(), side(), jewel()), L.SWATCHES, TONES),
                                          ("pad", (pad_face(), pad_jewel(), *(button(b) for b in "abxy")), L.PAD_SWATCHES, PAD_TONES)):
         image = Image.new("RGB", (L.ATLAS, L.ATLAS), (20, 20, 22))
         for reg in regions:

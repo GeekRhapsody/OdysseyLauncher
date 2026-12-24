@@ -31,7 +31,7 @@ from windows_pc_print import FONTS, Region  # noqa: E402
 from xbox_print import stamped, swatches  # noqa: E402
 
 TONES = dict(body=L.SATIN, gloss=L.SATIN, dark=(4, 5, 7), gap=(8, 9, 11), under=(13, 15, 19), rubber=(24, 24, 26), red=L.RED, led=(26, 34, 26), led_lit=(90, 255, 90),
-             metal=(150, 152, 156), claw=(255, 70, 26), deep=(11, 12, 15), pale=(70, 72, 78))
+             metal=(150, 152, 156), deep=(11, 12, 15), pale=(70, 72, 78))
 MEDIA_TONES = dict(body=L.SATIN, gloss=L.SATIN, dark=(5, 5, 6), gap=(9, 9, 10), cable=(24, 25, 28), red=L.RED, key=(12, 12, 14), plate=(60, 62, 68))
 CD_TONES = dict(body=L.SATIN, gloss=L.SATIN, silver=(196, 200, 208), hub=(70, 72, 78))
 

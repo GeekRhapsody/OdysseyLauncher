@@ -293,7 +293,7 @@ def lit(n, view, share=1.0, colour=SATIN, lamps=LAMPS):
 TOP_VIEW, SCRIPT_VIEW, NOSE_VIEW, BACK_VIEW = (-114.0, 114.0, 0.0, 244.0), (-113.0, -32.0, 20.0, 77.0), (-71.0, 71.0, -7.0, 40.0), (-106.0, 106.0, -4.0, 36.0)
 REGIONS = dict(nose=(0, 0, 1024, 339), back=(0, 342, 1024, 193), script=(0, 538, 584, 411), top=(588, 538, 436, 466))
 SWATCHES = {name: (16 + 34 * k, 988) for k, name in enumerate((
-    "body", "gloss", "dark", "gap", "under", "rubber", "red", "led", "led_lit", "metal", "claw", "deep", "pale"))}
+    "body", "gloss", "dark", "gap", "under", "rubber", "red", "led", "led_lit", "metal", "deep", "pale"))}
 MEDIA = dict(face=(0, 0, 1024, 774))
 MEDIA_SWATCHES = {name: (16 + 34 * k, 800) for k, name in enumerate(("body", "gloss", "dark", "gap", "cable", "red", "key", "plate"))}
 LID_VIEW, REAR_VIEW, LABEL_VIEW = (-66.0, 66.0, 47.0, 213.0), (-64.0, 64.0, 51.0, 79.0), (-64.0, 64.0, 0.0, 20.0)
@@ -301,10 +301,6 @@ CD_REGIONS = dict(lid=(0, 0, 640, 805), disc=(644, 0, 380, 380), rear=(0, 809, 9
 CD_SWATCHES = {name: (660 + 34 * k, 400) for k, name in enumerate(("body", "gloss", "silver", "hub"))}
 HOLLOWS = ("dark", "gap", "under", "deep")                      # swatches of `print` for what is in the shade, in a matte material: the launcher's lights shine on satin
 COLOURS = dict.fromkeys(("satin", "matte", "media", "gloss", "cd", "disc"), "#FFFFFF")
-
-# ---- The claws --------------------------------------------------------------------------------------------------------------------------------
-# Three slashes over the dish, the way of the script's own: how far each is from the middle, where it starts and ends, half its width.
-CLAWS = dict(way=(0.84, -0.54), lines=((17.0, -44.0, 40.0, 2.9), (0.0, -50.0, 50.0, 3.5), (-17.0, -40.0, 45.0, 2.9)), steps=6, over=0.35)
 
 FPS = 30
 LENGTH = 300                 # 10 s
