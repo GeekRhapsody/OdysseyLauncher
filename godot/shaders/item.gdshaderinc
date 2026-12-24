@@ -127,6 +127,31 @@ vec3 to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 
+// This shader works in linear colour, as Mobile and Forward+ do. The Compatibility renderer, Godot's OpenGL fallback (A3),
+// samples source_color textures as they're stored, sRGB, and takes ALBEDO and EMISSION as sRGB too, making them linear
+// after fragment(). So there each texel is made linear as it's sampled and each colour sRGB as it's handed over. On the
+// others both are nothing: their code is the same as without them.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+// The curve that renderer makes colours linear with, ((x * s + y) * s + z) * s: near black, up to 5 codes of 255 darker than
+// sRGB's own.
+const vec3 OUTPUT_CURVE = vec3(0.305306011, 0.682171111, 0.012522878);
+
+vec4 linear_texel(vec4 texel) {
+	return vec4(to_linear(texel.rgb), texel.a);
+}
+
+// That curve's inverse rather than sRGB's, so dark consoles aren't darker there and items fade into the background, not a
+// darker one: a square root and one Newton step, within half a code.
+vec3 output_colour(vec3 c) {
+	vec3 s = sqrt(c);
+	vec3 excess = ((OUTPUT_CURVE.x * s + OUTPUT_CURVE.y) * s + OUTPUT_CURVE.z) * s - c;
+	return s - excess / ((3.0 * OUTPUT_CURVE.x * s + 2.0 * OUTPUT_CURVE.y) * s + OUTPUT_CURVE.z);
+}
+#else
+#define linear_texel(texel) (texel)
+#define output_colour(colour) (colour)
+#endif
+
 float luminance(vec3 c) {
 	return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
@@ -137,7 +162,7 @@ vec3 dominant_colour(float layer) {
 	vec3 c[16];
 	for (int i = 0; i < 16; i++) {
 		vec2 uv = (vec2(float(i % 4), float(i / 4)) + 0.5) / 4.0;
-		c[i] = sqrt(textureLod(slots_large, vec3(uv, layer), 7.0).rgb);
+		c[i] = sqrt(linear_texel(textureLod(slots_large, vec3(uv, layer), 7.0)).rgb);
 	}
 	vec3 best = c[0];
 	float best_score = -1.0;
@@ -280,13 +305,13 @@ vec3 plain_face(vec2 uv, vec3 colour) {
 vec4 authored_texel(vec2 uv) {
 	vec4 texel = vec4(1.0);
 	if (v_tex == 0) {
-		texel = texture(authored_1, uv);
+		texel = linear_texel(texture(authored_1, uv));
 	} else if (v_tex == 1) {
-		texel = texture(authored_2, uv);
+		texel = linear_texel(texture(authored_2, uv));
 	} else if (v_tex == 2) {
-		texel = texture(authored_3, uv);
+		texel = linear_texel(texture(authored_3, uv));
 	} else if (v_tex == 3) {
-		texel = texture(authored_4, uv);
+		texel = linear_texel(texture(authored_4, uv));
 	}
 	return texel;
 }
@@ -299,11 +324,11 @@ vec3 authored(vec2 uv) {
 // The slot's media at a point of its square (its layer is coord.z): the grid's layer, or the inspected game's sharper
 // art fading in over it.
 vec4 slot_texel(vec3 coord) {
-	vec4 texel = v_slot == SLOT_COVER ? texture(slots_large, coord) : texture(slots_small, coord);
+	vec4 texel = linear_texel(v_slot == SLOT_COVER ? texture(slots_large, coord) : texture(slots_small, coord));
 	if (abs(v_cell - inspect_state.x) < 0.5) {
 		float layer = v_slot < 4 ? inspect_layers_low[v_slot] : inspect_layers_high[v_slot - 4];
 		if (layer >= 0.0) {
-			texel = mix(texel, texture(slots_inspect, vec3(coord.xy, layer)), inspect_state.y);
+			texel = mix(texel, linear_texel(texture(slots_inspect, vec3(coord.xy, layer))), inspect_state.y);
 		}
 	}
 	return texel;
@@ -352,7 +377,7 @@ vec3 art_whole(vec2 uv, float face_aspect) {
 vec3 video_picture(vec2 uv, float face_aspect) {
 	float art = max(video_state.z, 0.01);
 	if (!video_whole) {
-		return texture(video_frame, crop(uv, art, face_aspect)).rgb;
+		return linear_texel(texture(video_frame, crop(uv, art, face_aspect))).rgb;
 	}
 	vec2 p = uv - 0.5;
 	if (art > face_aspect) {
@@ -364,7 +389,7 @@ vec3 video_picture(vec2 uv, float face_aspect) {
 	if (any(lessThan(p, vec2(0.0))) || any(greaterThan(p, vec2(1.0)))) {
 		return authored(uv);
 	}
-	return texture(video_frame, p).rgb;
+	return linear_texel(texture(video_frame, p)).rgb;
 }
 
 // The faces the launcher draws itself (M5): a title card for the cover (dim and untitled while its art loads), a spine
@@ -396,7 +421,7 @@ vec3 generated(vec2 uv, float face_aspect, bool loading, out float roughness) {
 		if (v_cover.y > 0.0 && uv.x > strip.x && uv.x < strip.z && uv.y > strip.y && uv.y < strip.w) {
 			vec2 local = (uv - strip.xy) / (strip.zw - strip.xy);
 			float strip_aspect = (strip.z - strip.x) / ((strip.w - strip.y) / face_aspect);
-			vec3 art = texture(slots_large, vec3(crop(local, v_cover.y, strip_aspect), v_cover.w)).rgb;
+			vec3 art = linear_texel(texture(slots_large, vec3(crop(local, v_cover.y, strip_aspect), v_cover.w))).rgb;
 			back = mix(back, art, v_cover.z);
 		}
 		return back;
@@ -467,16 +492,17 @@ void fragment() {
 	if (fade > 0.0) {
 		emission = mix(emission, to_linear(backdrop(SCREEN_UV, VIEWPORT_SIZE.x / VIEWPORT_SIZE.y)), fade);
 	}
-	ALBEDO = albedo * (1.0 - fade);
+	ALBEDO = output_colour(albedo * (1.0 - fade));
 	ROUGHNESS = roughness;
 	SPECULAR = 0.5 * (1.0 - fade);
-	EMISSION = emission;
+	EMISSION = output_colour(emission);
 
 #ifdef CLEAR_PASS
 	// Premultiplied (render_mode blend_premul_alpha): what's behind shows through by 1 - ALPHA, the material's own
 	// colour and glow by its opacity, and the lights' highlights whole, as on clear plastic. Seen at a glancing angle,
 	// plastic shows less of what's behind it, so the sides of a clear case read as its edges. A face fading into the
 	// background shows the backdrop by its opacity over things behind it that fade too, so the item fades as a whole.
+	// The opacity comes after output_colour: the Compatibility renderer blends in sRGB, the others in linear colour.
 	float alpha = v_alpha * authored_texel(uv).a;
 	float glance = 1.0 - abs(dot(normalize(NORMAL), normalize(VIEW)));
 	alpha = mix(alpha, 1.0, glance * glance * glance * glance * 0.6);

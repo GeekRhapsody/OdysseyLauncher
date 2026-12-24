@@ -27,7 +27,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The launcher no longer freezes for about a tenth of a second when you come back from a game.
 - Fixed a graphics driver error that could happen when you closed the launcher after changing theme. The launcher then took a few seconds to close.
 - The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube have smooth shading. Some of their corners and hollows had hard-edged dark patches.
-- On graphics cards without Vulkan or Direct3D 12, games without a cover now have their own colours. They were all black.
+- On graphics cards without Vulkan or Direct3D 12, consoles and games now have their true colours. Games without a cover were black, plain parts of consoles were too dark, and both went nearly black for a moment as you moved between screens.
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
 - Very dark parts of consoles and boxes, such as the Mega Drive's, have their true colour. Some had a slight blue tint.
 - Consoles and games no longer make a small jump once an hour while the launcher is open.
