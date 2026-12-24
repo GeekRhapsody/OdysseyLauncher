@@ -12,7 +12,8 @@ black nose round over a flat bottom), `gamecube` (the GameCube controller's barr
 its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
 `nes` (the NES controller's upright ribbed block, a corner cut off its top, and its flanged boot: its cable leaves 4.4
 below the port's middle), `xbox` (the Xbox controller's oval
-block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed),
+`jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
@@ -146,6 +147,21 @@ def ps2(body, cable):
     sections += [(20.0, block(39.0, 6.8)), (24.4, block(38.4, 6.6)), (25.8, block(36.0, 5.4))]
     relief = along("relief", [(25.4, [(x, z + 1.0) for x, z in circle(3.0)]), (27.4, [(x, z + 0.6) for x, z in circle(2.7)]), (29.0, circle(2.2))], None)
     return [(body, nose), (body, along("plug", sections, None)), (cable, relief)], 28.6
+
+
+def jaguar(body, cable):
+    """The Atari Jaguar controller's plug: a long block, four ridges across its top, and a ribbed relief stepping down to the cable."""
+    nose = along("nose", [(-5.0, rect(17.4, 9.4, 3.0)), (0.0, rect(17.4, 9.4, 3.0))], None)
+    sections = [(0.0, rect(21.0, 14.4, 2.6)), (12.0, rect(21.0, 14.4, 2.6))]
+    for k in range(4):                                      # the hollows between the ridges
+        y = 13.0 + 4.2 * k
+        sections += [(y, rect(21.0, 14.4, 2.6)), (y + 0.5, rect(20.2, 13.4, 2.6)), (y + 2.2, rect(20.2, 13.4, 2.6)), (y + 2.7, rect(21.0, 14.4, 2.6))]
+    sections += [(32.0, rect(21.0, 14.4, 2.6)), (34.4, rect(18.6, 12.6, 2.6))]
+    ribs = []
+    for k in range(5):
+        w, h, y = 18.0 - 1.9 * k, 12.4 - 0.9 * k, 34.0 + 2.9 * k
+        ribs += [(y, rect(w - 3.0, h - 2.6, 2.0)), (y + 1.2, rect(w - 3.0, h - 2.6, 2.0)), (y + 1.2, rect(w, h, 2.6)), (y + 2.9, rect(w - 0.6, h - 0.6, 2.6))]
+    return [(body, nose), (body, along("plug", sections, None)), (cable, along("relief", ribs, None))], 48.2
 
 
 def d_outline(w_top, w_bottom, h, r):

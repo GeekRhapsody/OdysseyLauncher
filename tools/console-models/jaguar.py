@@ -1,458 +1,499 @@
 """The console theme's Atari Jaguar and Jaguar CD system models (godot/themes/console/models/systems/atarijaguar.glb and
-atarijaguarcd.glb): the Jaguar and its controller, and the same with the Jaguar CD on it.
+atarijaguarcd.glb): the Jaguar with its controller plugged in in front of it, and the same with the Jaguar CD on it.
 
-Built in Blender from the real console's proportions (jaguar_layout.py has the measurements, taken from photographs).
-The Jaguar's body is its rounded plan lofted up into a low pillow; its round nose is lofted on its front, the dish
-recessed into its top, the slot's frame raised at its back with the slot through it, the two ribbed wings beside the
-frame; the red power button stands on the nose. The controller is its outline lofted up, its edges rounded, the D-pad
-in its ring, PAUSE and OPTION, the red A, B and C, the keypad's keys on their plate. The Jaguar CD is its plan (its
-round front, its back section) lofted up on the Jaguar's top, the well for the disc under its lid, its own slot's frame
-raised at its back. The printing is one texture drawn by jaguar_print.py: the Jaguar, the controller and the Jaguar CD
-from above (planar-mapped onto the faces facing up), the CD's and the cartridge's labels, and swatches.
+Built in Blender from jaguar_layout.py's measurements, whose docstring says what the shapes are and how they were measured. The
+Jaguar is one curved sheet (shell(): relief.Sheet over jaguar_layout.SHELL) from its round front to the slats at its back, with the
+nose's panel let into it (nose()), the channel sunk through it with the dish and the slot in its floor (channel()), and the deck
+behind (deck()). The controller is jaguar_pad.py's, the Jaguar CD jaguar_cd.py's; the printing is jaguar_print.py's, a set of
+textures for each card.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right side towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the power button, the lit power light (shrunk to nothing) and the controller (holding its D-pad and A, B and
-C); and either the cartridge (waiting in its slot, shrunk to nothing) or, on the Jaguar CD, the lid (its origin on its
-hinge) and the disc (waiting in the well, shrunk to nothing).
+It's black on a dark grid and stays black: it shows by the light on its curves, the shade in its channel and its red script. The
+launcher draws no reflections and no shadows, so both are baked in, as the PlayStation 2's are: the light a studio's lamps would
+leave on it, seen as the card shows it, in its vertex colours (mega_drive.lit(), with jaguar_layout.LAMPS) and its printing.
 
-The `focused` clip (8 s, looping) plays a game: the cartridge drops into the slot (or the Jaguar CD's lid swings up, the
-disc drops in and the lid shuts); the power button is pressed and its light comes on; the game is played on the D-pad,
-A, B and C. Then the power button again, and the cartridge rises out and goes (or the lid swings up, the disc goes, and
-the lid shuts).
+A node tree (card.finish()): the root (the turn to a three-quarter view, jaguar_layout.VIEW; then the model spec's fit) holding the
+set; the set holding the power button, its lit light, the controller's d-pad, A, B, C, 4 and 6, and the Jaguar's claws, or the
+Jaguar CD's lid, disc and OPEN button. What isn't lit is shrunk to nothing.
 
-Four materials (case, key, red, print) and one texture, within the system model budget. Run from the repo root:
+The `focused` clip (10 s, looping). The Jaguar's: the power button is pressed and its light comes on, three claws rake the dish in
+red, 6 and 4 are pressed on the keypad and the game is played, the claws rake it once more, and it is switched off. The Jaguar CD's:
+power, and the disc already in it spins up, its colours running through the lid's window while the game is played; then OPEN is
+pressed, the lid springs up over the disc still turning, and is shut again. The claws are the card's idea, not the console's.
 
-    python tools/console-models/jaguar_print.py artifacts/jaguar
+Materials: satin, matte (the hollows), media and gloss, and on the Jaguar CD cd and disc, with a 1024² texture for print, media and cd, within the system
+model budget. Run from the repo root, for each of the two:
+
+    python tools/console-models/jaguar_print.py artifacts/jaguar atarijaguar
     blender -b --factory-startup --python tools/console-models/jaguar.py -- artifacts/jaguar atarijaguar godot/themes/console/models/systems/atarijaguar.glb
-
-and the same with atarijaguarcd.
 """
 
 import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import jaguar_cd  # noqa: E402
 import jaguar_layout as L  # noqa: E402
-from amiga import paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth, wobble  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, new_object, prism_x, triangles  # noqa: E402
-from msx_layout import inset  # noqa: E402
+import jaguar_pad  # noqa: E402
+from amiga import paint, solid  # noqa: E402
+from card import Atlas, coloured, finish, materials  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth, wobble  # noqa: E402
+from mega_drive import finished, lit, prism_z  # noqa: E402
+from mega_drive_cartridge import box, join  # noqa: E402
+from nes_kit import CutSheet, quads  # noqa: E402
+from relief import inside, lathe, shade, strip  # noqa: E402
 
-TILT_YAW = -24.0     # degrees about the vertical: the right side comes towards the viewer
-TILT_PITCH = 28.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.6, key=0.5, red=0.4, print=0.55)
-PAD_W = 2 * max(x for x, _ in L.PAD_OUTLINE)
-
-
-# ---- UVs -------------------------------------------------------------------------------------------------------------
-
-def atlas_uv(region, w, h):
-    """A face drawn w x h into region: (a, b) millimetres across it (a to the right, b down from its top) to UVs."""
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+ROUGHNESS = dict(satin=0.55, matte=1.0, media=0.5, gloss=0.3, cd=0.55, disc=0.25)
+PRINT = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 
 
-TOP = atlas_uv(L.REGIONS["top"], L.WIDTH, L.DEPTH)
-PAD_TOP = atlas_uv(L.REGIONS["pad"], PAD_W, L.PAD_D)
-CD_Y0 = L.CD["at"] - L.CD["r"]
-CD_TOP = atlas_uv(L.REGIONS["cd"], 2 * L.CD["r"], L.CD["back"][2] - CD_Y0)
+def everywhere(c, n, kind):
+    return True
 
 
-def top_uv(co):
-    return TOP(co.x + L.WIDTH / 2, L.DEPTH - co.y)
+def tint(obj, m, tone="body"):
+    return coloured(obj, m["matte" if tone in L.HOLLOWS else "satin"], PRINT, tone)
 
 
-def cd_uv(co):
-    return CD_TOP(co.x + L.CD["r"], L.CD["back"][2] - co.y)
-
-
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
-
-
-def painted(obj, m, name):
-    paint(obj, m["print"], swatch(name), lambda c, n, _name: True)
+def printed(obj, m, region, view, keep=everywhere):
+    """Prints a part from a region that shows view (from, to, from, to: across it and up) from above."""
+    x0, x1, y0, y1 = view
+    uv = PRINT.uv(region, x1 - x0, y1 - y0)
+    paint(obj, m["satin"], lambda co: uv(co.x - x0, y1 - co.y), keep)
     return obj
 
 
-def upright(name, points, z0, z1, mat):
-    """A solid from an (x, y) plan, from z0 up to z1."""
-    return solid(name, [[(x, y, z) for x, y in points] for z in (z0, z1)], mat)
+def flat(m, corners, way, tone="body"):
+    return tint(quads("face", [(corners, way)], m["satin"]), m, tone)
 
 
-def circle(cx, cy, r, n=32):
-    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+def raised(points, z):
+    return [(x, y, z(x, y) if callable(z) else z) for x, y in points]
 
 
-def facing_up(c, n, name):
-    return n.z > 0.85
+def moved_in(points, d):
+    """An open line moved d to its left (inwards, for one running anticlockwise)."""
+    out = []
+    for k, (x, y) in enumerate(points):
+        (x0, y0), (x1, y1) = points[max(0, k - 1)], points[min(len(points) - 1, k + 1)]
+        size = math.hypot(x1 - x0, y1 - y0)
+        out.append((x - (y1 - y0) / size * d, y + (x1 - x0) / size * d))
+    return out
 
 
-# ---- The Jaguar ------------------------------------------------------------------------------------------------------
+def sides(points):
+    """A line down the right side and its mirror image, each running anticlockwise."""
+    return points, [(-x, y) for x, y in reversed(points)]
 
-def jaguar(m):
-    """The Jaguar: its body, the nose, the frame and the wings; the dish and the slot cut into them; its top
-    printed."""
-    (y0, y1), corner = L.BODY["y"], L.BODY["corner"]
-    rings = [[(x, y, z) for x, y in rounded(0.0, (y0 + y1) / 2, L.WIDTH - 2 * k, y1 - y0 - 2 * k, corner - k * 0.6, 6)]
-             for k, z in L.BODY["rings"]]                 # each ring smaller (and its corners tighter) to the top
-    body = solid("atarijaguar", rings, m["case"])
-    for p in body.data.polygons:
-        p.use_smooth = True
-    (dx, dy), r = L.DISH["at"], L.DISH["r"]
-    top_z = L.BODY["rings"][-1][1]
-    boolean(body, upright("dish", circle(dx, dy, r, 48), top_z - L.DISH["depth"], top_z + 20.0, m["case"]))
 
-    n = L.NOSE
-    half = [(n["x"] * math.cos(math.radians(a)), n["y"][1] - (n["y"][1] - n["y"][0]) * math.sin(math.radians(a)))
-            for a in range(0, 181, 10)]
-    nose = solid("nose", [[(x * k, n["y"][1] - (n["y"][1] - y) * k, z) for x, y in half] for k, z in
-                          ((1.0, 0.0), (1.0, n["top"] - 10.0), (0.94, n["top"]), (0.7, n["height"]))], m["case"])
-    for p in nose.data.polygons:
-        p.use_smooth = True
+# ---- The shell ----------------------------------------------------------------------------------------------------------------
 
-    (fx0, fx1), (fy0, fy1) = L.FRAME["x"], L.FRAME["y"]
-    frame = box("frame", fx0, fx1, fy0, fy1, top_z - 10.0, L.FRAME["top"], m["case"])
-    bevel(frame, 3.0, segments=2)
-    (sx0, sx1), (sy0, sy1) = L.SLOT["x"], L.SLOT["y"]
-    w = L.WINGS
-    wings = []
+def shell(m):
+    """The top, from the groove round the nose to where it stops for the slats, the channel's U left out of it; its rounded edge."""
+    right, left = sides(moved_in(L.OUTLINE, 1.3))
+    channel, groove = L.rim(L.RIM["r"], L.CUT[-1][1]), L.mirrored(L.GROOVE)
+    cut = [(112.4 - 1.3, L.CUT[0][1])] + L.CUT[1:]
+    ring = groove[-1:] + right + cut[1:] + list(reversed(channel))[1:-1] + [(-x, y) for x, y in reversed(cut[1:])] + left + groove[:-1]
+    sheet = CutSheet()
+    x0, x1, y0, y1 = L.SCRIPT_VIEW
+    sheet.cut([(ring, True)], L.SHELL)
+    keep = lambda x, y: inside(ring, x, y)  # noqa: E731
+    sheet.fill(keep, L.SHELL, 6.0)
+    top = printed(sheet.build("shell", keep, m["satin"]), m, "top", L.TOP_VIEW)
+    sx, sy = PRINT.uv("script", x1 - x0, y1 - y0), 0.01
+    mesh = top.data
+    for p in mesh.polygons:                                 # the faces wholly in the script's own, larger, print
+        corners = [mesh.vertices[v].co for v in p.vertices]
+        if all(x0 + sy < c.x < x1 - sy and y0 + sy < c.y < y1 - sy for c in corners):
+            for i in p.loop_indices:
+                c = mesh.vertices[mesh.loops[i].vertex_index].co
+                mesh.uv_layers[0].data[i].uv = sx(c.x - x0, y1 - c.y)
+    return [finished(top, 40.0)] + edge(m)
+
+
+def edge(m):
+    """The shell's rounded edge and its two halves' sides, with the joint between them, down to the sloping foot."""
+    parts = []
+    high, low = L.SEAM
+    for line in sides(L.OUTLINE):
+        z = [L.SHELL(x, y) for x, y in moved_in(line, 1.3)]
+        row = lambda d, drop, line=line, z=z: [(x, y, h - drop) for (x, y), h in zip(moved_in(line, d), z)]  # noqa: E731
+        level = lambda d, h, line=line: raised(moved_in(line, d), h)  # noqa: E731
+        parts.append(finished(tint(strip("edge", [level(0.0, high), row(0.0, 2.3), row(0.35, 1.0), row(1.3, 0.0)], m["satin"]), m), 60.0))
+        parts.append(tint(strip("joint", [level(0.1, low), level(0.7, low), level(0.7, high), level(0.0, high)], m["satin"]), m, "gap"))
+        parts.append(finished(tint(strip("band", [level(0.5, L.BAND), level(0.1, L.BAND + 0.5), level(0.1, low)], m["satin"]), m), 50.0))
+        foot = L.FOOT if line[0][0] > 0 else [(-x, y) for x, y in reversed(L.FOOT)]
+        parts.append(tint(strip("under", [raised(foot, 0.0), level(1.6, L.BAND - 0.6), level(0.5, L.BAND)], m["satin"]), m, "deep"))
+    return parts
+
+
+# ---- The nose --------------------------------------------------------------------------------------------------------------------
+
+def nose(m):
+    """The panel, printed, over the ports; the groove round it; its front."""
+    arc, front = L.mirrored(L.ARC), L.mirrored(L.FRONT)
+    ring = front + list(reversed(arc))[1:-1]
+    sheet = CutSheet()
+    sheet.cut([(ring, True)], L.NOSE)
+    keep = lambda x, y: inside(ring, x, y)  # noqa: E731
+    sheet.fill(keep, L.NOSE, 6.5)
+    panel = finished(printed(sheet.build("nose", keep, m["satin"]), m, "nose", L.NOSE_VIEW), 50.0)
+    lip = strip("lip", [raised(moved_in(front, 0.6), L.LIP), raised(front, L.LIP + 0.6), raised(front, lambda x, y: L.NOSE(x, y) - 0.9), raised(moved_in(front, 0.35), lambda x, y: L.NOSE(x, y) - 0.05)],
+                m["satin"])
+    groove = L.mirrored(L.GROOVE)
+    deep = [L.PORTS["top"] + (L.SHELL(x, y) - 3.4 - L.PORTS["top"]) * smooth(phase(y, 14.0, 27.0)) for x, y in groove]      # open to its foot at its ends
+    lower = lambda line: [(x, y, z) for (x, y), z in zip(line, deep)]  # noqa: E731
+    rim = strip("rim", [list(reversed(lower(arc))), list(reversed(raised(arc, L.NOSE)))], m["satin"])
+    bed = strip("bed", [lower(groove), raised(groove, L.SHELL)], m["satin"])
+    trough = strip("trough", [lower(arc), lower(groove)], m["satin"])
+    if sum(p.normal.z for p in trough.data.polygons) < 0:
+        trough.data.flip_normals()
+    return [panel, finished(tint(lip, m), 40.0), tint(rim, m), tint(bed, m), tint(trough, m, "gap")] + ports(m, front)
+
+
+def ports(m, front):
+    """The wall under the nose with its two ports, the blocks at its ends, the foot in front of it."""
+    P, parts = L.PORTS, []
+    (end, near), (out, far) = P["block"][0], P["block"][-1]
+    xs = [-end + 2 * end * k / 16 for k in range(17)]
+    wall = [(x, L.port_wall(x)) for x in xs]
+    parts.append(tint(strip("wall", [raised(wall, z) for z in (5.0, L.LIP + 0.4)], m["satin"]), m, "under"))
+    parts.append(tint(strip("foot", [[(x, y + 5.4, 0.0) for x, y in wall], raised(wall, 5.0)], m["satin"]), m, "deep"))
+    parts.append(tint(prism_z("roof", front + [(66.0, 26.0), (-66.0, 26.0)], L.LIP - 0.1, L.LIP + 0.1, m["satin"]), m, "gap"))
+    low, high = P["z"]
     for side in (-1, 1):
-        a, b = side * w["x"][0], side * w["x"][1]
-        z_in, z_out = w["top"]
-        profile = [(w["y"][0], 0.0), (w["y"][1], 0.0), (w["y"][1], z_in), (w["y"][0] + 10.0, z_in)]
-        wing = prism_x("wing", profile, min(a, b), max(a, b), m["case"])
-        # its top slopes down to its outer edge
-        for v in wing.data.vertices:
-            if v.co.z > 1.0:
-                t = (abs(v.co.x) - w["x"][0]) / (w["x"][1] - w["x"][0])
-                v.co.z = z_in + (z_out - z_in) * t
-        bevel(wing, 1.5, segments=2)
-        pitch, (rib_w, rib_d) = (w["y"][1] - w["y"][0] - 14.0) / w["ribs"], w["rib"]
-        cuts = [box("rib", min(a, b) - 5.0, max(a, b) + 5.0, w["y"][0] + 12.0 + k * pitch,
-                    w["y"][0] + 12.0 + k * pitch + rib_w, -1.0, 80.0, m["key"]) for k in range(w["ribs"])]
-        groove = join(cuts, "ribs")
-        for v in groove.data.vertices:                  # each groove's floor follows the sloping top, rib_d under it
-            if v.co.z < 0.0:
-                t = (abs(v.co.x) - w["x"][0]) / (w["x"][1] - w["x"][0])
-                v.co.z = (z_in + (z_out - z_in) * max(0.0, min(1.0, t))) - rib_d
-        boolean(wing, groove)
-        wings.append(wing)
-    for part in (body, frame):                          # the slot through each (overlapping, they're cut apart)
-        boolean(part, box("slot", sx0, sx1, sy0, sy1, L.FRAME["top"] - L.SLOT["depth"], L.FRAME["top"] + 5.0, m["key"]))
-    whole = join([body, nose, frame] + wings, "atarijaguar")
-    paint(whole, m["print"], top_uv, lambda c, n, name: n.z > 0.6 and name == "case")
-    return whole
+        x, half = side * P["x"], P["half"]
+        y = L.port_wall(x) - 0.35
+        tilt = 2 * L.PORTS["wall"][1] * x                    # the wall's slope here
+        face = lambda a, z, d=0.0, x=x, y=y, tilt=tilt: (x + a, y + tilt * a - d, z)  # noqa: E731
+        parts.append(flat(m, [face(-half, low), face(half, low), face(half, high), face(-half, high)], (0, -1, 0), "dark"))
+        shape = [(-8.0, high - 1.4), (8.0, high - 1.4), (7.0, low + 2.4), (-7.0, low + 2.4)]
+        parts.append(flat(m, [face(a, z, 0.2) for a, z in shape], (0, -1, 0), "metal"))
+        parts.append(flat(m, [face(a * 0.88, z + (0.5 if z < 13 else -0.5), 0.4) for a, z in shape], (0, -1, 0), "gap"))
+        block = [(side * x, y) for x, y in P["block"]] + [(side * out, 24.0), (side * end, 24.0)]
+        parts.append(tint(prism_z("block", block, L.BAND, P["top"], m["satin"]), m))
+        base = [(side * end, 18.4, 0.0), (side * 69.5, 25.6, 0.0), (side * (out + 1.0), far, L.BAND), (side * end, near, L.BAND)]
+        parts.append(flat(m, base, (0, -1, -0.5), "deep"))
+        back = L.port_wall(end)
+        parts.append(flat(m, [(side * end, y, z) for y, z in ((back, P["top"]), (near, P["top"]), (near, L.BAND), (18.4, 0.0), (back, 5.0))], (-side, 0, 0), "gap"))
+    return parts
+
+
+def ellipse(d, steps=36):
+    w, h = L.BUTTON["size"]
+    return [((w / 2 - d) * math.cos(2 * math.pi * k / steps), (h / 2 - d) * math.sin(2 * math.pi * k / steps)) for k in range(steps)]
 
 
 def power(m):
-    (px, py), (pw, ph) = L.POWER["at"], L.POWER["size"]
-    oval = [(pw / 2 * math.cos(2 * math.pi * k / 24), ph / 2 * math.sin(2 * math.pi * k / 24)) for k in range(24)]
-    part = solid("power", [[(x, y, z) for x, y in oval] for z in (-1.0, L.POWER["height"])], m["red"])
-    bevel(part, 1.4, segments=2)
-    return part, Vector((px, py, L.NOSE["height"] - 0.6))
+    """The red button about its middle: an oval, domed."""
+    B = L.BUTTON
+    tall = B["high"] - B["low"]
+    rows = [raised(ellipse(d), z) for d, z in ((0.0, -1.4), (0.0, tall - 2.4), (0.6, tall - 1.5), (2.0, tall - 0.8), (4.0, tall - 0.2), (5.3, tall))]
+    x, y = B["at"]
+    return finished(coloured(solid("power", rows, m["gloss"]), m["gloss"], PRINT, "red"), 50.0), Vector((x, y, B["low"]))
 
 
-def power_light(m):
-    (px, py) = L.POWER["at"]
-    part = painted(upright("power_light", circle(0.0, 0.0, 1.4, 12), -0.2, 0.3, m["print"]), m, "lit")
-    return part, Vector((px, py - 9.0, L.NOSE["height"] - 1.6))
+def light(m, tone, over):
+    """The power light's lens in the nose."""
+    (x, y), r = L.LED["at"], L.LED["r"]
+    dome = lathe("led", [(r, -1.0), (r, over), (r * 0.7, over + 0.5), (0.0, over + 0.7)], m["gloss"], 16)
+    return coloured(dome, m["gloss"], PRINT, tone), Vector((x, y, L.NOSE(x, y)))
 
 
-def cartridge(m):
-    """The cartridge, its bottom's middle at its origin: its shell, its label on its front (-y)."""
-    w, t, h = L.CART["size"]
-    lw, lh = L.CART["label"]
-    shell = box("cartridge", -w / 2, w / 2, -t / 2, t / 2, 0.0, h, m["case"])
-    bevel(shell, 2.0, segments=2)
-    grip = box("grip", -w / 2 + 6.0, w / 2 - 6.0, -t / 2 - 1.0, t / 2 + 1.0, h - 10.0, h, m["case"])
-    bevel(grip, 1.4, segments=2)
-    z1 = h - 13.0
-    decal = box("label", -lw / 2, lw / 2, -t / 2 - 0.2, -t / 2 + 0.3, z1 - lh, z1, m["print"])
-    face = atlas_uv(L.REGIONS["label"], lw, lh)
-    paint(decal, m["print"], lambda co: face(co.x + lw / 2, z1 - co.z), lambda c, n, name: n.y < -0.9)
-    paint(decal, m["print"], swatch("dark"), lambda c, n, name: n.y >= -0.9)
-    return join([shell, grip, decal], "cartridge")
+# ---- The channel -------------------------------------------------------------------------------------------------------------------
+
+def channel(m):
+    """The U's wall, its floor with the dish and the slot, and the step at its back."""
+    top, foot = L.rim(L.RIM["r"], L.CUT[-1][1]), L.rim(L.RIM["foot"], L.CUT[-1][1])
+    down = moved_in(top, 0.5)
+    wall = strip("wall", [raised(foot, L.floor), [(x, y, L.SHELL(*t) - 0.7) for (x, y), t in zip(down, top)], raised(top, L.SHELL)], m["satin"])
+    wall.data.flip_normals()
+    parts = [finished(tint(wall, m), 50.0)]
+    S, r, y1 = L.SLOT, L.RIM["foot"], L.CUT[-1][1]
+    for s in (-1, 1):                                       # its ends: it leans, and the slats' faces behind it don't
+        z0, z1 = L.floor(r, y1), L.SHELL(L.RIM["r"], y1)
+        parts.append(flat(m, [(s * r, y1, z0), (s * 64.3, y1, z0), (s * 64.3, y1, z1), (s * (L.RIM["r"] - 0.5), y1, z1 - 0.7)], (0, 1, 0)))
+    crease = L.mirrored(L.CREASE)
+    ring = widened(L.rim(r, L.CREASE[-1][1])) + list(reversed(crease))[1:-1]
+    dish = [(L.DISH["r"] * math.cos(2 * math.pi * k / 56), L.DISH["at"] + L.DISH["r"] * math.sin(2 * math.pi * k / 56)) for k in range(56)]
+    hole = [(-S["half"], S["lip"]), (S["half"], S["lip"])] + [(x, y) for x, y in reversed(L.mirrored(list(S["back"])))]
+    sheet = CutSheet()
+    sheet.cut([(ring, True), (dish, True), (hole, True)], L.floor)
+    keep = lambda x, y: inside(ring, x, y) and not inside(hole, x, y)  # noqa: E731
+    sheet.fill(keep, L.floor, 7.0)
+    parts.append(finished(tint(sheet.build("floor", keep, m["satin"]), m), 3.0))
+    step = [(x * 1.004, y + 1.7) for x, y in crease]
+    rows = [raised(crease, L.floor), [(x, y, L.deck(x, y)) for x, y in step]]
+    back = strip("step", rows, m["satin"])
+    if sum(p.normal.y for p in back.data.polygons) < 0:
+        back.data.flip_normals()
+    return parts + [tint(back, m)] + slot(m, hole)
 
 
-# ---- The Jaguar CD ---------------------------------------------------------------------------------------------------
-
-def cd_plan():
-    """The Jaguar CD's plan, anticlockwise: its round front, then its back section."""
-    r, cy = L.CD["r"], L.CD["at"]
-    bx0, bx1, by = L.CD["back"]
-    points = [(r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(180, 361, 6)]
-    x_side = r
-    y_side = cy + 30.0
-    points += [(x_side, y_side), (bx1, y_side + 26.0), (bx1, by), (bx0, by), (bx0, y_side + 26.0), (-x_side, y_side)]
-    return points
+def widened(line):
+    """The floor's outline, out to the slats' faces where the shell's wall ends."""
+    out, end = L.SLATS["first"][0], L.CUT[-1][1] - 0.5
+    first, last = line[0], line[-1]
+    body = [p for p in line if p[1] < end]
+    return [(-out, first[1]), (-out, end), (body[0][0], end)] + body + [(body[-1][0], end), (out, end), (out, last[1])]
 
 
-def jaguar_cd(m):
-    """The Jaguar CD on the Jaguar's top: its body (the well cut into it, its own slot's frame at its back)."""
-    foot, top = L.CD["foot"], L.CD["top"]
-    plan = cd_plan()
-    body = solid("jaguarcd", [[(x, y, z) for x, y in inset(plan, k)] for k, z in
-                              ((2.0, foot), (0.0, foot + 6.0), (0.0, top - 3.0), (2.5, top))], m["case"])
-    for p in body.data.polygons:
-        p.use_smooth = True
-    r, cy = L.LID["r"], L.CD["at"]
-    boolean(body, upright("well", circle(0.0, cy, L.DISC["diameter"] / 2 + L.DISC["well"], 48),
-                          top - 8.0, top + 10.0, m["key"]))
-    (fx0, fx1), (fy0, fy1) = L.CD_FRAME["x"], L.CD_FRAME["y"]
-    frame = box("cd_frame", fx0, fx1, fy0, fy1, top - 6.0, L.CD_FRAME["top"], m["case"])
-    bevel(frame, 3.0, segments=2)
-    (sx0, sx1), (sy0, sy1) = L.CD_SLOT["x"], L.CD_SLOT["y"]
-    for part in (body, frame):
-        boolean(part, box("cd_slot", sx0, sx1, sy0, sy1, L.CD_FRAME["top"] - L.CD_SLOT["depth"],
-                          L.CD_FRAME["top"] + 5.0, m["key"]))
-    whole = join([body, frame], "jaguarcd")
-    paint(whole, m["print"], cd_uv, lambda c, n, name: n.z > 0.85 and name == "case")
-    spindle = upright("spindle", circle(0.0, cy, 7.0, 20), top - 9.0, top - 4.0, m["key"])
-    return [whole, spindle]
+def slot(m, hole):
+    """The cartridge's slot: its front lip rolling down into it, its ends and its bowed back, its connector."""
+    S = L.SLOT
+    half, deep, level = S["half"], S["floor"], L.floor(0.0, S["lip"])
+    reach, drop = S["front"] - S["lip"], 16.0
+    roll = [(S["lip"] + reach * math.sin(a), level - drop * (1 - math.cos(a))) for a in (math.pi / 2 * k / 7 for k in range(8))] + [(S["front"], deep)]
+    lip = strip("roll", [[(x, y, z) for x in (half, -half)] for y, z in reversed(roll)], m["satin"])
+    if sum(p.normal.z for p in lip.data.polygons) < 0:
+        lip.data.flip_normals()
+    back = [p for p in hole if p[1] > S["lip"] + 1]
+    wall = strip("back", [raised(back, deep), raised(back, L.floor)], m["satin"])
+    if sum(p.normal.y for p in wall.data.polygons) > 0:
+        wall.data.flip_normals()
+    parts = [finished(tint(lip, m), 50.0), tint(wall, m, "under")]
+    y1 = S["back"][-1][1]
+    for side in (-1, 1):
+        parts.append(flat(m, [(side * half, y1, deep), (side * half, y1, L.floor(half, y1))] + [(side * half, y, z) for y, z in roll], (-side, 0, 0), "under"))
+    parts.append(flat(m, [(-half, S["front"], deep), (half, S["front"], deep), (half, 218.0, deep), (-half, 218.0, deep)], (0, 0, 1), "dark"))
+    parts.append(tint(box("connector", -46.0, 46.0, 192.0, 203.0, deep, deep + 6.0, m["satin"]), m, "gap"))
+    return parts
 
 
-def lid(m):
-    """The Jaguar CD's lid, its origin on its hinge (its back edge's top)."""
-    r, cy, back = L.LID["r"], L.CD["at"], L.LID["back"]
-    top, h = L.CD["top"], L.LID["height"]
-    plan = [(r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(180, 361, 6)]
-    plan += [(r, back), (-r, back)]
-    part = solid("lid", [[(x, y, z) for x, y in inset(plan, k)] for k, z in ((0.0, top - 0.5), (0.0, top + h - 1.5),
-                                                                              (1.5, top + h))], m["case"])
-    bevel(part, 1.0, segments=2)
-    paint(part, m["print"], cd_uv, lambda c, n, name: n.z > 0.85)
-    hinge = Vector((0.0, back, top + h))
-    part.data.transform(Matrix.Translation(-hinge))
-    return part, hinge
+# ---- The slats and the deck behind ----------------------------------------------------------------------------------------------------
+
+def bar(m, sections):
+    """A long part through sections (a list of rings), its long edges bevelled by them."""
+    return finished(tint(solid("bar", sections, m["satin"]), m), 30.0)
 
 
-def disc(m):
-    """The CD, its middle at its origin, lying flat: a ring, its label on its top."""
-    ro, ri, t = L.DISC["diameter"] / 2, L.DISC["hole"] / 2, L.DISC["thickness"]
-    n = 64
-    bm = bmesh.new()
-    rings = [[bm.verts.new((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z)) for k in range(n)]
-             for r, z in ((ro, -t / 2), (ro, t / 2), (ri, t / 2), (ri, -t / 2))]
-    for a, b in zip(rings, rings[1:] + rings[:1]):
-        for k in range(n):
-            j = (k + 1) % n
-            bm.faces.new([a[k], a[j], b[j], b[k]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    part = new_object("disc", bm, m["print"])
-    dm = L.DISC["diameter"]
-    face = atlas_uv(L.REGIONS["disc"], dm, dm)
-    paint(part, m["print"], lambda co: face(co.x + dm / 2, dm / 2 - co.y), lambda c, n_, name: n_.z > 0.9)
-    paint(part, m["print"], swatch("silver"), lambda c, n_, name: n_.z <= 0.9)
-    return part
+def slats(m, side):
+    """Ten slats from where the shell stops to the back, and the bed between them; the two that run on down the side."""
+    parts, S = [], L.SLATS
+    backs = []
+    for k in range(S["count"] - 2):
+        a, b, end, top = L.slat(k)
+        middle = (a + b) / 2
+        start = L.cut_at(middle)
+        front, low = L.SHELL(middle, start) - 0.5, top - S["deep"] - 0.6
+        side_view = [(start - 2.0, low, 0), (end, low, 0), (end, top - 0.9, 1), (end - 0.7, top, 1), (start - 2.0, front, 1)]
+        parts.append(bar(m, [[(side * x, y, z - d * edge) for y, z, edge in side_view] for d, x in ((0.6, a), (0.0, a + 0.6), (0.0, b - 0.6), (0.6, b))]))
+        backs.append((middle, end, top - S["deep"]))
+    backs = [(L.SLATS["first"][0], *backs[0][1:])] + backs + [(L.RUNNER["x"][1], L.RUNNER["y"][1], L.RUNNER["top"][1] - S["deep"])]
+    bed, wall, stop = [], [], []
+    for x, end, z in backs:
+        start = L.cut_at(min(x, 112.4))
+        bed.append(((side * x, start - 1.0, z), (side * x, end - 0.4, z)))
+        wall.append(((side * x, end - 0.4, L.deck(x, end) - 2.0), (side * x, end - 0.4, z)))
+        stop.append(((side * x, start, z - 0.5), (side * x, start, L.SHELL(min(x, 111.1), start))))
+    for name, pairs, tone, axis in (("bed", bed, "dark", 2), ("wall", wall, "body", 1), ("stop", stop, "body", 1)):
+        part = strip(name, [[p[0] for p in pairs], [p[1] for p in pairs]], m["satin"])
+        if sum(p.normal[axis] for p in part.data.polygons) < 0:
+            part.data.flip_normals()
+        parts.append(tint(part, m, tone))
+    x, y0, y2 = L.SLATS["first"][0], L.CUT[-1][1] - 0.5, L.slat(0)[2]
+    foot = L.CREASE[-1][1]
+    cheek = [(y2, L.deck(x, y2) - 0.5), (y2, L.slat(0)[3] - 6.0), (y0, L.SHELL(x, y0) - 1.0), (y0, L.floor(x, y0) - 0.5), (foot, L.floor(x, foot) - 0.5), (foot + 1.7, L.deck(x, foot + 1.7) - 0.5)]
+    parts.append(tint(quads("cheek", [([(side * (x + 0.02), y, z) for y, z in cheek], (-side, 0, 0))], m["satin"]), m))
+    return parts + runners(m, side)
 
 
-# ---- The controller --------------------------------------------------------------------------------------------------
-
-def controller(m):
-    """The controller in its own frame (its front edge's middle at the origin, the table): its body, PAUSE, OPTION and
-    the keypad; the D-pad, A, B and C apart, each its foot's middle at its origin."""
-    h0, h1 = L.PAD["height"]
-    outline = L.PAD_OUTLINE
-    rings = [[(x, y, z) for x, y in inset(outline, k)] for k, z in ((2.5, 0.0), (0.0, 4.0), (0.0, h0 - 5.0),
-                                                                     (2.5, h0 - 1.0), (5.0, h0))]
-    body = solid("controller", rings, m["case"])
-    # its top rises to the back
-    for v in body.data.vertices:
-        if v.co.z > 1.0:
-            v.co.z += (h1 - h0) * v.co.y / L.PAD_D * (v.co.z / h0)
-    for p in body.data.polygons:
-        p.use_smooth = True
-    paint(body, m["print"], lambda co: PAD_TOP(co.x + PAD_W / 2, L.PAD_D - co.y), facing_up)
-    parts = [body]
-
-    def surface(y):
-        return h0 + (h1 - h0) * y / L.PAD_D
-
-    sw, sh = L.SMALL["size"]
-    for name in ("pause", "option"):
-        x, y = L.SMALL[name]
-        c, s = math.cos(math.radians(L.SMALL["turn"])), math.sin(math.radians(L.SMALL["turn"]))
-        pill = [(x + c * u - s * v, y + s * u + c * v) for u, v in rounded(0.0, 0.0, sw, sh, sh / 2 - 0.01, 4)]
-        part = upright(name, pill, surface(y) - 1.0, surface(y) + L.SMALL["height"], m["key"])
-        bevel(part, 0.5, segments=1)
-        parts.append(part)
-    (kx0, kx1), (ky0, ky1), (kw, kh) = L.KEYPAD["x"], L.KEYPAD["y"], L.KEYPAD["key"]
-    for i in range(4):
-        for j in range(3):
-            x = kx0 + (kx1 - kx0) * j / 2
-            y = ky1 - (ky1 - ky0) * i / 3
-            k = upright("key", [(x + a, y + b) for a, b in rounded(0.0, 0.0, kw, kh, kh / 2 - 0.01, 4)],
-                        surface(y) - 1.0, surface(y) + L.KEYPAD["height"], m["key"])
-            bevel(k, 0.5, segments=1)
-            parts.append(k)
-    shell = join(parts, "controller")
-
-    moving = {}
-    (dx, dy), size, arm = L.DPAD["at"], L.DPAD["size"], L.DPAD["arm"]
-    s, a = size / 2, arm / 2
-    cross = [(a, s), (-a, s), (-a, a), (-s, a), (-s, -a), (-a, -a), (-a, -s), (a, -s), (a, -a), (s, -a), (s, a), (a, a)]
-    pad = upright("dpad", cross, -2.0, L.DPAD["height"], m["key"])
-    bevel(pad, 0.8, segments=1)
-    moving["dpad"] = (pad, Vector((dx, dy, surface(dy))))
-    bw, bh = L.ABC["size"]
-    c, si = math.cos(math.radians(L.ABC["turn"])), math.sin(math.radians(L.ABC["turn"]))
-    for name in ("a", "b", "c"):
-        x, y = L.ABC[name]
-        shape = [(c * u - si * v, si * u + c * v) for u, v in rounded(0.0, 0.0, bw, bh, 3.0, 3)]
-        part = upright(name, shape, -2.0, L.ABC["height"], m["red"])
-        bevel(part, 1.0, segments=2)
-        moving[name] = (part, Vector((x, y, surface(y))))
-    return shell, moving
+def runners(m, side):
+    """The two outer slats, which run on down the side: a rail, and the skirt that hides the base."""
+    R, S, parts = L.RUNNER, L.SKIRT, []
+    (a, b), low = R["x"], R["low"]
+    ring = lambda y, z: [(side * a, y, low), (side * b, y, low), (side * b, y, z - 0.6), (side * (b - 0.6), y, z), (side * (a + 0.5), y, z), (side * a, y, z - 0.5)]  # noqa: E731
+    parts.append(bar(m, [ring(R["y"][0], R["top"][0]), ring(R["y"][1], R["top"][1])]))
+    a, b = S["x"]
+    ring = lambda y, k: [(side * a, y, S["low"][k]), (side * b, y, S["low"][k]), (side * (b - 0.4), y, S["outer"][k]), (side * (a + 0.5), y, S["inner"][k]), (side * a, y, S["inner"][k] - 0.4)]  # noqa: E731
+    parts.append(bar(m, [ring(S["y"][0], 0), ring(S["y"][1], 1)]))
+    return parts
 
 
-# ---- The focused clips -----------------------------------------------------------------------------------------------
+def deck(m):
+    """What is behind the slats and the channel: the deck sloping to the back and to both sides, its rounded edge, the back with its
+    sockets, printed, and the sides."""
+    R, half, y1 = L.REAR, L.REAR["half"], L.BACK
+    step = L.mirrored([(x * 1.004, y + 1.7) for x, y in L.CREASE])
+    ends = [(L.SLATS["first"][0], 231.4)] + [((a + b) / 2, end - 0.5) for a, b, end, _ in (L.slat(k) for k in range(9))] + [(half, 215.6)]
+    edge_x = [half] + [half * (1 - 2 * k / 32) for k in range(1, 32)] + [-half]
+    line = lambda d, drop: [(x, L.back_at(x) - d, L.deck(x, L.back_at(x)) - drop) for x in edge_x]  # noqa: E731
+    ring = [(x, y) for x, y, _ in reversed(line(0.8, 0.0))] + list(reversed(ends)) + [(64.0, step[-1][1])] + list(reversed(step))[1:-1] + [(-64.0, step[-1][1])] + [(-x, y) for x, y in ends]
+    sheet = CutSheet()
+    sheet.cut([(ring, True)], L.deck)
+    keep = lambda x, y: inside(ring, x, y)  # noqa: E731
+    sheet.fill(keep, L.deck, 7.5)
+    parts = [finished(tint(sheet.build("deck", keep, m["satin"]), m), 35.0)]
+    under = [(x, L.back_at(x), L.band(x)) for x in edge_x]
+    parts.append(finished(tint(strip("round", [under, line(0.0, 2.0), line(0.25, 0.7), line(0.8, 0.0)], m["satin"]), m), 60.0))
+    y0 = y1 - 0.8
+    parts.append(tint(quads("shelf", [([a, (a[0], y0, a[2]), (b[0], y0, b[2]), b], (0, 0, -1)) for a, b in zip(under, under[1:])], m["matte"]), m, "gap"))
+    foot, x2, y2 = R["corner"]
+    wall = [(x, L.band(x)) for x in (x2, 84.0, 62.0, -62.0, -84.0, -x2)] + [(-x2, 0.0), (x2, 0.0)]
+    plate = quads("back", [([(x, y0, z) for x, z in wall], (0, 1, 0))], m["satin"])
+    a0, a1, z0, z1 = L.BACK_VIEW
+    uv = PRINT.uv("back", a1 - a0, z1 - z0)
+    paint(plate, m["satin"], lambda co: uv(a1 - co.x, z1 - co.z), everywhere)
+    parts.append(plate)
+    for s in (-1, 1):
+        top = [(s * half, y, L.deck(half, y)) for y in (R["front"], y1 - 0.8)]
+        parts.append(flat(m, [(s * half, R["front"], 22.4), (s * half, y1, 22.4)] + list(reversed(top)), (s, 0, 0)))
+        a, b = s * (half - 0.8), s * x2
+        parts.append(flat(m, [(a, 208.0, foot), (a, y2, foot), (a, y2, 22.4), (a, 208.0, 22.4)], (s, 0, 0)))
+        parts.append(flat(m, [(a, y2, foot), (b, y0, 0.0), (b, y0, L.band(x2)), (a, y2, 22.4)], (s, 1, 0)))
+        parts.append(flat(m, [(a, 208.0, foot), (a, y2, foot), (b, y0, 0.0), (b, 208.0, 0.0)], (s, 0, -1), "deep"))
+        parts.append(flat(m, [(s * x2, 168.0, 0.0), (s * x2, 212.0, 0.0), (s * 112.0, 212.0, 20.0), (s * 112.0, 168.0, 20.0)], (s, 0, 0), "deep"))
+        parts.append(flat(m, [(s * x2, 212.0, 0.0), (s * 100.0, 212.0, 22.0), (s * 116.0, 211.0, 28.0), (s * 116.0, 211.0, 8.0)], (0, 1, 0), "under"))
+    return parts
 
-DROP = 96.0
+
+def underneath(m):
+    """The base's flat foot and its four rubber feet."""
+    front = [(-51.4, 18.4)] + [(x, L.port_wall(x) + 5.4) for x in (-40.0, -25.0, 0.0, 25.0, 40.0)] + [(51.4, 18.4)]
+    x2 = L.REAR["corner"][1]
+    plan = front + L.FOOT + [(x2, 243.0), (-x2, 243.0)] + [(-x, y) for x, y in reversed(L.FOOT)]
+    parts = [flat(m, [(x, y, 0.0) for x, y in plan], (0, 0, -1), "deep")]
+    half, inner, drop = L.REAR["lip"]                       # the expansion port's lip
+    parts.append(tint(box("lip", -half, half, inner, L.BACK - 0.6, -drop, 0.4, m["satin"]), m))
+    F = L.FEET
+    x, near, far = F["at"]
+    for a in (-x, x):
+        for y in (near, far):
+            foot = lathe("foot", [(F["r"] - 0.8, -F["under"]), (F["r"], -F["under"] + 0.8), (F["r"], 0.2)], m["satin"], 16)
+            foot.data.transform(Matrix.Translation((a, y, 0.0)))
+            parts.append(tint(foot, m, "rubber"))
+            parts.append(flat(m, [(a + (F["r"] - 0.8) * math.cos(t), y + (F["r"] - 0.8) * math.sin(t), -F["under"]) for t in [2 * math.pi * k / 16 for k in range(16)]], (0, 0, -1), "rubber"))
+    return parts
 
 
-def appear(f, f0, f1):
-    return HIDDEN + (1 - HIDDEN) * back_out(phase(f, f0, f1)) if f >= f0 else HIDDEN
+# ---- The claws ---------------------------------------------------------------------------------------------------------------------------
+
+def claws(m):
+    """The three slashes over the dish, each in steps that appear one after another, lying just over the floor."""
+    C, parts = L.CLAWS, {}
+    way = Vector((*C["way"], 0.0)).normalized()
+    across = Vector((-way.y, way.x, 0.0))
+    count = C["steps"]
+    for row, (off, start, end, half) in enumerate(C["lines"]):
+        wide = lambda t, half=half: half * min(1.0, 5.0 * t) ** 0.7 * (1 - t) ** 0.45  # noqa: E731
+        for k in range(count):
+            stations = [(k + j / 3) / count for j in range(4)]
+            rows = []
+            for s in (-1, 0, 1):
+                line = []
+                for t in stations:
+                    p = Vector((0.0, L.DISH["at"], 0.0)) + across * (off + s * wide(t) + 1.6 * math.sin(3.0 * t)) + way * (start + (end - start) * t)
+                    line.append((p.x, p.y, L.floor(p.x, p.y) + C["over"]))
+                rows.append(line)
+            part = strip("claw", rows, m["gloss"])
+            if sum(p.normal.z for p in part.data.polygons) < 0:
+                part.data.flip_normals()
+            at = Vector(rows[1][1])
+            coloured(part, m["gloss"], PRINT, "claw").data.transform(Matrix.Translation(-at))
+            parts[f"claw{row}{k}"] = (part, at)
+    return parts
+
+
+# ---- The focused clips ---------------------------------------------------------------------------------------------------------------------
+
+ON, OFF = 14, 276                                           # power pressed, twice
+RAKES = ((30, 80), (226, 268))                              # the claws come and go
+HITS = dict(key6=(88,), key4=(102,), a=(116, 140, 164, 196, 220), b=(124, 152, 180, 208), c=(132, 172, 214))
+SPIN = (26, 258)                                            # the disc runs up from here, and down to here
+OPENING = (222, 226, 236, 252, 264)                         # OPEN is pressed; the lid springs up, stays, comes down, is shut
 
 
 def tap(f, f0, hold=2):
-    """A press at f0: down in three frames, held, back up in four."""
     return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
 
 
-def playing(f):
-    """The power button, its light and the controller, the same on both."""
-    t = phase(f, 80, 190)
-    k = math.sin(math.pi * t)
-    return {"power": Pose(z=-1.6 * max(tap(f, 60), tap(f, 196))),
-            "power_light": Pose() if 64 <= f < 200 else Pose(scale=HIDDEN),
-            "dpad": Pose(pitch=8.0 * k * math.sin(2 * math.pi * 3.0 * t), roll=8.0 * k * math.cos(2 * math.pi * 2.0 * t)),
-            "a": Pose(z=-2.0 * max(tap(f, f0) for f0 in (96, 124, 152, 176))),
-            "b": Pose(z=-2.0 * max(tap(f, f0) for f0 in (108, 140, 168))),
-            "c": Pose(z=-2.0 * max(tap(f, f0) for f0 in (116, 160)))}
+def pressed(f, hits):
+    return max(tap(f, f0) for f0 in hits)
 
 
-def timeline_jaguar(f):
-    if f < 8 or f >= 226:
-        cart = Pose(scale=HIDDEN)
-    elif f < 18:
-        cart = Pose(z=DROP, scale=appear(f, 8, 16))
-    elif f < 32:
-        cart = Pose(z=DROP * (1 - ease_in(phase(f, 18, 32))))
-    elif f < 206:
-        cart = Pose(squash=0.05 * math.sin(math.pi * phase(f, 32, 38)))
+def playing(f, normals):
+    """The power button, its light and the controller, on both cards."""
+    t = phase(f, 108, 226)
+    k = min(1.0, 5.0 * t, 5.0 * (1 - t)) if 0 < t < 1 else 0.0
+    poses = {"power": Pose(z=-1.7 * max(tap(f, ON), tap(f, OFF))), "led": Pose() if ON + 4 <= f < OFF + 4 else Pose(scale=HIDDEN),
+             "dpad": Pose(pitch=6.0 * k * math.sin(2 * math.pi * 4.0 * t), roll=6.0 * k * math.cos(2 * math.pi * 3.0 * t))}
+    for name, hits in HITS.items():
+        deep = 0.9 if name.startswith("key") else 1.7
+        poses[name] = Pose(*(normals[name] * -deep * pressed(f, hits)))
+    return poses
+
+
+def timeline_jaguar(f, normals):
+    poses = playing(f, normals)
+    for row in range(3):
+        for k in range(L.CLAWS["steps"]):
+            size = 0.0
+            for start, end in RAKES:                        # each claw a little after the last, tearing across in six frames
+                come, go = start + 3 * row + k, end - 10 + 2 * row + k
+                size = max(size, min(phase(f, come, come + 1), 1 - phase(f, go, go + 1)))
+            poses[f"claw{row}{k}"] = Pose(scale=max(HIDDEN, size))
+    return poses
+
+
+def timeline_cd(f, normals):
+    press, spring, held, shut, home = OPENING
+    if f < spring or f >= home + 14:
+        angle = 0.0
+    elif f < shut:
+        angle = jaguar_cd.OPEN_ANGLE * back_out(phase(f, spring, held), 1.3)
     else:
-        cart = Pose(z=DROP * ease_out(phase(f, 206, 218)), scale=max(HIDDEN, 1 - ease_in(phase(f, 214, 226))))
-    return {"cartridge": cart, **playing(f)}
+        angle = jaguar_cd.OPEN_ANGLE * (1 - ease_in(phase(f, shut, home))) + wobble(f, home, 0.0)
+    a, b = SPIN
+    t = phase(f, a, b)
+    turn = 360.0 * 5 * (t + 0.06 * math.sin(2 * math.pi * t) * -1.0 if 0 < t < 1 else t)      # whole turns, so it loops
+    return {**playing(f, normals), "lid": Pose(pitch=angle), "disc": Pose(spin=-turn), "open": Pose(z=-1.1 * tap(f, press))}
 
 
-OPEN = -70.0
+# ---- Main ------------------------------------------------------------------------------------------------------------------------------------
 
+def bake(parts, blockers, view):
+    """The light on the console's parts and the shade in their hollows."""
+    lit(parts, blockers, *view, L.SWATCHES, (L.ATLAS, L.ATLAS), reach=26.0, strength=0.72, rays=56, boxes=L.BOXES, lamps=L.LAMPS)
 
-def lid_angle(f):
-    if f < 10:
-        return 0.0
-    if f < 42:
-        return OPEN * back_out(phase(f, 10, 22), 1.2)
-    if f < 60:
-        return OPEN * (1 - smooth(phase(f, 42, 52))) + wobble(f, 52, 2.0, period=6.0, decay=4.0)
-    if f < 202:
-        return 0.0
-    if f < 224:
-        return OPEN * back_out(phase(f, 202, 212), 1.2)
-    return OPEN * (1 - smooth(phase(f, 224, 236)))
-
-
-def timeline_cd(f):
-    if f < 16 or f >= 222:
-        cd = Pose(scale=HIDDEN)
-    elif f < 24:
-        cd = Pose(z=80.0, scale=appear(f, 16, 24))
-    elif f < 38:
-        cd = Pose(z=80.0 * (1 - ease_in(phase(f, 24, 38))), spin=90.0 * phase(f, 24, 38))
-    elif f < 208:
-        cd = Pose(z=wobble(f, 38, 1.2, period=6.0, decay=5.0), spin=90.0 + 720.0 * smooth(phase(f, 66, 190)))
-    else:
-        cd = Pose(z=70.0 * ease_out(phase(f, 208, 216)), spin=810.0, scale=max(HIDDEN, 1 - ease_in(phase(f, 212, 222))))
-    return {"lid": Pose(pitch=lid_angle(f)), "disc": cd, **playing(f)}
-
-
-# ---- Main ------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, kind, out = os.path.abspath(args[0]), args[1], os.path.abspath(args[2])
+    view = tuple(float(a) for a in args[3:5]) if len(args) > 4 else L.VIEW[kind]
+    with_cd = kind == "atarijaguarcd"
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    printed = bpy.data.images.load(os.path.join(images, "jaguar_print.png"))
-    m = {n: material(n, L.COLOURS[n], r, printed if n == "print" else None) for n, r in ROUGHNESS.items()}
+    bpy.context.scene.render.fps = L.FPS
+    names = ("print", "media") + (("cd",) if with_cd else ())
+    prints = {name: bpy.data.images.load(os.path.join(images, f"jaguar_{name}.png")) for name in names}
+    kinds = {"satin": "print", "matte": "print", "media": "media", "gloss": "print", **({"cd": "cd", "disc": "cd"} if with_cd else {})}
+    m = materials(L.COLOURS, {k: v for k, v in ROUGHNESS.items() if k in kinds}, {k: prints[v] for k, v in kinds.items()})
 
-    parts = [jaguar(m)]
-    button, button_at = power(m)
-    lit, lit_at = power_light(m)
-    pad, moving = controller(m)
-    if kind == "atarijaguarcd":
-        parts += jaguar_cd(m)
-        cover, hinge = lid(m)
-        media = disc(m)
-        seat = Vector((0.0, L.CD["at"], L.CD["top"] - 9.0 + 5.0 + L.DISC["thickness"] / 2 + 0.1))
-        extra = [(cover, hinge), (media, seat)]
-        nodes = {"lid": cover, "disc": media}
-        timeline = timeline_cd
+    lens, at = light(m, "led", 0.0)
+    lens.data.transform(Matrix.Translation(at))
+    still = shell(m) + nose(m) + channel(m) + slats(m, 1) + slats(m, -1) + deck(m) + underneath(m) + [lens]
+    parts = dict(power=power(m))
+    if with_cd:
+        body, moving = jaguar_cd.build(m)
+        parts.update(moving)
+        jaguar_cd.bake(body, moving, still, view)
+        bake(still, still + body, view)
+        shade([parts["power"][0]], [], strength=0.0)
+        still += body
     else:
-        cart = cartridge(m)
-        seat = Vector((0.0, sum(L.SLOT["y"]) / 2, L.FRAME["top"] - L.CART["seat_depth"]))
-        extra = [(cart, seat)]
-        nodes = {"cartridge": cart}
-        timeline = timeline_jaguar
-    whole = join(parts, kind)
-    for obj in [whole, button, pad] + [p for p, _ in extra] + [p for p, _ in moving.values()]:
-        for poly in obj.data.polygons:
-            poly.use_smooth = True
-        obj.data.set_sharp_from_angle(angle=math.radians(35))
-
-    # The node tree: the root (the view and the fit) holds the set; the set holds the moving parts at their places.
-    root = bpy.data.objects.new(f"{kind}_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    for part, where in [(button, button_at), (lit, lit_at)] + extra:
-        part.parent = whole
-        part.location = where
-    (px, py), turn = L.PAD["at"], math.radians(L.PAD["turn"])
-    pad.parent = whole
-    pad.location = (px, py, 0.0)
-    pad.rotation_euler = (0.0, 0.0, turn)
-    for part, where in moving.values():
-        part.parent = pad
-        part.location = where
-    nodes.update({"power": button, "power_light": lit, **{n: p for n, (p, _) in moving.items()}})
-
-    # The three-quarter view, then the spec's fit of the set at rest, as the root's transform.
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    rest = Matrix.Translation((px, py, 0.0)) @ Matrix.Rotation(turn, 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices] + [tilt @ rest @ v.co for v in pad.data.vertices]
-    if kind == "atarijaguarcd":
-        points += [tilt @ Matrix.Translation(hinge) @ v.co for v in cover.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole, button, lit, pad] + [p for p, _ in extra] + [p for p, _ in moving.values()]
-    print(f"{kind}: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+        parts["power"][0].location = parts["power"][1]
+        bake(still + [parts["power"][0]], still, view)
+        parts.update(claws(m))
+        shade([part for name, (part, _) in parts.items() if name.startswith("claw")], still, strength=0.0)
+    parts["led"] = light(m, "led_lit", 0.25)
+    shade([parts["led"][0]], still, strength=0.0)
+    pad, held, normals = jaguar_pad.build(m, view)
+    parts.update(held)
+    whole = join(still + [pad], kind)
+    timeline = timeline_cd if with_cd else timeline_jaguar
+    finish(kind, whole, parts, lambda f: timeline(f, normals), L.LENGTH, *view, out, "Jaguar CD" if with_cd else "Jaguar", shaded=True)
 
 
 if __name__ == "__main__":
