@@ -1,26 +1,26 @@
-"""The console theme's Virtual Boy system model (godot/themes/console/models/systems/virtualboy.glb): the Virtual Boy
-on its stand, its controller standing on its grips beside it.
+"""The console theme's Virtual Boy system model (godot/themes/console/models/systems/virtualboy.glb): the Virtual Boy on its stand, a
+cartridge in it and its controller plugged in in front of it.
 
-Built in Blender (virtualboy_layout.py has the measurements, taken from photographs). The unit is lofted through
-cross-sections along its width (its front sloping back, the top, the back, the underside), each drawn in round the
-plan's corners and the ends' edges, the red shell's lower edge rising over the middle of the front; the black ears, the
-raised strip and its grey slider, and the rubber eyecup round the two screens are their own parts. The stand: the head,
-its knob, the joint with the Nintendo plate, two legs to their wire feet. The controller: its outline (two lobes and
-the bar between them) given its depth, the D-pads, SELECT, START, B, A, the battery pack, and the grips swept round
-their curves; its cord runs to the unit's underside. The printing is one texture (virtualboy_print.py's).
+Built in Blender from virtualboy_layout.py's measurements, whose docstring says what the shapes are and how they were measured. The
+red shell is one skin round the unit (shell(): a wall through SHELL's stations, from its lower edge up over the ridge and the leaning
+face to its crest, and a relief.Sheet across its top), with the raised deck, the focus slider in its discs, the two wings and the IPD
+dial on it (top()). Under it are the black base with the V in its front and the keel (base()), at its sides the speaker panels
+(sides()), and at its back the hood, the panel with the two windows and the eye shade (back()). The stand is stand()'s, the controller
+virtualboy_pad.py's; the printing is virtualboy_print.py's.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right side towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the stand and the
-controller; the stand holding the unit (its origin on the stand's head, where it turns); the unit holding its screens
-(the title and two frames of the game for each eye; those not lit wait behind the window's floor, so a swap never
-shows a screen shrinking); the controller holding its D-pads and buttons.
+A node tree (card.finish()): the root (the turn to a three-quarter view, virtualboy_layout.VIEW; then the model spec's fit) holding the
+set (the stand and the controller); the set holding the unit, its origin where it turns, the cable's links and the controller's d-pads and
+buttons; the unit holding what each window shows, shrunk to nothing but while it's lit.
 
-The `focused` clip (8 s, looping): the unit turns round on its stand to look at the viewer, Odyssey's title lights in
-its eyes and the game plays (the ship over a grid running into the distance) while the D-pad rocks and A fires; then
-it turns back.
+The `focused` clip (10 s, looping): the unit turns round on its stand and tilts back to look at the viewer, its cable following it, its name lights in its
+eyes, then the title of a made-up game, Odyssey; START is pressed and the game plays while the left d-pad rocks and A and B fire; then it
+goes dark and turns back. The real one doesn't turn on its stand: that is the card's idea, as its eyes are at its back.
 
-Four materials (body, screen, grey, rubber) and one 1024² texture, within the system model budget. Run from the repo
-root:
+The cable is a chain of links, as nothing in the launcher bends a model's part without giving it a mesh of its own: chain() gives
+its curve from the plug to the controller for each frame.
+
+Materials: satin, matte (cloth and hollows), red and screen, with one 1024² texture, within the system model budget. Run from the
+repo root:
 
     python tools/console-models/virtualboy_print.py artifacts/virtualboy
     blender -b --factory-startup --python tools/console-models/virtualboy.py -- artifacts/virtualboy godot/themes/console/models/systems/virtualboy.glb
@@ -30,412 +30,625 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import virtualboy_layout as L  # noqa: E402
+import virtualboy_pad  # noqa: E402
 from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import Pose, key, phase, smooth  # noqa: E402
-from mega_drive import prism_z  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, new_object, triangles  # noqa: E402
+from card import curve, finish, materials  # noqa: E402
+from clip import HIDDEN, Pose, phase, smooth  # noqa: E402
+from mega_drive import finished, lit, prism_z  # noqa: E402
+from mega_drive_cartridge import apply_modifiers, bevel, boolean, box, join  # noqa: E402
+from nes_kit import CutSheet, quads  # noqa: E402
+from relief import inside, lathe, shade, strip  # noqa: E402
+from virtualboy_pad import ATLAS, plain  # noqa: E402
 
-TILT_YAW = -30.0     # degrees about the vertical: the right side comes towards the viewer
-TILT_PITCH = 14.0    # degrees about the horizontal: the top tips up towards the viewer
-RINGS = 41
-ROUGHNESS = dict(body=0.35, screen=0.3, grey=0.4, rubber=0.85)
-
-
-def atlas_uv(region, w, h):
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+ROUGHNESS = dict(satin=0.55, matte=1.0, red=0.42, screen=0.6)
 
 
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
+def ring_of(half):
+    """The right half of a closed line, from the middle of the front to the middle of the back, and its mirror image: anticlockwise
+    from above. Points are (x, y, ...); the two on x = 0 are not doubled."""
+    return list(half) + [(-p[0], *p[1:]) for p in reversed(half[1:-1])]
 
 
-def coloured(obj, m, name):
-    paint(obj, m["body"], swatch(name), lambda c, n, kind: True)
-
-
-def arc(cy, cz, r, a0, a1, n):
-    angles = [math.radians(a0 + (a1 - a0) * k / n) for k in range(n)]
-    return [(cy + r * math.cos(a), cz + r * math.sin(a)) for a in angles]
-
-
-def circle(cx, cy, r, n=24):
-    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
-
-
-def tube(name, points, radius, mat, sides=10, caps=True):
-    """A tube through points (a list of Vectors), radius a number or a function of 0..1 along it."""
-    bm = bmesh.new()
-    rings = []
-    normal = Vector((0.0, 0.0, 1.0)) if abs((points[-1] - points[0]).normalized().z) < 0.9 else Vector((1.0, 0.0, 0.0))
-    n = len(points) - 1
-    for k, p in enumerate(points):
-        tangent = (points[min(k + 1, n)] - points[max(k - 1, 0)]).normalized()
-        normal = (normal - tangent * normal.dot(tangent)).normalized()
-        binormal = tangent.cross(normal)
-        r = radius(k / n) if callable(radius) else radius
-        around = [2 * math.pi * j / sides for j in range(sides)]
-        rings.append([bm.verts.new(p + (normal * math.cos(a) + binormal * math.sin(a)) * r) for a in around])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(sides):
-            bm.faces.new([a[j], a[(j + 1) % sides], b[(j + 1) % sides], b[j]])
-    if caps:
-        bm.faces.new(rings[0])
-        bm.faces.new(list(reversed(rings[-1])))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return new_object(name, bm, mat)
-
-
-def bezier(points, n):
-    p0, p1, p2, p3 = (Vector(p) for p in points)
+def inward(line):
+    """The way in from each point of a closed line running anticlockwise."""
     out = []
-    for k in range(n + 1):
-        t = k / n
-        out.append(p0 * (1 - t) ** 3 + p1 * 3 * t * (1 - t) ** 2 + p2 * 3 * t * t * (1 - t) + p3 * t ** 3)
+    for k in range(len(line)):
+        (x0, y0), (x1, y1) = line[k - 1][:2], line[(k + 1) % len(line)][:2]
+        size = math.hypot(x1 - x0, y1 - y0)
+        out.append((-(y1 - y0) / size, (x1 - x0) / size))
     return out
 
 
-# ---- The unit --------------------------------------------------------------------------------------------------------
-
-def edge_height(x):
-    """The red shell's lower edge on the front: low at the sides, rising over the middle."""
-    e = L.EDGE
-    return e["sides"] + (e["middle"] - e["sides"]) * (1 - smooth(phase(abs(x), e["flat"], e["slope"])))
+def roof(x, y):
+    """The red shell's top."""
+    return L.TOP[0] + L.TOP[1] * y
 
 
-def section(x):
-    """The unit's cross-section at x: (y, z) points from the front's foot up the front, over the top, down the back and
-    along the underside; and each point's colour for the faces from it to the next."""
-    (fy, fz), (ty, tz) = L.FRONT["foot"], L.FRONT["top"]
-    h, d = L.HEIGHT, L.DEPTH
-    ze = edge_height(x)
-    ye = fy + (ty - fy) * (ze - fz) / (tz - fz)
-    parts = [("black", [(fy, fz), (fy + (ye - fy) * 0.5, fz + (ze - fz) * 0.5)]),
-             ("red", [(ye, ze), (fy + (ty - fy) * 0.62, fz + (tz - fz) * 0.62), (ty, tz)]),
-             ("red", arc(ty + 10.0 - 10.0 * math.cos(math.radians(10)), h - 10.0, 10.0, 170.0, 90.0, 4)),
-             ("red", [(30.0, h), (60.0, h), (90.0, h)] + arc(d - 7.0, h - 7.0, 7.0, 90.0, 0.0, 3)),
-             ("red", [(d, h - 7.0), (d, (h - 7.0 + L.BACK_RED) / 2)]),
-             ("black", [(d, L.BACK_RED), (d, 30.0)] + arc(d - 6.0, 6.0, 6.0, 0.0, -90.0, 3)),
-             ("black", [(d - 6.0, 0.0), (60.0, 0.0), (10.0, 0.0)])]
-    points = [p for _, pts in parts for p in pts]
-    kinds = [kind for kind, pts in parts for _ in pts]
-    return points, kinds
+def red(part, m, tone="red"):
+    return plain(part, m, tone, "red")
 
 
-def drawn_in(r, x):
-    e = min(r, max(0.0, abs(x) - (L.WIDTH / 2 - r)))
-    return r - math.sqrt(r * r - e * e)
+def matte(part, m, tone):
+    return plain(part, m, tone, "matte")
 
 
-def body(m):
-    """The red shell and the black below it, lofted along x."""
-    rings, kinds = [], None
-    for k in range(RINGS):
-        x = L.WIDTH / 2 * math.sin(math.pi / 2 * (2 * k / (RINGS - 1) - 1))
-        points, kinds = section(x)
-        dy, dt, db = (drawn_in(L.ROUND[name], x) for name in ("plan", "top", "bottom"))
-        mid = L.DEPTH / 2
-        rings.append([(x, mid + (y - mid) * (mid - dy) / mid, db + z * (L.HEIGHT - dt - db) / L.HEIGHT)
-                      for y, z in points])
-    bm = bmesh.new()
-    verts = [[bm.verts.new(p) for p in ring] for ring in rings]
-    n = len(rings[0])
-    for a, b in zip(verts, verts[1:]):
-        for i in range(n):
-            j = (i + 1) % n
-            bm.faces.new([a[i], a[j], b[j], b[i]]).material_index = 0 if kinds[i] == "red" else 1
-    ends = [bm.faces.new(verts[0]), bm.faces.new(list(reversed(verts[-1])))]
-    for face in ends:
-        face.material_index = 1
-    bmesh.ops.triangulate(bm, faces=ends, quad_method="BEAUTY", ngon_method="EAR_CLIP")
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    shell = new_object("virtualboy", bm, m["body"])
-    shell.data.materials.append(m["grey"])           # a placeholder slot, so the black faces can be told apart
-    return shell
+# ---- The red shell -------------------------------------------------------------------------------------------------------------
+
+def shell_rows():
+    """The shell's rows, each round the whole of it, from its lower edge to its top's edge."""
+    foot, crest = ring_of([b for b, *_ in L.SHELL]), ring_of([c for _, c, *_ in L.SHELL])
+    heights = [rest for _, _, *rest in L.SHELL]
+    whole = heights + heights[-2:0:-1]
+    ways, over = inward(foot), inward(crest)
+    rows = [[] for _ in range(12)]
+    for (bx, by), (cx, cy), (nx, ny), (ox, oy), (low, ridge, lean, r) in zip(foot, crest, ways, over, whole):
+        ledge = L.LEDGE if lean > 0 else 0.0
+        band = lambda z, d=0.0, bx=bx, by=by, nx=nx, ny=ny, low=low, lean=lean: (bx + nx * (lean * (z - low) + d), by + ny * (lean * (z - low) + d), z)  # noqa: E731
+        base, top = band(ridge + 0.2, ledge), roof(cx, cy)
+        face = lambda z, base=base, cx=cx, cy=cy, top=top: tuple(a + (b - a) * (z - base[2]) / (top - base[2]) for a, b in zip(base, (cx, cy, top)))  # noqa: E731
+        lower, upper = (max(z, base[2] + gap) for z, gap in zip(L.PRINT_ROWS, (1.5, 3.0)))
+        points = [band(low), band(ridge - 2.6), band(ridge - 0.9), band(ridge - 0.1, ledge * 0.35), base, face(lower), face(upper), face(top - r)]
+        corner = Vector((cx, cy, top))
+        side = (Vector(points[-1]) - corner)
+        flat = Vector((ox * r, oy * r, 0.0))
+        for t in (0.3, 0.55, 0.8):                         # the crest, rounded from the face to the top
+            points.append(tuple(corner + side * (1 - t) ** 2 + flat * t ** 2))
+        x, y = cx + ox * r, cy + oy * r
+        for row, p in zip(rows, points + [(x, y, roof(x, y))]):
+            row.append(p)
+    return rows
 
 
-def unit(m):
-    """The unit in its own frame: the shell, the windows for the screens, the ears, the strip and its slider, the
-    eyecup; printed and coloured."""
-    shell = body(m)
-    sx, (sw, sh), sz, sunk = L.SCREEN["x"], L.SCREEN["size"], L.SCREEN["z"], L.SCREEN["sunk"]
+def shell(m):
+    """The skin: its wall, VIRTUAL BOY printed on the front's left, and its top; the joints down its front and across its top."""
+    rows = shell_rows()
+    wall = red(strip("shell", rows, m["red"], closed=True), m)
+    (x0, x1), (z0, z1) = L.LOGO["view"], L.PRINT_ROWS
+    a0, a1, b0, b1 = L.LOGO["bleed"]
+    uv = ATLAS.uv("logo", a1 - a0, b1 - b0)
+    paint(wall, m["red"], lambda co: uv(co.x - a0, b1 - co.z), lambda c, n, kind: n.y < -0.5 and x0 < c.x < x1 and z0 < c.z < z1)
+    edge = [(x, y) for x, y, _ in rows[-1]]
+    sheet = CutSheet()
+    sheet.cut([(edge, True)], roof)
+    top = red(sheet.build("top", lambda x, y: inside(edge, x, y), m["red"]), m)
+    whole = join([wall, top], "shell")
+    welded(whole)
+    return [finished(whole, 50.0)] + seams(m, rows)
+
+
+def welded(obj):
+    """Welds the corners that two parts share, so the light runs across the joint."""
+    weld = obj.modifiers.new("weld", "WELD")
+    weld.merge_threshold = 0.01
+    apply_modifiers(obj)
+
+
+def seams(m, rows):
+    """The joints in the shell: a thin dark line down each side of the front and back across the top."""
+    k = next(i for i, p in enumerate(L.SHELL) if p[1][0] == L.SEAMS["x"])
+    parts, half = [], 0.32
+    for side in (1, -1):
+        at = k if side > 0 else len(rows[0]) - k
+        line = [Vector(row[at]) for row in rows[4:]]
+        line.append(Vector((line[-1].x, L.SEAMS["back"], roof(0.0, L.SEAMS["back"]))))
+        lift = [Vector((side * 0.08, -0.10, 0.04))] * 4 + [Vector((0.0, -0.08, 0.07))] * 4 + [Vector((0.0, 0.0, 0.10))]
+        across = Vector((half, 0.12 * side, 0.0))
+        parts.append(red(strip("seam", [[p + n - across for p, n in zip(line, lift)], [p + n + across for p, n in zip(line, lift)]], m["red"]), m, "seam"))
+        if sum(p.normal.z - p.normal.y for p in parts[-1].data.polygons) < 0:
+            parts[-1].data.flip_normals()
+    return parts
+
+
+# ---- The top -------------------------------------------------------------------------------------------------------------------
+
+def tube_x(name, x0, x1, at, r, mat, rounding=0.0, steps=20):
+    """The upper half of a bar lying along x."""
+    y, z = at
+    ends = [(x0, r - rounding), (x0 + rounding, r), (x1 - rounding, r), (x1, r - rounding)] if rounding else [(x0, r), (x1, r)]
+    return solid(name, [[(x, y + q * math.cos(math.pi * k / steps), z + q * math.sin(math.pi * k / steps)) for k in range(steps + 1)] + [(x, y - q, z - 6.0), (x, y + q, z - 6.0)] for x, q in ends], mat)
+
+
+def top(m):
+    """The raised deck, the discs with the focus slider between them, the wings running out from them, the IPD dial, the two tabs."""
+    D, parts = L.DECK, []
+    height = lambda y, d=0.0: D["height"][0] + D["height"][1] * (y - 24.5) - d  # noqa: E731
+    foot, rim = (deck_line(D[k]) for k in ("foot", "rim"))
+    rows = [[(x, y, roof(x, y) - 1.0 if y < 100 else D["low"]) for x, y in foot], [(x, y, height(y, 1.0)) for x, y in mixed(foot, rim, 0.88)], [(x, y, height(y)) for x, y in mixed(rim, scaled(rim, 0.97), 1.0)]]
+    parts.append(finished(red(solid("deck", rows, m["red"]), m), 40.0))
+    F, S = L.FLANGE, L.SLIDER
     for side in (-1, 1):
-        boolean(shell, box("window", side * sx - sw / 2 - 1.0, side * sx + sw / 2 + 1.0, L.DEPTH - sunk - 2.0,
-                           L.DEPTH + 5.0, sz - sh / 2 - 1.0, sz + sh / 2 + 1.0, m["rubber"]))
-    paint(shell, m["body"], swatch("red"), lambda c, n, kind: kind == "body")
-    paint(shell, m["body"], swatch("black"), lambda c, n, kind: kind == "grey")
-    paint(shell, m["body"], swatch("dark"), lambda c, n, kind: kind == "rubber")
-    x0, x1, z0, z1 = L.LOGO["area"]
-    logo = atlas_uv(L.REGIONS["front"], x1 - x0, z1 - z0)
-    (lx0, lx1), (lz0, lz1) = L.LOGO["x"], L.LOGO["z"]
-    paint(shell, m["body"], lambda co: logo(co.x - x0, z1 - co.z),
-          lambda c, n, kind: n.y < -0.5 and lx0 < c.x < lx1 and lz0 < c.z < lz1)
-    shell.data.materials.pop(index=1)                # the placeholder, unused now
-
-    parts = [shell]
-    (ex0, ex1), (ey0, ey1), (ez0, ez1) = L.EARS["x"], L.EARS["y"], L.EARS["z"]
+        a, b = sorted(side * x for x in F["x"])
+        parts.append(finished(red(tube_x("disc", a, b, F["at"], F["r"], m["red"], 0.8), m), 40.0))
+        parts.append(finished(red(wing(side, m), m), 60.0))
+    parts.append(finished(red(tube_x("bar", -F["x"][0] - 0.5, F["x"][0] + 0.5, F["at"], S["bar"], m["red"]), m), 40.0))
+    grey = lambda o: plain(o, m, "grey", "red")  # noqa: E731
+    parts.append(finished(grey(tube_x("slider", *S["x"], F["at"], S["r"], m["red"], 0.4)), 40.0))
+    a, b, r = S["ridge"]
+    parts.append(finished(grey(tube_x("ridge", a, b, F["at"], r, m["red"], 0.7)), 40.0))
+    (cx, cy), base = L.DIAL["at"], L.DIAL["base"]
+    base = sorted(base, key=lambda p: math.atan2(p[1], p[0]))
+    z = height(cy)
+    plan = lambda d, over: [(cx + x * (1 - d / 14), cy + y * (1 - d / 10), z + over) for x, y in base]  # noqa: E731
+    parts.append(finished(grey(solid("dial", [plan(0.0, -1.0), plan(0.0, 0.5), plan(1.8, L.DIAL["high"])], m["red"])), 30.0))
+    (w, h), (w1, h1) = L.DIAL["bar"]
+    bar = solid("grip", [rect_at(cx, cy + 1.5, a, b, z + over) for a, b, over in ((w, h, 1.4), (w1 + 0.4, h1 + 0.4, L.DIAL["top"] - 0.7), (w1 - 0.6, h1 - 0.6, L.DIAL["top"]))], m["red"])
+    bevel(bar, 0.5, 1)
+    parts.append(finished(grey(bar), 30.0))
+    T = L.TABS
     for side in (-1, 1):
-        ear = box("ear", side * ex0, side * ex1, ey0, ey1, ez0, ez1, m["body"])
-        bevel(ear, 3.0, segments=2)
-        coloured(ear, m, "black")
-        parts.append(ear)
-        for k in range(L.EARS["ribs"]):
-            z = ez0 + 10.0 + k * (ez1 - ez0 - 20.0) / (L.EARS["ribs"] - 1)
-            rib = box("rib", side * (ex1 - 0.5), side * (ex1 + 1.2), ey0 + 12.0, ey1 - 10.0, z - 1.2, z + 1.2,
-                      m["body"])
-            coloured(rib, m, "black")
-            parts.append(rib)
-    (stx0, stx1), (sty0, sty1) = L.STRIP["x"], L.STRIP["y"]
-    strip = box("strip", stx0, stx1, sty0, sty1, L.HEIGHT - 4.0, L.HEIGHT + L.STRIP["height"], m["body"])
-    bevel(strip, 2.0, segments=2)
-    coloured(strip, m, "red")
-    (slx0, slx1), (sly0, sly1) = L.SLIDER["x"], L.SLIDER["y"]
-    top = L.HEIGHT + L.STRIP["height"]
-    slider = box("slider", slx0, slx1, sly0, sly1, top - 1.0, top + L.SLIDER["height"], m["grey"])
-    bevel(slider, 1.0, segments=1)
-    parts += [strip, slider]
+        rows = [[(side * x, y, height(y) + over) for x, y in ((a, T["y"][0] + d), (b, T["y"][0] + d), (b, T["y"][1] - d), (a, T["y"][1] - d))] for (a, b), over, d in ((T["x"], -0.5, 0.0), (T["top"], T["high"], 1.0))]
+        parts.append(red(solid("tab", rows, m["red"]), m))
+    return parts
 
-    (ow, oh, orr), (iw, ih, ir) = L.EYECUP["outer"], L.EYECUP["inner"]
-    cx, cz = L.EYECUP["at"]
-    cup = solid("eyecup", [[(x, y, z) for x, z in rounded(cx, cz, ow, oh, orr, 5)]
-                           for y in (L.DEPTH - 2.0, L.DEPTH + L.EYECUP["out"])], m["rubber"])
-    boolean(cup, solid("hole", [[(x, y, z) for x, z in rounded(cx, cz, iw, ih, ir, 5)]
-                                for y in (L.DEPTH - 5.0, L.DEPTH + L.EYECUP["out"] + 5.0)], m["rubber"]))
-    nw, nh = L.EYECUP["nose"]
-    boolean(cup, box("nose", cx - nw / 2, cx + nw / 2, L.DEPTH - 5.0, L.DEPTH + L.EYECUP["out"] + 5.0,
-                     cz - oh / 2 - 5.0, cz - oh / 2 + nh, m["rubber"]))
-    bevel(cup, 3.0, segments=2)
-    parts.append(cup)
-    return join(parts, "virtualboy")
+
+def deck_line(half):
+    """The deck's outline, anticlockwise: its right side from its front to the middle of its back, and its left."""
+    return list(half) + [(-x, y) for x, y in reversed(half[:-1])]
+
+
+def mixed(a, b, t):
+    return [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t) for (x0, y0), (x1, y1) in zip(a, b)]
+
+
+def scaled(line, k):
+    return [(x * k, 62.0 + (y - 62.0) * k) for x, y in line]
+
+
+def rect_at(x, y, w, h, z):
+    return [(x + w, y + h, z), (x - w, y + h, z), (x - w, y - h, z), (x + w, y - h, z)]
+
+
+def wing(side, m):
+    """One of the two half-round humps that run out from the slider's discs, narrowing to a round end."""
+    rings = []
+    for x, y, half, high in L.WINGS:
+        arch = [(y + half * math.cos(a), L.WING_SKIRT + high * math.sin(a)) for a in (math.pi * k / 14 for k in range(15))]
+        ring = [(y + half, -1.0)] + arch + [(y - half, -1.0)]
+        rings.append([(side * x, b, roof(x, b) + min(h, h * high / 2.4 if high < 2.4 else h)) for b, h in ring])
+    return solid("wing", rings, m["red"])
+
+
+# ---- The black base -------------------------------------------------------------------------------------------------------------
+
+def underside(x, y):
+    """The base's underside, with the V under the front running out behind it."""
+    V, level = L.VEE, L.BASE[0] + L.BASE[1] * y
+    rise = max(0.0, V["top"] - V["slope"] * math.sqrt(x * x + 4.0) - level + 0.9)
+    return level + rise * (1 - smooth(phase(y, *V["back"])))
+
+
+def base(m):
+    """The black rim under the red, the underside, and the keel with the cartridge in its slot."""
+    count = 20
+    half = [(*b, low) for b, _, low, *_ in L.SHELL[:count]] + [(*p, z) for p, z in L.REAR_RIM]
+    line = ring_of(half)
+    ways = inward(line)
+    at = lambda d, z: [(x + nx * d, y + ny * d, z(x, y, h)) for (x, y, h), (nx, ny) in zip(line, ways)]  # noqa: E731
+    floor = lambda x, y, h: underside(x, y)  # noqa: E731
+    rows = [at(3.2, floor), at(1.0, lambda x, y, h: min(h - 0.8, underside(x, y) + 0.9)), at(0.1, lambda x, y, h: min(h - 0.6, underside(x, y) + 3.0)),
+            at(0.1, lambda x, y, h: h - 0.5), at(1.0, lambda x, y, h: h - 0.2), at(2.8, lambda x, y, h: h + (3.0 if h > 20.4 else 0.0))]      # up behind the red
+    parts = [finished(plain(strip("rim", rows, m["satin"], closed=True), m), 50.0)]
+    edge = [(x, y) for x, y, _ in rows[0]]
+    sheet = CutSheet()
+    keep = lambda x, y: inside(edge, x, y)  # noqa: E731
+    sheet.cut([(edge, True)], underside)
+    sheet.fill(keep, underside, 9.0)
+    parts.append(finished(plain(sheet.build("underside", keep, m["satin"], flip=True), m), 40.0))
+    lid = [(x, y) for x, y, _ in rows[-1]]                   # what closes the rim's top behind the shell
+    parts.append(matte(prism_z("shelf", [p for p in lid if p[1] > 60.0], 19.8, 20.3, m["matte"]), m, "gap"))
+    return parts + keel(m) + port(m)
+
+
+def keel(m):
+    K, C, parts = L.KEEL, L.CARTRIDGE, []
+    up = lambda y: L.BASE[0] + L.BASE[1] * y + 1.0  # noqa: E731
+    (y0, y1), (z0, z1), w = K["y"], K["z"], K["half"]
+    block = solid("keel", [[(-w - 4, y0 - 2, up(y0)), (w + 4, y0 - 2, up(y0)), (w + 4, y1 + 3, up(y1)), (-w - 4, y1 + 3, up(y1))], [(-w, y0, z0), (w, y0, z0), (w, y1, z1), (-w, y1, z1)]], m["satin"])
+    bevel(block, 2.4, 2)
+    parts.append(finished(plain(block, m), 35.0))
+    a, b, front = K["foot"]
+    for side in (-1, 1):
+        foot = solid("foot", [[(side * x, y, z) for x, y, z in ((a, front - 9.0, up(4)), (b + 4, front - 9.0, up(4)), (b + 4, 36.0, up(36)), (a, 36.0, up(36)))],
+                              [(side * x, y, z) for x, y, z in ((a + 0.6, front, K["low"]), (b, front, K["low"]), (b, 36.0, z0), (a + 0.6, 36.0, z0))]], m["satin"])
+        bevel(foot, 3.0, 3)
+        parts.append(finished(plain(foot, m), 35.0))
+        x0, x1, x2 = L.PLATES["x"]
+        (p0, p1), low = L.PLATES["y"], L.PLATES["low"]
+        plate = solid("plate", [[(side * x, y, up(y)) for x, y in ((x0, p0 - 5), (x2, p0 - 5), (x2, p1 + 4), (x0, p1 + 4))], [(side * x, y, low) for x, y in ((x0, p0), (x1, p0), (x1, p1), (x0, p1))]], m["satin"])
+        bevel(plate, 1.0, 2)
+        parts.append(finished(plain(plate, m), 35.0))
+    front, back, low = K["wall"]
+    parts.append(plain(box("wall", -a - 1, a + 1, front, back, low, up(4), m["satin"]), m))
+    parts.append(matte(box("slot", -a - 1, a + 1, back, y0 + 1, low + 6.0, up(4), m["matte"]), m, "gap"))
+    cart = box("cartridge", -C["half"], C["half"], *C["y"], *C["z"], m["red"])
+    bevel(cart, 1.4, 2)
+    parts.append(finished(plain(cart, m, "cart", "red"), 35.0))
+    C = L.CLIP
+    clip = box("clip", -C["half"], C["half"], *C["y"], *C["z"], m["satin"])
+    bevel(clip, 2.0, 2)
+    return parts + [finished(plain(clip, m), 35.0)]
+
+
+def port(m):
+    """The controller's plug in its port, and the block on its cable under it: they ride with the unit."""
+    P, (x, y) = L.PLUG, L.PORT["at"]
+    (w, d), (high, low) = P["size"], P["body"]
+    slab = lambda a, b, z, r: [(p, q, z) for p, q in rounded(x, y, a, b, r, 3)]  # noqa: E731
+    plug = solid("plug", [slab(w, d, z, 2.0) for z in (low, high)], m["satin"])
+    bevel(plug, 0.8, 2)
+    (bw, bd), end = P["boot"]
+    boot = solid("boot", [slab(bw - 1.0, bd - 1.0, end, 3.0), slab(bw, bd, end + 1.0, 3.4), slab(bw, bd, low + 1.0, 3.4)], m["satin"])
+    (cw, cd), (top_, foot) = P["choke"]
+    choke = solid("choke", [slab(cw - 3.0, cd - 3.0, foot, 4.0), slab(cw, cd, foot + 1.6, 4.6), slab(cw, cd, foot + 9.0, 4.6), slab(cw - 1.2, cd - 1.2, foot + 9.2, 4.4), slab(cw, cd, foot + 9.4, 4.6),
+                           slab(cw, cd, top_ - 1.6, 4.6), slab(cw - 3.0, cd - 3.0, top_, 4.0)], m["satin"])
+    neck = strip("cable", [[(x + L.CABLE["r"] * math.cos(a), y + L.CABLE["r"] * math.sin(a), z) for a in (2 * math.pi * k / 10 for k in range(10))] for z in (top_ - 1.0, end + 1.0)], m["satin"], closed=True)
+    ribs = [plain(box("rib", x - w / 2 - 0.4, x + w / 2 + 0.4, y - d / 2 - 0.4, y + d / 2 + 0.4, z, z + 0.7, m["satin"]), m) for z in (1.0, 3.2, 5.4)]
+    return [finished(plain(o, m), 40.0) for o in (plug, boot, choke, neck)] + ribs
+
+
+# ---- The sides and the back ------------------------------------------------------------------------------------------------------
+
+def sides(m):
+    """At each side the black speaker panel over the end of the red, its vents and its badge, and the block behind it."""
+    P, E, B, parts = L.PANEL, L.EAR, L.BADGE, []
+    (z0, x0), (z1, x1) = P["outer"]
+    outer = lambda z: x0 + (x1 - x0) * (z - z0) / (z1 - z0)  # noqa: E731
+    for side in (-1, 1):
+        panel = solid("panel", [[(side * P["inner"], y, z) for y, z in P["plan"]], [(side * outer(z), y, z) for y, z in P["plan"]]], m["satin"])
+        bevel(panel, 1.3, 2, 30.0)
+        cutters = []
+        for z in L.VENTS["z"]:
+            back = back_at(z)
+            cutters.append(box("vent", *sorted((side * L.VENTS["x"], side * 126.0)), back - 2.6, back + 6.0, z - L.VENTS["high"] / 2, z + L.VENTS["high"] / 2, m["matte"]))
+        boolean(panel, join(cutters, "vents"))
+        paint(panel, m["satin"], ATLAS.swatch("body"), lambda c, n, kind: kind == "satin")
+        paint(panel, m["matte"], ATLAS.swatch("dark"), lambda c, n, kind: kind == "matte")
+        parts.append(finished(panel, 35.0))
+        (cy, cz), (w, h), (w1, h1) = B["at"], B["size"], B["face"]
+        oval = lambda a, b, x, cy=cy, cz=cz, side=side: [(side * x, y, z) for y, z in rounded(cy, cz, a, b, b / 2 - 0.05, 5)]  # noqa: E731
+        inner, step, face = B["x"]
+        badge = solid("badge", [oval(w, h, inner), oval(w, h, step - 1.4), oval(w - 1.6, h - 1.6, step - 0.6), oval(w - 4.0, h - 3.6, step), oval(w1 + 0.8, h1 + 0.8, face - 0.7), oval(w1, h1, face)], m["satin"])
+        plain(badge, m)
+        uv = ATLAS.uv("oval", w1, h1)
+        paint(badge, m["satin"], lambda co, side=side, cy=cy, cz=cz, uv=uv, w1=w1, h1=h1: uv(side * (co.y - cy) + w1 / 2, cz + h1 / 2 - co.z), lambda c, n, kind, side=side: side * n.x > 0.9 and abs(c.x) > face - 0.1)
+        parts.append(finished(badge, 40.0))
+        a, b = E["x"]
+        for tone, (low, high), wide in (("body", (E["back"][0][0], E["split"]), 118.0), ("red", (E["split"], E["top"]), b)):
+            heights = sorted({low, high} | {z for z, _ in E["back"] if low < z < high})
+            block = solid("ear", [[(side * x, y, z) for x, y in ((a, 88.0), (wide, 88.0), (wide, back_at(z) - 0.3), (a, back_at(z) - 0.3))] for z in heights], m["satin"])
+            bevel(block, 1.6, 2, 50.0)
+            parts.append(finished(plain(block, m, tone, "red" if tone == "red" else "satin"), 35.0))
+    return parts
+
+
+def back_at(z):
+    """How far back the sides reach, leaning."""
+    line = L.EAR["back"]
+    for (z0, y0), (z1, y1) in zip(line, line[1:]):
+        if z <= z1:
+            return y0 + (y1 - y0) * (z - z0) / (z1 - z0)
+    return line[-1][1]
+
+
+def back(m):
+    """The red hood over the eye shade, the black panel with the two windows, the bar between them, the hollow for the nose, and the shade."""
+    H, parts = L.HOOD, []
+    y0, y1 = H["y"]
+    arch = [(x, z) for x, z in H["line"]] + [(-x, z) for x, z in reversed(H["line"])]
+    inner = [(x * (1 - H["thick"] / 86.0), z - H["thick"] * (0.3 if abs(x) > 80 else 1.0)) for x, z in arch]
+    rows = [[(x, y, z) for x, z in line] for line, y in ((arch, y0), (arch, y1 - 0.8), (mixed(arch, inner, 0.4), y1), (inner, y1), (inner, y0))]
+    parts.append(outwards(finished(red(strip("hood", rows, m["red"]), m), 40.0), Vector((0.0, 90.0, 40.0))))
+    F = L.FRAME
+    bed = [(x, 94.9, z) for (x, z), _ in L.SHADE] + [(-x, 94.9, z) for (x, z), _ in reversed(L.SHADE[1:])]
+    parts.append(facing_back(matte(quads("bed", [(bed, (0, 1, 0))], m["matte"]), m, "fold")))      # what is behind the panel
+    cheeks = [([(side * x, 94.6, z) for x, z in ((66.0, 17.0), (88.4, 17.0), (88.4, L.EAR["split"]), (66.0, L.EAR["split"]))], (0, 1, 0)) for side in (-1, 1)]
+    parts.append(plain(quads("cheek", cheeks, m["satin"]), m))
+    w, h, r, cz = F["outline"]
+    (a, b), (c, d), corner = F["window"]
+    ring = [(x, z) for x, z in rounded(0.0, cz, w, h, r, 8)]
+    holes = [rounded(side * (a + b) / 2, (c + d) / 2, b - a, d - c, corner, 4) for side in (-1, 1)]
+    sheet = CutSheet()
+    sheet.cut([(ring, True)] + [(hole, True) for hole in holes], lambda x, z: 0.0)
+    keep = lambda x, z: inside(ring, x, z) and not any(inside(hole, x, z) for hole in holes)  # noqa: E731
+    parts.append(facing_back(plain(sheet.build("panel", keep, m["satin"], place=lambda x, z, _: (x, F["y"], z)), m)))
+    parts.append(outwards(finished(plain(strip("edge", [[(x, F["y"], z) for x, z in ring], [(x, F["y"] - 7.0, z) for x, z in ring]], m["satin"], closed=True), m), 40.0), Vector((0.0, F["y"], cz))))
+    for hole in holes:
+        wall = plain(strip("window", [[(x, F["y"], z) for x, z in hole], [(x, F["y"] - F["deep"], z) for x, z in hole]], m["satin"], closed=True), m, "gloss")
+        middle = Vector((sum(p[0] for p in hole) / len(hole), F["y"], (c + d) / 2))
+        if sum((p.center - middle).dot(p.normal) for p in wall.data.polygons) > 0:
+            wall.data.flip_normals()
+        parts.append(wall)
+        parts.append(facing_back(plain(quads("glass", [([(x, F["y"] - F["deep"], z) for x, z in hole], (0, 1, 0))], m["screen"]), m, "glass", "screen")))
+    name = quads("name", [([(x, F["y"] + 0.08, z) for x, z in ((13.8, 65.0), (-13.8, 65.0), (-13.8, 72.4), (13.8, 72.4))], (0, 1, 0))], m["satin"])
+    uv = ATLAS.uv("oval", 27.6, 7.4)
+    paint(name, m["satin"], lambda co: uv(13.8 - co.x, 72.4 - co.z), lambda c, n, kind: True)
+    parts.append(name)
+    P = L.POST
+    post = lathe("post", [(P["r"], 0.0), (P["r"], P["top"] - 27.4), (P["r"] - 0.6, P["top"] - 26.6), (0.0, P["top"] - 26.0)], m["satin"], 20)
+    post.data.transform(Matrix.Translation((0.0, P["y"] - 1.4, 26.0)))
+    parts.append(finished(plain(post, m), 50.0))
+    slope = lambda z: 96.6 + 8.0 * phase(z, 10.0, 30.8)  # noqa: E731
+    nose = solid("nose", [[(x, 88.0, z) for x, z in L.NOSE], [(x * 1.02, slope(z) - 1.2, z) for x, z in L.NOSE], [(x * 0.94, slope(z), z - 0.6 if z > 20 else z) for x, z in L.NOSE]], m["satin"])
+    parts.append(finished(plain(nose, m), 40.0))
+    return parts + shade_round(m)
+
+
+def facing_back(part):
+    if part.data.polygons[0].normal.y < 0:
+        part.data.flip_normals()
+    return part
+
+
+def outwards(part, middle):
+    """The part's faces turned away from a point, by the most of them."""
+    if sum((p.center - middle).dot(p.normal) * p.area for p in part.data.polygons) < 0:
+        part.data.flip_normals()
+    return part
+
+
+def shade_round(m):
+    """The cloth eye shade: an open band from the unit to its rim, waisted, folded over there and back down its inside."""
+    line = [(-x, z, -rx, ry, rz) for (x, z), (rx, ry, rz) in reversed(L.SHADE[1:])] + [(x, z, *rim) for (x, z), rim in L.SHADE]
+    middle = Vector((0.0, 0.0, 50.0))
+    y0, rows = 99.0, []
+
+    def at(p, t, out):
+        x, z, rx, ry, rz = p
+        q = Vector((x + (rx - x) * t, y0 + (ry - y0) * t, z + (rz - z) * t))
+        way = Vector((q.x * 0.55, 0.0, q.z - middle.z)).normalized()
+        return tuple(q + way * out)
+    for t, out in L.SHADE_ROWS:
+        rows.append([at(p, t, out) for p in line])
+    thick = L.SHADE_THICK
+    rows.append([at(p, 1.012, -thick * 0.5) for p in line])
+    for t, out in ((1.0, -thick), (0.7, -thick), (0.35, -thick), (0.0, -thick - 1.0)):
+        rows.append([at(p, t, out) for p in line])
+    band = strip("shade", rows, m["matte"])
+    if band.data.polygons[len(line) // 2].normal.z < 0:
+        band.data.flip_normals()
+    ends = []
+    for k in (0, len(line) - 1):                             # its cut edges, either side of the nose
+        outer, inner = [row[k] for row in rows[:8]], [row[k] for row in reversed(rows[8:])]
+        ends.append(([*outer, *reversed(inner)], (1.0 if k == 0 else -1.0, 0.0, 0.3)))
+    finished(matte(band, m, "cloth"), 60.0)
+    paint(band, m["matte"], ATLAS.swatch("fold"), lambda c, n, kind: (Vector((c.x * 0.55, 0.0, c.z - middle.z)).dot(n)) < 0)
+    return [band, matte(quads("cut", ends, m["matte"]), m, "cloth")]
 
 
 def screens(m):
-    """Each eye's three screens (title, game_1, game_2), facing the back from inside its window; and where each goes."""
-    sx, (sw, sh), sz, sunk = L.SCREEN["x"], L.SCREEN["size"], L.SCREEN["z"], L.SCREEN["sunk"]
-    out = {}
+    """What each window shows, facing back from just in front of its glass, and where it goes in the unit."""
+    F, out = L.FRAME, {}
+    (a, b), (c, d), _ = F["window"]
+    w, h = b - a - 0.6, d - c - 0.6
     for side, eye in ((-1, "left"), (1, "right")):
-        for name in ("title", "game_1", "game_2"):
+        for k, name in enumerate(L.SCREENS):
             rx, ry, rw, rh = L.REGIONS[name]
-            shift = 6.0 / rw if side > 0 else 0.0     # the right eye's picture a little to the left: its depth
-            part = curved(f"{eye}_{name}", sw, sh, 0.0,
-                          lambda a, b, rx=rx, ry=ry, rw=rw, rh=rh, s=shift: (
-                              (rx + min(1.0, a + s) * rw) / L.ATLAS, 1 - (ry + b * rh) / L.ATLAS), m["screen"], 1, 1)
-            part.data.transform(Matrix.Rotation(math.pi, 4, "Z"))     # it faces the back
-            out[f"{eye}_{name}"] = (part, Vector((side * sx, L.DEPTH - sunk - 2.0 + 0.4, sz)))   # just off the floor
+            shift = side * 0.012 if name.startswith(("title", "game")) else 0.0      # each eye's picture a little apart: its depth
+            part = curved(f"{eye}_{name}", w, h, 0.0, lambda p, q, rx=rx, ry=ry, rw=rw, rh=rh, s=shift: ((rx + min(0.998, max(0.002, p + s)) * rw) / L.ATLAS, 1 - (ry + 1 + q * (rh - 2)) / L.ATLAS), m["screen"], 1, 1)
+            part.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
+            out[f"{eye}_{name}"] = (part, Vector((side * (a + b) / 2, F["y"] - F["deep"] + 0.4 + 0.25 * k, (c + d) / 2)))
     return out
 
 
-# ---- The stand and the controller ------------------------------------------------------------------------------------
+# ---- The stand -------------------------------------------------------------------------------------------------------------------
+
+def pipe(m, points, radii, sides=10, tone="gloss"):
+    """A round bar through points, its radius at each."""
+    points, rings, normal = [Vector(p) for p in points], [], Vector((0.31, 0.17, 0.93)).normalized()
+    for k, p in enumerate(points):
+        ahead = (points[min(k + 1, len(points) - 1)] - points[max(k - 1, 0)]).normalized()
+        normal = (normal - ahead * normal.dot(ahead)).normalized()
+        across = ahead.cross(normal)
+        rings.append([tuple(p + (normal * math.cos(a) + across * math.sin(a)) * radii[k]) for a in (2 * math.pi * j / sides for j in range(sides))])
+    return finished(plain(solid("pipe", rings, m["satin"]), m, tone), 50.0)
+
+
+def leg(m, side):
+    """A leg: the wire down to the table, round its bend and back up to the rear, the sleeve on each run with the web between, the ball."""
+    G = L.LEG
+    P = {k: Vector((side * v[0], v[1], v[2])) for k, v in G.items() if isinstance(v, tuple) and len(v) == 3 and k != "ball"}
+    r, s = G["wire"], G["sleeve"]
+    run = [P["top"], P["s2"] + (P["bend"] - P["s2"]) * 0.7] + [tuple(p) for p in curve([P["s2"] + (P["bend"] - P["s2"]) * 0.8, P["bend"], P["foot"], P["rise"], P["s3"]], 5)] + [P["s4"], P["tip"]]
+    parts = [pipe(m, run, [r] * len(run))]
+    for a, b in (("s1", "s2"), ("s3", "s4")):
+        parts.append(pipe(m, [P[a], P[b]], [s, s], 12, "body"))
+    ball, neck, long_ = G["ball"]
+    way = (P["tip"] - P["s4"]).normalized()
+    ends = [(-0.62 * long_, neck - 0.8), (-0.62 * long_ + 0.8, neck), (-0.1 * long_, ball - 0.4), (0.0, ball), (0.10 * long_, ball - 0.3), (0.2 * long_, ball - 1.6), (0.28 * long_, ball - 3.8), (0.31 * long_, 0.8)]
+    parts.append(pipe(m, [P["tip"] + way * t for t, _ in ends], [q for _, q in ends], 14, "body"))
+    a, b, c, d = P["s1"], P["s2"], P["s3"], P["s4"]          # the web, hollowed on its open side
+    middle = (b + c) / 2
+    hollow = [a + (b - a) * 0.08, a + (b - a) * 0.5 + (d - b) * 0.10, middle + ((a + d) / 2 - middle) * 0.36, d + (c - d) * 0.5 + (a - c) * 0.10, d + (c - d) * 0.08]
+    outline = [Vector(p) for p in curve(hollow, 4)] + [c, b]
+    normal = (b - a).cross(d - c).normalized() * (G["web"] / 2)
+    parts.append(finished(plain(solid("web", [[tuple(p + normal * k) for p in outline] for k in (-1, 1)], m["satin"]), m), 30.0))
+    return parts
+
 
 def stand(m):
-    """The stand in the console's frame: the head the unit sits on, the knob, the joint and its plate, the legs and
-    their feet."""
-    (hw, hd, hh), (hx, hy), top = L.HEAD["size"], L.HEAD["at"], L.HEAD["top"]
-    head = box("stand", hx - hw / 2, hx + hw / 2, hy - hd / 2, hy + hd / 2, top - hh, top, m["body"])
-    bevel(head, 2.0, segments=2)
-    (kx, kz), kr, kl = L.KNOB["at"], L.KNOB["r"], L.KNOB["length"]
-    knob = solid("knob", [[(x, hy + kr * math.cos(a), kz + kr * math.sin(a))
-                           for a in [2 * math.pi * j / 16 for j in range(16)]] for x in (hw / 2 - 1.0, hw / 2 + kl)],
-                 m["body"])
-    bevel(knob, 1.5, segments=1)
-    (jw, jd, jh), jz = L.JOINT["size"], L.JOINT["z"]
-    neck = box("neck", -8.0, 8.0, hy - 8.0, hy + 8.0, jz + jh / 2 - 2.0, top - hh + 1.0, m["body"])
-    joint = box("joint", -jw / 2, jw / 2, hy - jd / 2, hy + jd / 2, jz - jh / 2, jz + jh / 2, m["body"])
-    bevel(joint, 6.0, segments=3)
-    parts = [head, knob, neck, joint]
-    for part in parts:
-        coloured(part, m, "black")
-    plate = atlas_uv(L.REGIONS["plate"], jw, jh - 4.0)
-    paint(joint, m["body"], lambda co: plate(co.x + jw / 2, jz + jh / 2 - 2.0 - co.z),
-          lambda c, n, kind: n.y < -0.9)
-    r = L.LEGS["r"]
-    for fx, fy in L.LEGS["feet"]:
-        hip = Vector((fx * 0.12, hy, jz - jh / 2 + 4.0))
-        foot = Vector((fx, fy, r))
-        leg = tube("leg", [hip + (foot - hip) * (k / 12) for k in range(13)], r, m["body"], 8)
-        tip = Vector((fx + math.copysign(14.0, fx), fy + L.LEGS["tip"], r + 2.0))
-        arm = tube("arm", [foot + (tip - foot) * (k / 8) for k in range(9)], r, m["body"], 8)
-        cap = tube("cap", [tip, tip + (tip - foot).normalized() * 16.0], r + 2.4, m["rubber"], 10)
-        for part in (leg, arm):
-            coloured(part, m, "black")
-        parts += [leg, arm, cap]
-    return join(parts, "stand")
+    """The barrel the unit turns on with its latch and its knob, the bent bracket, the joint with Nintendo's oval, and the two legs."""
+    B, J, parts = L.BARREL, L.JOINT, []
+    y, z = B["at"]
+    round_x = lambda name, ends, tone="body", steps=24: finished(plain(solid(name, [[(x, y + r * math.cos(a), z + r * math.sin(a)) for a in (2 * math.pi * k / steps for k in range(steps))] for x, r in ends], m["satin"]), m, tone), 40.0)  # noqa: E731
+    a, b = B["x"]
+    parts.append(round_x("barrel", [(a, B["r"] - 1.0), (a + 1.0, B["r"]), (b - 1.0, B["r"]), (b, B["r"] - 1.0)]))
+    half, (near, far), (low, high) = B["latch"]
+    latch = box("latch", -half, half, near, far, low, high, m["satin"])
+    bevel(latch, 1.4, 2)
+    parts.append(finished(plain(latch, m), 35.0))
+    for k in range(5):                                       # the ribs of its PUSH button
+        parts.append(plain(box("rib", -7.6, 7.6, near - 0.7, near + 1.0, low + 3.6 + 2.3 * k, low + 4.7 + 2.3 * k, m["satin"]), m))
+    (x0, x1, r), (k0, k1), (tall, wide) = B["knob"]
+    parts.append(round_x("shaft", [(x0 - 1.0, r), (x1 + 1.0, r)], steps=14))
+    knob = [(y + tall * math.sin(t) * f(t), z + tall * math.cos(t) * f(t)) for t in (2 * math.pi * k / 24 for k in range(24)) for f in (lambda t: wide / tall + (1 - wide / tall) * abs(math.cos(t)) ** 1.6,)]
+    parts.append(finished(plain(solid("knob", [[(x, y + (p - y) * q, z + (h - z) * q) for p, h in knob] for x, q in ((k0, 0.86), (k0 + 1.0, 1.0), (k1 - 1.0, 1.0), (k1, 0.86))], m["satin"]), m), 40.0))
+    (n0, n1), r = B["nut"]
+    parts.append(round_x("nut", [(n0, 1.4), (n0 + 1.6, r - 0.4), (n0 + 4.0, r), (n1 + 0.5, r)], "gloss", 12))
+    K = L.BRACKET
+    w0, w1 = K["half"]
+    line, t = K["line"], K["thick"]
+    rings = [[(-w, p, h), (w, p, h), (w, p + t * 0.7, h + t * 0.7), (-w, p + t * 0.7, h + t * 0.7)] for k, (p, h) in enumerate(line) for w in (w0 + (w1 - w0) * k / (len(line) - 1),)]
+    parts.append(finished(plain(solid("bracket", rings, m["satin"]), m, "gloss"), 40.0))
+    reach, level = K["tab"]
+    tab = [(w0, 11.0), (w0, reach - 12.0)] + [(w0 * math.cos(a), reach - 12.0 + 12.0 * math.sin(a)) for a in (math.pi * k / 10 for k in range(1, 10))] + [(-w0, reach - 12.0), (-w0, 11.0)]
+    parts.append(finished(plain(prism_z("tab", tab, level - 1.0, level + 1.0, m["satin"]), m, "gloss"), 30.0))
+    place = Matrix.Translation(J["at"]) @ Matrix.Rotation(-math.radians(J["lean"]), 4, "X")
+    f, g = J["deep"]
+    ring = lambda k, yy: [place @ Vector((x * k, yy, h * k)) for x, h in J["outline"]]  # noqa: E731
+    parts.append(finished(plain(solid("joint", [ring(0.93, f), ring(1.0, f + 1.6), ring(1.0, g)], m["satin"]), m), 40.0))
+    plate = quads("plate", [([place @ Vector((x, f - 0.08, h)) for x, h in ((-11.0, 0.6), (11.0, 0.6), (11.0, 6.6), (-11.0, 6.6))], (0, -1, 0))], m["satin"])
+    back_ = place.inverted()
+    uv = ATLAS.uv("oval", 22.0, 6.0)
+    paint(plate, m["satin"], lambda co: uv((back_ @ co).x + 11.0, 6.6 - (back_ @ co).z), lambda c, n, kind: True)
+    return parts + [plate] + leg(m, 1) + leg(m, -1)
 
 
-def face_outline():
-    """The controller's face: the two lobes and the bar between them, anticlockwise."""
-    lx, r = L.LOBES["x"], L.LOBES["r"]
-    zb, zt = L.LOBES["bar"]
-    top = math.degrees(math.atan2(zt, math.sqrt(r * r - zt * zt)))       # where the bar's edges meet the left lobe
-    bottom = math.degrees(math.atan2(zb, math.sqrt(r * r - zb * zb)))
+# ---- The cable -------------------------------------------------------------------------------------------------------------------
 
-    def lobe(cx, a0, a1):
-        return [(cx + r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
-                for a in [a0 + (a1 - a0) * k / 28 for k in range(29)]]
-    return lobe(-lx, top, 360.0 + bottom) + lobe(lx, 180.0 - bottom, 540.0 - top)
-
-
-def cross(s, a):
-    h, w = s / 2, a / 2
-    return [(w, -h), (w, -w), (h, -w), (h, w), (w, w), (w, h), (-w, h), (-w, w), (-h, w), (-h, -w), (-w, -w), (-w, -h)]
+def chain(turn, tilt, leaves, way):
+    """The cable's joints with the unit turned by `turn` degrees and tilted by `tilt`: from the block under its plug, straight down, to where it leaves the
+    controller, along way at rest and off to the right of the stand's joint with the unit round."""
+    C, (x, y) = L.CABLE, L.PORT["at"]
+    start = Vector(L.PIVOT) + Matrix.Rotation(math.radians(tilt), 3, "X") @ Matrix.Rotation(math.radians(turn), 3, "Z") @ (Vector((x, y, L.PLUG["choke"][1][1])) + Vector(L.STAND_AT) - Vector(L.PIVOT))
+    t = turn / TURN
+    hang = C["hang"][0] + (C["hang"][1] - C["hang"][0]) * math.sin(math.pi * t)
+    lead = way * (C["lead"][0] * (1 - t)) + Vector(C["lead"][1]) * t
+    return even([start, start - Vector((0.0, 0.0, hang)), leaves + lead, leaves], C["links"])
 
 
-def controller(m):
-    """The controller in its own frame (x across, y back from its face, z up from its face's middle): its body, the
-    pack and the grips; its D-pads and buttons, each with where its node goes."""
-    depth = L.LOBES["depth"]
-    shape = face_outline()
-    shell = solid("controller", [[(x, y, z) for x, z in shape] for y in (0.0, depth)], m["body"])
-    bevel(shell, 3.0, segments=2)
-    coloured(shell, m, "black")
-    face = atlas_uv(L.REGIONS["face"], 160.0, 64.0)
-    paint(shell, m["body"], lambda co: face(co.x + 80.0, 32.0 - co.z), lambda c, n, kind: n.y < -0.9)
-    (px0, px1), (py0, py1), (pz0, pz1) = L.PACK["x"], L.PACK["y"], L.PACK["z"]
-    pack = box("pack", px0, px1, py0, py1, pz0, pz1, m["body"])
-    bevel(pack, 2.0, segments=2)
-    coloured(pack, m, "black")
-    label = atlas_uv(L.REGIONS["pack"], px1 - px0, pz1 - pz0)
-    paint(pack, m["body"], lambda co: label(co.x - px0, pz1 - co.z), lambda c, n, kind: n.y < -0.9)
-    parts = [shell, pack]
-    r0, r1 = L.GRIP["r"]
-    for side in (-1, 1):
-        path = bezier([(side * x, y, z) for x, y, z in L.GRIP["path"]], 18)
-        grip = tube("grip", path, lambda t: r0 + (r1 - r0) * t, m["body"], 14)
-        coloured(grip, m, "black")
-        parts.append(grip)
-    body = join(parts, "controller")
-    nodes = {}
-    d = L.DPADS
-    for side, name in ((-1, "dpad_left"), (1, "dpad_right")):
-        pad = solid(name, [[(x, y, z) for x, z in cross(d["size"], d["arm"])] for y in (-d["height"], 1.0)], m["body"])
-        bevel(pad, 0.6, segments=1)
-        coloured(pad, m, "black")
-        nodes[name] = (pad, Vector((side * d["x"], 0.0, d["z"])))
-    for k, (x, z) in enumerate(L.SELECT_START["at"]):
-        b = solid(("select", "start")[k], [[(px, y, pz) for px, pz in circle(0.0, 0.0, L.SELECT_START["r"], 18)]
-                                            for y in (-L.SELECT_START["height"], 1.0)], m["grey"])
-        bevel(b, 0.8, segments=1)
-        nodes[("select", "start")[k]] = (b, Vector((x, 0.0, z)))
-    for k, (x, z) in enumerate(L.B_A["at"]):
-        b = solid(("b", "a")[k], [[(px, y, pz) for px, pz in circle(0.0, 0.0, L.B_A["r"], 18)]
-                                  for y in (-L.B_A["height"], 1.0)], m["body"])
-        bevel(b, 1.0, segments=1)
-        coloured(b, m, "red")
-        nodes[("b", "a")[k]] = (b, Vector((x, 0.0, z)))
-    return body, nodes
+def even(points, count):
+    """count + 1 points evenly along the Bezier curve with these four."""
+    a, b, c, d = points
+    line = [a * (1 - t) ** 3 + b * (3 * t * (1 - t) ** 2) + c * (3 * t * t * (1 - t)) + d * t ** 3 for t in (k / 120 for k in range(121))]
+    along = [0.0]
+    for p, q in zip(line, line[1:]):
+        along.append(along[-1] + (q - p).length)
+    out, k = [], 0
+    for i in range(count + 1):
+        want = along[-1] * i / count
+        while k < 119 and along[k + 1] < want:
+            k += 1
+        out.append(line[k].lerp(line[k + 1], (want - along[k]) / max(1e-9, along[k + 1] - along[k])))
+    return out
 
 
-def pad_frame():
-    """The controller's frame to the console's: standing on its grips' ends, leaning back, turned."""
-    (x, y), turn, lean = L.PAD["at"], L.PAD["turn"], L.PAD["lean"]
-    feet = -L.GRIP["path"][-1][2] + L.GRIP["r"][1]
-    return (Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
-            @ Matrix.Rotation(math.radians(-lean), 4, "X") @ Matrix.Translation((0.0, 0.0, feet)))
+def links(m, joints, long_):
+    """A link for each span of the cable, about its middle, so it laps over both its neighbours alike; turned as it lies there at rest."""
+    r, parts = L.CABLE["r"], {}
+    for k, (p, q) in enumerate(zip(joints, joints[1:])):
+        ends = [(r * 0.7, long_ / 2 + 0.75 * r), (r, long_ / 2), (r, -long_ / 2), (r * 0.7, -long_ / 2 - 0.75 * r)]
+        rows = [[(e * math.cos(a), e * math.sin(a), z) for a in (2 * math.pi * j / 10 for j in range(10))] for e, z in reversed(ends)]
+        part = finished(plain(solid(f"link{k}", rows, m["satin"]), m, "body"), 50.0)
+        part.rotation_mode = "QUATERNION"
+        part.rotation_quaternion = lying(p, q)
+        parts[f"link{k}"] = (part, (p + q) / 2)
+    return parts
 
 
-# ---- The focused clip ------------------------------------------------------------------------------------------------
-
-SCREENS = ("title", "game_1", "game_2")
-SINK = 1.0                # how far back a screen that isn't lit waits: behind its window's floor
-
-
-def lit(f):
-    if f < 56 or f >= 176:
-        return "title"
-    return "game_1" if ((f - 56) // 6) % 2 == 0 else "game_2"
+def lying(p, q):
+    """The turn that lays a link, made along -z, from p to q."""
+    return Vector((0.0, 0.0, -1.0)).rotation_difference((q - p).normalized())
 
 
-def timeline(f):
-    turn = 180.0 * smooth(phase(f, 16, 46)) * (1 - smooth(phase(f, 176, 206)))
-    nod = 6.0 * math.sin(math.pi * phase(f, 44, 58)) - 6.0 * math.sin(math.pi * phase(f, 204, 216))
-    poses = {"virtualboy": Pose(spin=turn, pitch=nod)}
-    for eye in ("left", "right"):
-        for name in SCREENS:
-            poses[f"{eye}_{name}"] = Pose() if name == lit(f) else Pose(y=-SINK)
-    t = phase(f, 60, 170)
-    k = math.sin(math.pi * t)
-    poses["dpad_left"] = Pose(roll=8.0 * k * math.sin(2 * math.pi * 4.0 * t),
-                              pitch=8.0 * k * math.cos(2 * math.pi * 3.0 * t))
-    poses["dpad_right"] = Pose()
-    press = lambda f0: smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 5, f0 + 9)))   # noqa: E731
-    poses["a"] = Pose(y=2.0 * max(press(f0) for f0 in (64, 88, 112, 136, 160)))
-    poses["b"] = Pose(y=2.0 * max(press(f0) for f0 in (100, 148)))
-    poses["select"] = Pose()
-    poses["start"] = Pose(y=1.6 * press(50))
+class Turn(Pose):
+    """A Pose whose turn is a given one."""
+
+    def __init__(self, offset, turn):
+        super().__init__(*offset)
+        self.turn = turn
+
+    def rotation(self):
+        return self.turn
+
+
+# ---- The focused clip --------------------------------------------------------------------------------------------------------------
+
+AWAY, HOME = (14, 62), (236, 284)                            # the unit turns to the viewer, and back
+BACK, LEVEL = (50, 68), (230, 246)                           # and tilts back on it, for its eyes to look up at them
+TURN, TILT = 200.0, -13.0
+SHOWN = dict(boot=((66, 96),), title=((96, 128),), game=((128, 228),))
+HITS = dict(start=(118,), a=(140, 158, 176, 194, 212), b=(149, 185, 203))
+
+
+def tap(f, f0, hold=2):
+    return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
+
+
+def shown(f):
+    """Which picture the windows show, if any."""
+    for name, spans in SHOWN.items():
+        if any(a <= f < b for a, b in spans):
+            return name if name != "game" else ("game_1" if (f // 7) % 2 == 0 else "game_2")
+    return None
+
+
+def turned(f, a, b, c, d):
+    """How far a move is made: from frame a to b, and taken back from c to d."""
+    return smooth(phase(f, a, b)) - smooth(phase(f, c, d))
+
+
+def timeline(rest, leaves, way, out):
+    def poses(f):
+        turn, tilt = TURN * turned(f, *AWAY, *HOME), TILT * turned(f, *BACK, *LEVEL)
+        moves = {"virtualboy": Pose(spin=turn, pitch=tilt)}
+        for eye in ("left", "right"):
+            for name in L.SCREENS:
+                moves[f"{eye}_{name}"] = Pose() if name == shown(f) else Pose(scale=HIDDEN)
+        joints = rest if turn == 0.0 else chain(turn, tilt, leaves, way)
+        for k in range(L.CABLE["links"]):
+            moves[f"link{k}"] = Turn((joints[k] + joints[k + 1] - rest[k] - rest[k + 1]) / 2, lying(joints[k], joints[k + 1]) @ lying(rest[k], rest[k + 1]).inverted())
+        t = phase(f, 134, 226)
+        k = min(1.0, 5.0 * t, 5.0 * (1 - t)) if 0 < t < 1 else 0.0
+        rock = Quaternion(out.cross(Vector((0.0, 0.0, 1.0))).normalized(), math.radians(6.0 * k * math.sin(2 * math.pi * 4.0 * t))) @ Quaternion(Vector((0.0, 0.0, 1.0)), math.radians(6.0 * k * math.cos(2 * math.pi * 3.0 * t)))
+        moves["dpad_left"] = Turn((0.0, 0.0, 0.0), rock)
+        for name, hits in HITS.items():
+            moves[name] = Pose(*(out * -1.6 * max(tap(f, f0) for f0 in hits)))
+        return moves
     return poses
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+# ---- Main --------------------------------------------------------------------------------------------------------------------------
+
+def bake(parts, blockers, view, **how):
+    lit(parts, blockers, *view, L.SWATCHES, (L.ATLAS, L.ATLAS), boxes=L.BOXES, lamps=L.LAMPS, **how)
+
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
+    view = tuple(float(a) for a in args[2:4]) if len(args) > 3 else L.VIEW
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    atlas = bpy.data.images.load(os.path.join(images, "virtualboy_print.png"))
-    m = {"body": material("body", L.COLOURS["print"], ROUGHNESS["body"], atlas),
-         "screen": material("screen", L.COLOURS["print"], ROUGHNESS["screen"], atlas),
-         "grey": material("grey", L.COLOURS["grey"], ROUGHNESS["grey"]),
-         "rubber": material("rubber", L.COLOURS["rubber"], ROUGHNESS["rubber"])}
+    bpy.context.scene.render.fps = L.FPS
+    image = bpy.data.images.load(os.path.join(images, "virtualboy_print.png"))
+    m = materials(L.COLOURS, ROUGHNESS, dict.fromkeys(ROUGHNESS, image))
 
-    head = Vector((L.HEAD["at"][0], L.HEAD["at"][1], L.HEAD["top"]))
-    box_ = unit(m)
-    box_.data.transform(Matrix.Translation((-head.x, -head.y, 0.0)))   # its origin over the head, where it turns
-    eye_nodes = screens(m)
-    holder = stand(m)
-    pad_body, pad_nodes = controller(m)
-    to_world = pad_frame()
-    pad_body.data.transform(to_world)
-    cord_start = to_world @ Vector((0.0, 12.0, L.LOBES["bar"][1] - 2.0))
-    cord_end = Vector((70.0, 96.0, L.HEAD["top"] + 2.0))
-    cord = tube("cord", bezier([cord_start, cord_start + Vector((-10.0, 30.0, 60.0)),
-                                cord_end + Vector((10.0, -20.0, -90.0)), cord_end], 30), 2.0, m["body"], 8)
-    coloured(cord, m, "black")
-    fixed = join([holder, pad_body, cord], "stand")
-    for obj in [fixed, box_] + [p for p, _ in list(eye_nodes.values()) + list(pad_nodes.values())]:
-        for poly in obj.data.polygons:
-            poly.use_smooth = True
-        obj.data.set_sharp_from_angle(angle=math.radians(35))
+    unit = shell(m) + top(m) + base(m) + sides(m) + back(m)
+    bake(unit, unit, view, reach=16.0, strength=0.62, rays=48)
+    whole_unit = join(unit, "virtualboy")
+    pivot = Vector(L.PIVOT)
+    whole_unit.data.transform(Matrix.Translation(Vector(L.STAND_AT) - pivot))
+    frame = stand(m)
+    bake(frame, frame, view, reach=9.0, strength=0.5, rays=32)
+    pad, held, face_way, leaves, way = virtualboy_pad.build(m)
+    movers = [part for part, _ in held.values()]
+    bake([pad] + movers, [pad], view, reach=8.0, strength=0.5, rays=32)
+    for part, where in held.values():
+        part.data.transform(Matrix.Translation(-where))
+    rest = chain(0.0, 0.0, leaves, way)
+    cable = links(m, rest, (lambda j: max((q - p).length for p, q in zip(j, j[1:])))(chain(TURN, TILT, leaves, way)))
+    bake([part for part, _ in cable.values()], [], view, strength=0.0)
+    shows = screens(m)
+    shade([part for part, _ in shows.values()], [], strength=0.0)
 
-    root = bpy.data.objects.new("virtualboy_root", None)
-    scene.collection.objects.link(root)
-    fixed.parent = root
-    box_.parent = fixed
-    box_.location = head
-    nodes = {"virtualboy": box_}
-    for name, (part, where) in eye_nodes.items():
-        part.parent = box_
-        part.location = where - Vector((head.x, head.y, 0.0))
-        nodes[name] = part
-    turn = Matrix.Rotation(math.radians(L.PAD["turn"]), 4, "Z") @ Matrix.Rotation(math.radians(-L.PAD["lean"]), 4, "X")
-    for name, (part, where) in pad_nodes.items():
-        part.data.transform(turn)
-        part.parent = fixed
-        part.location = to_world @ where
-        nodes[name] = part
-
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in fixed.data.vertices] + [tilt @ (v.co + head) for v in box_.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [fixed] + list(nodes.values())
-    print(f"Virtual Boy: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(box_.data)} the unit), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    whole = join(frame + [pad], "stand")
+    parts = {"virtualboy": (whole_unit, pivot), **held, **cable}
+    parts.update({name: (part, where + Vector(L.STAND_AT) - pivot, "virtualboy") for name, (part, where) in shows.items()})
+    finish("virtualboy", whole, parts, timeline(rest, leaves, way, face_way), L.LENGTH, *view, out, "Virtual Boy", shaded=True)
 
 
 if __name__ == "__main__":

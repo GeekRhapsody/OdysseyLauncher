@@ -1,13 +1,17 @@
-"""The Virtual Boy's printing and screens (virtualboy_print.png), for the console theme's model (virtualboy.py).
+"""The Virtual Boy's printing and screens (virtualboy_print.png), for the console theme's model (virtualboy.py, virtualboy_pad.py).
 
-One image, laid out as virtualboy_layout.REGIONS says: VIRTUAL BOY on the unit's red front, the controller's battery
-pack (VIRTUAL BOY, the Nintendo oval), the stand's Nintendo plate, the controller's face (its lobes, SELECT, START, B,
-A, the power switch), the screens three ways in the Virtual Boy's red on black (a made-up game, Odyssey: its title,
-then the ship over a grid running into the distance, a shot), and swatches. Run it with the system Python (Pillow):
+One image, laid out as virtualboy_layout.REGIONS says: the controller's face in millimetres (its lobes, SELECT, START, B, A, the power
+switch's slot, VIRTUAL BOY and Nintendo's oval), with the light on its black plastic (virtualboy_layout.lit()); what each window shows, in the
+Virtual Boy's four shades of red on black (its own name as it starts, then a made-up game, Odyssey: its title, and the ship over a grid
+running into the distance, twice, a shot apart); VIRTUAL BOY on the red front; Nintendo's oval; and swatches.
+
+VIRTUAL BOY is virtualboy_logo.svg and Nintendo's name nintendo_logo.svg, their real shapes (Wikimedia Commons, public domain as text
+logos). Run it with the system Python (Pillow, ImageMagick):
 
     python tools/console-models/virtualboy_print.py <out folder>
 """
 
+import functools
 import math
 import os
 import random
@@ -17,85 +21,84 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import virtualboy_layout as L  # noqa: E402
-from retro_pc_print import rgb  # noqa: E402
+from n64_print import coverage  # noqa: E402
+from retro_pc_print import shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
+from xbox_print import moulded, stamped, swatches  # noqa: E402
 
-RED = rgb(L.COLOURS["red"])
-BLACK = rgb(L.COLOURS["black"])
-GREY = (150, 152, 158)
-LIGHT = (205, 207, 212)
-# The screens' four shades of red.
+LETTERS = (206, 208, 214)
+# The windows' four shades of red.
 SHADES = [(0, 0, 0), (96, 6, 4), (176, 14, 8), (255, 34, 20)]
+TONES = dict(body=L.SATIN, gloss=L.SATIN, red=L.RED, grey=L.GREY, dark=(7, 7, 9), gap=(10, 10, 12), cloth=(38, 40, 46), fold=(26, 27, 32), glass=(62, 20, 20), pale=(196, 199, 206),
+             cart=(128, 131, 140), rubber=(24, 25, 28), seam=(110, 8, 14))
 
 
-def condensed(reg, text, font, x0, y0, x1, y1, fill):
-    """text stretched to the box (x0, y0)-(x1, y1), as the Virtual Boy's tall, narrow logo is."""
-    f = ImageFont.truetype(FONTS + font, 200)
-    mask = Image.new("L", (round(f.getlength(text)) + 40, 280), 0)
-    ImageDraw.Draw(mask).text((20, 140), text, font=f, fill=255, anchor="lm")
-    mask = mask.crop(mask.getbbox())
-    a, b, c, d = reg.box(x0, y0, x1, y1)
-    mask = mask.resize((max(1, round(c - a)), max(1, round(d - b))), Image.LANCZOS)
-    reg.img.paste(Image.new("RGBA", mask.size, fill + (255,)), (round(a), round(b)), mask)
+@functools.lru_cache
+def ink(svg, channel, height):
+    return coverage(svg, channel, height)
 
 
-def nintendo(reg, cx, cy, w, h, colour):
-    """Nintendo in its oval."""
-    reg.rect_(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, None, r=h / 2, outline=colour, width=h * 0.08)
-    reg.text("Nintendo", "arialbd.ttf", h * 0.62, cx, cy, colour)
+def wordmark(across):
+    logo = ink("virtualboy_logo.svg", None, 400)
+    return logo.resize((across, round(logo.height * across / logo.width)), Image.LANCZOS)
 
 
-# ---- The unit, the pack, the plate, the controller's face ------------------------------------------------------------
+# ---- The unit and the controller ---------------------------------------------------------------------------------------------
 
 def front():
-    """The unit's front round the logo, seen from in front: x from LOGO's area's left, z down from its top."""
-    x0, x1, z0, z1 = L.LOGO["area"]
-    reg = Region(L.REGIONS["front"], x1 - x0, z1 - z0, RED)
-    (lx0, lx1), (lz0, lz1) = L.LOGO["x"], L.LOGO["z"]
-    condensed(reg, "VIRTUAL BOY", "bahnschrift.ttf", lx0 - x0, z1 - lz1 + 6.0, lx1 - x0, z1 - lz0 - 6.0, (62, 60, 64))
-    reg.text("TM", "arial.ttf", 1.8, lx1 - x0 + 1.4, z1 - lz0 - 7.0, (62, 60, 64), anchor="lm")
+    """VIRTUAL BOY on the red: the patch of the front between PRINT_ROWS."""
+    x0, x1, z0, z1 = L.LOGO["bleed"]
+    reg = Region(L.REGIONS["logo"], x1 - x0, z1 - z0, L.RED)
+    (a, b), (c, d) = L.LOGO["x"], L.LOGO["z"]
+    stamped(reg, ink("virtualboy_logo.svg", None, 400), ((a + b) / 2 - x0, z1 - (c + d) / 2), (b - a, d - c), L.INK)
     return reg
 
 
-def pack():
-    """The battery pack's front: x across its width, z down from its top."""
-    (x0, x1), (z0, z1) = L.PACK["x"], L.PACK["z"]
-    w, h = x1 - x0, z1 - z0
-    reg = Region(L.REGIONS["pack"], w, h, (46, 46, 50))
-    condensed(reg, "VIRTUAL BOY", "bahnschrift.ttf", 6.0, 8.0, w - 6.0, 22.0, GREY)
-    nintendo(reg, w / 2, 31.0, 26.0, 7.0, (28, 28, 30))
+def oval():
+    """Nintendo's oval in relief on black plastic, for the badges, the stand and the panel at the back."""
+    base = L.lit((0.0, -1.0, 0.25))
+    reg = Region(L.REGIONS["oval"], 27.9, 8.4, base)
+    moulded(reg, ink("nintendo_logo.svg", "G", 600), (13.95, 4.2), (24.6, 6.6), shade(base, 0.12))
     return reg
 
 
-def plate():
-    w, h = L.JOINT["size"][0], L.JOINT["size"][2] - 4.0
-    reg = Region(L.REGIONS["plate"], w, h, (22, 22, 24))
-    nintendo(reg, w / 2, h * 0.38, 26.0, 7.0, (60, 60, 64))
-    reg.text("MADE IN JAPAN", "arial.ttf", 2.2, w / 2, h * 0.68, (60, 60, 64))
-    reg.text("PAT. PEND.", "arial.ttf", 2.2, w / 2, h * 0.8, (60, 60, 64))
-    return reg
+def slanted(reg, word, at, size, turn):
+    """A word in the controller's wide slanting letters, its middle at a point, turned."""
+    font = ImageFont.truetype(FONTS + "arialbi.ttf", 160)
+    mask = Image.new("L", (round(font.getlength(word)) + 60, 220), 0)
+    ImageDraw.Draw(mask).text((30, 110), word, font=font, fill=255, anchor="lm")
+    mask = mask.crop(mask.getbbox())
+    k = size * reg.sy / mask.height
+    mask = mask.resize((round(mask.width * k * 1.25), round(mask.height * k)), Image.LANCZOS).rotate(turn, Image.BICUBIC, expand=True)
+    x, y = reg.p(*at)
+    reg.img.paste(Image.new("RGBA", mask.size, LETTERS + (255,)), (round(x - mask.width / 2), round(y - mask.height / 2)), mask)
 
 
 def face():
-    """The controller's face from in front: x from 80 left of its middle, z down from 32 above it."""
-    reg = Region(L.REGIONS["face"], 160.0, 64.0, BLACK)
-
-    def at(x, z):
-        return x + 80.0, 32.0 - z
-
-    lx, lr = L.LOBES["x"], L.LOBES["r"]
-    for side in (-1, 1):
-        reg.circle(*at(side * lx, 0.0), lr - 3.0, (34, 34, 38))
-    (sx, sz), (tx, tz) = L.SELECT_START["at"]
-    reg.text("SELECT", "arialbd.ttf", 2.4, *at(sx - 2.0, sz + 8.0), LIGHT)
-    reg.text("START", "arialbd.ttf", 2.4, *at(tx + 4.0, tz + 8.0), LIGHT)
-    (bx, bz), (ax, az) = L.B_A["at"]
-    reg.text("B", "arialbd.ttf", 3.0, *at(bx, bz + 9.0), LIGHT)
-    reg.text("A", "arialbd.ttf", 3.0, *at(ax, az + 9.0), LIGHT)
-    reg.rect_(*at(-10.0, 20.0), *at(10.0, 15.0), (110, 112, 118), r=1.0)          # the power switch
-    reg.rect_(*at(-10.0, 20.0), *at(-6.0, 15.0), (200, 30, 26))
-    reg.text("OFF", "arial.ttf", 1.8, *at(-6.0, 23.0), GREY)
-    reg.text("ON", "arial.ttf", 1.8, *at(6.0, 23.0), GREY)
+    """The controller's face, looked at straight on."""
+    x0, x1, y0, y1 = L.PAD_VIEW
+    plastic = L.lit(L.pad_out(), share=0.8)
+    reg = Region(L.REGIONS["face"], x1 - x0, y1 - y0, plastic)
+    at = lambda x, y: (x - x0, y1 - y)  # noqa: E731
+    dark = shade(plastic, -0.72)
+    for side in (-1, 1):                                    # the d-pads' wells
+        x, y = L.PADS["at"]
+        arm, reach = L.PADS["arm"] + 0.7, L.PADS["reach"] + 0.7
+        reg.circle(*at(side * x, y), 8.9, shade(plastic, -0.4))
+        reg.circle(*at(side * x, y), 8.6, plastic)
+        reg.rect_(*at(side * x - arm, y + reach), *at(side * x + arm, y - reach), dark, r=1.0)
+        reg.rect_(*at(side * x - reach, y + arm), *at(side * x + reach, y - arm), dark, r=1.0)
+    slanted(reg, "SELECT", at(-27.0, 3.4), 1.85, -23.0)
+    slanted(reg, "START", at(-15.2, -2.0), 1.85, -23.0)
+    slanted(reg, "B", at(14.7, -2.2), 2.4, 24.0)
+    slanted(reg, "A", at(26.2, 3.0), 2.4, 24.0)
+    (sx, sy), (w, h) = L.SWITCH["at"], L.SWITCH["size"]
+    slot = [(sx - w / 2, sy + h / 2), (sx + w / 2, sy + h / 2), (sx + w / 2 - 3.4, sy - h / 2), (sx - w / 2 + 3.4, sy - h / 2)]
+    reg.poly([at(*p) for p in slot], (190, 16, 22))
+    stamped(reg, ink("virtualboy_logo.svg", None, 400), at(0.0, -33.6), (33.0, 8.3), LETTERS)
+    y = (L.BLOCK["y"][1] + L.BLOCK["y"][2]) / 2
+    reg.rect_(*at(-40.0, L.BLOCK["y"][1]), *at(40.0, y1 - 200.0), shade(plastic, -0.16))
+    moulded(reg, ink("nintendo_logo.svg", "G", 600), at(0.0, y), (18.6, 4.6), shade(plastic, 0.1))
     return reg
 
 
@@ -103,13 +106,23 @@ def face():
 
 def screen(draw_fn):
     """One eye's screen, red on black at twice its size, then softened as the LEDs' lines are."""
-    w, h = L.SCREEN_PX
+    w, h = L.REGIONS["title"][2:]
     img = Image.new("RGB", (w * 2, h * 2), SHADES[0])
     d = ImageDraw.Draw(img)
     draw_fn(d, w * 2, h * 2)
     img = img.resize((w, h), Image.LANCZOS)
     glow = img.filter(ImageFilter.GaussianBlur(1.6))
     return Image.blend(img, glow, 0.35)
+
+
+def boot(d, w, h):
+    """What the real one shows as it starts: its name in a frame, over a band of dots."""
+    for x in range(round(w * 0.22), round(w * 0.78), 6):
+        for y in range(round(h * 0.06), round(h * 0.94), 6):
+            d.rectangle([x, y, x + 2, y + 2], fill=SHADES[2])
+    d.rectangle([w * 0.09, h * 0.28, w * 0.91, h * 0.72], fill=SHADES[0], outline=SHADES[3], width=5)
+    ink = wordmark(round(w * 0.68))
+    d.bitmap((round((w - ink.width) / 2), round((h - ink.height) / 2)), ink, fill=SHADES[3])
 
 
 def ship(d, cx, cy, s, colour):
@@ -123,11 +136,11 @@ def ship(d, cx, cy, s, colour):
 def grid(d, w, h, horizon, scroll):
     """A floor of red lines running into the distance from the horizon."""
     for k in range(-9, 10):
-        d.line([(w / 2 + k * w * 0.12, h), (w / 2 + k * w * 0.012, horizon)], fill=SHADES[1], width=2)
+        d.line([(w / 2 + k * w * 0.12, h), (w / 2 + k * w * 0.012, horizon)], fill=SHADES[2], width=2)
     for k in range(9):
         t = ((k + scroll) % 9) / 9.0
         y = horizon + (h - horizon) * t ** 2.2
-        d.line([(0, y), (w, y)], fill=SHADES[2] if t > 0.4 else SHADES[1], width=2)
+        d.line([(0, y), (w, y)], fill=SHADES[2], width=3 if t > 0.4 else 2)
 
 
 def planet(d, cx, cy, r):
@@ -174,16 +187,12 @@ def game(frame):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), BLACK)
-    for reg in (front(), pack(), plate(), face()):
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (20, 20, 22))
+    for reg in (front(), oval(), face()):
         reg.paste(image)
-    for name, draw_fn in (("title", title), ("game_1", game(0)), ("game_2", game(1))):
-        x, y, w, h = L.REGIONS[name]
-        image.paste(screen(draw_fn), (x, y))
-    d = ImageDraw.Draw(image)
-    for name, (x, y) in L.SWATCHES.items():
-        colour = (6, 2, 2) if name == "dark" else rgb(L.COLOURS[name])
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
+    for name, draw in zip(L.SCREENS, (boot, title, game(0), game(1))):
+        image.paste(screen(draw), L.REGIONS[name][:2])
+    swatches(image, L.SWATCHES, TONES)
     path = os.path.join(out, "virtualboy_print.png")
     image.save(path, optimize=True)
     print(path)
