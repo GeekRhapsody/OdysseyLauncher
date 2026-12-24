@@ -1,265 +1,402 @@
-"""The Pokémon mini's printing and screens (pokemini_print.png), for the console theme's model (pokemini.py).
+"""The Pokémon mini's printing, for the console theme's model (pokemini.py). pokemini_layout.py has the measurements and
+where each part is in the textures.
 
-One image, laid out as pokemini_layout.REGIONS says: the front half's face (the frosted clear plastic, its screws, the
-board's edge, the wells and rings showing faintly through it, POWER and RESET), the black oval (the Nintendo badge,
-Pokémon mini), the LCD five ways, drawn as its 96 x 64 pixels (the clock, Odyssey's title, two moments of its play and
-the bump that shakes it), the cartridge's label, the D-pad's arrows, and swatches. Run it with the system Python
-(Pillow):
+Writes three images into a folder:
+- pokemini_shell.png: the clear front half, its colour and how much it hides (alpha): denser at its edges, where it is
+  seen through more of itself, and in the rings and wells moulded in it round the lens, the D-pad and the buttons.
+- pokemini_print.png: everything solid: what shows through the plastic (`inside`: the grey rubber sheet under the
+  buttons, the white board at the lower right, the screw posts), the black lens, the back's print and its rating label,
+  the buttons' tops, the cartridge's two sides and swatches.
+- pokemini_screen.png: the lens's window with the LCD switched off, the `video` material's own texture.
 
-    python tools/console-models/pokemini_print.py <out folder>
+Pokémon mini is its real logo (pokemini_logo.svg) and Nintendo's name nintendo_logo.svg (Wikimedia Commons, public
+domain as text logos). The cartridge is a made-up game, Odyssey: its label's rocket is paintings.py's `pokemini_label`.
+Run it with the system Python (Pillow, numpy, ImageMagick for the SVGs):
+
+    python tools/console-models/pokemini_print.py artifacts/pokemini
 """
 
+import io
+import math
 import os
+import subprocess
 import sys
+from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import pokemini_layout as L  # noqa: E402
-from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from gba_print import Canvas, circle, mix, rgb, rounded_rect, stadium  # noqa: E402
+from n64_print import coverage  # noqa: E402
+from wonderswan_print import Clear, soft, stamp  # noqa: E402
 
-CLEAR = rgb(L.COLOURS["clear"])
-WHITE = (240, 240, 242)
-YELLOW = (250, 210, 40)
-
-# ---- The LCD: 96 x 64 pixels, a few glyphs, sprites ------------------------------------------------------------------
-
-GLYPHS = {   # 3 x 5
-    "0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"],
-    "2": ["111", "001", "111", "100", "111"], "4": ["101", "101", "111", "001", "001"],
-    "5": ["111", "100", "111", "001", "111"], "8": ["111", "101", "111", "101", "111"],
-    "9": ["111", "101", "111", "001", "111"], ":": ["0", "1", "0", "1", "0"], " ": ["000"] * 5,
-    "O": ["111", "101", "101", "101", "111"], "D": ["110", "101", "101", "101", "110"],
-    "Y": ["101", "101", "010", "010", "010"], "S": ["111", "100", "111", "001", "111"],
-    "E": ["111", "100", "110", "100", "111"], "M": ["101", "111", "111", "101", "101"],
-    "I": ["111", "010", "010", "010", "111"], "N": ["110", "101", "101", "101", "101"],
-    "P": ["111", "101", "111", "100", "100"], "U": ["101", "101", "101", "101", "111"],
-    "H": ["101", "101", "111", "101", "101"], "A": ["111", "101", "111", "101", "101"],
-    "B": ["110", "101", "110", "101", "110"], "!": ["1", "1", "1", "0", "1"],
-}
-SHIP = ["110000000000", "011100000000", "011111110000", "111111111110", "011111110000", "011100000000",
-        "110000000000"]
-ROCK = ["00111100", "01111110", "11101111", "11111111", "11111011", "01111110", "00111100"]
+PAINTINGS = os.path.join(HERE, "..", "..", "artifacts", "console-paintings")
+WHITE, BLACK = (255, 255, 255), (0, 0, 0)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+NAME_SPLIT = 0.66                 # how far along the logo Pokémon ends and mini starts
 
 
-def lcd(draw_fn, inverted=False):
-    """The LCD as 96 x 64 pixels: draw_fn(put) puts pixels (x, y, tone: 1 ink, 2 half tone); then scaled into its
-    window with a margin, the pixels' faint grid showing."""
-    pixels = {}
+# ---- The logos --------------------------------------------------------------------------------------------------------
 
-    def put(x, y, tone=1):
-        if 0 <= x < 96 and 0 <= y < 64:
-            pixels[(x, y)] = tone
-
-    draw_fn(put)
-    w, h = L.SCREEN_PX
-    bg, ink, shade = rgb(L.COLOURS["lcd"]), rgb(L.COLOURS["ink"]), rgb(L.COLOURS["shade"])
-    if inverted:
-        bg, ink = ink, bg
-    img = Image.new("RGB", (w, h), bg)
-    d = ImageDraw.Draw(img)
-    s = 2
-    x0, y0 = (w - 96 * s) // 2, (h - 64 * s) // 2
-    ghost = tuple(round(c * 0.96) for c in bg)
-    for y in range(64):
-        for x in range(96):
-            tone = pixels.get((x, y), 0)
-            colour = ink if tone == 1 else shade if tone == 2 else ghost
-            d.rectangle([x0 + x * s, y0 + y * s, x0 + x * s + s - 1, y0 + y * s + s - 1], fill=colour)
-    return img.filter(ImageFilter.GaussianBlur(0.35))
+@lru_cache
+def pokemon_mini():
+    """The logo's letters as two masks the same size, Pokémon's and mini's, cropped to both."""
+    png = subprocess.run(["magick", "-density", "900", os.path.join(HERE, "pokemini_logo.svg"), "png:-"], check=True,
+                         capture_output=True).stdout
+    ink = Image.open(io.BytesIO(png)).convert("RGB").getchannel("R")
+    ink = ink.crop((8, 8, ink.width - 8, ink.height - 8))     # its black box's edge fades to the page
+    ink = ink.crop(ink.point(lambda v: 255 if v > 40 else 0).getbbox())
+    split = round(ink.width * NAME_SPLIT)
+    first, second = ink.copy(), ink.copy()
+    first.paste(0, (split, 0, ink.width, ink.height))
+    second.paste(0, (0, 0, split, ink.height))
+    return first, second
 
 
-def text(put, s, x, y, scale=1):
-    for c in s:
-        rows = GLYPHS[c]
-        for j, row in enumerate(rows):
-            for i, bit in enumerate(row):
-                if bit == "1":
-                    for dy in range(scale):
-                        for dx in range(scale):
-                            put(x + i * scale + dx, y + j * scale + dy)
-        x += (len(rows[0]) + 1) * scale
+def name(c, box, first, second):
+    """Pokémon mini across a box (x0, x1, z0, z1), in its two colours."""
+    for mask, colour in zip(pokemon_mini(), (first, second)):
+        stamp(c, mask, *box, colour)
 
 
-def width(s, scale=1):
-    return sum((len(GLYPHS[c][0]) + 1) * scale for c in s) - scale
+# ---- The clear front half -----------------------------------------------------------------------------------------------
+
+def oval_ring(grow, n=96):
+    (x, z), (rx, rz) = L.OVAL["at"], L.OVAL["r"]
+    return [(x + (rx + grow) * math.cos(2 * math.pi * k / n), z + (rz + grow) * math.sin(2 * math.pi * k / n))
+            for k in range(n)]
 
 
-def sprite(put, rows, x, y, tone=1):
-    for j, row in enumerate(rows):
-        for i, bit in enumerate(row):
-            if bit == "1":
-                put(x + i, y + j, tone)
+def moulded_line(s, points, width, base, closed=True):
+    """A ridge or a wall moulded in the plastic: a dark line with a lit one beside it, up and to the left."""
+    loop = points + points[:1] if closed else points
+    s.stroke(loop, width, mix(base, BLACK, 0.34), 150, blur=0.12, strength=0.8)
+    s.stroke([(x - 0.28, z + 0.28) for x, z in loop], width * 0.6, mix(base, WHITE, 0.75), 160, blur=0.08, strength=0.8)
 
 
-def stars(put, seed):
-    for k in range(14):
-        put((k * 29 + seed * 13) % 96, (k * 17 + seed * 7) % 44 + 10)
+def button_well(s, key, base):
+    """The well round A or B, with its three lugs."""
+    x, z = L.BUTTONS[key]
+    for degrees in L.TABS[key]:
+        a = math.radians(degrees)
+        lug = stadium(x + 4.6 * math.cos(a), z + 4.6 * math.sin(a), 4.4, 3.4, degrees)
+        moulded_line(s, lug, 0.32, base)
+    s.shape(circle(x, z, L.BUTTONS["well"]), mix(base, WHITE, 0.2), 95)
+    moulded_line(s, circle(x, z, L.BUTTONS["well"]), 0.32, base)
+    s.shape(circle(x - 0.2, z - 0.3, L.BUTTONS["r"] + 0.55), mix(base, BLACK, 0.6), 200, blur=0.35)
 
 
-def planet(put, cx, cy, r):
-    for y in range(cy - r, cy + r + 1):
-        for x in range(cx - 2 * r, cx + 2 * r + 1):
-            d = ((x - cx) / r) ** 2 + ((y - cy) / r) ** 2
-            if d <= 1.0:
-                put(x, y, 2 if d < 0.8 else 1)
-            elif abs(((x - cx) / (1.9 * r)) ** 2 + ((y - cy) / (0.42 * r)) ** 2 - 1.0) < 0.12:
-                put(x, y, 1)
+def legend(s, word, x, z, size, base):
+    """A word moulded in the plastic, no other colour than its own shade."""
+    for d, tone, hides in ((0.11, mix(base, BLACK, 0.45), 190), (-0.07, mix(base, WHITE, 0.6), 170)):
+        s.colour.text(word, "arial.ttf", size, x + d, z - d, tone, stretch=1.12)
+        s.hides.text(word, "arial.ttf", size, x + d, z - d, (hides,) * 3, stretch=1.12)
 
 
-def clock_screen(put):
-    text(put, "ODYSSEY", (96 - width("ODYSSEY")) // 2, 3)
-    t = "12:00"
-    text(put, t, (96 - width(t, 3)) // 2, 18, 3)
-    sprite(put, SHIP, 10, 46)
-    planet(put, 74, 50, 6)
+def shell(atlas, outline):
+    base = C["clear"]
+    s = Clear(L.SHELL_REGIONS["front"], L.FACE_BOX, base, 82)
+    loop = outline + outline[:1]
+    s.stroke(loop, 7.0, mix(base, C["blue"], 0.16), 132, blur=1.2, strength=0.85)
+    s.stroke(loop, 1.6, mix(base, WHITE, 0.5), 175, blur=0.35, strength=0.8)
+    inner = [(x * 0.915, 37.0 + (z - 37.0) * 0.935) for x, z in outline]
+    moulded_line(s, inner, 0.3, base)
+    # The groove round the lens, its two walls catching the light.
+    s.stroke(oval_ring(0.95) + oval_ring(0.95)[:1], 1.9, mix(base, BLACK, 0.26), 150, blur=0.25)
+    moulded_line(s, oval_ring(L.OVAL["ring"]), 0.34, base)
+    s.stroke(oval_ring(0.35) + oval_ring(0.35)[:1], 0.6, mix(base, BLACK, 0.7), 225, blur=0.1)
+    (dx, dz) = L.DPAD["at"]
+    moulded_line(s, circle(dx, dz, L.DPAD["well"], 72), 0.35, base)
+    for key in "ab":
+        button_well(s, key, base)
+    for spec in (L.POWER, L.RESET):
+        x, z = spec["at"]
+        s.shape(circle(x, z, spec["ring"]), mix(base, WHITE, 0.3), 120)
+        moulded_line(s, circle(x, z, spec["ring"]), 0.34, base)
+        hole = spec.get("hole", spec["r"] + 0.55)
+        s.shape(circle(x, z, hole), mix(base, BLACK, 0.5), 200, blur=0.15)
+    s.shape(circle(*L.RESET["at"], L.RESET["r"]), mix(base, BLACK, 0.82), 245)
+    legend(s, "POWER", 0.0, 27.9, 1.75, base)
+    legend(s, "RESET", 0.0, 18.9, 1.6, base)
+    s.paste(atlas)
 
 
-def title_screen(put):
-    text(put, "ODYSSEY", (96 - width("ODYSSEY", 2)) // 2, 4, 2)
-    text(put, "MINI", (96 - width("MINI")) // 2, 18)
-    stars(put, 1)
-    sprite(put, SHIP, 20, 30)
-    planet(put, 68, 34, 7)
-    text(put, "PUSH A", (96 - width("PUSH A")) // 2, 54)
+# ---- What shows through it ----------------------------------------------------------------------------------------------
+
+def inside(atlas, outline):
+    """The front of what's inside, a little out of focus, as the plastic is slightly frosted."""
+    c = Canvas(L.REGIONS["inside"], L.FACE_BOX, mix(C["rubber"], WHITE, 0.32))
+    dark, pale = mix(C["rubber"], BLACK, 0.5), mix(C["rubber"], WHITE, 0.62)
+    # The rubber sheet under the buttons, the pale frame at the top and the sides, the LCD's black ends.
+    c.poly([(-24.5, 31.5), (24.0, 31.5), (24.4, 17.0), (12.0, 13.6), (3.0, 11.4), (-19.0, 11.4), (-24.8, 17.0)], C["rubber"])
+    c.poly(rounded_rect(-24.0, 62.0, 23.0, 72.0, 2.0), pale)
+    c.poly(rounded_rect(-10.0, 68.0, 10.0, 71.6, 0.6), (34, 32, 44))
+    for x in (-22.8, 20.2):
+        c.poly(rounded_rect(x, 38.5, x + 2.8, 60.0, 0.5), dark)
+        for z in (41.0, 47.4, 53.8):
+            c.poly(rounded_rect(x - 0.6, z, x + 3.4, z + 3.0, 0.4), pale)
+    for x, z, w in ((-14.6, 65.6, 3.0), (-6.4, 66.0, 2.2), (6.0, 66.0, 2.2), (14.0, 65.0, 3.6)):
+        c.poly(rounded_rect(x - w / 2, z - 1.4, x + w / 2, z + 1.4, 0.3), dark)
+    c.poly(rounded_rect(-24.6, 39.0, -20.6, 43.6, 1.8), mix(pale, WHITE, 0.4))
+    c.poly(rounded_rect(21.8, 38.0, 26.0, 46.0, 0.4), mix(C["blue"], pale, 0.35))
+    # The board's end at the lower right: white, its parts, its solder.
+    c.poly([(6.4, 12.4), (13.0, 14.6), (14.8, 19.6), (24.6, 18.8), (25.0, 11.4), (18.4, 5.4), (12.0, 7.6)], C["board"])
+    for x, z, w, h in ((15.8, 15.6, 2.0, 3.4), (19.0, 16.6, 1.6, 2.6), (22.6, 13.4, 1.6, 2.0)):
+        c.poly(rounded_rect(x - w / 2, z - h / 2, x + w / 2, z + h / 2, 0.2), mix(C["green"], BLACK, 0.35))
+    for x, z in ((8.9, 11.0), (15.2, 11.0)):
+        c.ellipse(x, z, 0.75, 0.75, mix(C["green"], BLACK, 0.4))
+    for x, z in ((9.6, 8.6), (14.8, 8.4)):
+        c.ellipse(x, z, 1.5, 1.1, (150, 142, 134))
+        c.ellipse(x - 0.3, z + 0.3, 0.6, 0.4, (232, 224, 206))
+    c.poly(rounded_rect(20.6, 15.6, 23.6, 17.2, 0.7), (206, 178, 132))
+    c.poly([(20.4, 10.0), (26.6, 10.0), (26.0, 4.0), (23.0, 2.6), (20.4, 3.4)], mix(C["blue"], pale, 0.25))
+    c.line([(-19.0, 11.6), (-7.4, 10.0)], dark, 0.7)
+    c.line([(-7.4, 10.1), (7.6, 8.2)], dark, 0.7)
+    for x, z, r in L.POSTS:
+        c.ellipse(x, z, r + 0.5, r + 0.5, mix(pale, WHITE, 0.2))
+        c.ellipse(x, z, r - 0.7, r - 0.7, mix(pale, dark, 0.35))
+        c.ellipse(x, z, 0.8, 0.8, (112, 112, 122))
+        c.ellipse(x - 0.25, z + 0.25, 0.35, 0.35, WHITE)
+    c.line(outline + outline[:1], mix(C["blue"], pale, 0.45), 4.4)
+    c.img = c.img.filter(ImageFilter.GaussianBlur(0.22 * c.sx))
+    c.paste(atlas)
 
 
-def game_screen(frame):
-    def draw(put):
-        text(put, "0120" if frame == 0 else "0140", 70, 2)
-        for x in range(96):
-            put(x, 9)
-        stars(put, 2 + frame)
-        planet(put, 72, 50, 6)
-        sy = 28 if frame == 0 else 22
-        sprite(put, SHIP, 8, sy)
-        rx = 70 if frame == 0 else 60
-        sprite(put, ROCK, rx, 18)
-        sprite(put, ROCK, rx + 10, 34)
-        if frame == 1:
-            for k in range(3):
-                for i in range(3):
-                    put(24 + k * 8 + i, sy + 3)
-    return draw
+# ---- The lens and the screen --------------------------------------------------------------------------------------------
+
+def lens(atlas):
+    c = Canvas(L.REGIONS["oval"], L.OVAL_BOX, C["lens"])
+    x0, x1, z0, z1 = L.BADGE
+    line = 0.42
+    stamp(c, coverage("nintendo_logo.svg", "G", 600), x0, x1, z0, z1, (236, 238, 242))
+    edge = L.window_outline(line * 0.35)
+    c.line(edge + edge[:2], (70, 74, 78), 0.18)
+    name(c, L.NAME, (240, 242, 246), (222, 204, 44))
+    c.paste(atlas)
 
 
-def hit_screen(put):
-    text(put, "BUMP!", (96 - width("BUMP!", 2)) // 2, 10, 2)
-    sprite(put, SHIP, 42, 32)
-    for k in range(8):
-        put(36 + k * 3, 30 - (k % 2) * 3)
-        put(36 + k * 3, 42 + (k % 2) * 3)
+def window(picture=None):
+    """The window as the video has it: the LCD's picture (an RGB image of VIDEO's size) or, for none, switched off; the
+    lens's edge shades it, most at the top."""
+    w, h = L.VIDEO
+    img = picture if picture is not None else Image.new("RGB", (w, h), C["lcd"])
+    edge = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(edge)
+    d.rectangle([0, 0, w, 9], fill=130)
+    d.rectangle([0, 0, 11, h], fill=110)
+    d.rectangle([w - 6, 0, w, h], fill=60)
+    edge = edge.filter(ImageFilter.GaussianBlur(7))
+    return Image.composite(Image.new("RGB", (w, h), (46, 56, 52)), img, edge)
 
 
-# ---- The face, the oval, the label, the D-pad ------------------------------------------------------------------------
+# ---- The back -----------------------------------------------------------------------------------------------------------
 
-def face():
-    """The front half's face, from in front: x from 30 mm left of its middle, z down from its top (74)."""
-    reg = Region(L.REGIONS["face"], 60.0, L.HEIGHT, CLEAR)
-
-    def at(x, z):
-        return x + 30.0, L.HEIGHT - z
-
-    layer = reg.layer()
-    d = ImageDraw.Draw(layer)
-    for y in range(layer.size[1]):
-        t = y / layer.size[1]
-        d.line([(0, y), (layer.size[0], y)], fill=(255, 255, 255, round(40 * (1 - t))))
-    reg.over(layer)
-    faint = (150, 168, 186)
-    reg.rect_(*at(-26.0, 69.0), *at(26.5, 6.0), None, r=4.0, outline=faint, width=0.5)
-    for x, z in ((-23.5, 66.5), (21.0, 67.0), (-24.0, 15.0), (23.5, 8.5)):
-        reg.circle(*at(x, z), 2.4, (170, 186, 202), outline=faint, width=0.5)
-        reg.circle(*at(x, z), 0.9, (126, 140, 156))
-    (dx, dz), well = L.DPAD["at"], L.DPAD["well"]
-    reg.circle(*at(dx, dz), well, (176, 192, 208), outline=faint, width=0.5)
-    for name in ("a", "b"):
-        x, z = L.BUTTONS[name]
-        reg.circle(*at(x, z), L.BUTTONS["r"] + 1.2, (176, 192, 208), outline=faint, width=0.5)
-    (px, pz), ring = L.POWER["at"], L.POWER["ring"]
-    reg.circle(*at(px, pz), ring, (172, 188, 204), outline=faint, width=0.5)
-    reg.text("POWER", "arialbd.ttf", 1.5, *at(px, pz + 4.6), (110, 122, 136))
-    reg.text("RESET", "arialbd.ttf", 1.5, *at(px, pz - 5.4), (110, 122, 136))
-    reg.circle(*at(*L.RESET["at"]), L.RESET["r"], (40, 46, 54))
-    (z0, z1) = L.C["z"]
-    reg.rect_(*at(25.6, z1), *at(27.4, z0), tuple((a + b) // 2 for a, b in zip(rgb(L.COLOURS["case"]), CLEAR)), r=0.8)
-    for k in range(6):
-        reg.circle(*at(14.0 + 2.2 * (k % 3), 9.6 + 2.2 * (k // 3)), 0.55, (120, 134, 150))
-    return reg
+def flipped(points):
+    return [(-x, z) for x, z in points]
 
 
-def oval():
-    """The black oval, its box's top left at the oval's left and top: the badge, the LCD's frame, the name."""
-    (ox, oz), (rx, rz) = L.OVAL["at"], L.OVAL["r"]
-    reg = Region(L.REGIONS["oval"], 2 * rx, 2 * rz, CLEAR)
-
-    def at(x, z):
-        return x - (ox - rx), (oz + rz) - z
-
-    reg.draw.ellipse(reg.box(0.0, 0.0, 2 * rx, 2 * rz), fill=(18, 18, 20))
-    (lx, lz), (lw, lh) = L.LCD["at"], L.LCD["size"]
-    reg.rect_(*at(lx - lw / 2, lz + lh / 2), *at(lx + lw / 2, lz - lh / 2), rgb(L.COLOURS["lcd"]))   # the LCD, blank
-    (bx, bz), (bw, bh) = L.BADGE["at"], L.BADGE["size"]
-    reg.rect_(*at(bx - bw / 2, bz + bh / 2), *at(bx + bw / 2, bz - bh / 2), None, r=bh / 2, outline=WHITE, width=0.3)
-    reg.text("Nintendo", "arialbd.ttf", 1.9, *at(bx, bz), WHITE)
-    (nx, nz), nw = L.NAME["at"], L.NAME["width"]
-    f = ImageFont.truetype(FONTS + "arialbd.ttf", 100)
-    first, second = f.getlength("Pokémon "), f.getlength("mini")
-    size = 3.0 * nw / ((first + second) / 100 * 3.0 * 1.04)   # the size that makes the pair nw wide
-    x0 = nx - nw / 2
-    reg.text("Pokémon", "arialbd.ttf", size, *at(x0, nz), WHITE, anchor="lm")
-    reg.text("mini", "arialbd.ttf", size, *at(x0 + first / 100 * size * 1.04, nz), YELLOW, anchor="lm")
-    return reg
+def groove(c, points, base, width=0.5):
+    """A gap between two pieces of plastic: dark, its lower lip lit."""
+    c.line([(x + 0.18, z - 0.24) for x, z in points], mix(base, WHITE, 0.32), width * 0.7)
+    c.line(points, mix(base, BLACK, 0.62), width)
 
 
-def cart():
-    lw, lh = L.CART["label"]
-    reg = Region(L.REGIONS["cart"], lw, lh, (20, 20, 26))
-    art = space((520, 380)).convert("RGB")
-    ship(ImageDraw.Draw(art), 150, 220, 3.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(0.0, 0.0, lw, lh)
-    reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 4.2, (246, 246, 248))
-    reg.text("Pokémon", "arialbd.ttf", 2.2, 1.2, 2.1, (30, 60, 150), anchor="lm")
-    reg.text("mini", "arialbd.ttf", 2.2, 11.0, 2.1, (230, 170, 20), anchor="lm")
-    reg.text("ODYSSEY", "ariblk.ttf", 3.6, lw / 2, 9.0, (255, 214, 70))
-    return reg
+def door():
+    """The battery door's outline with its tab round the screw, from behind."""
+    x0, x1, z0, z1 = L.DOOR["box"]
+    x0, x1 = -x1, -x0
+    (cx, cz), r = L.DOOR["tab"][:2], L.DOOR["tab"][2]
+    corner = lambda x, z, a0, a1, q=1.8: [(x + q * math.cos(math.radians(a)), z + q * math.sin(math.radians(a)))  # noqa: E731
+                                          for a in np.linspace(a0, a1, 7)]
+    tab = [(cx + r * math.cos(math.radians(a)), cz + r * math.sin(math.radians(a))) for a in np.linspace(195, 345, 24)]
+    foot = [(cx - r - 1.6, z0), (cx - r - 0.5, z0 - 0.4)] + tab + [(cx + r + 0.5, z0 - 0.4), (cx + r + 1.6, z0)]
+    points = corner(x0 + 1.8, z0 + 1.8, 180, 270) + foot + corner(x1 - 1.8, z0 + 1.8, -90, 0)
+    points += corner(x1 - 1.8, z1 - 1.8, 0, 90) + corner(x0 + 1.8, z1 - 1.8, 90, 180)
+    return points + points[:1]
 
 
-def dpad():
-    s = L.DPAD["size"]
-    reg = Region(L.REGIONS["dpad"], s, s, rgb(L.COLOURS["key"]))
-    dark = (22, 66, 128)
-    c, a = s / 2, 1.3
-    reg.poly([(c, 1.0), (c - a, 1.0 + a * 1.2), (c + a, 1.0 + a * 1.2)], dark)
-    reg.poly([(c, s - 1.0), (c - a, s - 1.0 - a * 1.2), (c + a, s - 1.0 - a * 1.2)], dark)
-    reg.poly([(1.0, c), (1.0 + a * 1.2, c - a), (1.0 + a * 1.2, c + a)], dark)
-    reg.poly([(s - 1.0, c), (s - 1.0 - a * 1.2, c - a), (s - 1.0 - a * 1.2, c + a)], dark)
-    reg.circle(c, c, 1.6, (40, 92, 160))
-    return reg
+def back(atlas):
+    """The blue back from behind: the door's gap, the label's frame, UNLOCK, the shade in the thumb's hollow."""
+    base = C["blue"]
+    c = Canvas(L.REGIONS["back"], L.FACE_BOX, base)
+    groove(c, door(), base)
+    x0, x1, z0, z1 = L.PLATE
+    frame = rounded_rect(-x1 - 0.6, z0 - 0.6, -x0 + 0.6, z1 + 0.6, 0.8)
+    groove(c, frame + frame[:1], base, 0.35)
+    x, z = L.SCREW["at"]
+    c.ellipse(-x, z, L.SCREW["r"] + 0.75, L.SCREW["r"] + 0.75, mix(base, BLACK, 0.7))
+    lx, lz = L.LATCH["at"]
+    for d, tone in ((0.12, mix(base, BLACK, 0.5)), (-0.08, mix(base, WHITE, 0.25)), (0.0, mix(base, BLACK, 0.16))):
+        c.text("UNLOCK", "arial.ttf", 1.9, -lx + 0.4 + d, lz - 4.3 - d, tone, stretch=1.1)
+    for sx, sz in L.SPEAKER:
+        c.ellipse(-sx, sz, 0.55, 0.55, (6, 8, 16))
+    c.paste(atlas)
 
 
-def main(out):
+def rating(atlas):
+    """The rating label, as printed on the first ones, from behind; its serial number's box left out."""
+    x0, x1, z0, z1 = L.PLATE
+    w, h = x1 - x0, z1 - z0
+    c = Canvas(L.REGIONS["plate"], (0.0, w, 0.0, h), (62, 64, 72))
+    ink = (222, 225, 230)
+    name(c, (1.1, 16.4, h - 3.3, h - 1.2), ink, ink)
+    c.text("MODEL NO.", "arialbd.ttf", 1.3, 18.6, h - 2.5, ink, anchor="lm")
+    c.text("MIN-001", "arialbd.ttf", 1.95, 25.7, h - 2.4, ink, anchor="lm")
+    c.line([(1.1, h - 4.0), (w - 1.1, h - 4.0)], ink, 0.16)
+    for k, line in enumerate(("©2001 Nintendo PAT. PEND.", "RATING: 1.5V        0.03W", "BATTERY: LR03/R03(AAA)", "MADE IN CHINA")):
+        c.text(line, "arialbd.ttf", 1.42, 1.2, h - 5.6 - 1.95 * k, ink, anchor="lm")
+    c.line([(10.4, h - 7.35), (12.1, h - 7.35)], ink, 0.16)
+    for k in range(3):
+        c.line([(10.4 + 0.65 * k, h - 7.8), (10.8 + 0.65 * k, h - 7.8)], ink, 0.16)
+    c.text("L-MIN-JPN", "arialbd.ttf", 1.1, 1.2, 1.2, ink, anchor="lm")
+    c.paste(atlas)
+
+
+# ---- The buttons --------------------------------------------------------------------------------------------------------
+
+def sunk(c, points, base):
+    """A shape pressed into a button's top."""
+    c.poly([(x - 0.12, z + 0.14) for x, z in points], mix(base, BLACK, 0.5))
+    c.poly([(x + 0.12, z - 0.14) for x, z in points], mix(base, WHITE, 0.22))
+    c.poly(points, mix(base, BLACK, 0.17))
+
+
+def tops(atlas):
+    base = C["key"]
+    half = L.DPAD["size"] / 2
+    c = Canvas(L.REGIONS["dpad"], (-half, half, -half, half), base)
+    for a in range(0, 360, 90):
+        t = math.radians(a)
+        turn = lambda u, v: (u * math.cos(t) - v * math.sin(t), u * math.sin(t) + v * math.cos(t))  # noqa: E731
+        sunk(c, [turn(5.75, 0.0), turn(3.9, 1.1), turn(3.9, -1.1)], base)
+    sunk(c, circle(0.0, 0.0, 1.75), base)
+    c.paste(atlas)
+    r = L.BUTTONS["r"]
+    for key in "ab":
+        c = Canvas(L.REGIONS[key], (-r, r, -r, r), base)
+        letter(c, key.upper(), 3.7, 0.0, 0.0, base)
+        c.paste(atlas)
+    w, h = (d / 10 for d in L.REGIONS["c"][2:])
+    c = Canvas(L.REGIONS["c"], (0.0, w, 0.0, h), base)      # C's face: 10 pixels a mm, y across, z up from its point
+    foot = L.C["rows"][-1][0]
+    letter(c, "C", 2.9, 7.6, L.C["letter"] - foot, base)
+    for z in L.C["dots"]:
+        for y in (6.6, 8.8):
+            c.ellipse(y + 0.1, z - foot - 0.1, 0.4, 0.4, mix(base, BLACK, 0.4))
+            c.ellipse(y, z - foot, 0.33, 0.33, mix(base, WHITE, 0.25))
+    c.paste(atlas)
+
+
+def letter(c, s, size, x, z, base):
+    """A letter pressed into the plastic in its thin outline."""
+    for d, tone in ((-0.09, mix(base, BLACK, 0.5)), (0.1, mix(base, WHITE, 0.2)), (0.0, mix(base, BLACK, 0.24))):
+        c.text(s, "arial.ttf", size, x + d, z - d, tone)
+
+
+def screw(atlas):
+    r = L.SCREW["r"]
+    c = Canvas(L.REGIONS["screw"], (-r, r, -r, r), (150, 152, 156))
+    soft(c, lambda d: d.ellipse([*c.p(-r * 0.9, r * 0.9), *c.p(r * 0.5, -r * 0.4)], fill=255), (206, 208, 212), 0.8, 0.8)
+    a = math.radians(-40.0)
+    bar = lambda k, g: [(k * math.cos(a) + g * math.sin(a) * s, k * math.sin(a) - g * math.cos(a) * s)  # noqa: E731
+                        for k, s in ((-r, 1), (r, 1), (r, -1), (-r, -1))]
+    c.poly(bar(r, 0.62), (54, 54, 58))
+    c.poly([(x + 0.2, z - 0.35) for x, z in bar(r, 0.16)], (226, 228, 232))
+    c.paste(atlas)
+
+
+# ---- The cartridge ------------------------------------------------------------------------------------------------------
+
+def cart_box():
+    w = L.CART["width"]
+    return (-w / 2, w / 2, 0.0, L.CART["height"])
+
+
+def cart_foot(x):
+    """The cartridge's bowed foot: how high its lower edge is at x."""
+    return L.CART["foot"] * (2 * x / L.CART["body"]) ** 2
+
+
+def cart_side(rect):
+    """A side of the cartridge: smoky clear plastic with the green board and its chip showing in its cap."""
+    c = Canvas(rect, cart_box(), mix(C["cap"], (120, 126, 134), 0.45))
+    w, h, cap = L.CART["width"] / 2, L.CART["height"], L.CART["cap"]
+    c.poly([(-w, h - cap), (w, h - cap), (w, h), (-w, h)], C["cap"])
+    c.poly(rounded_rect(-w + 1.6, h - cap + 0.4, w - 1.8, h - 3.0, 1.2), (86, 168, 146))
+    c.poly(rounded_rect(-10.5, h - cap + 0.4, 9.6, h - 4.2, 0.4), (52, 84, 88))
+    c.line([(-w, h - 2.3), (w, h - 2.3)], mix(C["cap"], WHITE, 0.6), 0.6)
+    c.line([(-w, h - cap), (w, h - cap)], (84, 92, 96), 0.4)
+    return c
+
+
+def label(atlas):
+    """The label side: the yellow label, its foot bowed as the cartridge's is, over the clear plastic and its arrow."""
+    c = cart_side(L.REGIONS["label"])
+    width, z0, z1 = L.CART["label"]
+    half = width / 2
+    bow = [(x, z0 + 4.0 * (x / half) ** 2) for x in np.linspace(-half, half, 25)]
+    shape = bow + [(half, z1 - 0.8), (half - 0.8, z1), (-half + 0.8, z1), (-half, z1 - 0.8)]
+    c.poly([(x, z - 0.5) for x, z in shape], (150, 154, 162))
+    art = Image.open(os.path.join(PAINTINGS, "pokemini_label.png")).convert("RGBA")
+    (px0, py0), (px1, py1) = c.p(-half, z1), c.p(half, z0)
+    size = (round(px1 - px0), round(py1 - py0))
+    k = max(size[0] / art.width, size[1] / art.height)
+    art = art.resize((round(art.width * k), round(art.height * k)), Image.LANCZOS)
+    top = (art.height - size[1]) // 2
+    art = art.crop((art.width - size[0], top, art.width, top + size[1]))
+    mask = Image.new("L", c.img.size, 0)
+    ImageDraw.Draw(mask).polygon([c.p(*p) for p in shape], fill=255)
+    layer = c.layer()
+    layer.paste(art, (round(px0), round(py0)))
+    c.img.paste(layer, (0, 0), mask)
+    c.draw = ImageDraw.Draw(c.img)
+    for grow, first in ((0.16, WHITE), (0.0, (28, 26, 30))):
+        for dx, dz in ((-grow, 0), (grow, 0), (0, grow), (0, -grow)):
+            name(c, (-half + 2.0 + dx, half - 10.2 + dx, z1 - 4.4 + dz, z1 - 2.4 + dz), first, first)
+    for grow, colour in ((0.55, (184, 26, 38)), (0.24, WHITE), (0.0, (28, 84, 190))):
+        for a in range(0, 360, 30):
+            x, z = grow * math.cos(math.radians(a)), grow * math.sin(math.radians(a))
+            c.text("ODYSSEY", "ariblk.ttf", 3.35, -4.9 + x, z0 + 7.6 + z, colour)
+    c.poly([(-1.8, 3.0), (1.8, 3.0), (0.0, 1.4)], (96, 102, 110))
+    c.paste(atlas)
+
+
+def plain(atlas):
+    c = cart_side(L.REGIONS["plain"])
+    c.poly(rounded_rect(-13.0, 3.6, 13.0, 9.0, 0.3), (92, 150, 134))
+    for k in range(16):
+        x = -12.0 + 1.6 * k
+        c.poly([(x - 0.5, 4.0), (x + 0.5, 4.0), (x + 0.5, 8.4), (x - 0.5, 8.4)], (206, 172, 88))
+    c.paste(atlas)
+
+
+def swatches(atlas):
+    extra = dict(black=(10, 10, 13), silver=(196, 198, 200), gold=(208, 160, 70), dark=(24, 26, 34), white=(232, 234, 236),
+                 rim=mix(C["rubber"], C["clear"], 0.6), core=mix(C["rubber"], WHITE, 0.32))
+    d = ImageDraw.Draw(atlas)
+    for swatch, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 13, y - 13, x + 12, y + 12], fill=extra.get(swatch) or C[swatch])
+
+
+def main():
+    out = os.path.abspath(sys.argv[1])
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CLEAR)
-    for reg in (face(), oval(), cart(), dpad()):
-        reg.paste(image)
-    for name, draw_fn, inverted in (("clock", clock_screen, False), ("title", title_screen, False),
-                                    ("game_1", game_screen(0), False), ("game_2", game_screen(1), False),
-                                    ("hit", hit_screen, True)):
-        x, y, w, h = L.REGIONS[name]
-        image.paste(lcd(draw_fn, inverted), (x, y))
-    d = ImageDraw.Draw(image)
-    colours = dict(clear=CLEAR, case=rgb(L.COLOURS["case"]), dark=(16, 16, 18), grey=rgb(L.COLOURS["grey"]),
-                   cart=(200, 205, 212))
-    for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
-    path = os.path.join(out, "pokemini_print.png")
-    image.save(path, optimize=True)
-    print(path)
+    outline = L.smooth_loop(L.OUTLINE, 4)
+    clear = Image.new("RGBA", (L.SHELL, L.SHELL), C["clear"] + (120,))
+    shell(clear, outline)
+    clear.save(os.path.join(out, "pokemini_shell.png"), optimize=True)
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["blue"])
+    lens(atlas)
+    inside(atlas, outline)
+    for draw in (back, rating, tops, screw, label, plain, swatches):
+        draw(atlas)
+    atlas.save(os.path.join(out, "pokemini_print.png"), optimize=True)
+    window().save(os.path.join(out, "pokemini_screen.png"), optimize=True)
+    print("Pokémon mini: printed")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()

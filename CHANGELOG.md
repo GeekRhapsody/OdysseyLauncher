@@ -27,6 +27,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The Console theme's Wii and its remote are remade to match the real ones, and the console, now leaning back in its long grey stand, is drawn larger. When you focus it, the remote switches the console on, the disc slot glows blue, and the remote swings through a few tennis shots.
 - The Console theme's NES and its controller are remade to match the real ones, lettering included, and the console is drawn about a third larger. When you focus it, the cartridge slides onto its tray and both press down.
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
+- The Console theme's Pokémon Mini is remade to match the real one: a clear front with the parts showing inside, its own lettering, and the C button on its shoulder. When you focus it, a cartridge slides into its back and a little space game plays on its screen, until a shake of the console clears the rocks.
 - The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
 
 ### Fixed

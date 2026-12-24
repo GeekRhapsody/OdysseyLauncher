@@ -227,6 +227,17 @@ PAINTINGS = {
     "green biplane, its nose pointing straight down. Bottom left: a round orange and yellow explosion fireball. "
     "Bottom right: a wide brass and steel flying battleship with four propellers and gun turrets, its nose pointing "
     "straight down.",
+    # The Pokémon mini card's game, Odyssey: its cartridge's label and its title screen (pokemini_print.py).
+    "pokemini_label": "The sticker of a tiny 2001 handheld game's cartridge, drawn as cheerful flat cartoon art with "
+    "clean black outlines: on a plain bright golden yellow background, a cute round little red and white rocket of an "
+    "original design, with a smiling face on its round window, flies up and to the right, a small orange flame behind "
+    "it, in the right third of the picture only. The left two thirds are plain bright golden yellow with a few very "
+    "pale little stars near the edges: a title will be printed there later. Landscape 2:1.",
+    "pokemini_title": "A title picture for a tiny black and white 2001 handheld game, in pure black on pure white, two "
+    "colours only, no greys, with big bold simple shapes that would still read at 96 by 64 pixels: a chubby little "
+    "rocket of an original design with one round window and three fins, seen from the side, flying up and to the right "
+    "over the curve of a big cratered moon in the bottom left corner, a small ringed planet at the far right. The top "
+    "third is plain white: a title will be written there later. Landscape 3:2.",
 }
 
 
