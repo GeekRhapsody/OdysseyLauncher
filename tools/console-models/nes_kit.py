@@ -1,4 +1,5 @@
-"""What nes.py and nes_pad.py build with: the atlas, sheets whose lines may cross, wells and flat quads. Blender's Python.
+"""What nes.py and nes_pad.py build with: the NES's atlas, and sheets whose lines may cross, wells and flat quads, which
+wii.py and wii_remote.py use too. Blender's Python.
 """
 
 import bmesh
@@ -62,17 +63,18 @@ def quads(name, faces, mat):
     return new_object(name, bm, mat)
 
 
-def well(outline, place, deep, mat, wall, floor, keep=lambda a, b: True, bed=None):
+def well(outline, place, deep, mat, wall, floor, keep=lambda a, b: True, bed=None, tint=coloured_as):
     """A hole in a face: its wall and its floor, deep below the face (or where bed(u, v) puts it). outline: anticlockwise in
-    the face's (u, v); place(u, v, height) stands it in space; keep(a, b) leaves out the wall between two corners."""
+    the face's (u, v); place(u, v, height) stands it in space; keep(a, b) leaves out the wall between two corners;
+    tint(obj, mat, tone) colours a part."""
     ring = list(reversed(outline))
     bed = bed or (lambda u, v: place(u, v, -deep))
     count = len(ring)
     sides = strip("well", [[bed(*p) for p in ring], [place(*p, 0.0) for p in ring]], mat, closed=True,
                   keep=lambda r, i: keep(ring[i], ring[(i + 1) % count]))
-    parts = [coloured_as(sides, mat, wall)]
+    parts = [tint(sides, mat, wall)]
     if floor:
         bm = bmesh.new()
         bm.faces.new([bm.verts.new(bed(*p)) for p in outline])
-        parts.append(coloured_as(new_object("floor", bm, mat), mat, floor))
+        parts.append(tint(new_object("floor", bm, mat), mat, floor))
     return parts
