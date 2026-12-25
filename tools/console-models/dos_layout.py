@@ -2,16 +2,14 @@
 cards' sets), and the timing its clip and its video (dos_screens.py, retro_pc_video.py) share. Plain Python: Blender's
 Python imports it too.
 
-A PC of about 1991: a 386 desktop in the "baby AT" case of the time's clones (420 x 400 x 150 mm), a 14-inch VGA
-monitor on its tilt-and-swivel foot on top, and a 101-key keyboard in front. The case's front (FRONT, drawn by
-retro_pc_print.py; its parts standing proud of it by their depth): on the left the badge, the turbo display reading 33
-(MHz) in red segments, the POWER, TURBO and HDD lights, the TURBO and RESET buttons, the keylock and the vents; on the
-right drive A, a 3.5-inch drive in a 5.25-inch bay's frame, over drive B, a 5.25-inch one, and the power switch under
-them. The monitor (MONITOR): its bezel round the screen's opening, which slopes in to the curved glass; under it the
-badge, two knobs, the power light and the button; the tube's housing tapering behind; the foot.
+A PC of about 1991: a 386 desktop in the AT case of the time's clones, a 14-inch VGA monitor on its tilt-and-swivel foot
+on top, and a 101-key keyboard in front. The case's front: under its lid's lip, on the left a framed panel with the
+badge, the keylock, RESET, TURBO and the three lights over seven louvres, and beside them a door with the turbo display
+reading 33 (MHz) in red segments; on the right drive B, a 5.25-inch one with its lever, over drive A, a 3.5-inch one in
+a 5.25-inch bay's frame, and a blank.
 
-Millimetres: x from the case's middle (left to right), y back from its front, z up from the desk. A front's parts are
-(kind, a, b, w, h, depth, text): a across from the face's left edge, b down from its top.
+Millimetres: x from the case's middle (left to right), y back from its front, z up from the desk. A front's
+places are (a, b): a across from its left edge, b down from its top.
 
 The clip (frames at FPS; dos_screens.py draws the screen to it, frame for frame): the screen is a file commander at
 C:\\GAMES (the still). A 3.5-inch floppy (a made-up game, Rotorstorm) appears in front of drive A tipped to show its
@@ -30,57 +28,76 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import retro_pc_layout as K  # noqa: E402
 
 NAME = "DOS"
-YAW, PITCH = -24.0, 20.0
+YAW, PITCH = -14.0, 26.0
 
-COLOURS = dict(case="#CDC09F", bezel="#D7CBAC", monitor="#D5C9AB", stand="#C8BC9E", key="#E5DDC8", mod="#BCB29A",
-               kbcase="#CEC2A4", dark="#1A1A1C", slot="#0C0C0E", lit_green="#62FF7A", lit_red="#FF4A2E",
-               disk="#2A2D33", shutter="#B9BCC2", cable="#3A3631")
+COLOURS = dict(case="#C2B79C", bezel="#C9BEA2", bezel_dark="#958A6E", monitor="#C2B9A3", stand="#B8AF99",
+               key="#CFCAB9", mod="#A09886", kbcase="#BDB5A0", kbwell="#2B2925", drive="#A59E8B",
+               drive_dark="#9F9884", lever="#C3BCA8",
+               vent="#1B1A18", gap="#4A4435", wheel="#77736A", chrome="#A9ABAE", rubber="#1C1C1D", led_off="#23301F",
+               lit_green="#5BE86A", lit_amber="#F0B23A", lit_red="#FF4A2E", disk="#2A2D33", shutter="#A6A9AE",
+               cable="#A29B88", dark="#1A1A1C")
 SWATCHES = K.swatches(sorted(COLOURS))
 
-# Two atlases (retro_pc_print.py): `print` (the keyboard from above, the floppy's two sides) and `devices` (the case's
-# front, the monitor's front). A region is (x, y, width, height) in pixels.
-PRINT_REGIONS = dict(kb_top=(0, 0, 1024, 427), floppy=(0, 440, 240, 251), floppy_under=(256, 440, 240, 251))
-DEVICE_REGIONS = dict(front=(0, 0, 1024, 351), monitor=(0, 368, 560, 531), back=(570, 368, 448, 154))
+# Three atlases (retro_pc_print.py): `print` (the keyboard from above, the floppy's two sides), `front` (the case's
+# front, its badge) and `monitor` (the monitor's front). A region is (x, y, width, height) in pixels.
+PRINT_REGIONS = dict(kb_top=(0, 0, 1024, 435), floppy=(0, 448, 240, 251), floppy_under=(256, 448, 240, 251))
+FRONT_REGIONS = dict(front=(0, 0, 1024, 346), badge=(0, 358, 256, 256), back=(268, 358, 740, 250))
+MONITOR_REGIONS = dict(monitor=(0, 0, 1024, 974), label=(320, 280, 384, 244))
 
 # The floppy's label: the made-up game's logo from the library, its publisher on the band, its lines under the logo.
 FLOPPY_LABEL = dict(system="megadrive", stem="Rotorstorm (Europe)", publisher="ARCWAVE", band="#4E5B2E",
                     lines=["ROTORSTORM", "PC VGA  ·  Disk 1 of 1  ·  © 1992"])
 
 # ---- The case --------------------------------------------------------------------------------------------------------
-CASE = dict(kind="desktop", width=420.0, depth=400.0, height=150.0, feet=6.0, bezel=20.0, at=(0.0, 0.0))
-FRONT = [
-    ("badge", 22.0, 18.0, 150.0, 22.0, 0.0, "ODYSSEY|386/33"),
-    ("display", 22.0, 52.0, 50.0, 26.0, 0.0, "33"),
-    ("leds", 84.0, 52.0, 90.0, 26.0, 0.0, "POWER:#36E05A|TURBO:#F2D33A|HDD:#F04A3A:off"),
-    ("button", 22.0, 94.0, 26.0, 13.0, 3.0, "TURBO"),
-    ("button", 58.0, 94.0, 26.0, 13.0, 3.0, "RESET"),
-    ("keylock", 182.0, 58.0, 18.0, 18.0, 3.0, ""),
-    ("vents", 106.0, 92.0, 104.0, 40.0, 0.0, ""),
-    ("floppy35adapter", 250.0, 16.0, 146.0, 41.3, 1.5, "A"),
-    ("floppy525", 250.0, 62.0, 146.0, 41.3, 1.5, "B"),
-    ("power", 340.0, 112.0, 46.0, 24.0, 4.0, ""),
-]
-DRIVE_A = (250.0 + 22.2, 16.0 + 7.95)          # the 3.5-inch drive's face (101.6 x 25.4) in its frame: its top left
-SLOT = (DRIVE_A[0] + 4.8, DRIVE_A[0] + 96.8, DRIVE_A[1] + 7.6, DRIVE_A[1] + 12.0)   # its slot: a0, a1, b0, b1
-EJECT = (DRIVE_A[0] + 78.0, DRIVE_A[0] + 95.0, DRIVE_A[1] + 15.5, DRIVE_A[1] + 21.0, 1.5, 2.5)   # its eject button:
-#   a0, a1, b0, b1, how far proud its face is, how far the button stands out with a disk in
-A_LIGHT = (8.0, 14.0, 17.0, 19.5)               # its light, on its face
-HDD_LIGHT = (84.0 + 90.0 * 5 / 6, 52.0 + 26.0 * 0.36)   # the HDD light's middle (a, b): leds()'s third
+# An AT desktop of about 1991 (sold by Bond as the A333CD), measured from a photograph of one by its drives: its lid's
+# lip over a framed panel on the left (the badge, the controls, seven louvres, a door) and three 5.25-inch bays on the
+# right beside a post. The turbo display on the door is other clones' of the time. Places: a across, b down, from the
+# front's top left.
+CASE = dict(w=438.0, h=148.0, d=420.0, feet=7.0, bezel=30.0, edge=2.5)
+LID = dict(h=7.0, out=5.0)                      # the lid's lip, along the front's top, standing out
+PANEL = dict(at=(0.0, 10.0, 263.0, 129.0), out=5.0, inner=(12.0, 23.0, 237.0, 105.0), deep=4.0)
+RIB = (187.0, 23.0, 8.0, 105.0)                 # a post between the louvres and the door
+DOOR = (195.6, 23.6, 53.0, 103.8)
+POST = (413.0, 10.0, 25.0, 128.0)
+CONTROLS = (76.0, 32.5, 99.0, 26.0)             # the controls' panel
+BADGE = (26.0, 32.5, 27.0, 27.0)
+KEYLOCK = (91.0, 47.0)
+BUTTONS = [("round", 114.6, 47.6, 13.4, 13.4, 1.8, "bezel"), ("round", 138.4, 47.6, 13.4, 13.4, 1.8, "bezel")]
+LEDS = dict(power=(154.0, 36.8), turbo=(154.0, 45.4), hdd=(154.0, 54.0))
+LED_LIT = dict(power="lit_green", turbo="lit_amber")
+DISPLAY = (201.0, 32.5, 42.0, 24.0, "33")
+LOUVRES = dict(a=(24.0, 174.0), b=(70.0, 118.0), count=7)
+DRIVES = [("floppy525", 266.0, 9.4), ("adapter35", 266.0, 51.0), ("blank525", 266.0, 92.6)]
+DRIVE_A = (266.0 + 21.5, 51.0 + 9.6)            # the 3.5-inch drive's face (101.6 x 25.4): its top left
+DRIVE_Y = 0.8                                   # and how far back it is
+SLOT = (DRIVE_A[0] + 4.8, DRIVE_A[0] + 96.8, DRIVE_A[1] + 5.2, DRIVE_A[1] + 9.8)     # its slot: a0, a1, b0, b1
+EJECT = 2.5                                     # how far its eject button stands out with a disk in
+HDD_LIGHT = LEDS["hdd"]
 
-# ---- The monitor: its front's bottom middle at `at`, on its foot -----------------------------------------------------
-MONITOR = dict(at=(0.0, 34.0, 150.0), width=344.0, height=326.0, shell=62.0, foot=(112.0, 22.0),
-               rear=dict(size=(300.0, 272.0), end=(200.0, 186.0), depth=292.0, rise=16.0),
-               opening=(290.0, 224.0, 16.0), inner=(266.0, 202.0, 9.0), recess=24.0, bulge=5.0, screen_z=184.0,
-               strip=[("brand", 22.0, 284.0, 120.0, 20.0, 0.0, "ODYSSEY|VGA 14"),
-                      ("knob", 224.0, 288.0, 15.0, 15.0, 4.0, ""),
-                      ("knob", 248.0, 288.0, 15.0, 15.0, 4.0, ""),
-                      ("led", 282.0, 293.0, 6.0, 6.0, 0.0, "#36E05A"),
-                      ("button", 298.0, 285.0, 24.0, 20.0, 4.0, "")])
+# ---- The monitor -----------------------------------------------------------------------------------------------------
+# KFC's CK-1428G, a 14-inch VGA one, from photographs of its front, its back and its controls, sized by its tube (a
+# 14-inch one's window is 264 across): a trough across its whole front, its thumb wheels in a notch under a lip.
+MONITOR = dict(
+    at=(-22.0, 24.0, 155.0), stand=74.0, front=dict(w=330.0, h=274.0, r=14.0, drop=0.0, deep=40.0, edge=5.0),
+    opening=dict(outer=(323.0, 214.0, 2.0), inner=(264.0, 199.0, 10.0), swell=3.0, z=140.0, recess=32.0, bulge=11.0),
+    chin=dict(w=280.0, h=24.0, set=12.0, deep=150.0, r=8.0, notch=(-91.0, 78.0, 6.0),
+              wheels=[(x, -16.6, 10.0, 15.0) for x in (-70.0, -42.0, -15.0, 12.0, 39.0, 65.0)]),
+    controls=[("rocker", 101.0, -12.0, 17.0, 10.0, 12.0, 2.6)],
+    leds=[(83.0, -12.0, 1.7, "lit_green", 12.0)],
+    icons=[(x, -11.5) for x in (-70.0, -42.0, -15.0, 12.0, 39.0, 65.0)],
+    brand=(-133.0, 15.0, 41.0, 13.0, "ODYSSEY"),
+    rear=[(39.0, 318.0, -20.0, 262.0, 14.0), (345.0, 300.0, -8.0, 176.0, 16.0)],
+    ribs={"way": "across", "from": (62.0, 255.5), "to": (316.0, 184.1), "w": 236.0, "count": 26, "tall": 1.6,
+          "slots": [(-96.0, -14.0), (14.0, 96.0)]},
+    foot=dict(w=199.0, back=140.0, y=(24.0, 204.0), lip=11.0, crown=17.0, neck=50.0, bowl=64.0, top=-23.5, set=14.0))
 
 # ---- The keyboard: its front's middle on the desk, turned ------------------------------------------------------------
-KEYBOARD = dict(at=(-6.0, -282.0), turn=3.0, windows=False)
-CABLES = [dict(name="cord", r=2.6, points=[(-86.0, -86.0, 14.0), (-100.0, -60.0, 4.0), (-150.0, -20.0, 3.0),
-                                            (-196.0, 30.0, 3.0), (-206.0, 90.0, 3.0)])]
+KEYBOARD = dict(kind="m", at=(-14.0, -238.0), turn=1.5)
+CABLES = [dict(name="cord", r=2.6, points=[(-160.0, -32.0, 14.0), (-172.0, -16.0, 4.0), (-206.0, -9.0, 3.0),
+                                            (-238.0, 30.0, 3.0), (-240.0, 380.0, 3.0), (-206.0, 430.0, 4.0),
+                                            (-90.0, 440.0, 24.0), (-39.0, 438.0, 41.0), (-39.0, 416.0, 41.0)]),
+          dict(name="video", r=3.4, points=[(50.0, 366.0, 250.0), (56.0, 398.0, 244.0), (110.0, 436.0, 180.0),
+                                             (172.0, 442.0, 122.0), (184.0, 434.0, 112.0), (184.0, 416.0, 112.0)])]
 
 # ---- The clip, in frames at FPS --------------------------------------------------------------------------------------
 FPS = 30
@@ -141,11 +158,10 @@ LIGHTS = dict(a_light=[(READ_A[0], READ_A[1], "on"), (LOADING[0], LOADING[1] - 4
               hdd_light=[(LOADING[0] - 2, LOADING[0] + 4, "flicker"), (BACK, BACK + 12, "flicker")])
 
 
-# The lights' beads: {name: (a, b, out, (w, h), colour, round)}: their middles on the case's front, how far proud of the
-# bezel their face is, their size.
-LIGHT_PARTS = dict(a_light=(DRIVE_A[0] + (A_LIGHT[0] + A_LIGHT[1]) / 2, DRIVE_A[1] + (A_LIGHT[2] + A_LIGHT[3]) / 2,
-                            1.5, (A_LIGHT[1] - A_LIGHT[0], A_LIGHT[3] - A_LIGHT[2]), "lit_green", False),
-                   hdd_light=(HDD_LIGHT[0], HDD_LIGHT[1], 0.0, (4.0, 4.0), "lit_red", True))
+# The lights' beads: {name: (a, b, out, (w, h), colour, round)}: their middles on the case's front, how far in front of
+# it their face is, their size.
+LIGHT_PARTS = dict(a_light=(DRIVE_A[0] + 27.5, DRIVE_A[1] + 18.8, 0.0, (5.6, 2.0), "lit_green", False),
+                   hdd_light=(HDD_LIGHT[0], HDD_LIGHT[1], 1.2, (4.0, 4.0), "lit_red", True))
 
 
 def lit(name, f):
@@ -188,7 +204,7 @@ def disk(f):
 
 
 def eject(f):
-    """The eject button's travel out of the drive's face at frame f (mm, towards the viewer): out while a floppy is in,
+    """The eject button's travel out of its rest at frame f (mm, towards the viewer): out while a floppy is in,
     pressed home to eject it."""
     seated = K.smooth(K.phase(f, DISK_IN[4] - 1, DISK_IN[4] + 2)) * (1 - K.smooth(K.phase(f, EJECT_AT, EJECT_AT + 2)))
-    return EJECT[5] * seated - 0.8 * K.pressed(f, [(EJECT_AT, EJECT_AT + 3)])
+    return EJECT * seated - 0.8 * K.pressed(f, [(EJECT_AT, EJECT_AT + 3)])

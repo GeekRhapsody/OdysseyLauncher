@@ -158,15 +158,15 @@ model = "models/systems/coco.glb"              # built by tools/console-models/c
 model = "models/systems/trs-80.glb"            # built by tools/console-models/computer.py (trs80_layout.py, its file renamed): Tandy's TRS-80 Model I, its Video Display and a cassette recorder (unbranded); its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, loads it from Level II BASIC and plays it, then takes the cassette out
 
 [systems.dos]
-model = "models/systems/dos.glb"              # built by tools/console-models/retro_pc.py (dos_layout.py): a 386 desktop of about 1991, a 14-inch VGA monitor on it and a 101-key keyboard; its focused clip slides a floppy (a made-up game) into drive A, types a: and rotor, plays the game on the arrows and the space bar, ejects the floppy and types c:
+model = "models/systems/dos.glb"              # built by tools/console-models/retro_pc.py (dos_layout.py): a 386 AT desktop of about 1991, a 14-inch VGA monitor on it and a 101-key keyboard; its focused clip slides a floppy (a made-up game) into drive A, types a: and rotor, plays the game on the arrows and the space bar, ejects the floppy and types c:
 video = "videos/dos.mp4"                      # drawn by tools/console-models/retro_pc_video.py (dos_screens.py): the screen through the clip (a file commander, the game's loader, its VGA title and play, its goodbye), played on the glass's video material
 
 [systems.windows3x]
-model = "models/systems/windows3x.glb"        # built by tools/console-models/retro_pc.py (windows3x_layout.py): a 486 desktop of about 1993, a 14-inch SVGA monitor on it, a 101-key keyboard and a mouse on its pad; its focused clip moves the mouse with the screen's pointer: it opens the Games group and a made-up game, plays it, and closes them
+model = "models/systems/windows3x.glb"        # built by tools/console-models/retro_pc.py (windows3x_layout.py): a 486 slim desktop of about 1993, a 14-inch SVGA monitor on it, a 101-key keyboard and a mouse on its pad; its focused clip moves the mouse with the screen's pointer: it opens the Games group and a made-up game, plays it, and closes them
 video = "videos/windows3x.mp4"                # drawn by tools/console-models/retro_pc_video.py (windows3x_screens.py): the screen through the clip (Program Manager, the Games group, the game in its window, its menu), played on the glass's video material
 
 [systems.windows9x]
-model = "models/systems/windows9x.glb"        # built by tools/console-models/retro_pc.py (windows9x_layout.py): a mini tower of about 1998 with a 15-inch monitor beside it, a 104-key keyboard and a mouse on its pad; its focused clip slides the CD-ROM's tray out, puts a CD (a made-up game) in, plays it on the arrows and the mouse, then takes the CD out
+model = "models/systems/windows9x.glb"        # built by tools/console-models/retro_pc.py (windows9x_layout.py): a midi tower of about 1998 with a 15-inch monitor beside it, a 104-key keyboard and a mouse on its pad; its focused clip slides the CD-ROM's tray out, puts a CD (a made-up game) in, plays it on the arrows and the mouse, then takes the CD out
 video = "videos/windows9x.mp4"                # drawn by tools/console-models/retro_pc_video.py (windows9x_screens.py): the screen through the clip (the desktop, the game's AutoPlay window, its loading screen and its race), played on the glass's video material
 
 [systems.wiiu]

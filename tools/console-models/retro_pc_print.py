@@ -3,13 +3,15 @@ models (retro_pc.py). Each card's set is its own layout's (dos_layout.py, window
 parts they share retro_pc_layout.py's; its screens are its own module's (dos_screens.py, ...), which its video draws
 with too.
 
-Writes three images for a set into a folder:
-- <set>_print.png: the keyboard seen from above (the ledges, the well's floor, every key's top in its colour with its
-  legends, the lights and the badge on the ledge behind the keys), the media (the floppy's two sides: its label with the
-  made-up game, its shutter and hub; the CD's label) and the swatches.
-- <set>_devices.png: the case's front (its drives' faces, the badge, the turbo display, the lights, the buttons, the
-  keylock, the vents), its back (the power supply's fan and sockets, the ports and the expansion cards), the monitor's
-  front (its bezel, the badge, the knobs, the power light and button under the screen) and the swatches.
+What stands out of a face or is sunk in it is the model's; this draws only what is printed or made of another colour.
+Writes four images for a set into a folder:
+- <set>_print.png: the keyboard seen from above (its case, every key's top in its colour with its legends, the lights'
+  panel and the badge), the media (the floppy's two sides: its label with the made-up game, its shutter and hub; the
+  CD's label), the mouse's badge, its pad, and the swatches.
+- <set>_front.png: the case's front (its drives' colours and lettering, the controls' legends, the turbo display), its
+  badge, its back (the power supply's fan and sockets, the ports and the expansion cards), the CD tray's top and the
+  swatches.
+- <set>_monitor.png: the monitor's front (its badge and its controls' signs) and the swatches.
 - <set>_screen.png: the glass, GLASS_PX: the video's first frame, its still.
 
 The brand (Odyssey) and the games are made up. Run it with the system Python (Pillow, numpy):
@@ -38,29 +40,10 @@ def shade(colour, t):
     return mix(colour, (0, 0, 0) if t < 0 else (255, 255, 255), abs(t))
 
 
-def raised(reg, x0, y0, x1, y1, fill, r=1.0, edge=0.5):
-    """A part standing off its face: a lit top and left edge, a shadowed bottom and right."""
-    reg.rect_(x0, y0, x1, y1, shade(fill, -0.28), r=r)
-    reg.rect_(x0, y0, x1 - edge, y1 - edge, shade(fill, 0.22), r=r)
-    reg.rect_(x0 + edge, y0 + edge, x1 - edge, y1 - edge, fill, r=max(0.0, r - edge))
+# -- The case's front ------------------------------------------------------------------------------------------------
 
-
-def sunken(reg, x0, y0, x1, y1, fill, r=1.0, edge=0.5):
-    reg.rect_(x0, y0, x1, y1, shade(fill, 0.25), r=r)
-    reg.rect_(x0, y0, x1 - edge, y1 - edge, shade(fill, -0.5), r=r)
-    reg.rect_(x0 + edge, y0 + edge, x1 - edge, y1 - edge, fill, r=max(0.0, r - edge))
-
-
-def led(reg, x, y, r, colour, lit=True):
-    c = rgb(colour)
-    if lit:
-        halo = reg.layer()
-        ImageDraw.Draw(halo).ellipse(reg.box(x - r * 2.2, y - r * 2.2, x + r * 2.2, y + r * 2.2), fill=c + (90,))
-        reg.over(halo.filter(ImageFilter.GaussianBlur(r * 0.9 * reg.sx)))
-        reg.circle(x, y, r, c, outline=shade(c, -0.4), width=0.3)
-        reg.circle(x - r * 0.3, y - r * 0.3, r * 0.35, shade(c, 0.6))
-    else:
-        reg.circle(x, y, r, shade(c, -0.6), outline=shade(c, -0.75), width=0.3)
+INK = (44, 42, 40)
+BLUE = (36, 62, 128)
 
 
 SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
@@ -83,243 +66,150 @@ def seven_segment(reg, digit, x, y, w, h, colour):
             "c": (w - t / 2, y + h / 2, y + h)}
     for name, (cx, y0, y1) in vert.items():
         if name in SEGMENTS[digit]:
-            reg.poly([p(cx, y0 + t * 0.6), p(cx + t / 2, y0 + t * 1.1), p(cx + t / 2, y1 - t * 1.1), p(cx, y1 - t * 0.6),
+            reg.poly([p(cx, y0 + t * 0.6), p(cx + t / 2, y0 + t * 1.1), p(cx + t / 2, y1 - t * 1.1),
+                      p(cx, y1 - t * 0.6),
                       p(cx - t / 2, y1 - t * 1.1), p(cx - t / 2, y0 + t * 1.1)], colour)
 
 
-# -- The faces' parts ------------------------------------------------------------------------------------------------
-
-TEXT = (92, 88, 78)
-DARK = (22, 22, 22)
-
-
-def floppy35(reg, x, y, w, h, base):
-    """A 3.5-inch drive's face (101.6 x 25.4): the slot behind its flap (wide enough for a disk's 90 mm), the light and
-    the eject button. The model cuts the slot and stands the button out of it (the layout's SLOT and EJECT)."""
-    face = shade(base, -0.06)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    sunken(reg, x + 3.8, y + 6.6, x + w - 3.8, y + 13.0, shade(face, -0.1), r=1.2)
-    reg.rect_(x + 4.8, y + 7.6, x + w - 4.8, y + 12.0, DARK, r=0.8)
-    raised(reg, x + 78.0, y + 15.5, x + 95.0, y + 21.0, shade(face, -0.04), r=1.0)
-    reg.rect_(x + 8.0, y + 17.0, x + 14.0, y + 19.5, (40, 70, 36), r=0.5)
-    reg.text("1.44 MB", "arialbd.ttf", 2.8, x + 46.0, y + 18.5, shade(face, -0.42))
+def mark(reg, cx, cy, r, ink, ground):
+    """The made-up maker's mark: a cube in a ring."""
+    reg.circle(cx, cy, r, ink)
+    reg.circle(cx, cy, r * 0.84, ground)
+    q = r * 0.58
+    corner = [(cx + q * math.sin(math.radians(60 * k)), cy - q * math.cos(math.radians(60 * k))) for k in range(6)]
+    reg.poly(corner, ink)
+    for k in (1, 3, 5):
+        reg.line([(cx, cy), corner[k]], ground, r * 0.13)
 
 
-def floppy525(reg, x, y, w, h, base):
-    """A 5.25-inch drive's face: the long slot, the latch across it, and the light."""
-    face = shade(base, -0.08)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    sunken(reg, x + 10, y + 12, x + w - 10, y + 24, shade(face, -0.1), r=1.5)
-    reg.rect_(x + 14, y + 16.5, x + w - 14, y + 19.5, DARK, r=1.0)
-    lx = x + w * 0.58                                   # the latch, turned down: closed
-    raised(reg, lx - 5, y + 9, lx + 5, y + 31, shade(face, -0.1), r=2.5, edge=0.8)
-    reg.rect_(lx - 1.2, y + 12, lx + 1.2, y + 28, shade(face, -0.3), r=1.0)
-    reg.rect_(x + 12, y + 31, x + 20, y + 34, (120, 36, 30), r=0.6)
-    reg.text("1.2 MB", "arialbd.ttf", 3.0, x + w - 24, y + 33, shade(face, -0.42))
-
-
-def floppy35adapter(reg, x, y, w, h, base):
-    """A 3.5-inch drive in a 5.25-inch bay's frame."""
-    face = shade(base, -0.03)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    for gy in (y + 4, y + h - 5):
-        reg.line([(x + 4, gy), (x + w - 4, gy)], shade(face, -0.12), 0.5)
-    floppy35(reg, x + (w - 101.6) / 2, y + (h - 25.4) / 2, 101.6, 25.4, base)
-
-
-def cdcaddy(reg, x, y, w, h, base):
-    """An early CD-ROM drive, loaded with a caddy: its wide flap, the eject button, the light and the jack."""
-    face = shade(base, -0.1)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    sunken(reg, x + 8, y + 6, x + w - 8, y + 23, shade(face, -0.22), r=1.0)
-    reg.rect_(x + 10, y + 8, x + w - 10, y + 21, shade(face, -0.12), r=0.8)
-    reg.line([(x + 12, y + 14.5), (x + w - 12, y + 14.5)], shade(face, -0.3), 0.6)
-    reg.text("CD-ROM", "arialbd.ttf", 4.2, x + 24, y + 32, shade(face, -0.5))
-    reg.text("DOUBLE SPEED", "arial.ttf", 2.6, x + 58, y + 32.3, shade(face, -0.42))
-    reg.circle(x + 84, y + 32, 2.4, DARK, outline=shade(face, -0.35), width=0.4)
-    reg.rect_(x + 96, y + 31, x + 104, y + 33.5, (120, 36, 30), r=0.5)
-    raised(reg, x + w - 30, y + 28, x + w - 10, y + 36, shade(face, -0.04), r=1.2)
-
-
-def cdrom(reg, x, y, w, h, base):
-    """A tray-loading CD-ROM drive: the tray's seam, the logo, the jack, volume, light and eject button."""
-    face = shade(base, -0.04)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    reg.rect_(x + 4, y + 7, x + w - 4, y + 25, shade(face, -0.18), r=0.6)
-    reg.rect_(x + 4.5, y + 7.5, x + w - 4.5, y + 24.4, face, r=0.5)
-    reg.text("CD-ROM", "arialbd.ttf", 4.0, x + 24, y + 16, shade(face, -0.5))
-    reg.text("24X", "arialbd.ttf", 4.6, x + w - 18, y + 16, (176, 40, 34))
-    reg.circle(x + 14, y + 32, 2.4, DARK, outline=shade(face, -0.35), width=0.4)
-    reg.circle(x + 27, y + 32, 3.2, shade(face, -0.25))
-    reg.circle(x + 27, y + 32, 2.2, shade(face, -0.05))
-    reg.rect_(x + 74, y + 31, x + 82, y + 33.5, (58, 110, 52), r=0.5)
-    raised(reg, x + w - 34, y + 28.5, x + w - 10, y + 35.5, shade(face, -0.05), r=1.5)
-    reg.text("▲", "arial.ttf", 2.6, x + w - 22, y + 32, shade(face, -0.45))
-
-
-def blank525(reg, x, y, w, h, base):
-    face = shade(base, -0.02)
-    raised(reg, x, y, x + w, y + h, face, r=0.8)
-    for gy in (y + h * 0.36, y + h * 0.64):
-        reg.line([(x + 6, gy), (x + w - 6, gy)], shade(face, -0.1), 0.6)
-        reg.line([(x + 6, gy + 0.6), (x + w - 6, gy + 0.6)], shade(face, 0.2), 0.4)
-
-
-def badge(reg, x, y, w, h, text, base, plate):
-    brand, model = text.split("|")
-    if plate:                                           # the 80s: a brushed silver plate
-        raised(reg, x, y, x + w, y + h, (196, 198, 200), r=1.0)
-        for k in range(int(h * 2)):
-            reg.line([(x + 1, y + 1 + k * 0.5), (x + w - 1, y + 1 + k * 0.5)], (186 + (k * 7) % 18,) * 3, 0.2)
-        reg.text(brand, "arialbd.ttf", h * 0.42, x + 6, y + h / 2, (34, 40, 66), anchor="lm")
-        for k, c in enumerate(((210, 40, 40), (240, 170, 30), (40, 120, 200))):
-            reg.rect_(x + w * 0.56 + k * 4.5, y + h * 0.3, x + w * 0.56 + k * 4.5 + 3, y + h * 0.7, c)
-        reg.text(model, "arialbd.ttf", h * 0.36, x + w - 6, y + h / 2, (34, 40, 66), anchor="rm")
-    else:                                               # the 90s: printed on the plastic
-        for k, c in enumerate(((212, 52, 44), (60, 160, 70), (40, 110, 200), (240, 180, 30))):
-            cx, cy = x + 4 + (k % 2) * 4.4, y + h / 2 - 4.2 + (k // 2) * 4.4
-            reg.rect_(cx, cy, cx + 3.8, cy + 3.8, c, r=0.6)
-        reg.text(brand, "arialbd.ttf", h * 0.5, x + 15, y + h / 2, shade(base, -0.55), anchor="lm")
-        if model:
-            reg.text(model, "arial.ttf", h * 0.36, x + w - 2, y + h / 2, shade(base, -0.45), anchor="rm")
+def badge(atlas, spec):
+    """The case's badge: a brushed plate, the maker's mark over its name."""
+    _a, _b, w, h = spec.BADGE
+    reg = Region(spec.FRONT_REGIONS["badge"], w, h, (150, 152, 154))
+    for k in range(int(h * 5)):
+        reg.line([(0.0, k * 0.2), (w, k * 0.2)], (146 + (k * 7) % 11,) * 3, 0.2)
+    mark(reg, w / 2, h * 0.4, h * 0.27, BLUE, (152, 154, 156))
+    reg.text("ODYSSEY", "arialbd.ttf", h * 0.17, w / 2, h * 0.83, BLUE)
+    reg.paste(atlas)
 
 
 def display(reg, x, y, w, h, text):
     """The turbo speed in red seven-segment digits behind a dark window."""
-    sunken(reg, x, y, x + w, y + h, (30, 14, 14), r=1.0, edge=0.8)
+    reg.rect_(x, y, x + w, y + h, (22, 8, 8))
     glow = reg.layer()
     inner = Region((0, 0, 1, 1), 1, 1, (0, 0, 0, 0))   # draws onto glow through reg's scale
     inner.img, inner.draw, inner.sx, inner.sy = glow, ImageDraw.Draw(glow), reg.sx, reg.sy
-    dw = (w - 10) / len(text)
+    dw = (w - 9.0) / len(text)
     for k, d in enumerate(text):
-        seven_segment(inner, d, x + 5 + k * dw + dw * 0.1, y + h * 0.18, dw * 0.8, h * 0.64, (255, 46, 30, 255))
-    reg.over(glow.filter(ImageFilter.GaussianBlur(1.2 * reg.sx)))
+        seven_segment(inner, "8", x + 4.5 + k * dw + dw * 0.14, y + h * 0.17, dw * 0.66, h * 0.66, (52, 16, 14, 255))
+    lit = reg.layer()
+    inner.img, inner.draw = lit, ImageDraw.Draw(lit)
+    for k, d in enumerate(text):
+        seven_segment(inner, d, x + 4.5 + k * dw + dw * 0.14, y + h * 0.17, dw * 0.66, h * 0.66, (255, 52, 34, 255))
     reg.over(glow)
-    reg.text("MHz", "arialbd.ttf", 3.0, x + w / 2, y + h + 4, TEXT)
+    reg.over(lit.filter(ImageFilter.GaussianBlur(0.9 * reg.sx)))
+    reg.over(lit)
 
 
-def leds(reg, x, y, w, h, text, base):
-    """Lights in a row, each name:colour, or name:colour:off printed unlit (the model lights it when it's on)."""
-    items = [t.split(":") for t in text.split("|")]
-    for k, item in enumerate(items):
-        cx = x + w * (k + 0.5) / len(items)
-        led(reg, cx, y + h * 0.36, 2.0, item[1], lit=len(item) < 3)
-        reg.text(item[0], "arialbd.ttf", 3.0, cx, y + h * 0.8, shade(base, -0.5))
+def padlock(reg, cx, cy, open_):
+    reg.rect_(cx - 1.8, cy, cx + 1.8, cy + 2.6, None, outline=INK, width=0.4)
+    x = cx + (2.4 if open_ else 0.0)
+    reg.draw.arc(reg.box(x - 1.2, cy - 1.9, x + 1.2, cy + 1.6), 180, 360, fill=INK, width=reg.width(0.4))
 
 
-def button(reg, x, y, w, h, text, base):
-    raised(reg, x, y, x + w, y + h, shade(base, -0.05), r=1.5)
-    reg.rect_(x + 1.5, y + 1.5, x + w - 1.5, y + h - 1.5, shade(base, -0.02), r=1.0)
-    if text:
-        reg.text(text, "arialbd.ttf", 3.0, x + w / 2, y + h + 4, shade(base, -0.5))
+def bulb(reg, cx, cy):
+    reg.circle(cx, cy, 1.3, None, outline=INK, width=0.35)
+    reg.line([(cx - 0.6, cy + 2.0), (cx + 0.6, cy + 2.0)], INK, 0.4)
+    for k in range(5):
+        a = math.radians(180 + 45 * k)
+        reg.line([(cx + 1.9 * math.cos(a), cy + 1.9 * math.sin(a)), (cx + 2.7 * math.cos(a), cy + 2.7 * math.sin(a))],
+                 INK, 0.35)
 
 
-def power(reg, x, y, w, h, base, label=True):
-    raised(reg, x, y, x + w, y + h, shade(base, -0.04), r=2.0, edge=0.8)
-    reg.rect_(x + 2, y + 2, x + w - 2, y + h - 2, shade(base, 0.03), r=1.5)
-    reg.circle(x + w / 2, y + h / 2, min(w, h) * 0.18, None, outline=shade(base, -0.45), width=0.9)
-    reg.rect_(x + w / 2 - 0.5, y + h / 2 - min(w, h) * 0.26, x + w / 2 + 0.5, y + h / 2, shade(base, -0.45))
-    if label:
-        reg.text("POWER", "arialbd.ttf", 3.0, x + w / 2, y - 4, shade(base, -0.5))
+def disk_sign(reg, cx, cy):
+    reg.draw.ellipse(reg.box(cx - 1.5, cy - 2.3, cx + 1.5, cy - 0.9), outline=INK, width=reg.width(0.35))
+    reg.draw.arc(reg.box(cx - 1.5, cy + 0.9, cx + 1.5, cy + 2.3), 0, 180, fill=INK, width=reg.width(0.35))
+    for x in (cx - 1.4, cx + 1.4):
+        reg.line([(x, cy - 1.6), (x, cy + 1.6)], INK, 0.35)
 
 
-def keylock(reg, x, y, w, h):
-    cx, cy, r = x + w / 2, y + h / 2, w / 2
-    reg.circle(cx, cy, r, (150, 152, 156), outline=(90, 92, 96), width=0.6)
-    reg.circle(cx, cy, r * 0.72, (200, 202, 206))
-    reg.circle(cx - r * 0.2, cy - r * 0.2, r * 0.3, (232, 234, 236))
-    reg.rect_(cx - 0.9, cy - r * 0.45, cx + 0.9, cy + r * 0.45, (40, 40, 42), r=0.5)
-    reg.text("LOCK", "arialbd.ttf", 3.0, cx, y + h + 4, TEXT)
+def arrow_sign(reg, cx, cy):
+    reg.draw.line([reg.p(*q) for q in ((cx - 0.8, cy + 2.2), (cx - 0.8, cy), (cx - 1.9, cy), (cx, cy - 2.4),
+                                       (cx + 1.9, cy), (cx + 0.8, cy), (cx + 0.8, cy + 2.2), (cx - 0.8, cy + 2.2))],
+                  fill=INK, width=reg.width(0.35))
 
 
-def vents(reg, x, y, w, h, base, tower=False):
-    if tower:                                           # a grid of short slots
-        for row in range(int(h // 8)):
-            for col in range(int(w // 13)):
-                sx, sy = x + col * 13 + (6.5 if row % 2 else 0), y + row * 8
-                if sx + 9 <= x + w:
-                    sunken(reg, sx, sy, sx + 9, sy + 4, shade(base, -0.55), r=1.6, edge=0.4)
-    else:                                               # long grooves
-        for k in range(int(h // 4.5)):
-            gy = y + k * 4.5
-            sunken(reg, x, gy, x + w, gy + 2.2, shade(base, -0.5), r=1.0, edge=0.3)
+def cd_lettering(reg, a, b, speed, ink):
+    """A CD-ROM drive's: its speed on the tray, the headphones and the volume under it."""
+    reg.text(speed, "arialbi.ttf", 5.2, a + 16.0, b + 12.0, ink, anchor="lm")
+    for k, line in enumerate(("COMPACT", "DISC")):
+        reg.text(line, "arialnb.ttf", 2.7, a + 118.0, b + 10.6 + k * 2.8, shade(ink, 0.35))
+    reg.draw.arc(reg.box(a + 14.4, b + 25.6, a + 17.6, b + 28.8), 180, 360, fill=ink, width=reg.width(0.4))
+    reg.poly([(a + 28.0, b + 27.8), (a + 40.0, b + 27.8), (a + 40.0, b + 26.2)], shade(ink, 0.3))
 
 
-def sticker(reg, x, y, w, h, text):
-    big, small = text.split("|")
-    reg.rect_(x, y, x + w, y + h, (24, 40, 120), r=1.5)
-    reg.rect_(x + 1, y + 1, x + w - 1, y + h - 1, None, r=1.2, outline=(220, 190, 60), width=0.5)
-    reg.text(big, "arialbd.ttf", h * 0.5, x + w * 0.42, y + h * 0.48, (255, 214, 60))
-    reg.text(small, "arialbd.ttf", h * 0.24, x + w * 0.8, y + h * 0.56, (255, 255, 255))
+def dos_front(reg, spec):
+    ink = INK
+    reg.text("RESET", "arialnb.ttf", 3.6, spec.BUTTONS[0][1], spec.CONTROLS[1] + 4.0, ink)
+    reg.text("TURBO", "arialnb.ttf", 3.6, spec.BUTTONS[1][1], spec.CONTROLS[1] + 4.0, ink)
+    a, b = spec.KEYLOCK
+    padlock(reg, a - 5.0, spec.CONTROLS[1] + 3.0, False)
+    padlock(reg, a + 4.0, spec.CONTROLS[1] + 3.0, True)
+    for x in (a + 11.6, a + 35.6, a + 59.0):                  # the controls' panel is four plates side by side
+        reg.line([(x, spec.CONTROLS[1]), (x, spec.CONTROLS[1] + spec.CONTROLS[3])], shade(rgb(spec.COLOURS["bezel"]),
+                                                                                         -0.5), 0.5)
+    for name, word in (("power", "POWER"), ("turbo", "TURBO"), ("hdd", "H.DISK")):
+        la, lb = spec.LEDS[name]
+        reg.text(word, "arialnb.ttf", 3.6, la + 4.0, lb, ink, anchor="lm")
+    display(reg, spec.DISPLAY[0] + 2.0, spec.DISPLAY[1] + 2.0, spec.DISPLAY[2] - 4.0, spec.DISPLAY[3] - 4.0,
+            spec.DISPLAY[4])
+    reg.text("MHz", "arialnb.ttf", 3.4, spec.DISPLAY[0] + spec.DISPLAY[2] / 2, spec.DISPLAY[1] + spec.DISPLAY[3] + 4.0,
+             ink)
+    reg.text("386DX", "ariblk.ttf", 7.0, spec.DOOR[0] + spec.DOOR[2] / 2, 114.0, BLUE)
 
 
-def knob(reg, x, y, w, h, base):
-    cx, cy, r = x + w / 2, y + h / 2, w / 2
-    reg.circle(cx, cy, r, shade(base, -0.3))
-    reg.circle(cx, cy, r * 0.86, shade(base, -0.08))
-    reg.circle(cx - r * 0.15, cy - r * 0.15, r * 0.55, shade(base, 0.04))
-    reg.line([(cx, cy - r * 0.8), (cx, cy - r * 0.35)], shade(base, -0.5), 0.8)
+def windows3x_front(reg, spec):
+    a, b = spec.KEYLOCK
+    padlock(reg, a - 6.0, b - 13.5, False)
+    padlock(reg, a + 5.0, b - 13.5, True)
+    reg.text("RESET", "arialn.ttf", 4.2, spec.BUTTONS[0][1], b - 12.5, INK)
+    reg.text("TURBO", "arialn.ttf", 4.2, spec.BUTTONS[1][1], b - 12.5, INK)
+    for name, sign in (("power", bulb), ("hdd", disk_sign), ("turbo", arrow_sign)):
+        sign(reg, spec.LEDS[name][0], spec.LEDS[name][1] - 7.0)
+    cd_lettering(reg, 182.0, 8.0, "2X", INK)
+    reg.text("486 DX2/66", "arialbi.ttf", 6.0, 210.0, 122.8, BLUE)
 
 
-def brand(reg, x, y, w, h, text, base):
-    name, model = text.split("|")
-    if model:
-        reg.text(name, "arialbd.ttf", h * 0.46, x, y + h * 0.4, shade(base, -0.6), anchor="lm")
-        reg.text(model, "arial.ttf", h * 0.3, x, y + h * 0.88, shade(base, -0.5), anchor="lm")
-    else:
-        badge(reg, x, y, w, h, text, base, plate=False)
+def windows9x_front(reg, spec):
+    a, b = spec.DRIVES[0][1:]
+    cd_lettering(reg, a, b, "24X", INK)
+    a, b, w, h = spec.STICKER
+    reg.rect_(a, b, a + w, b + h, (28, 34, 104))
+    reg.rect_(a + 1.0, b + 1.0, a + w - 1.0, b + h - 1.0, None, outline=(196, 170, 70), width=0.6)
+    reg.text("300", "arialbd.ttf", 8.0, a + w / 2, b + h * 0.42, (240, 204, 80))
+    reg.text("MHz", "arialbd.ttf", 4.6, a + w / 2, b + h * 0.76, (230, 230, 230))
 
 
-def osd(reg, x, y, w, h, base):
-    """The 90s monitor's on-screen menu buttons."""
-    marks = ("MENU", "◄", "►", "▲", "▼")
-    bw = w / len(marks)
-    for k, mark in enumerate(marks):
-        x0 = x + k * bw + 1
-        raised(reg, x0, y, x0 + bw - 2, y + h, shade(base, -0.06), r=1.5)
-        reg.text(mark, "arialbd.ttf", 2.8 if k == 0 else 3.4, x0 + (bw - 2) / 2, y + h + 4, shade(base, -0.5))
+# Each kind of drive's face: its colour, its size.
+FACES = dict(cdrom=("drive", 148.0, 42.0), floppy525=("drive_dark", 146.0, 41.3), adapter35=("drive_dark", 146.0, 41.3),
+             floppy35=("drive", 101.6, 25.4))
 
 
-def draw_parts(reg, parts, base, plate_badge, tower=False):
-    for kind, x, y, w, h, _depth, text in parts:
-        if kind == "floppy35":
-            floppy35(reg, x, y, w, h, base)
-        elif kind == "floppy525":
-            floppy525(reg, x, y, w, h, base)
-        elif kind == "floppy35adapter":
-            floppy35adapter(reg, x, y, w, h, base)
-        elif kind == "cdcaddy":
-            cdcaddy(reg, x, y, w, h, base)
-        elif kind == "cdrom":
-            cdrom(reg, x, y, w, h, base)
-        elif kind == "blank525":
-            blank525(reg, x, y, w, h, base)
-        elif kind == "badge":
-            badge(reg, x, y, w, h, text, base, plate_badge)
-        elif kind == "display":
-            display(reg, x, y, w, h, text)
-        elif kind == "leds":
-            leds(reg, x, y, w, h, text, base)
-        elif kind == "button":
-            button(reg, x, y, w, h, text, base)
-        elif kind == "power":
-            power(reg, x, y, w, h, base, label=h > 25)
-        elif kind == "keylock":
-            keylock(reg, x, y, w, h)
-        elif kind == "vents":
-            vents(reg, x, y, w, h, base, tower)
-        elif kind == "sticker":
-            sticker(reg, x, y, w, h, text)
-        elif kind == "knob":
-            knob(reg, x, y, w, h, base)
-        elif kind == "led":
-            led(reg, x + w / 2, y + h / 2, w / 2, text)
-        elif kind == "brand":
-            brand(reg, x, y, w, h, text, base)
-        elif kind == "osd":
-            osd(reg, x, y, w, h, base)
-        else:
-            raise ValueError(kind)
+def case_front(atlas, spec, draw):
+    """The front seen square on: its colour, the drives' in theirs, and what is printed on it."""
+    reg = Region(spec.FRONT_REGIONS["front"], spec.CASE["w"], spec.CASE["h"], rgb(spec.COLOURS["bezel"]))
+    drives = list(spec.DRIVES)
+    if hasattr(spec, "DRIVE_A"):
+        drives.append(("floppy35", *spec.DRIVE_A))
+    for kind, a, b in drives:
+        if kind in FACES:
+            colour, w, h = FACES[kind]
+            reg.rect_(a - 0.3, b - 0.3, a + w + 0.3, b + h + 0.3, rgb(spec.COLOURS[colour]))
+            if kind == "floppy525":                           # which way the lever turns
+                reg.draw.arc(reg.box(a + 86.0, b + 2.0, a + 122.0, b + 30.0), 20, 80, fill=shade(rgb(
+                    spec.COLOURS[colour]), -0.45), width=reg.width(0.5))
+    draw(reg, spec)
+    reg.paste(atlas)
 
 
 # -- The backs -----------------------------------------------------------------------------------------------------
@@ -381,7 +271,8 @@ def jacks(reg, cx, cy, colours, vertical):
         reg.circle(x, y, 1.4, (14, 14, 14))
 
 
-def desktop_back(atlas, rect, w, h, sound):
+def desktop_back(atlas, rect, spec):
+    w, h, sound = spec.CASE["w"], spec.CASE["h"], spec.NAME != "DOS"
     reg = Region(rect, w, h, STEEL)
     reg.rect_(1, 1, w - 1, h - 1, None, outline=shade(STEEL, -0.25), width=0.8)
     # The power supply, right: its fan, the mains in and out sockets, the voltage switch.
@@ -394,7 +285,8 @@ def desktop_back(atlas, rect, w, h, sound):
     reg.text("115V", "arialbd.ttf", 3.0, px + 115, 108, (40, 40, 40))
     # The keyboard's DIN socket, then the expansion slots: some cards, the rest covered.
     din(reg, px - 22, h - 34, 7.0)
-    for k in range(8):
+    slots = int((px - 46) // 30)
+    for k in range(slots):
         x = 24 + k * 30
         slot_cover(reg, x, 14, 22, h - 28, vertical=True)
         cx = x + 11
@@ -404,14 +296,15 @@ def desktop_back(atlas, rect, w, h, sound):
         elif k == 2:                                    # serial and parallel
             dsub(reg, cx, 36, 9, colour=(40, 40, 40))
             dsub(reg, cx, 70, 5)
-        elif k == 4 and sound:                          # the sound card
+        elif k == slots - 1 and sound:                          # the sound card
             jacks(reg, cx, 30, [(60, 160, 70), (220, 120, 160), (90, 140, 220), (30, 30, 30)], vertical=True)
             dsub(reg, cx, 80, 7, colour=(50, 50, 52))
     reg.text("ODYSSEY COMPUTER  MADE IN TAIWAN", "arial.ttf", 3.2, 140, h - 6, (60, 60, 60))
     reg.paste(atlas)
 
 
-def tower_back(atlas, rect, w, h):
+def tower_back(atlas, rect, spec):
+    w, h = spec.CASE["w"], spec.CASE["h"]
     reg = Region(rect, w, h, STEEL)
     reg.rect_(1, 1, w - 1, h - 1, None, outline=shade(STEEL, -0.25), width=0.8)
     reg.rect_(8, 8, w - 8, 150, shade(STEEL, -0.08), r=2.0)          # the power supply
@@ -446,9 +339,6 @@ def tower_back(atlas, rect, w, h):
 
 
 # -- The keyboard from above -----------------------------------------------------------------------------------------
-
-INK = (44, 42, 40)
-
 
 def window_glyph(reg, cx, cy, s, ink):
     """A small four-paned window, the Windows keys' sign (a made-up one, not Microsoft's)."""
@@ -498,41 +388,44 @@ def legend(reg, key, a0, b0, a1, b1):
 
 
 def keyboard_top(atlas, spec):
-    """The keyboard seen from above, its back at the region's top: the ledges, the well's floor, the keys' tops."""
-    W, D = K.KB["width"], K.KB["depth"]
+    """The keyboard seen from above, its back at the region's top: its case, the keys' tops, its lights and badge."""
+    kb = K.KEYBOARDS[spec.KEYBOARD["kind"]]
+    w, d = kb["width"], kb["depth"]
     C = {n: rgb(v) for n, v in spec.COLOURS.items()}
-    case = C["kbcase"]
-    reg = Region(spec.PRINT_REGIONS["kb_top"], W, D, case)
-
-    def at(x, y):
-        return x + W / 2, D - y
-    wy0, wy1 = K.deck(2.5, 0.0)[0], K.deck(K.WELL_LENGTH - 2.5, 0.0)[0]
-    a0, b1 = at(K.KEYS_X0 - 5.0, wy0)
-    a1, b0 = at(K.KEYS_X0 + 23 * K.U + 5.0, wy1)
-    reg.rect_(a0, b0, a1, b1, shade(case, -0.42))
-    by = K.BACK_LEDGE[0]                                 # the ledge behind the well, a little lighter
-    reg.rect_(0.0, 0.0, W, D - by, shade(case, 0.05))
-    tops = K.key_tops(spec.KEYBOARD["windows"])
-    for key in K.keys(spec.KEYBOARD["windows"]):
+    reg = Region(spec.PRINT_REGIONS["kb_top"], w, d, C["kbcase"])
+    tops = K.key_tops(kb)
+    for key in K.keys(kb["windows"]):
         x0, y0, x1, y1 = tops[key["name"]]
-        a0, b1 = at(x0, y0)
-        a1, b0 = at(x1, y1)
+        a0, a1, b0, b1 = x0 + w / 2, x1 + w / 2, d - y1, d - y0
         colour = C[key["colour"]]
-        reg.rect_(a0 - 0.8, b0 - 0.8, a1 + 0.8, b1 + 0.8, shade(colour, -0.06), r=1.4)
-        reg.rect_(a0, b0, a1, b1, colour, r=1.0)
-        reg.rect_(a0 + 0.6, b0 + 0.4, a1 - 0.6, b0 + 2.0, shade(colour, 0.08), r=0.8)     # the dish's back lip lit
+        reg.rect_(a0 - 1.4, b0 - 1.4, a1 + 1.4, b1 + 1.4, colour, r=1.4)
+        for k in range(4):                              # its dish: the light on the left of the hollow, not the right
+            reg.rect_(a0 + k * 0.5, b0, a0 + k * 0.5 + 0.5, b1, shade(colour, -0.07 + k * 0.02))
+            reg.rect_(a1 - k * 0.5 - 0.5, b0, a1 - k * 0.5, b1, shade(colour, 0.12 - k * 0.03))
         legend(reg, key, a0, b0, a1, b1)
-    # The lights over the keypad, on the ledge: Num Lock on, as the machine starts.
-    lx = K.LIGHTS_X + W / 2
+    x, y, lw, lh = kb["lights"]                          # the lights: Num Lock on, as the machine starts
+    a, b = x + w / 2, d - y - lh
+    if spec.KEYBOARD["kind"] == "m":
+        reg.rect_(a, b, a + lw, b + lh, (70, 70, 70), r=1.0)
+        reg.rect_(a + 0.8, b + 0.8, a + lw - 0.8, b + lh - 0.8, (138, 143, 142), r=0.6)
+        for k in (1, 2):
+            reg.line([(a + lw * k / 3, b), (a + lw * k / 3, b + lh)], (70, 70, 70), 0.6)
     for k, (name, label) in enumerate(K.LIGHTS):
-        cx = lx + (k + 0.5) * 4 * K.U / 3
-        reg.rect_(cx - 3.4, 8.0, cx + 3.4, 11.6, (30, 30, 30), r=0.6)
-        reg.rect_(cx - 2.8, 8.5, cx + 2.8, 11.1, (90, 255, 110) if name == "num" else (26, 60, 30), r=0.5)
+        cx = a + lw * (k + 0.5) / 3
+        reg.rect_(cx - 2.4, b + lh - 4.2, cx + 2.4, b + lh - 2.0, (96, 240, 110) if name == "num" else (34, 58, 36),
+                  r=0.4)
         for j, word in enumerate(label.split()):
-            reg.text(word, "arial.ttf", 2.0, cx, 15.0 + j * 2.6, INK)
-    bx0, bx1 = K.BADGE                                   # the badge
-    reg.rect_(bx0 + W / 2, 7.0, bx1 + W / 2, 17.0, (52, 54, 60), r=1.2)
-    reg.text("ODYSSEY", "arialbd.ttf", 4.6, (bx0 + bx1) / 2 + W / 2, 12.0, (214, 216, 220))
+            reg.text(word, "arial.ttf", 2.6 if lh > 15 else 2.0, cx, b + 2.6 + j * (3.0 if lh > 15 else 2.4), INK)
+    x, y, bw, bh = kb["badge"]
+    a, b = x + w / 2, d - y - bh
+    if spec.KEYBOARD["kind"] == "m":                     # an oval label, its corners cut round
+        reg.rect_(a, b, a + bw, b + bh, shade(C["kbcase"], -0.12), r=bh * 0.42, outline=shade(C["kbcase"], -0.4),
+                  width=0.4)
+        mark(reg, a + bw / 2, b + bh * 0.4, bh * 0.27, BLUE, shade(C["kbcase"], -0.12))
+        reg.text("ODYSSEY", "arialbd.ttf", bh * 0.17, a + bw / 2, b + bh * 0.8, BLUE)
+    else:
+        mark(reg, a + 5.0, b + bh / 2, bh * 0.45, INK, C["kbcase"])
+        reg.text("ODYSSEY", "arialbd.ttf", bh * 0.6, a + 11.0, b + bh / 2, INK, anchor="lm")
     reg.paste(atlas)
 
 
@@ -546,9 +439,9 @@ def floppy_sides(atlas, spec, made_up):
     body, metal = C["disk"], C["shutter"]
     top = Region(spec.PRINT_REGIONS["floppy"], w, length, body)
     top.rect_(0.6, 0.6, w - 0.6, length - 0.6, shade(body, 0.06), r=2.0)
-    top.rect_(w * 0.5 - 30.0, 0.0, w * 0.5 + 21.0, 40.0, shade(metal, -0.05))           # the shutter
-    top.rect_(w * 0.5 - 30.0, 0.0, w * 0.5 + 21.0, 40.0, None, outline=shade(metal, -0.3), width=0.5)
-    top.rect_(w * 0.5 - 17.0, 4.0, w * 0.5 - 4.0, 34.0, (40, 30, 26))                   # its window: the disk
+    top.rect_(w * 0.5 - 30.0, 0.0, w * 0.5 + 21.0, 31.3, shade(metal, -0.05))           # the shutter
+    top.rect_(w * 0.5 - 30.0, 0.0, w * 0.5 + 21.0, 31.3, None, outline=shade(metal, -0.3), width=0.5)
+    top.rect_(w * 0.5 - 17.0, 4.0, w * 0.5 - 4.0, 28.0, (40, 30, 26))                   # its window: the disk
     top.poly([(6.0, 8.0), (11.0, 14.0), (8.0, 14.0), (8.0, 22.0), (4.0, 22.0), (4.0, 14.0), (1.0, 14.0)],
              shade(body, 0.4))                                                         # insert this way
     label = spec.FLOPPY_LABEL
@@ -570,8 +463,8 @@ def floppy_sides(atlas, spec, made_up):
     top.paste(atlas)
     under = Region(spec.PRINT_REGIONS["floppy_under"], w, length, body)
     under.rect_(0.6, 0.6, w - 0.6, length - 0.6, shade(body, 0.06), r=2.0)
-    under.rect_(w * 0.5 - 21.0, 0.0, w * 0.5 + 30.0, 40.0, shade(metal, -0.05))
-    under.rect_(w * 0.5 + 4.0, 4.0, w * 0.5 + 17.0, 34.0, (40, 30, 26))
+    under.rect_(w * 0.5 - 21.0, 0.0, w * 0.5 + 30.0, 31.3, shade(metal, -0.05))
+    under.rect_(w * 0.5 + 4.0, 4.0, w * 0.5 + 17.0, 28.0, (40, 30, 26))
     under.circle(w / 2, 59.0, 12.5, shade(metal, -0.12))                               # the hub
     under.circle(w / 2, 59.0, 5.0, shade(metal, -0.4))
     under.rect_(w / 2 + 3.0, 52.0, w / 2 + 7.0, 56.0, (14, 14, 16))
@@ -613,38 +506,39 @@ def cd_label(atlas, spec, made_up):
 
 
 def tray_top(atlas, spec):
-    """A CD-ROM drive's tray from above, its front at the region's foot: its two wells (12 and 8 cm) and the
-    spindle's hole."""
+    """A CD-ROM drive's tray from above, its front at the region's foot: its two wells (12 and 8 cm), the window for the
+    laser and the spindle at its back, and the holes beside it."""
     t = spec.TRAY
     a0, a1, _b0, _b1 = t["front"]
-    w, d = a1 - a0 - 4.8, t["depth"] - 2.0
-    colour = rgb(spec.COLOURS["tray"])
-    reg = Region(spec.DEVICE_REGIONS["tray_top"], w, d, colour)
-    well = d - t["well"]
-    reg.circle(w / 2, well, K.CD["radius"] + 1.0, shade(colour, 0.12))
-    reg.circle(w / 2, well, K.CD["radius"] - 1.0, shade(colour, -0.2))
-    reg.circle(w / 2, well, 41.0, shade(colour, 0.08))
-    reg.circle(w / 2, well, 39.0, shade(colour, -0.25))
-    reg.rect_(w / 2 - 9.0, 6.0, w / 2 + 9.0, well, (12, 12, 14))     # the laser's slot, towards the back
-    reg.circle(w / 2, well, 8.0, (60, 60, 64))
+    w, d = a1 - a0 - 6.6, t["depth"] - 3.0
+    colour, dark = rgb(spec.COLOURS["tray"]), rgb(spec.COLOURS["tray_in"])
+    reg = Region(spec.FRONT_REGIONS["tray_top"], w, d, colour)
+    well = d - t["well"] + 1.0
+    reg.circle(w / 2, well, K.CD["radius"] + 1.6, shade(colour, -0.45))
+    reg.circle(w / 2, well, K.CD["radius"] + 0.8, shade(colour, -0.08))
+    reg.circle(w / 2, well, 41.4, shade(colour, -0.4))
+    reg.circle(w / 2, well, 40.6, shade(colour, -0.16))
+    reg.rect_(w / 2 - 19.0, 0.0, w / 2 + 19.0, well + 20.0, dark, r=12.0)
+    reg.rect_(w / 2 - 19.0, 0.0, w / 2 + 19.0, 20.0, dark)
+    reg.rect_(w / 2 - 10.0, well + 31.0, w / 2 + 10.0, well + 42.0, dark, r=2.0)
+    for x in (w / 2 - 33.0, w / 2 + 33.0):
+        reg.circle(x, well + 2.0, 3.4, dark)
     reg.paste(atlas)
 
 
-# -- The mouse and its pad -------------------------------------------------------------------------------------------
+# -- The mouse's badge and its pad -----------------------------------------------------------------------------------
 
-def mouse_top(atlas, spec):
-    """The mouse from above, its front (the buttons) at the region's top: the seam behind the buttons and the one
-    between them."""
-    length, (wb, _wf) = K.MOUSE["length"], K.MOUSE["width"]
+def mouse_badge(atlas, spec):
+    y0, y1, x0, x1 = K.MICE[spec.MOUSE["kind"]]["mark"]
+    w, h = x1 - x0, y1 - y0
     body = rgb(spec.COLOURS["mouse"])
-    reg = Region(spec.PRINT_REGIONS["mouse_top"], wb, length, body)
-    split = K.MOUSE["split"]
-    reg.line([(0.0, split + 3.0), (wb * 0.25, split + 0.8), (wb * 0.5, split), (wb * 0.75, split + 0.8),
-              (wb, split + 3.0)], shade(body, -0.45), 0.7)
-    reg.line([(wb / 2, 0.0), (wb / 2, split)], shade(body, -0.45), 0.7)
-    for a in (wb * 0.25, wb * 0.75):                    # the buttons a shade lighter where the finger rests
-        reg.rect_(a - 9.0, 10.0, a + 9.0, split - 8.0, shade(body, 0.05), r=6.0)
-    reg.text("ODYSSEY", "arialbd.ttf", 3.6, wb / 2, split + 34.0, shade(body, -0.35))
+    reg = Region(spec.PRINT_REGIONS["mouse_top"], w, h, body)
+    ink = shade(body, -0.68)
+    if w > 2 * h:
+        reg.text("Odyssey", "ariblk.ttf", h * 0.46, w / 2, h / 2, ink)
+    else:
+        mark(reg, w / 2, h * 0.34, h * 0.3, ink, body)
+        reg.text("Odyssey", "arialbd.ttf", h * 0.24, w / 2, h * 0.84, ink)
     reg.paste(atlas)
 
 
@@ -663,19 +557,58 @@ def pad_top(atlas, spec):
 
 # -- The monitor's front ---------------------------------------------------------------------------------------------
 
+def control_sign(reg, k, x, y, ink):
+    """The k-th control's sign: brightness, contrast, then the picture's size and place."""
+    r = 1.9
+    if k == 0:
+        reg.circle(x, y, r * 0.55, None, outline=ink, width=0.35)
+        for j in range(8):
+            a = math.radians(45 * j)
+            reg.line([(x + r * 0.8 * math.cos(a), y + r * 0.8 * math.sin(a)), (x + r * 1.25 * math.cos(a),
+                                                                               y + r * 1.25 * math.sin(a))], ink, 0.3)
+    elif k == 1:
+        reg.circle(x, y, r, None, outline=ink, width=0.35)
+        reg.draw.pieslice(reg.box(x - r, y - r, x + r, y + r), 90, 270, fill=ink)
+    else:
+        reg.rect_(x - 2.4, y - 1.8, x + 2.4, y + 1.8, None, outline=ink, width=0.35)
+        way = ((1, 0), (0, 1), (1, 0), (0, 1), (1, 1))[(k - 2) % 5]
+        reg.line([(x - 1.5 * way[0], y - 1.1 * way[1]), (x + 1.5 * way[0], y + 1.1 * way[1])], ink, 0.5)
+
+
 def monitor_front(atlas, spec):
-    """The monitor's front seen square on: its bezel, the screen's opening (the model cuts it), the strip's parts."""
+    """The monitor's front seen square on, its controls' strip under it: its badge and the controls' signs."""
     mon = spec.MONITOR
     colour = rgb(spec.COLOURS["monitor"])
-    w, h = mon["width"], mon["height"]
-    reg = Region(spec.DEVICE_REGIONS["monitor"], w, h, colour)
-    for k in range(6):                                  # the bezel's edge catches the light, its foot falls in shadow
-        reg.rect_(k * 1.2, k * 1.2, w - k * 1.2, h - k * 1.2, None, outline=shade(colour, 0.05 - k * 0.012), width=1.2)
-    ow, oh, orad = mon["opening"]
-    cz = h - mon["screen_z"]
-    reg.rect_(w / 2 - ow / 2, cz - oh / 2, w / 2 + ow / 2, cz + oh / 2, (20, 20, 22), r=orad)
-    draw_parts(reg, [(kind, a, b, pw, ph, depth, text) for kind, a, b, pw, ph, depth, text in mon["strip"]], colour,
-               plate_badge=False)
+    w, h = mon["front"]["w"], mon["front"]["h"]
+    reg = Region(spec.MONITOR_REGIONS["monitor"], w, h + K.MONITOR_FOOT, colour)
+    ink = shade(colour, -0.45)
+    for k, (x, z) in enumerate(mon["icons"]):
+        control_sign(reg, k, x + w / 2, h - z, ink)
+    x, z, bw, bh, name = mon["brand"]
+    a, b = x + w / 2, h - z - bh
+    dark = shade(colour, -0.72)
+    mark(reg, a + bh / 2, b + bh / 2, bh * 0.48, BLUE, colour)
+    reg.text(name, "arialbd.ttf", bh * 0.55, a + bh * 1.2, b + bh / 2, dark, anchor="lm")
+    for kind, bx, bz, bw_, _bh, _y, _out in mon["controls"]:  # the power switch's sign
+        if kind == "round" and bw_ > 12.0:
+            reg.circle(bx + w / 2, h - bz, 1.9, None, outline=ink, width=0.4)
+            reg.line([(bx + w / 2, h - bz - 2.6), (bx + w / 2, h - bz)], ink, 0.4)
+    reg.paste(atlas)
+
+
+def rating_label(atlas, spec):
+    """The silver label on the monitor's back, drawn where the front's glass is, which the front doesn't use."""
+    w, h = K.LABEL
+    reg = Region(spec.MONITOR_REGIONS["label"], w, h, (158, 161, 164))
+    reg.rect_(1.0, 1.0, w - 1.0, h - 1.0, None, outline=(70, 72, 76), width=0.4)
+    reg.text("ODYSSEY COMPUTER", "arialbd.ttf", 6.0, 5.0, 8.0, INK, anchor="lm")
+    lines = ("COLOUR DISPLAY MONITOR", "110-240V~  60/50Hz  1.2A", "38kHz  CRT: 0.28", "MADE IN TAIWAN")
+    for k, line in enumerate(lines):
+        reg.text(line, "arialn.ttf", 4.0, 5.0, 17.0 + k * 6.0, INK, anchor="lm")
+    reg.line([(4.0, 40.0), (w - 4.0, 40.0)], INK, 0.4)
+    reg.text("WARNING: SHOCK HAZARD. DO NOT OPEN.", "arialnb.ttf", 4.2, 5.0, 46.0, INK, anchor="lm")
+    for k in range(34):                                       # the serial number's bars
+        reg.rect_(5.0 + k * 1.2, 50.0, 5.4 + k * 1.2 + (k * 7 % 3) * 0.2, 57.0, INK)
     reg.paste(atlas)
 
 
@@ -687,52 +620,38 @@ def swatch_strip(image, spec):
         d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=rgb(spec.COLOURS[name]))
 
 
-def print_atlas(spec, made_up, out):
+def atlas(spec, out, drawings):
+    """An atlas with drawings on it, each a function of it, its swatches along its foot."""
     image = Image.new("RGB", (K.ATLAS, K.ATLAS), (110, 108, 104))
-    keyboard_top(image, spec)
-    if "floppy" in spec.PRINT_REGIONS:
-        floppy_sides(image, spec, made_up)
-    if "mouse_top" in spec.PRINT_REGIONS:
-        mouse_top(image, spec)
-        pad_top(image, spec)
-    if "cd" in spec.PRINT_REGIONS:
-        cd_label(image, spec, made_up)
-    for extra in getattr(spec, "PRINT_EXTRAS", ()):
-        extra(image, spec, made_up)
+    for draw in drawings:
+        draw(image)
     swatch_strip(image, spec)
     image.save(out, optimize=True)
 
 
-def devices_atlas(spec, out):
-    image = Image.new("RGB", (K.ATLAS, K.ATLAS), (110, 108, 104))
-    case = spec.CASE
-    tower = case["kind"] == "tower"
-    w, h = case["width"], case["height"] - case["feet"]
-    bezel = rgb(spec.COLOURS["bezel"])
-    front = Region(spec.DEVICE_REGIONS["front"], w, h, bezel)
-    if not tower:                                        # a desktop bezel's grooves, across its foot
-        for k in range(3):
-            front.line([(4.0, h - 6.0 - k * 3.0), (w - 4.0, h - 6.0 - k * 3.0)], shade(bezel, -0.12), 0.5)
-    draw_parts(front, spec.FRONT, bezel, plate_badge=case.get("plate", True), tower=tower)
-    front.paste(image)
-    if "back" in spec.DEVICE_REGIONS:
-        if tower:
-            tower_back(image, spec.DEVICE_REGIONS["back"], w, h)
-        else:
-            desktop_back(image, spec.DEVICE_REGIONS["back"], w, h, sound=case.get("sound", False))
-    monitor_front(image, spec)
-    if "tray_top" in spec.DEVICE_REGIONS:
-        tray_top(image, spec)
-    swatch_strip(image, spec)
-    image.save(out, optimize=True)
+FRONTS = dict(dos=dos_front, windows3x=windows3x_front, windows9x=windows9x_front)
 
 
 def main(name, made_up, out):
     os.makedirs(out, exist_ok=True)
     spec = importlib.import_module(name + "_layout")
     screens = importlib.import_module(name + "_screens")
-    print_atlas(spec, made_up, os.path.join(out, f"{name}_print.png"))
-    devices_atlas(spec, os.path.join(out, f"{name}_devices.png"))
+    desk = [lambda i: keyboard_top(i, spec)]
+    if "floppy" in spec.PRINT_REGIONS:
+        desk.append(lambda i: floppy_sides(i, spec, made_up))
+    if "mouse_top" in spec.PRINT_REGIONS:
+        desk += [lambda i: mouse_badge(i, spec), lambda i: pad_top(i, spec)]
+    if "cd" in spec.PRINT_REGIONS:
+        desk.append(lambda i: cd_label(i, spec, made_up))
+    atlas(spec, os.path.join(out, f"{name}_print.png"), desk)
+    back = tower_back if name == "windows9x" else desktop_back
+    case = [lambda i: case_front(i, spec, FRONTS[name]), lambda i: badge(i, spec),
+            lambda i: back(i, spec.FRONT_REGIONS["back"], spec)]
+    if "tray_top" in spec.FRONT_REGIONS:
+        case.append(lambda i: tray_top(i, spec))
+    atlas(spec, os.path.join(out, f"{name}_front.png"), case)
+    atlas(spec, os.path.join(out, f"{name}_monitor.png"), [lambda i: monitor_front(i, spec),
+                                                                  lambda i: rating_label(i, spec)])
     path = os.path.join(out, f"{name}_screen.png")
     screens.still(made_up).save(path, optimize=True)
     print(path)

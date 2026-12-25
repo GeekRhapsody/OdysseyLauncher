@@ -2,11 +2,10 @@
 Windows 9x cards' sets), and the timing its clip and its video (windows3x_screens.py, retro_pc_video.py) share. Plain
 Python: Blender's Python imports it too.
 
-A PC of about 1993: a 486DX2 desktop of the time's clones (430 x 410 x 156 mm), a 14-inch SVGA monitor on its foot on
-top, the 101-key keyboard, and a two-button mouse on its pad at the keyboard's right. The case's front (FRONT, drawn by
-retro_pc_print.py): on the left the badge printed on the plastic, the turbo display reading 66, the lights, TURBO and
-RESET, the keylock, the vents and the power switch; on the right a caddy-loading double-speed CD-ROM drive, a 5.25-inch
-drive and a 3.5-inch one.
+A PC of about 1993: a 486DX2 slim desktop of the time's clones, a 14-inch SVGA monitor on its foot on top, the 101-key
+keyboard, and a two-button mouse on its pad at the keyboard's right. The case's front: the badge, the keylock, RESET and
+TURBO between the three lights, a line cut in the front down from each at 45 degrees and widening into a vent; a
+3.5-inch drive on its end; and a double-speed CD-ROM drive over a 5.25-inch drive.
 
 Millimetres: x from the case's middle (left to right), y back from its front, z up from the desk. The screen's places
 are in its 640 x 480 pixels (Windows 3.1 at VGA's resolution, in 256 colours).
@@ -29,49 +28,64 @@ import pointer_path as P  # noqa: E402
 import retro_pc_layout as K  # noqa: E402
 
 NAME = "Windows 3.x"
-YAW, PITCH = -24.0, 20.0
+YAW, PITCH = -14.0, 28.0
 
-COLOURS = dict(case="#D1C8B0", bezel="#DAD2BC", monitor="#D8D0BA", stand="#CBC2AA", key="#E6E0D0", mod="#BFB8A6",
-               kbcase="#D2CAB4", dark="#1A1A1C", lit_red="#FF4A2E", mouse="#DCD5C2", pad="#27406E", cable="#3A3631")
+COLOURS = dict(case="#B9AE94", bezel="#C0B393", bezel_dark="#8F8467", monitor="#BDB6A4", stand="#B3AC9A", key="#CFCAB9",
+               mod="#A09886", kbcase="#BBB4A0", kbwell="#2B2925", drive="#C4BFAF", drive_dark="#B4AD9A",
+               lever="#C9C3B2", vent="#1B1A18", gap="#4A4335",
+               wheel="#77736A", chrome="#A9ABAE", rubber="#1C1C1D", led_off="#3A1512", lit_red="#FF4A2E",
+               lit_green="#5BE86A", lit_amber="#F0B23A", mouse="#C6C0AF", mouse_dark="#4A463C", mouse_cord="#A29B88",
+               pad="#223A66", cable="#A29B88", disc="#C8CACF", dark="#1A1A1C")
 SWATCHES = K.swatches(sorted(COLOURS))
-PRINT_REGIONS = dict(kb_top=(0, 0, 1024, 427), mouse_top=(0, 440, 120, 216), pad=(136, 440, 464, 384))
-DEVICE_REGIONS = dict(front=(0, 0, 1024, 351), monitor=(0, 368, 560, 534), back=(570, 368, 448, 154))
+PRINT_REGIONS = dict(kb_top=(0, 0, 1024, 435), mouse_top=(0, 448, 124, 45), pad=(136, 448, 464, 384))
+FRONT_REGIONS = dict(front=(0, 0, 1024, 408), badge=(0, 420, 256, 256), back=(268, 420, 740, 295))
+MONITOR_REGIONS = dict(monitor=(0, 0, 1024, 937), label=(320, 280, 384, 244))
 
 # ---- The case --------------------------------------------------------------------------------------------------------
-CASE = dict(kind="desktop", width=430.0, depth=410.0, height=156.0, feet=6.0, bezel=20.0, at=(0.0, 0.0), plate=False,
-            sound=True)
-FRONT = [
-    ("badge", 22.0, 16.0, 140.0, 20.0, 0.0, "ODYSSEY|486DX2"),
-    ("display", 22.0, 46.0, 54.0, 26.0, 0.0, "66"),
-    ("leds", 86.0, 46.0, 90.0, 26.0, 0.0, "POWER:#36E05A|TURBO:#F2D33A|HDD:#F04A3A:off"),
-    ("button", 22.0, 88.0, 26.0, 13.0, 3.0, "TURBO"),
-    ("button", 58.0, 88.0, 26.0, 13.0, 3.0, "RESET"),
-    ("keylock", 190.0, 52.0, 18.0, 18.0, 3.0, ""),
-    ("vents", 100.0, 92.0, 116.0, 40.0, 0.0, ""),
-    ("power", 22.0, 112.0, 50.0, 22.0, 4.0, ""),
-    ("cdcaddy", 262.0, 12.0, 146.0, 41.3, 1.5, ""),
-    ("floppy525", 262.0, 56.0, 146.0, 41.3, 1.5, ""),
-    ("floppy35", 262.0 + 22.2, 104.0, 101.6, 25.4, 1.5, ""),
-]
-HDD_LIGHT = (86.0 + 90.0 * 5 / 6, 46.0 + 26.0 * 0.36)
+# DTK's desktop of the time, measured from a photograph of one by its drives (docs in HISTORY.md): its front 346 x 138,
+# its bays 148 x 42 one over the other, the 3.5-inch drive on its end beside them, the controls in a row with a line cut
+# in the front from each at 45 degrees, 16 mm apart, widening into a vent on its way.
+CASE = dict(w=346.0, h=138.0, d=392.0, feet=7.0, bezel=36.0, edge=3.5)
+BADGE = (7.7, 15.6, 25.0, 25.2)
+DRIVES = [("cdrom", 182.0, 8.0), ("floppy525", 183.0, 50.8), ("floppy35up", 144.4, 8.3)]
+KEYLOCK = (50.7, 55.4)
+LEDS = dict(power=(67.8, 56.2), hdd=(100.9, 56.2), turbo=(134.1, 56.2))
+LED_LIT = dict(power="lit_green", turbo="lit_amber")
+BUTTONS = [("round", 84.3, 55.6, 16.4, 16.4, 2.2, "bezel"), ("round", 117.2, 55.6, 16.4, 16.4, 2.2, "bezel"),
+           ("round", 293.0, 122.8, 12.6, 12.6, 3.0, "bezel")]
+VEE = [5.6, 21.2, 36.8, 52.4, 68.0, 84.1]        # the lines' feet
+VEE_FOOT, VEE_VENT = 109.8, (98.0, 74.0)         # where they start, and where they widen into vents
+VEE_TOP = [64.0, 60.0, 65.0, 60.0, 65.0, 60.0]   # and where they end, under the controls
+HDD_LIGHT = LEDS["hdd"]
 LIGHT_PARTS = dict(hdd_light=(HDD_LIGHT[0], HDD_LIGHT[1], 0.0, (4.0, 4.0), "lit_red", True))
 
 # ---- The monitor -----------------------------------------------------------------------------------------------------
-MONITOR = dict(at=(0.0, 36.0, 156.0), width=352.0, height=336.0, shell=66.0, foot=(114.0, 22.0),
-               rear=dict(size=(306.0, 280.0), end=(204.0, 190.0), depth=300.0, rise=14.0),
-               opening=(298.0, 230.0, 18.0), inner=(274.0, 206.0, 10.0), recess=24.0, bulge=5.5, screen_z=190.0,
-               strip=[("brand", 24.0, 292.0, 130.0, 22.0, 0.0, "ODYSSEY|SVGA 1024  ·  0.28"),
-                      ("knob", 214.0, 296.0, 13.0, 13.0, 3.5, ""),
-                      ("knob", 234.0, 296.0, 13.0, 13.0, 3.5, ""),
-                      ("knob", 254.0, 296.0, 13.0, 13.0, 3.5, ""),
-                      ("led", 288.0, 300.0, 6.0, 6.0, 0.0, "#F2A93A"),
-                      ("button", 304.0, 292.0, 24.0, 20.0, 4.0, "")])
+# Samtron's SC-428, a 14-inch SVGA one, from photographs of its front, its back and its controls, sized by its tube (a
+# 14-inch one's window is 264 across).
+MONITOR = dict(
+    at=(0.0, 14.0, 145.0), stand=78.0, front=dict(w=330.0, h=262.0, r=8.0, drop=12.0, deep=46.0, edge=4.0),
+    opening=dict(outer=(286.0, 210.0, 3.0), inner=(264.0, 199.0, 6.0), swell=2.5, z=130.0, recess=22.0, bulge=10.0),
+    chin=dict(w=278.0, h=37.0, set=9.0, deep=150.0, r=3.0, panel=(1.5, 254.0, 23.0, 5.0),
+              wheels=[(x, -24.6, 9.0, 5.6) for x in (-95.0, -73.0, -51.0, -30.0, -8.0, 31.0, 56.0)]),
+    controls=[("round", 96.0, -13.0, 17.0, 17.0, 4.0, 5.0)],
+    leds=[(77.0, -12.5, 1.6, "lit_green", 4.0)],
+    icons=[(x, -17.0) for x in (-95.0, -73.0, -51.0, -30.0, -8.0, 31.0, 56.0)],
+    brand=(-108.0, 14.0, 40.0, 9.0, "ODYSSEY"),
+    rear=[(45.0, 304.0, -36.0, 238.0, 10.0), (190.0, 297.0, -36.0, 217.0, 14.0), (336.0, 286.0, -28.0, 196.0, 16.0)],
+    ribs={"way": "along", "from": (58.0, 236.4), "to": (326.0, 197.6), "w": 250.0, "count": 22, "tall": 1.4,
+          "slots": [(-118.0, -14.0), (14.0, 118.0)]},
+    foot=dict(w=204.0, back=150.0, y=(26.0, 208.0), lip=6.0, crown=14.0, neck=45.0, bowl=62.0, top=-37.5, set=14.0))
 
 # ---- The keyboard, the mouse and its pad -----------------------------------------------------------------------------
-KEYBOARD = dict(at=(-62.0, -282.0), turn=2.0, windows=False)
-CABLES = [dict(name="cord", r=2.6, points=[(-142.0, -86.0, 14.0), (-156.0, -60.0, 4.0), (-196.0, -20.0, 3.0),
-                                            (-232.0, 30.0, 3.0), (-240.0, 90.0, 3.0)])]
-MOUSE = dict(at=(316.0, -196.0), turn=-8.0, pad=(310.0, -190.0), pad_turn=-5.0)
+KEYBOARD = dict(kind="m", at=(-78.0, -238.0), turn=0.0)
+CABLES = [dict(name="cord", r=2.6, points=[(-196.0, -33.0, 14.0), (-204.0, -14.0, 4.0), (-210.0, 30.0, 3.0),
+                                            (-204.0, 350.0, 3.0), (-176.0, 404.0, 4.0), (-50.0, 412.0, 26.0),
+                                            (7.0, 410.0, 41.0), (7.0, 388.0, 41.0)]),
+          dict(name="video", r=3.4, points=[(40.0, 346.0, 216.0), (46.0, 376.0, 210.0), (90.0, 410.0, 150.0),
+                                             (128.0, 414.0, 110.0), (138.0, 406.0, 102.0), (138.0, 388.0, 102.0)])]
+MOUSE = dict(kind="serial", at=(274.0, -152.0), turn=-6.0, pad=(274.0, -151.0), pad_turn=0.0,
+             cord=[(8.0, 74.0, 4.0), (8.0, 120.0, 0.0), (-16.0, 210.0, -1.0), (-46.0, 330.0, -1.0),
+                   (-46.0, 500.0, -1.0), (-72.0, 556.0, 4.0), (-150.0, 572.0, 44.0), (-196.0, 566.0, 72.0), (-196.0, 505.0, 72.0)])
 
 # ---- The screen, in its pixels ---------------------------------------------------------------------------------------
 PROGMAN = (24, 18, 616, 462)            # Program Manager's window
