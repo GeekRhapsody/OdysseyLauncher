@@ -9,7 +9,7 @@ textures: snes_print.py's `sfc` (the console) and sufami_print.py's (the adapter
 the same folder.
 
 A node tree (card.finish()): the root holding the set (the console and the adapter in its slot); the set holding the two
-mini cartridges (waiting over their cradles, shrunk to nothing), POWER's knob and the power light (shrunk to nothing
+mini cartridges (waiting in their cradles, shrunk to nothing), POWER's knob and the power light (shrunk to nothing
 while it's off).
 
 The `focused` clip (8 s, looping): cartridge A appears over the left cradle, turns once to show its label and drops in;
@@ -51,9 +51,7 @@ def adapter(m):
     """The SuFami Turbo in its own frame (x across, z up from its plug's edge, its front facing -y): the plug, the body
     widening over it with the cradles cut into its top; its front printed."""
     p, b = L.PLUG, L.BODY
-    plug = box("plug", -p["width"] / 2, p["width"] / 2, -p["thickness"] / 2, p["thickness"] / 2, 0.0, FOOT + 2.0,
-               m["sufami"])
-    bevel(plug, 1.0, segments=1, angle=40)
+    plug = snes.standing("plug", [(0.0, 1.0, 0.0), (1.0, 0.0, 0.0), (p["height"] + 2.0, 0.0, 0.0)], m["sufami"])
     (w0, d0), (w1, d1) = b["bottom"], b["top"]
     body = solid("sufami", [[(x, y, z) for x, y in rounded(0.0, 0.0, w, d, b["corner"], 4)]
                             for w, d, z in ((w0, d0, FOOT), (w1, d1, TOP))], m["sufami"])
@@ -103,7 +101,7 @@ def dropping(f, f0):
     """A mini cartridge appearing at f0 over its cradle, turning once, dropping in; then rising out at 184 and going."""
     above = L.MINI["above"]
     if f < f0 or f >= 208:
-        return Pose(z=above, scale=HIDDEN)
+        return Pose(scale=HIDDEN)                          # in its cradle, as the launcher's fit counts where it is
     if f < f0 + 8:
         return Pose(z=above, scale=max(HIDDEN, back_out(phase(f, f0, f0 + 7))))
     if f < f0 + 24:
@@ -142,13 +140,14 @@ def main():
     seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.SLOT_TOP - L.PLUG["inserted"]))
     unit = adapter(m)
     unit.data.transform(Matrix.Translation(seat))
-    whole = smoothed(join([snes.body(m), snes.eject(m), unit], "sufami"))
+    still = [snes.body(m), smoothed(snes.eject(m)), smoothed(unit)]
     slide = smoothed(snes.knob(m))
     lit, lit_at = snes.light(m)
     parts = {"power": (slide, Vector()), "power_light": (lit, lit_at)}
     for name, x in zip(("a", "b"), L.CRADLES["x"]):
         parts["mini_" + name] = (smoothed(mini(name, m)), seat + Vector((x, 0.0, TOP - L.MINI["seat"])))
-    finish("sufami", whole, parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "SuFami Turbo")
+    snes.shaded(still, list(parts.values()))
+    finish("sufami", join(still, "sufami"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "SuFami Turbo", shaded=True)
 
 
 if __name__ == "__main__":

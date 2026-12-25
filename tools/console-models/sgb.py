@@ -2,14 +2,14 @@
 the European Super Nintendo's slot, a Game Boy cartridge going into it.
 
 Built in Blender. The console is snes.py's own, built by its functions; the adapter (sgb_layout.py has its
-measurements) is its outline given its thickness, the notch in its top and the Game Boy cartridge's slot below it, its
+measurements) is what the slot takes (snes.standing), the notch in its top and the Game Boy cartridge's slot below it, its
 front printed, standing in the console's slot; the Game Boy cartridge is its outline (its corner cut) given its
 thickness, its label printed. The printing is two textures: snes_print.py's (the console) and sgb_print.py's (the
 adapter's front, the Game Boy cartridge's label), both drawn into the same folder.
 
 A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
 top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set (the
-console and the adapter in its slot); the set holding the Game Boy cartridge (waiting over the adapter, shrunk to
+console and the adapter in its slot); the set holding the Game Boy cartridge (waiting in the adapter, shrunk to
 nothing), POWER's knob and the power light (shrunk to nothing while it's off).
 
 The `focused` clip (8 s, looping): the Game Boy cartridge appears over the adapter, turns once to show its label and
@@ -60,21 +60,22 @@ def arc(cx, cz, r, a0, a1, n):
 
 def adapter(m):
     """The Super Game Boy in its own frame (x across, z up from its connector's edge, its front facing -y): its
-    outline with the notch, the slot below the notch; its front printed."""
-    w, h, t, r = L.SGB["width"], L.SGB["height"], L.SGB["thickness"], L.SGB["corner"]
+    outline with the notch, the slot below the notch; its front bowed as a cartridge's is, printed."""
+    w, h, r = L.SGB["width"], L.SGB["height"], L.SGB["corner"]
     nw, nd, nr = L.NOTCH["width"], L.NOTCH["depth"], L.NOTCH["r"]
     floor = h - nd
-    outline = [(-w / 2, 0.0), (w / 2, 0.0)] + arc(w / 2 - r, h - r, r, 0, 90, 4)
-    outline += arc(nw / 2 + nr, h - nr, nr, 90, 180, 3)[:-1] + arc(nw / 2 - nr, floor + nr, nr, 0, -90, 3)
-    outline += arc(-nw / 2 + nr, floor + nr, nr, -90, -180, 3) + arc(-nw / 2 - nr, h - nr, nr, 0, 90, 3)[1:]
-    outline += arc(-w / 2 + r, h - r, r, 90, 180, 4)
-    part = solid("sgb", [[(x, y, z) for x, z in outline] for y in (-t / 2, t / 2)], m["sgb"])
+    turn = [math.radians(18 * k) for k in range(6)]
+    rows = [(z, 0.0, 0.0) for z in (0.0, 40.0, 43.0, 47.0, 53.0, 62.0, 74.0, 86.0, 97.0)]      # close over the slot, for the shade there
+    part = snes.standing("sgb", rows + [(h - r + r * math.sin(a), 0.0, r * (1 - math.cos(a))) for a in turn], m["sgb"])
+    notch = arc(nw / 2 + nr, h - nr, nr, 180, 90, 3) + [(nw / 2 + nr, h + 5.0), (-nw / 2 - nr, h + 5.0)] + arc(-nw / 2 - nr, h - nr, nr, 90, 0, 3)
+    notch += arc(-nw / 2 + nr, floor + nr, nr, 180, 270, 3) + arc(nw / 2 - nr, floor + nr, nr, 270, 360, 3)
+    boolean(part, solid("notch", [[(x, y, z) for x, z in notch] for y in (-30.0, 30.0)], m["sgb"]))
     sw, st, sd, sy = L.SLOT["width"], L.SLOT["thickness"], L.SLOT["depth"], L.SLOT["y"]
     boolean(part, box("slot", -sw / 2, sw / 2, sy - st / 2, sy + st / 2, floor - sd, floor + 5.0, m["sgb"]))
     bevel(part, 1.2, segments=2, angle=40)
     paint(part, m["sgb"], swatch("sgb"), lambda c, n, kind: True)
     face = atlas_uv(L.REGIONS["front"], w, h)
-    paint(part, m["sgb"], lambda co: face(co.x + w / 2, h - co.z), lambda c, n, kind: n.y < -0.9)
+    paint(part, m["sgb"], lambda co: face(co.x + w / 2, h - co.z), lambda c, n, kind: n.y < -0.6)
     paint(part, m["sgb"], swatch("dark"),
           lambda c, n, kind: abs(c.x) < sw / 2 + 0.5 and abs(c.y - sy) < st / 2 + 0.5 and c.z < floor - 0.5)
     return part
@@ -98,7 +99,7 @@ def game_boy_cartridge(m):
 def timeline(f):
     above = L.GB["above"]
     if f < 8 or f >= 210:
-        cart = Pose(z=above, scale=HIDDEN)
+        cart = Pose(scale=HIDDEN)                          # in its slot, as the launcher's fit counts where it is
     elif f < 16:
         cart = Pose(z=above, scale=max(HIDDEN, back_out(phase(f, 8, 15))))
     elif f < 34:
@@ -136,10 +137,11 @@ def main():
     seat = Vector((0.0, sum(N.SLOT["y"]) / 2, N.SLOT_TOP - L.SGB["inserted"]))
     unit = adapter(m)
     unit.data.transform(Matrix.Translation(seat))
-    whole = join([snes.body(m), snes.eject(m), unit], "sgb")
-    for p in whole.data.polygons:
-        p.use_smooth = True
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
+    still = [snes.body(m), snes.eject(m), unit]
+    for part in still[1:]:
+        for p in part.data.polygons:
+            p.use_smooth = True
+        part.data.set_sharp_from_angle(angle=math.radians(35))
     slide = snes.knob(m)
     lit, lit_at = snes.light(m)
     cart = game_boy_cartridge(m)
@@ -147,6 +149,8 @@ def main():
         for p in obj.data.polygons:
             p.use_smooth = True
         obj.data.set_sharp_from_angle(angle=math.radians(35))
+    snes.shaded(still, [(slide, None), (lit, None), (cart, None)])
+    whole = join(still, "sgb")
 
     root = bpy.data.objects.new("sgb_root", None)
     scene.collection.objects.link(root)
@@ -171,7 +175,7 @@ def main():
     print(f"Super Game Boy: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
           f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
           f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    export([root] + meshes, out, animations=True, shaded=True)
 
 
 if __name__ == "__main__":

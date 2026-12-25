@@ -11,7 +11,8 @@ ribbed strain relief in the cable's lilac), `n64` (the N64 controller's grey gri
 black nose round over a flat bottom), `gamecube` (the GameCube controller's barrel, flat along its top, a ring round
 its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed relief),
 `nes` (the NES controller's upright ribbed block, a corner cut off its top, and its flanged boot: its cable leaves 4.4
-below the port's middle), `xbox` (the Xbox controller's oval
+below the port's middle), `snes` (the Super Nintendo controller's wide flat block, a grip across its top, and its two
+ringed boot), `xbox` (the Xbox controller's oval
 block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed),
 `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
@@ -124,6 +125,19 @@ def nes(body, cable):
     sleeve = along("sleeve", [(43.0, [(x, z - 4.4) for x, z in circle(2.9)]), (43.6, [(x, z - 4.4) for x, z in circle(2.9)])],
                    None)
     return [(body, nose), (body, shell), (cable, sleeve)], 43.4
+
+
+def snes(body, cable):
+    """The Super Nintendo controller's plug: a wide flat block, a grip across its top, its nose round at its left end, and
+    a short round boot, a groove round it."""
+    def block(w, h):
+        return rect(w, h, 1.8)
+    nose = along("nose", [(-7.0, rect(34.6, 8.6, 3.6)), (0.6, rect(34.6, 8.6, 3.6))], None)
+    shell = along("plug", [(0.6, block(42.8, 13.4)), (1.2, block(44.0, 14.6)), (22.6, block(44.0, 14.6)), (24.0, block(41.6, 12.2))], None)
+    grip = along("grip", [(19.0, [(x, z + 7.3) for x, z in rect(17.4, 0.9, 0.4)]), (19.8, [(x, z + 7.3) for x, z in rect(19.0, 1.6, 0.7)]),
+                          (21.0, [(x, z + 7.3) for x, z in rect(19.0, 1.6, 0.7)]), (21.8, [(x, z + 7.3) for x, z in rect(17.4, 0.9, 0.4)])], None)
+    boot, end = ribbed("boot", 23.4, [(2.6, 7.2), (0.3, 7.2), (0.5, 6.7), (0.3, 6.7), (2.6, 7.1), (0.8, 6.4), (0.0, 5.0)], None)
+    return [(body, nose), (body, shell), (body, grip), (body, boot)], end
 
 
 def xbox(body, cable):

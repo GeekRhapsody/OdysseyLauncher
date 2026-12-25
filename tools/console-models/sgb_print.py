@@ -40,7 +40,7 @@ def nintendo(reg, cx, cy, w, h, colour):
 
 
 def front():
-    """The adapter's front: x across (-67 at the left), z down from its top (118)."""
+    """The adapter's front: x across from its middle, z down from its top."""
     w, h = L.SGB["width"], L.SGB["height"]
     reg = Region(L.REGIONS["front"], w, h, GREY)
 

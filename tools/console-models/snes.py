@@ -1,32 +1,33 @@
 """The console theme's Super Nintendo, Super Famicom and Satellaview system models
 (godot/themes/console/models/systems/snes.glb, sfc.glb and satellaview.glb).
 
-Built in Blender from a Super Famicom's measurements (snes_layout.py, taken from a 3D scan of one): the PAL Super
-Nintendo is the same case with its own printing. The case is its two shells, each lofted ring by ring round its outline
-through the sections snes_layout.py gives, so every corner is whole: no booleans, its vertices welded where rings meet
-and its faces dropped where they fold flat. The lower shell is the base set in under its step (chamfered away under the
-front) bulging out to the seam, the bay of connectors sunk into its back. The upper shell bulges from the seam to a
+Built in Blender from a Super Famicom's measurements (snes_layout.py, whose docstring says how they were taken): the PAL
+Super Nintendo is the same case with its own printing. The case is its two shells, each lofted ring by ring round its
+outline through the sections snes_layout.py gives, so every corner is whole: no booleans, its vertices welded where rings
+meet and its faces dropped where they fold flat. The lower shell is the base set in under its step (chamfered away under
+the front) bulging out to the seam, the bay of connectors sunk into its back. The upper shell bulges from the seam to a
 narrow ledge, from which the rim rises and rounds over to the top, flat at the back and curving down to the front; the
 vents are slots through its back's bulge and ledge, and the cartridge slot a hole through its top down to a floor. On
-them: the controller ports' plate on the front, its sockets sunk into it; POWER's frame round its slider; EJECT; RESET in
-its frame; and the slot's two dust flaps. The printing (the deck and the grooves round the covers set flush in the top,
-the legends, the coloured dots, the name, the ports' connectors, the back's connectors, the cartridge's label) is one
-texture, drawn by snes_print.py and projected onto the faces facing up, the ports and the bay. The Satellaview's Super
-Famicom stands on the receiver (RECEIVER in snes_layout.py), lofted round the same outline, its panel sunk into its
-front with its name and its lights; its cartridge carries the memory pack in its top.
+them: the controller ports' plate over an opening in the front, its two sockets with their connectors; POWER's frame round
+its slider; EJECT; RESET in its frame; and the slot's dust cover. The printing is snes_print.py's, projected onto the
+faces facing up, the ports and the bay. The launcher draws no shadows, so what the hollows hold is baked into the vertex
+colours (relief.shade). The controller is snes_pad.py's, its cable to its plug (plugs.py's) in port 1. The Satellaview's
+Super Famicom has none: it stands on the receiver (RECEIVER in snes_layout.py), lofted round the same outline, its panel
+sunk into its front with its name and its lights; its cartridge carries the memory pack in its top.
 
-A node tree (card.finish()): a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: its right end towards
-the viewer, its top tipped up, as the Mega Drive's; then the model spec's fit) holding the console; the console holding
-the dust flaps (each hinged along the slot's edge), POWER's slider, EJECT, the power light lit and the cartridge
-(Odyssey, a made-up game). The cartridge waits in the slot shrunk to nothing and the light is shrunk to nothing, so at
-rest the card is the console with its slot shut.
+A node tree (card.finish()): a root (POSES: the turn to a three-quarter view; then the model spec's fit) holding the set;
+the set holding the dust cover (on its hinge under the slot's back edge), POWER's slider, EJECT, the power light lit, the
+cartridge (Odyssey, a made-up game) and the controller's cross, SELECT, START, X, Y, A and B. The cartridge waits in the
+slot shrunk to nothing and the light is shrunk to nothing, so at rest the card is the console with its slot shut.
 
-The `focused` clip (8 s, looping) plays a game: the cartridge pops up above the slot, turns once to show its label and
-drops in, the flaps swinging down out of its way; POWER slides on and the light comes on. Later POWER goes off, EJECT
-goes down, the cartridge jumps up and goes, and the flaps swing shut. On the Satellaview the receiver's ACCESS light
-flickers while it's on, as it does taking a broadcast.
+The `focused` clip (9 s, looping) plays a game: the cartridge pops up above the slot, turns once to show its label and
+drops in, the dust cover swinging down out of its way; POWER slides on and the light comes on, the only one the console
+has; START, then the cross rocks while the buttons fire. Later POWER goes off, EJECT goes down, the cartridge jumps up and
+goes, and the cover swings shut. On the Satellaview the receiver's ACCESS light flickers while it's on, as it does taking a
+broadcast.
 
-Four materials (case, print, dark, cart) and one texture, within the system model budget. Run from the repo root:
+Six materials (case, print, dark, cart; the controller's pad and gloss) and two textures, the Satellaview's four and one,
+within the system model budget. Run from the repo root:
 
     python tools/console-models/snes_print.py snes artifacts/snes
     blender -b --factory-startup --python tools/console-models/snes.py -- artifacts/snes snes godot/themes/console/models/systems/snes.glb
@@ -44,16 +45,20 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import snes_layout as L  # noqa: E402
+import plugs  # noqa: E402
+import snes_pad  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
 from card import finish, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, box, join, material, new_object  # noqa: E402
+from relief import shade  # noqa: E402
+from saturn import inset  # noqa: E402
 
-TILT_YAW = -25.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 30.0    # degrees about the horizontal: the top tips up towards the viewer
+POSES = {"snes": (6.0, 42.0), "sfc": (6.0, 42.0), "satellaview": (-25.0, 30.0)}     # degrees about the vertical (above 0, the
+#                      left end comes towards the viewer), then about the horizontal: the top tips up towards the viewer
 ROUGHNESS = dict(case=0.5, print=0.5, dark=0.7, cart=0.5)
 MATERIALS = tuple(ROUGHNESS)       # every Mesh's material slots, in this order
-FLAP_OPEN = 88.0     # degrees each dust flap swings down
+FLAP_OPEN = 90.0     # degrees the dust cover swings down
 EPS = 0.01           # how far either side of a step a station looks to see which side of it it's on
 BURIED = 3.0         # how far below the top a part standing on it reaches
 
@@ -188,11 +193,11 @@ def ladder(b, ring, start, stop, mat, uv):
         b.face([ring[i], ring[i + 1], ring[n - i - 1], ring[n - i]], mat, uv)
 
 
-def end(ring, i):
-    """The face across the end of a ring whose points i - 1, i and i + 1 lie on one edge (the front's or the back's
-    middle, and its corners' ends): those and the next either side."""
+def end(ring, i, reach=2):
+    """The face across the end of a ring whose points either side of i lie on one edge (the front's or the back's middle,
+    and its corners' ends): those within reach of it, the last the next round the corners."""
     n = len(ring)
-    return [ring[(i + k) % n] for k in (-2, -1, 0, 1, 2)]
+    return [ring[(i + k) % n] for k in range(-reach, reach + 1)]
 
 
 # ---- Stations: the points round an outline the rings go through ------------------------------------------------------
@@ -223,7 +228,8 @@ def half_width(y):
 
 
 def stations(side_ys, steps=()):
-    """Round the case's outline at the seam, anticlockwise seen from above from the front's middle: the front corner,
+    """Round the case's outline at the seam, anticlockwise seen from above from the front's middle: the end of the opening
+    behind the ports' plate, the front corner,
     the side's points at side_ys, the back corner, the back edge's steps (each two stations, one either side of it, for
     the vents and the bay) and its middle; the right half mirrored onto the left, so station n - i is station i's
     mirror."""
@@ -231,7 +237,7 @@ def stations(side_ys, steps=()):
     fx, fy, fr = o["front_corner"]
     bx, by, br = o["back_corner"]
     n = L.CORNER_STEPS
-    right = [Station((0.0, o["front"]), (0.0, -1.0), "front")]
+    right = [Station((x, o["front"]), (0.0, -1.0), "front") for x in (0.0, L.PORTS["opening"])]
     right += [corner(fx, fy, fr, -90.0 + 90.0 * k / n, "front_corner", k / n) for k in range(n + 1)]
     right += [Station((half_width(y), y), (1.0, 0.0), "side") for y in side_ys]
     right += [corner(bx, by, br, 90.0 * k / n, "back_corner", k / n) for k in range(n + 1)]
@@ -259,6 +265,11 @@ def in_vent(x):
     v = L.VENTS
     k = round(x / v["pitch"])
     return abs(k) <= v["count"] // 2 and abs(x - k * v["pitch"]) < v["width"] / 2
+
+
+def behind_ports(sts, i):
+    """Whether the quads from station i to the next are behind the controller ports' plate."""
+    return i in (len(sts) - 1, 0)
 
 
 def in_bay(x):
@@ -347,8 +358,8 @@ def points(sts, rings_of):
 # ---- The console -----------------------------------------------------------------------------------------------------
 
 def lower_shell(m):
-    """The lower shell: its rings round the outline, the bay's in the back (its back wall the connectors' panel), the
-    seam's lip and groove dark; its bottom, and its top under the upper shell."""
+    """The lower shell: its rings round the outline, open behind the ports' plate, the bay's in the back (its back wall
+    the connectors' panel), the seam's lip and groove dark; and its bottom."""
     sts = stations(L.LOWER_SIDE_Y, [abs(x) for x in L.BAY["x"]])
     sections = [[lower_point(st, k) for k in range(len(L.LOWER_RINGS))] for st in sts]
     ceiling, lip = L.LOWER_RINGS.index("bay_top"), L.LOWER_RINGS.index("lip")
@@ -363,27 +374,38 @@ def lower_shell(m):
         return ("print", wall) if k < ceiling and bay[i] and bay[j] else ("case", None)
 
     b = Mesh("lower_shell")
-    loft(b, sections, mat_of)
+    first = L.LOWER_RINGS.index("bulge26")
+    loft(b, sections, mat_of, skip={(k, i) for k in range(first, len(L.LOWER_RINGS)) for i in (len(sts) - 1, 0)})
     b.face([s[0] for s in reversed(sections)], "case")
-    b.face([s[-1] for s in sections], "dark")
     return b.object(m)
 
 
 def upper_shell(m):
-    """The upper shell: its rings round the outline, the vents dark; its bottom (the seam's groove's roof, dark), and
-    its top: rungs across, the band round the slot filled round its hole, the slot's walls and floor."""
+    """The upper shell: its rings round the outline, the vents' floors dark, open behind the ports' plate; the seam's groove's
+    roof, dark; and its top: rungs across, the band round the slot filled round its hole, the slot's walls and floor."""
     sts = stations(L.SIDE_Y, vent_steps())
     sections = points(sts, upper_rings)
     vent = [st.probe is not None and in_vent(st.probe) for st in sts]
     first, last = L.UPPER_RINGS.index("vent_out"), L.UPPER_RINGS.index("ledge")
 
     def mat_of(k, i, j):
-        return ("dark", None) if first <= k <= last and (vent[i] or vent[j]) else ("case", None)
+        return ("dark", None) if first <= k <= last and vent[i] and vent[j] else ("case", None)
 
     b = Mesh("upper_shell")
-    loft(b, sections, mat_of)
-    b.face([s[0] for s in reversed(sections)], "dark")
+    open_to = L.UPPER_RINGS.index("bulge2")
+    loft(b, sections, mat_of, skip={(k, i) for k in range(open_to) for i in (len(sts) - 1, 0)})
+    under = [st.at(s[0] + 1.6, s[1]) for st, s in ((st, upper_rings(st)[0]) for st in sts)]
+    for i in range(len(sts)):                               # its edge over the seam, seen from below
+        j = (i + 1) % len(sts)
+        if not behind_ports(sts, i):
+            b.face([sections[j][0], sections[i][0], under[i], under[j]], "dark")
     top_cap(b, sts, [s[-1] for s in sections])
+    rim, o = L.UPPER_RINGS.index("rim"), L.OUTLINE
+    for x, edge, way, rings in ((L.FRONT_COVER["x"], o["front"], 1, L.FRONT_UPPER), (L.STRIP, o["back"], -1, L.BACK_UPPER)):
+        line = [(edge + way * (d - 0.06), z + 0.05) for d, z in rings[rim:]]       # the covers' grooves, over the rim's edge
+        for middle in (-x, x):
+            for (y0, z0), (y1, z1) in zip(line, line[1:]):
+                b.face([(middle - way * 0.2, y0, z0), (middle + way * 0.2, y0, z0), (middle + way * 0.2, y1, z1), (middle - way * 0.2, y1, z1)], "dark")
     return b.object(m)
 
 
@@ -397,65 +419,80 @@ def top_cap(b, sts, ring):
     (y0, y1) = L.SLOT["y"]                     # the band's rungs: the sides' last points before the slot and first after
     before, after = side[max(y for y in side if y < y0)], side[min(y for y in side if y > y1)]
     back = next(i for i in right if sts[i].kind == "back_corner")
-    b.face(end(ring, 0), "print", top_uv)
-    ladder(b, ring, 2, before, "print", top_uv)
-    hole = slot_outline(L.SLOT_TOP)
+    b.face(end(ring, 0, 3), "print", top_uv)
+    ladder(b, ring, 3, before, "print", top_uv)
+    hole = [(x, y, L.SLOT_TOP) for x, y in L.slot_outline()]
     b.fill([ring[before], ring[after], ring[n - after], ring[n - before]], [hole], (0.0, 0.0, 1.0), "print", top_uv)
     ladder(b, ring, after, back, "print", top_uv)
     b.face(ring[back:n - back + 1], "print", top_uv)
-    floor = [(x, y, L.SLOT_TOP - L.SLOT["depth"]) for x, y, _ in hole]
-    loft(b, [[p, q] for p, q in zip(hole, floor)], lambda k, i, j: ("dark", None))
+    s = L.SLOT
+    edge = [(x, y, L.SLOT_TOP - s["flap"][0]) for x, y, _ in hole]       # the deck's edge, and the pocket behind it
+    roof, floor = ([(x, y, z) for x, y in inset(L.slot_outline(), -s["pocket"])] for z in (edge[0][2], L.SLOT_TOP - s["depth"]))
+    loft(b, [list(column) for column in zip(hole, edge, roof, floor)], lambda k, i, j: ("dark", None))
     b.face(floor, "dark")
 
 
-def slot_outline(z):
-    s = L.SLOT
-    (y0, y1), half = s["y"], s["x"]
-    return [(x, y, z) for x, y in rounded(0.0, (y0 + y1) / 2, 2 * half, y1 - y0, s["r"], 4)]
-
-
 def ports(m):
-    """The controller ports' plate: a stadium standing out of the front over the seam, its edge rounded; its face
-    printed (the 1 and the 2 in their rings), its two sockets sunk into it, their walls dark and their floors the
-    connectors."""
+    """The controller ports' plate: a stadium standing out of the front over the seam, its edge rounded, its face printed
+    (the 1 and the 2 in their rings); its two sockets sunk through it, sloping in at their edges, their walls and floors
+    dark, and in each the connector's two blocks, their pins printed."""
     p = L.PORTS
     (z0, z1), half, front, edge = p["z"], p["x"], p["front"], p["bevel"]
     face_uv = atlas_uv(L.REGIONS["ports"], 2 * half, z1 - z0)
     uv = lambda co: face_uv(co[0] + half, z1 - co[2])
-    rings = [stadium(half, z0, z1, inset, y) for inset, y in ((0.0, p["back"]), (0.0, front + edge),
-                                                              (0.3 * edge, front + 0.3 * edge), (edge, front))]
+    rings = [stadium(half, z0, z1, by, y) for by, y in ((0.0, p["back"]), (0.0, front + edge), (0.3 * edge, front + 0.3 * edge),
+                                                        (edge, front))]
     b = Mesh("ports")
     loft(b, [list(col) for col in zip(*rings)], lambda k, i, j: ("case", None))
-    b.face(list(reversed(rings[0])), "case")
-    half_s, zc, half_h, radii, depth = p["socket"]
-    sockets = [socket(x, half_s, zc, half_h, radii, front) for x in p["sockets"]]
+    q = p["socket"]
+    sockets = [socket(x, q["half"], q["z"], q["high"], q["r"], front, x < 0) for x in p["sockets"]]
     b.fill(rings[-1], sockets, (0.0, -1.0, 0.0), "print", uv)
-    for hole in sockets:
-        floor = [(x, y + depth, z) for x, y, z in hole]
-        loft(b, [[q, r] for q, r in zip(hole, floor)], lambda k, i, j: ("dark", None))
-        b.face(floor, "print", uv)
-    return b.object(m)
+    (into, back), deep = q["slope"], q["deep"]
+    for x, hole in zip(p["sockets"], sockets):
+        inner = socket(x, q["half"] - into, q["z"], q["high"] - into, q["r"] * 0.6, front + back, x < 0)
+        floor = [(a, front + deep, c) for a, _, c in inner]
+        loft(b, [list(column) for column in zip(hole, inner, floor)], lambda k, i, j: ("dark" if k else "case", None))
+        b.face(floor, "dark")
+    parts = [b.object(m)]
+    for x in p["sockets"]:
+        parts += connector(m, x, uv)
+    return join(parts, "ports")
 
 
-def stadium(half, z0, z1, inset, y, segments=10):
-    """A stadium's outline in the front's plane at y (x across, z up), inset, anticlockwise seen from the front."""
+def connector(m, x, uv):
+    """A socket's connector: the block of three pins at the socket's round end, rounded there, and the block of four."""
+    q, way = L.PORTS["blocks"], 1 if x < 0 else -1
+    front, z = L.PORTS["front"] + q["back"], L.PORTS["socket"]["z"]
+    parts = []
+    for n, ends in enumerate(q["ends"]):
+        x0, x1 = sorted(x + way * e for e in ends)
+        shape = socket((x0 + x1) / 2, (x1 - x0) / 2, z, q["high"], 0.7, 0.0, way > 0) if n == 0 else \
+            [(a, 0.0, c) for a, c in rounded((x0 + x1) / 2, z, x1 - x0, 2 * q["high"], 0.7, 2)]
+        block_ = solid("block", [[(a, y, c) for a, _, c in shape] for y in (front, L.PORTS["front"] + L.PORTS["socket"]["deep"])], m["print"])
+        paint(block_, m["print"], lambda co: uv(co) if co[1] < front + 0.1 else swatch("socket")(co), lambda c, nn, name: True)
+        parts.append(block_)
+    return parts
+
+
+def stadium(half, z0, z1, by, y, segments=10):
+    """A stadium's outline in the front's plane at y (x across, z up), brought in, anticlockwise seen from the front."""
     r = (z1 - z0) / 2
     c, zc = half - r, (z0 + z1) / 2
     ends = [(c, -90.0, 90.0), (-c, 90.0, 270.0)]
-    return [(x + (r - inset) * math.cos(math.radians(a0 + (a1 - a0) * k / segments)), y,
-             zc + (r - inset) * math.sin(math.radians(a0 + (a1 - a0) * k / segments)))
+    return [(x + (r - by) * math.cos(math.radians(a0 + (a1 - a0) * k / segments)), y,
+             zc + (r - by) * math.sin(math.radians(a0 + (a1 - a0) * k / segments)))
             for x, a0, a1 in ends for k in range(segments + 1)]
 
 
-def socket(cx, half, zc, half_h, radii, y, segments=8):
-    """A controller socket's opening in the plate's face at y: its left end squared off, its right end round,
-    anticlockwise seen from the front."""
-    left, right = radii
-    arcs = [(cx + half - right, zc, right, -90.0, 90.0), (cx - half + left, zc + half_h - left, left, 90.0, 180.0),
-            (cx - half + left, zc - half_h + left, left, 180.0, 270.0)]
-    return [(x + r * math.cos(math.radians(a0 + (a1 - a0) * k / segments)), y,
-             z + r * math.sin(math.radians(a0 + (a1 - a0) * k / segments)))
-            for x, z, r, a0, a1 in arcs for k in range(segments + 1)]
+def socket(cx, half, zc, high, r, y, round_left, segments=8):
+    """A controller socket's outline in the front's plane at y: one end round, the other's corners r, anticlockwise seen from
+    the front."""
+    arcs = [(half - high, 0.0, high, -90.0, 90.0), (-half + r, high - r, r, 90.0, 180.0), (-half + r, -high + r, r, 180.0, 270.0)]
+    points = [(x + rr * math.cos(math.radians(a0 + (a1 - a0) * k / n)), z + rr * math.sin(math.radians(a0 + (a1 - a0) * k / n)))
+              for x, z, rr, a0, a1 in arcs for n in (segments if rr == high else 3,) for k in range(n + 1)]
+    if round_left:
+        points = [(-x, z) for x, z in reversed(points)]
+    return [(cx + x, y, zc + z) for x, z in points]
 
 
 def rect_sections(sts, rings):
@@ -499,13 +536,27 @@ def frame(name, outline, rim, height, m):
 
 
 def eject(m):
-    """EJECT: a broad button, its top an arch over the slope, its edges rounded; printed on its top."""
+    """EJECT: a broad button, its top an arch over the slope, its front upright, its ends sloping in; printed on its top."""
     e = L.EJECT
     arch = lambda y: top_z(y) + interp(e["arch"], y)
-    rings = [(0.0, lambda y: top_z(y) - BURIED), (0.0, lambda y: arch(y) - 1.0), (0.35, lambda y: arch(y) - 0.3),
-             (1.0, arch)]
-    return block("eject", e["x"], e["y"], e["r"], rings, m, ("print", swatch("eject")), ("print", top_uv),
-                 [y for y, _ in e["arch"]])
+    sts = rect_stations(e["x"], e["y"], e["r"], [y for y, _ in e["arch"]])
+    sections = []
+    for st in sts:
+        col = []
+        for in_x, in_y, height in ((0.0, 0.0, lambda y: top_z(y) - BURIED), (0.0, 0.0, lambda y: top_z(y) + 0.3),
+                                   (0.85, 0.15, lambda y: arch(y) - 0.6), (1.0, 0.6, arch)):
+            x, y = st.p[0] - st.n[0] * in_x * e["ends"], st.p[1] - st.n[1] * in_y
+            col.append((x, y, height(y)))
+        sections.append(col)
+    b = Mesh("eject")
+    loft(b, sections, lambda k, i, j: ("print", swatch("eject")))
+    b.face([s[0] for s in reversed(sections)], "print", swatch("eject"))
+    ring = [s[-1] for s in sections]
+    half = len(ring) // 2
+    b.face(end(ring, 0), "print", top_uv)
+    ladder(b, ring, 2, half - 2, "print", top_uv)
+    b.face(end(ring, half), "print", top_uv)
+    return b.object(m)
 
 
 def reset(m):
@@ -538,7 +589,9 @@ def knob(m):
             (crest, height), (crest + 1.2, 0.91 * height), (crest + 2.6, 0.56 * height), (b - 0.4, 0.17 * height),
             (b, 0.0), ((a + b) / 2, -0.4)]
     ridge = solid("ridge", [[(x, y, top_z(y) + 0.5 + h) for y, h in hump] for x in (x0 + 0.6, x1 - 0.6)], m["print"])
-    paint(ridge, m["print"], swatch("button"), lambda c, n, name: True)
+    for tone, low, high in (("button", a - 1.0, b + 1.0), ("grip", a - 1.0, a + 2.0), ("groove", a + 2.0, crest - 1.0), ("grip", crest - 1.0, crest + 1.2)):
+        paint(ridge, m["print"], swatch(tone), lambda c, n, name: low < c.y < high and abs(n.x) < 0.5)
+    paint(ridge, m["print"], swatch("groove"), lambda c, n, name: abs(n.x) >= 0.5)
     return smoothed(join([plate, ridge], "power"))
 
 
@@ -553,58 +606,66 @@ def light(m):
     return lit, at
 
 
-def flaps(m):
-    """The slot's two dust flaps over its hole, meeting along its middle, each its origin on its hinge along the hole's
-    long edge, its top printed."""
+def flap(m):
+    """The slot's dust cover, in one piece, its top printed, a rib near each end; its origin on its hinge under its back edge."""
     s = L.SLOT
-    (y0, y1), half, r, (below, thick) = s["y"], s["x"] - 0.4, s["r"] - 0.4, s["flap"]
-    middle = (y0 + y1) / 2
+    outline, (below, thick) = inset(L.slot_outline(), 0.35), s["flap"]
     top = L.SLOT_TOP - below
-    parts = {}
-    for name, hinge_y, free_y in (("flap_front", y0 + 0.4, middle - 0.15), ("flap_back", y1 - 0.4, middle + 0.15)):
-        outline = flap_outline(half, hinge_y, free_y, r)
-        flap = solid(name, [[(x, y, z) for x, y in outline] for z in (top - thick, top)], m["print"])
-        paint(flap, m["print"], top_uv, lambda c, n, _name: n.z > 0.9)
-        paint(flap, m["print"], swatch("flap"), lambda c, n, _name: n.z <= 0.9)
-        hinge = Vector((0.0, hinge_y, top - thick / 2))
-        flap.data.transform(Matrix.Translation(-hinge))
-        parts[name] = (smoothed(flap), hinge)
-    return parts
+    cover = solid("flap", [[(x, y, z) for x, y in outline] for z in (top - thick, top)], m["print"])
+    ribs = []
+    for x in (-s["ribs"], s["ribs"]):
+        rib = solid("rib", [[(x + a, y, z) for a, y in rounded(0.0, 135.0, w, 14.6, w / 2 - 0.01, 2)] for w, z in ((2.0, top - 0.2), (1.2, top + 0.55))],
+                    m["print"])
+        ribs.append(rib)
+    paint(cover, m["print"], swatch("flap"), lambda c, n, name: n.z <= 0.9)
+    paint(cover, m["print"], top_uv, lambda c, n, name: n.z > 0.9)
+    for rib in ribs:
+        paint(rib, m["print"], swatch("flap"), lambda c, n, name: True)
+    whole = join([cover] + ribs, "flap")
+    y, low = s["hinge"]
+    hinge = Vector((0.0, y, L.SLOT_TOP - low))
+    whole.data.transform(Matrix.Translation(-hinge))
+    return smoothed(whole), hinge
 
 
-def flap_outline(half, hinge_y, free_y, r, segments=4):
-    """A dust flap's outline: rounded at its hinge's corners (the hole's), square along its free edge."""
-    sign = 1.0 if hinge_y < free_y else -1.0
-    out = [(half, free_y), (-half, free_y)]
-    for cx, a0 in ((-half + r, 180.0), (half - r, 270.0)):
-        for k in range(segments + 1):
-            a = math.radians(a0 + 90.0 * k / segments)
-            out.append((cx + r * math.cos(a), hinge_y + sign * (r + r * math.sin(a))))
-    return out
+def slotted():
+    """What goes in the slot, from above: the slot's outline, a little inside it, about its middle."""
+    middle = sum(L.SLOT["y"]) / 2
+    return [(x, y - middle) for x, y in inset(L.slot_outline(), L.CART["fit"])]
+
+
+def standing(name, levels, mat):
+    """A solid standing in the slot, through its outline at each level (its height, how far it is brought in there, and how
+    far its sides are besides)."""
+    around = slotted()
+    half = max(x for x, _ in around)
+    return solid(name, [[(math.copysign(min(abs(x), half - sides), x), y, z) for x, y in (inset(around, by) if by else around)]
+                        for z, by, sides in levels], mat)
 
 
 def cartridge(m, pack=False):
-    """The cartridge, standing on its connector's edge with its middle at its origin, its label facing the front; the
-    Satellaview's carries the memory pack standing in its top."""
+    """The cartridge, standing on its connector's edge with its middle at its origin, its label on its bowed front, its back
+    flat, grooves down its sides; the Satellaview's carries the memory pack standing in its top."""
     c = L.CART
-    w, h, t, r = c["width"], c["height"], c["thickness"], c["corner"]
-    outline = [(w / 2, 0.0)] + [(w / 2 - r + r * math.cos(math.radians(a)), h - r + r * math.sin(math.radians(a)))
-                                for a in range(0, 91, 15)]
-    outline += [(-w / 2 + r - r * math.cos(math.radians(a)), h - r + r * math.sin(math.radians(a)))
-                for a in range(90, -1, -15)] + [(-w / 2, 0.0)]
-    shell = solid("cartridge", [[(x, y, z) for x, z in outline] for y in (-t / 2, t / 2)], m["cart"])
-    bevel(shell, 1.5, segments=2)
+    h, around, (first, pitch, count) = c["height"], slotted(), c["grooves"]
+    levels = [(0.0, 0.8, 0.0), (0.8, 0.0, 0.0)]
+    for k in range(count):
+        z = first + pitch * k
+        levels += [(z, 0.0, 0.0), (z + 0.3, 0.0, 0.9), (z + 1.0, 0.0, 0.9), (z + 1.3, 0.0, 0.0)]
+    shell = standing("cartridge", levels + [(h - 2.0, 0.0, 0.0), (h - 0.6, 0.6, 0.0), (h, 2.0, 0.0)], m["cart"])
     lw, lh, from_top = c["label"]
+    z1, uv = h - from_top, atlas_uv(L.REGIONS["label"], lw, lh)
+    front = sorted((p for p in around if p[1] < 0 and abs(p[0]) < lw / 2 - 1.0))
+    edge = lambda x: interp([p for p in sorted(around) if p[1] < -2.0], x)
+    xs = [-lw / 2] + [x for x, _ in front] + [lw / 2]
     bm = bmesh.new()
     layer = bm.loops.layers.uv.new("UVMap")
-    z1 = h - from_top
-    corners = [(-lw / 2, z1 - lh), (lw / 2, z1 - lh), (lw / 2, z1), (-lw / 2, z1)]       # wound to face -y
-    face = bm.faces.new([bm.verts.new((x, -t / 2 - 0.2, z)) for x, z in corners])
-    uv = atlas_uv(L.REGIONS["label"], lw, lh)
-    for loop, (x, z) in zip(face.loops, corners):
-        loop[layer].uv = uv(x + lw / 2, z1 - z)
-    label = new_object("label", bm, m["print"])
-    parts = [shell, label]
+    rows = [[bm.verts.new((x, edge(x) - 0.12, z)) for x in xs] for z in (z1 - lh, z1)]
+    for i in range(len(xs) - 1):
+        face = bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))        # wound to face -y
+        for loop in face.loops:
+            loop[layer].uv = uv(loop.vert.co.x + lw / 2, z1 - loop.vert.co.z)
+    parts = [shell, new_object("label", bm, m["print"])]
     if pack:
         p = L.MEMORY_PACK
         stick = box("pack", -p["width"] / 2, p["width"] / 2, -p["thickness"] / 2, p["thickness"] / 2, h - 8.0,
@@ -628,9 +689,9 @@ def receiver(m):
     sections = points(sts, rings)
     n = len(sts)
     face_ring = 4                                     # the front is flat from this ring to the next
-    edge = [n - 1, 0, 1]                              # the front edge's stations: the corners' ends and the middle
+    edge = [n - 2, n - 1, 0, 1, 2]                    # the front edge's stations, from one corner's end to the other's
     b = Mesh("receiver")
-    loft(b, sections, lambda k, i, j: ("case", None), skip={(face_ring, n - 1), (face_ring, 0)})
+    loft(b, sections, lambda k, i, j: ("case", None), skip={(face_ring, i) for i in edge[:-1]})
     (x0, x1), (z0, z1), r, depth = rc["panel"]
     y = sections[0][face_ring][1]
     hole = [(x, y, z) for x, z in rounded((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, r, 4)]
@@ -653,6 +714,13 @@ def body(m):
     return smoothed(join([lower_shell(m), upper_shell(m), ports(m), power_frame(m), reset(m)], "console"))
 
 
+def shaded(still, moving):
+    """Bakes the shade the console's hollows hold into the parts of a set that never move, those that do standing where they
+    rest ((part, place) each) but shading nothing; their own colours stay white, so the exporter keeps them all."""
+    shade(still, still, reach=18.0, strength=0.65, rays=56, ground=0.0)
+    shade([part for part, _ in moving], [], strength=0.0)
+
+
 # ---- The focused clip ------------------------------------------------------------------------------------------------
 
 def tap(f, f0):
@@ -668,39 +736,53 @@ def power_pose(on):
 def timeline(f):
     above = L.CART["inserted"] + 55.0
     # The cartridge: pops up above the slot, turns once to show its label, drops in; later jumps out and goes.
-    if f < 12 or f >= 210:
+    if f < 12 or f >= 246:
         cart = Pose(scale=HIDDEN)
     elif f < 22:
         cart = Pose(z=above + 12.0, scale=HIDDEN + (1 - HIDDEN) * back_out(phase(f, 12, 22)))
     elif f < 40:
         t = smooth(phase(f, 22, 40))
         cart = Pose(z=above + 12.0 * (1 - t), spin=360.0 * t)
-    elif f < 176:
+    elif f < 206:
         t = ease_in(phase(f, 40, 54))
         settle = 2.0 * math.exp(-(f - 54) / 3.0) * abs(math.sin(math.pi * (f - 54) / 5.0)) if f >= 54 else 0.0
         cart = Pose(z=above * (1 - t) + settle)
-    elif f < 194:
-        cart = Pose(z=30.0 * back_out(phase(f, 178, 186), 1.8))
+    elif f < 224:
+        cart = Pose(z=30.0 * back_out(phase(f, 208, 216), 1.8))
     else:
-        t = ease_in(phase(f, 194, 210))
-        cart = Pose(z=30.0 + 70.0 * t, spin=-180.0 * t, scale=max(HIDDEN, 1 - ease_in(phase(f, 202, 210))))
+        cart = Pose(z=30.0 + 70.0 * ease_in(phase(f, 224, 240)), spin=-180.0 * ease_in(phase(f, 233, 246)),      # clear of the slot first
+                    scale=max(HIDDEN, 1 - ease_in(phase(f, 236, 246))))
 
-    # The flaps swing down as the cartridge comes, and shut once it's gone.
-    swing = FLAP_OPEN * smooth(phase(f, 38, 44)) * (1 - smooth(phase(f, 198, 206)))
-    poses = {"cartridge": cart, "flap_front": Pose(pitch=-swing), "flap_back": Pose(pitch=swing)}
-    poses["power"] = power_pose(smooth(phase(f, 60, 64)) * (1 - smooth(phase(f, 168, 172))))
-    poses["power_light"] = Pose() if 64 <= f < 170 else Pose(scale=HIDDEN)
-    poses["eject"] = Pose(z=-2.2 * tap(f, 176))
-    taking = 72 <= f < 160 and (f // 4) % 3 != 2                # the receiver's ACCESS light, taking a broadcast
+    # The dust cover swings down as the cartridge comes, and shuts once it's gone.
+    swing = FLAP_OPEN * smooth(phase(f, 38, 44)) * (1 - smooth(phase(f, 236, 244)))
+    poses = {"cartridge": cart, "flap": Pose(pitch=swing)}
+    poses["power"] = power_pose(smooth(phase(f, 60, 64)) * (1 - smooth(phase(f, 198, 202))))
+    poses["power_light"] = Pose() if 64 <= f < 200 else Pose(scale=HIDDEN)
+    poses["eject"] = Pose(z=-1.6 * tap(f, 206))
+    taking = 72 <= f < 190 and (f // 4) % 3 != 2                # the receiver's ACCESS light, taking a broadcast
     poses["access_light"] = Pose() if taking else Pose(scale=HIDDEN)
+    poses.update(snes_pad.play(f, 74, 194))
     return poses
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
 
+def lead(m, start, way):
+    """The controller's plug in port 1 and its cable, from where it leaves the controller (start, going way)."""
+    q = L.PORTS
+    at = (q["sockets"][0], q["front"], q["socket"]["z"])
+    paints = [lambda o, tone=tone: snes_pad.tinted(o, m, tone) for tone in ("plug", "cable")]
+    plug, end_at, back = plugs.place(*plugs.snes(*paints), m["pad"], at, (0, -1, 0))
+    top = snes_pad.ATLAS.uv("plug", 44.0, 24.0)
+    paint(plug[1], m["pad"], lambda co: top(co.x - at[0] + 22.0, q["front"] - co.y), lambda c, n, name: n.z > 0.9)
+    wire = snes_pad.cable(m, [start, start + way * 6.0] + [Vector(p) for p in L.LEAD] + [end_at + back * 9.0, end_at - back * 2.0])
+    return [smoothed(p, 40.0) for p in plug] + [wire]
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, kind, out = os.path.abspath(args[0]), args[1], os.path.abspath(args[2])
+    yaw, pitch = (float(a) for a in args[3:5]) if len(args) > 4 else POSES[kind]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
     printed = bpy.data.images.load(os.path.join(images, f"{kind}_print.png"))
@@ -708,20 +790,31 @@ def main():
     colours = dict(case=k["case"], print="#FFFFFF", dark=L.COLOURS["dark"], cart=L.COLOURS["cart"])
     m = {n: material(n, colours[n], r, printed if n == "print" else None) for n, r in ROUGHNESS.items()}
 
-    console = body(m)
+    still = [body(m)]
     lit, lit_at = light(m)
     seat = Vector((0.0, sum(L.SLOT["y"]) / 2, L.SLOT_TOP - L.CART["inserted"] + L.CART["height"] / 2))
     parts = {"power": (knob(m), Vector()), "eject": (eject(m), Vector()), "power_light": (lit, lit_at),
-             "cartridge": (cartridge(m, pack=kind == "satellaview"), seat)}
-    parts.update(flaps(m))
+             "cartridge": (cartridge(m, pack=kind == "satellaview"), seat), "flap": flap(m)}
     if kind == "satellaview":                        # the Super Famicom stands on the receiver, its step on the rim
         lift = Vector((0.0, 0.0, L.RECEIVER["height"] - L.SIDE_LOWER[L.LOWER_RINGS.index("step_in")][1]))
-        console.data.transform(Matrix.Translation(lift))
+        still[0].data.transform(Matrix.Translation(lift))
         parts = {name: (obj, where + lift) for name, (obj, where) in parts.items()}
         under, access, access_at = receiver(m)
-        console = smoothed(join([console, under], "satellaview"))
         parts["access_light"] = (access, access_at)
-    finish(kind, console, parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, f"Super Nintendo ({kind})")
+        shade([smoothed(under)], [under] + still, reach=6.0, strength=0.15, rays=56)       # its panel is one face: a corner's shade is all of it
+    shaded(still, list(parts.values()))
+    if kind == "satellaview":
+        still.append(under)
+    if kind != "satellaview":                        # its own light is all the Satellaview's clip plays with
+        gloss = bpy.data.images.load(os.path.join(images, f"{kind}_pad.png"))
+        m.update({n: material(n, "#FFFFFF", r, gloss) for n, r in snes_pad.ROUGHNESS.items()})
+        pad, moving, start, way = snes_pad.controller(m)
+        wires = lead(m, start, way)
+        shade(wires, wires + pad + still, reach=14.0, strength=0.5, rays=40, ground=0.0)
+        still += pad + wires
+        parts.update(moving)
+    whole = join(still, kind)
+    finish(kind, whole, parts, timeline, L.LENGTH, yaw, pitch, out, f"Super Nintendo ({kind})", shaded=True)
 
 
 if __name__ == "__main__":

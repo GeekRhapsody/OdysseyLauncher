@@ -488,10 +488,10 @@ model = "models/systems/pcfx.glb"              # built by tools/console-models/p
 model = "models/systems/psx.glb"                # built by tools/console-models/psx.py, turned to a three-quarter view; its focused clip opens the lid, drops a disc in, and later ejects it
 
 [systems.snes]
-model = "models/systems/snes.glb"               # built by tools/console-models/snes.py: the PAL console, turned to a three-quarter view; its focused clip drops a cartridge through the dust flaps, switches on, and later ejects it
+model = "models/systems/snes.glb"               # built by tools/console-models/snes.py: the PAL console, its controller plugged in in front of it; its focused clip drops a cartridge through the dust cover, switches on, plays on the controller, and later ejects it
 
 [systems.sfc]
-model = "models/systems/sfc.glb"                # built by tools/console-models/snes.py (sfc): the Super Famicom, the same console as Japan printed it; its focused clip drops a cartridge through the dust flaps, switches on, and later ejects it
+model = "models/systems/sfc.glb"                # built by tools/console-models/snes.py (sfc): the Super Famicom, the same console and controller as Japan printed them; its focused clip is the same
 
 [systems.gameandwatch]
 model = "models/systems/gameandwatch.glb"      # built by tools/console-models/gameandwatch.py: a Game & Watch Multi Screen in Donkey Kong II's colours, open, a made-up game on its screens; its focused clip plays the game, then shuts with a snap and springs open again
