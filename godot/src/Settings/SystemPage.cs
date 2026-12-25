@@ -12,6 +12,7 @@ using Launcher.App.Ui;
 using Launcher.Core.Config;
 using Launcher.Core.Files;
 using Launcher.Core.Importing;
+using Launcher.Core.Launching;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
@@ -46,6 +47,8 @@ public sealed partial class SystemPage : GamesViewPanel
     private readonly string _systemId;
     private readonly SystemTab? _tab;
     private readonly List<(SettingRow Row, int Index)> _folderRows = [];
+    private SettingRow? _emulator;
+    private SettingRow? _shader;
     private SettingRow? _card;
     private SettingRow? _template;
     private readonly List<(SettingRow Row, SystemScrapeFilter Filter)> _scrapeRows = [];
@@ -117,7 +120,7 @@ public sealed partial class SystemPage : GamesViewPanel
     private void Build()
     {
         var config = _settings.Services.Config;
-        _card = _template = _import = null;
+        _emulator = _shader = _card = _template = _import = null;
         if (config.FindSystem(_systemId) is not { } system)
         {
             AddNote("This system isn't enabled any more.", UiStyle.Warning);
@@ -201,7 +204,14 @@ public sealed partial class SystemPage : GamesViewPanel
     {
         AddSection("Emulator");
         var emulator = config.Emulators.TryGetValue(system.Emulator, out var profile) ? profile.Name : system.Emulator;
-        AddRow("Emulator", emulator, null, ChooseEmulator).Opens = true;
+        _emulator = AddRow("Emulator", emulator, null, ChooseEmulator);
+        _emulator.Opens = true;
+        if (RetroArchShaders.Supports(profile?.Saves))
+        {
+            _shader = AddRow("Shader", RetroArchShaders.NameOf(system.Shader), null, ChooseShader);
+            _shader.Opens = true;
+        }
+
         AddControllersRow(config, system);
 
         // Only for an emulator the firmware list knows (F1): read on a worker after the warm-up, so this is a lookup.
@@ -277,6 +287,22 @@ public sealed partial class SystemPage : GamesViewPanel
 
         if (ResetGamesView(focused))
         {
+            return true;
+        }
+
+        if (focused is not null && focused == _emulator)
+        {
+            UseDefaultEmulator();
+            return true;
+        }
+
+        if (focused is not null && focused == _shader)
+        {
+            if (_settings.Services.Config.FindSystem(_systemId)?.Shader is not null)
+            {
+                SetShader(null);
+            }
+
             return true;
         }
 
@@ -378,6 +404,29 @@ public sealed partial class SystemPage : GamesViewPanel
         Layer.Push(new ChoicePanel($"Emulator for {system.Name}", "Games can still choose their own", choices, system.Emulator, choice =>
             _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "emulator"], choice.Id)], $"{system.Name} now launches with {choice.Title}.")));
     }
+
+    /// <summary>Y on the emulator: back to the built-in one. A system the user defined has none, so its own stays.</summary>
+    private void UseDefaultEmulator()
+    {
+        var config = _settings.Services.Config;
+        if (config.FindSystem(_systemId) is { DefaultEmulator: { } builtIn } system && builtIn != system.Emulator)
+        {
+            _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "emulator"], null)],
+                $"{system.Name} now launches with its default, {config.Emulators[builtIn].Name}.");
+        }
+    }
+
+    private void ChooseShader()
+    {
+        var config = _settings.Services.Config;
+        var system = config.FindSystem(_systemId)!;
+        ShaderPicker.Open(_settings, this, new ShaderRequest($"Shader for {system.Name}", config.Emulators[system.Emulator], system.Shader, null, SetShader));
+    }
+
+    /// <param name="shader">Null goes back to RetroArch's own settings (Y on the row does too).</param>
+    private void SetShader(string? shader) =>
+        _settings.Save(this, [new ConfigEdit(ConfigFileKind.Systems, ["systems", _systemId, "shader"], shader)],
+            $"{_settings.Services.Config.FindSystem(_systemId)!.Name}'s shader: {RetroArchShaders.NameOf(shader)}.");
 
     /// <summary>
     /// "Auto-configure controllers" (<c>auto_configure_controllers</c>), for a system that offers an emulator whose

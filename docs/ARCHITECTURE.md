@@ -143,6 +143,7 @@ public interface ILibrary {
     Task<GameDetails?> GetGameAsync(GameKey game, CancellationToken ct);        // --launch, virtual systems
     Task SetFavouriteAsync(GameKey game, bool favourite, CancellationToken ct);
     Task SetEmulatorOverrideAsync(GameKey game, string? emulatorId, CancellationToken ct);   // null = the system's
+    Task SetShaderOverrideAsync(GameKey game, string? shader, CancellationToken ct);         // null = the system's
     Task SetGameTemplateAsync(GameKey game, string? templateId, CancellationToken ct);      // 2026-10-07; null = the system's
     Task<IReadOnlyList<string>> GetChosenGameTemplatesAsync(CancellationToken ct);          // each id some game chose, once
     Task SetTitleOverrideAsync(GameKey game, string? title, CancellationToken ct);
@@ -653,11 +654,14 @@ CREATE TABLE scrape_log (
 
 From 2026-10-01 `media.kind` can also be `video`: a scraped MP4, with no width or height (NULL), no derivative, and no slot; from 2026-10-02 the game's details screen plays it. From 2026-10-06 it can be `manual` too, a PDF, the same way; from 2026-10-27 the details screen shows it. No schema change.
 
-### `userdata.db` (schema version 13)
+### `userdata.db` (schema version 16)
 
-This DB can't be rebuilt. It's keyed by `(system_id, path_key)`, never by `library.db` ids. The shipped files are `Data/Migrations/User/0001_initial.sql`, `0002_scraping.sql` (M4), `0003_game_template.sql` (2026-10-07), `0004_astrocade_id.sql` (2026-10-16, a renamed system id), `0005_sort_name.sql` (2026-11-09) `0006_profiles.sql` (2026-12-03), `0007_pc_saves.sql` (2026-12-03), `0008_pc_saves_found.sql` (2026-12-05), `0009_pc_save_found_file.sql` (2026-12-07), `0010_memory_card.sql` (2026-12-07), `0011_romm_links.sql` (2026-12-09), `0012_romm_saves.sql` (2026-12-13, R2) and `0013_pc_save_stamp.sql` (2026-12-14, R3):
+This DB can't be rebuilt. It's keyed by `(system_id, path_key)`, never by `library.db` ids. The shipped files are `Data/Migrations/User/0001_initial.sql`, `0002_scraping.sql` (M4), `0003_game_template.sql` (2026-10-07), `0004_astrocade_id.sql` (2026-10-16, a renamed system id), `0005_sort_name.sql` (2026-11-09) `0006_profiles.sql` (2026-12-03), `0007_pc_saves.sql` (2026-12-03), `0008_pc_saves_found.sql` (2026-12-05), `0009_pc_save_found_file.sql` (2026-12-07), `0010_memory_card.sql` (2026-12-07), `0011_romm_links.sql` (2026-12-09), `0012_romm_saves.sql` (2026-12-13, R2), `0013_pc_save_stamp.sql` (2026-12-14, R3), `0014_romm_save_unsent.sql` (A5 RomM, "Save sync"), `0015_title_ids.sql` (2026-12-19, A5 RomM, "Title ids") and `0016_shader.sql` (2026-12-25):
 
 ```sql
+-- 0016 (2026-12-25; A5 "RetroArch shaders"): a game's own shader. NULL its system's, 'retroarch' RetroArch's own
+-- settings, 'none' no shader, else a preset's path in RetroArch's shader folder.
+ALTER TABLE game_overrides ADD COLUMN shader TEXT;
 -- 0013 (2026-12-14, R3; A5 Profiles "PC games"): what a PC game's own folders held when the launcher last left them
 -- (an MD5 of each file's place, size and time), so a launch tells a game played outside the launcher. NULL: not known.
 ALTER TABLE pc_save_owner ADD COLUMN stamp TEXT;
@@ -879,6 +883,7 @@ launchbox_platforms = ["Sega Genesis"]   # 2026-11-01: LaunchBox platform names 
 # memory_card = "folder"             # 2026-12-07: with profiles and PCSX2, two folder cards every game shares; "file" on ps2 (2026-12-16), "folder" elsewhere (A5 Profiles, "PS2 memory cards")
 # show_remote = false                # 2026-12-09: none of its games on the RomM server show, only its own; default true (A5 RomM)
 # romm_sync = false                  # R2 (2026-12-13): its games' saves stay on this computer; default true (A5 RomM, "Save sync")
+# shader = "shaders_slang/crt/crt-geom.slangp"   # 2026-12-25: RetroArch's shader, or "none"; unset: RetroArch's own settings (A5 RetroArch shaders)
 # group = "megadrive"                # 2026-11-03: user only from 2026-12-09 (built in on the regional variants until then); its games show in that system's card (A5 Grouped systems). "" takes it out
 
 # user override
@@ -1034,6 +1039,16 @@ As Batocera and RetroBat do, the launcher knows the firmware and BIOS files each
 - **From RomM** (docs/romm-api.md, "Firmware"; `RommService.Firmware`): `GET /api/firmware`, the files of the platforms the system maps to (`RommPlatformMap`), none missing from the server's disk. `RommFirmwareMatcher` pairs them with a missing file: by MD5 first (RomM hashes a file as stored), saved under the list's name whatever RomM calls it; then by name when the list has no MD5; another version last; for a folder, any of a dump's size under RomM's name. A file not in the list, or whose name isn't a plain file name, is never offered. RomM's own `is_verified` (its AGPL list) misses real dumps, so it only orders a folder's choices. A download goes through the ROM downloader (`RommDownloader.DownloadFilesAsync`: a part, resumed with `Range` and `If-Range`, checked against RomM's MD5, then moved into place) and never replaces a file.
 - **`odyssey-scrape firmware [<system>]`** prints each system's firmware as a launch finds it (no network); `firmware download [--optional] <system>` downloads the missing ones from the server.
 - **Not done:** the other standalone emulators' entries (the owner sources them), the Emulators page's own summary (Settings > Library > Firmware lists systems instead), and copying firmware into profiles' storages (the Switch's, 3DS's and Vita's, another time).
+
+### RetroArch shaders (2026-12-25)
+
+The user chooses the shader RetroArch uses for a system (its Emulator tab) or a game (its Options tab), when a RetroArch profile runs it: one whose `saves` is `retroarch`, as every built-in one's is and no other's. `Launching/RetroArchShaders` does the work; `Options/ShaderPicker` is the list both open. Y on the row clears the choice.
+
+- **What's stored:** the system's `shader` in systems.toml, and the game's in userdata.db (`game_overrides.shader`), which wins. A preset is its path in RetroArch's shader folder, with `/` (`shaders_slang/crt/crt-geom.slangp`), so it holds when RetroArch moves; `"none"` is no shader; a game's `"retroarch"` is RetroArch's own settings whatever its system uses. An absolute path, one with `..` or another kind of file is a warning, and unset.
+- **What's offered:** 14 well-known presets by name, those the RetroArch has, then every other through the file picker, which opens in the format's folder and takes only a file in the shader folder. The folder is retroarch.cfg's `video_shader_dir` (`shaders` beside the program by default), and the format goes by its `video_driver`: `.glslp` for `gl`; `.slangp` for `glcore`, `vulkan`, `d3d10`, `d3d11`, `d3d12` and `metal`; none for the rest. The list reads them on a worker.
+- **The launch:** `--set-shader=<absolute path>`, which beats the presets saved in RetroArch; empty for no shader. RetroArch ignores it while `video_shader_enable` is off (`video_shader_get_current_shader_preset`), so a preset also appends `DataDir/profiles/retroarch-shader.cfg`, which turns it on. RetroArch reads only its last `--appendconfig`, which can name several files with `|` between them, so that file joins the saves' one ([Profiles](#profiles-2026-12-03)). As RetroArch saves its settings on exit, the key is guarded and put back after the game (`ConfigGuard`).
+- **With no shader chosen a launch is as it was.** One whose file is gone, or in a format the driver doesn't take, is logged, and the game starts without it.
+- **Limits:** a core that needs another driver makes RetroArch change to it: from a `.slangp` driver an OpenGL core gets `glcore`, the same format, but from `gl` a core that needs `glcore` or Vulkan skips the `.glslp`. RetroArch's override files for a core or game aren't read, and win: a `video_driver` in another format, or `video_shader_enable` off. If the launcher is closed during a game, `video_shader_enable` stays on in retroarch.cfg, which is RetroArch's default.
 
 ### Vita3K's games
 
@@ -1959,3 +1974,4 @@ The console theme's cards' build records (each card's construction, its clip, it
 | 2026-12-24 | **The item shader moves a model's parts in its one merged mesh** (A7, "Moving parts"), so a card's moving parts have no meshes of their own. Supersedes the focused cell's swap to a node (2026-09-30). | With 86 systems on Direct3D 12: 779 → 587 MB of video memory browsing, 607 → 415 with a game running, and our start-up 741 → 655 ms. All 174 systems' clips look the same, frame by frame. |
 | 2026-12-24 | **A worker holds every Godot array and dictionary it uses still** (`Boot/HeldCollections`; A7 Runtime handling). | The last rare start-up crash (4 of about 390 starts in a night's testing): Godot reads a collection through a pointer into .NET's memory that nothing pins. Small project, no launcher code: 8 of 9 runs crashed, 0 of 9 pinned ([perf/godot-crashes.md](perf/godot-crashes.md)). |
 | 2026-12-24 | **On Godot's OpenGL fallback the item shader makes texels linear as they're sampled, and `ALBEDO` and `EMISSION` sRGB as they're set** (A3 Rendering), under `#if CURRENT_RENDERER`, so the other renderers' code is unchanged. | That renderer samples and takes colours as sRGB, so untextured ones were made linear twice: All games without art was 12.5 codes of 255 from Mobile on average, now 0.8. Set by the inverse of Godot's curve: plain sRGB left darks up to 5 codes too dark. |
+| 2026-12-25 | **RetroArch's shader is chosen in the launcher, for a system or a game** (A5, "RetroArch shaders"), from the presets their own RetroArch has: well-known ones by name, the rest through the file picker. None ship with the launcher, and it doesn't set the video driver. | RetroArch updates its own packs, which have many licences. The driver only decides the presets' format, and RetroArch changes it anyway when a core needs another. No notes in the list: the wiki has them (the owner's choice). |

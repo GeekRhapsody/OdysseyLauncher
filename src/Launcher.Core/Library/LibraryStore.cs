@@ -225,6 +225,20 @@ internal static partial class LibraryStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>The shader the user chose for one game (2026-12-25); null goes back to its system's.</summary>
+    public static void SetShaderOverride(SqliteConnection connection, GameKey game, string? shader)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO user.game_overrides (system_id, path_key, shader) VALUES ($system, $key, $shader)
+            ON CONFLICT (system_id, path_key) DO UPDATE SET shader = excluded.shader
+            """;
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        command.Parameters.AddWithValue("$shader", (object?)shader ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>The template the user chose for one game (2026-10-07); null goes back to its system's.</summary>
     public static void SetGameTemplate(SqliteConnection connection, GameKey game, string? template)
     {

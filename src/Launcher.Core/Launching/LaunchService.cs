@@ -81,6 +81,9 @@ public sealed class LaunchStartingEventArgs(
 
     /// <summary>Why the pads couldn't be set up (the game is launched anyway), or null.</summary>
     public string? ControllerError { get; } = controllerError;
+
+    /// <summary>Why the game starts without the shader chosen for it, or null.</summary>
+    public string? ShaderError { get; init; }
 }
 
 public sealed class LaunchRunningEventArgs(GameDetails game, LaunchPlan plan, int processId) : EventArgs
@@ -438,10 +441,17 @@ public sealed class LaunchService
             }
         }
 
+        var (shader, shaderError) = SetUpShader(game, plan);
+        if (shader is not null)
+        {
+            plan = plan with { Arguments = shader.AddTo(plan.Arguments) };
+        }
+
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
         Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy)
         {
             SavesShared = player is { ManageSaves: false } ? $"{player.Name}'s saves aren't managed." : rule?.Shared, Player = player?.Name,
+            ShaderError = shaderError,
         });
         if (player is not null && SaveSync is { } marked && marked.Applies(game, player))
         {
@@ -457,10 +467,13 @@ public sealed class LaunchService
         }
         finally
         {
+            var shaderProblem = shader?.Restore();
+
             // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
             // game's saves go into the profile's copy, but for an unmanaged player's, which stay in the game's folders
             // until a managed player's launch puts them away.
             savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null || saver is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
+            savesProblem = savesProblem is null || shaderProblem is null ? savesProblem ?? shaderProblem : $"{savesProblem}. {shaderProblem}";
         }
 
         // The player's saves go to RomM once the emulator's config is back as it was, and a PC game's into the profile's
@@ -715,6 +728,30 @@ public sealed class LaunchService
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return (null, $"The controllers couldn't be set up in {emulator.Name}'s config: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The shader of a game RetroArch runs, its own choice or its system's (A5, "RetroArch shaders"). A failure is
+    /// reported, and the game still launches, without it.
+    /// </summary>
+    private (ShaderSetup? Setup, string? Error) SetUpShader(GameDetails game, LaunchPlan plan)
+    {
+        var config = Config;
+        if (DataDir is not { } dataDir || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || !RetroArchShaders.Supports(emulator.Saves))
+        {
+            return (null, null);
+        }
+
+        try
+        {
+            return RetroArchShaders.Prepare(
+                game.ShaderOverride ?? config.FindSystem(game.Key.SystemId)?.Shader,
+                new SaveContext(string.Empty, plan.Executable, dataDir, ApplicationData, HomeDir));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, $"The shader couldn't be set up, so the game starts without it: {e.Message}");
         }
     }
 

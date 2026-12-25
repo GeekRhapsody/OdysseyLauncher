@@ -274,6 +274,13 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
         }, cancellationToken);
     }
 
+    public Task SetShaderOverrideAsync(GameKey game, string? shader, CancellationToken cancellationToken) =>
+        _writer.RunAsync(c =>
+        {
+            LibraryStore.SetShaderOverride(c, game, shader);
+            return true;
+        }, cancellationToken);
+
     public Task SetGameTemplateAsync(GameKey game, string? templateId, CancellationToken cancellationToken)
     {
         var id = string.IsNullOrWhiteSpace(templateId) ? null : templateId.Trim();

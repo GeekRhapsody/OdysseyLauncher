@@ -1365,3 +1365,20 @@ This checks what the recordings and the fake emulator couldn't: your own library
 - The name of any card that looks wrong, and what's wrong with it.
 - Step 2: the figure before each launch and while the game ran, and any pause or missing cover on the way back.
 - The log, if the launcher closed by itself or took more than a second to quit.
+
+## RetroArch shaders
+
+This checks what the fake emulator can't: that RetroArch shows the shader chosen in the launcher, and is left as it was (ARCHITECTURE.md A5, "RetroArch shaders"; about 15 minutes).
+
+1. **A system's.** Press X on the Mega Drive, then Emulator, Shader, CRT Geom. Launch one of its games: it has scanlines and a curved picture.
+2. **A game's.** Press X on another Mega Drive game, then Options, Shader, No shader. It's plain, and the first game still has its scanlines.
+3. **Browsing.** On a Game Boy game choose Browse all shaders, and one from another folder. It shows.
+4. **Saves.** Save in a game with a shader, quit and launch it again: the save is there.
+5. **RetroArch on its own.** Start it outside the launcher and load a game: its shaders are as you had them.
+6. **A 3D core.** Choose CRT Geom for the Nintendo 64 (Mupen64Plus-Next) or the Dreamcast (Flycast), and launch a game: the shader shows, though RetroArch changes video driver for it.
+7. **The names.** Look at each shader the list names once: its description is right.
+
+### Send back
+
+- Any shader that didn't show, or whose description is wrong.
+- The log's `Launch` lines for a game that went wrong, and `video_driver` and `video_shader_enable` from retroarch.cfg.

@@ -805,6 +805,12 @@ public sealed record SystemConfig(
     public string? DefaultGroup { get; init; }
 
     /// <summary>
+    /// <c>shader</c> (2026-12-25): the shader RetroArch uses for its games, checked by the loader
+    /// (<see cref="Launching.RetroArchShaders.Normalise"/>); null leaves RetroArch's own settings. A game can choose its own.
+    /// </summary>
+    public string? Shader { get; init; }
+
+    /// <summary>
     /// The emulators the system offers, each once: its default (the built-in one, else its own), its alternatives,
     /// then the one it uses if that's neither (a profile the user named in systems.toml).
     /// </summary>

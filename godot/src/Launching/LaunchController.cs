@@ -378,6 +378,11 @@ public partial class LaunchController : Node
                     GD.PrintErr($"Launch: {controllerError}");
                 }
 
+                if (e.ShaderError is { } shaderError)
+                {
+                    GD.PrintErr($"Launch: {shaderError}");
+                }
+
                 GD.Print($"Launch: {e.Game.Title} with {e.Plan.EmulatorName}{(e.Player is { } player ? $", as {player}" : null)}: {CommandLine(e.Plan)}");
                 CallDeferred(MethodName.OnStarting, e.Game.Title);
             };

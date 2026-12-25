@@ -1,3 +1,4 @@
+using Launcher.Core.Launching;
 using Launcher.Core.Media;
 using Launcher.Core.Scanning;
 
@@ -264,6 +265,7 @@ public sealed partial class ConfigLoader
                     // The built-in definition's own emulator, offered with the alternatives once the user has chosen another.
                     DefaultEmulator = builtInEmulatorOf.TryGetValue(id, out var builtInEmulator) && emulators.ContainsKey(builtInEmulator) ? builtInEmulator : null,
                     DefaultGroup = builtInGroupOf.GetValueOrDefault(id),
+                    Shader = ShaderOf(entry, prefix),
                 });
             }
 
@@ -286,6 +288,25 @@ public sealed partial class ConfigLoader
             }
 
             return MemoryCardMode.Folder;
+        }
+
+        /// <summary>A system's <c>shader</c>: null for RetroArch's own settings, and for a value that isn't a preset's path or "none", which warns.</summary>
+        private string? ShaderOf(TomlTableNode entry, string prefix)
+        {
+            var value = String(entry, prefix, "shader");
+            if (value is null or RetroArchShaders.Own || !entry.TryGet("shader", out var node))
+            {
+                return null;
+            }
+
+            var shader = RetroArchShaders.Normalise(value);
+            if (shader is null)
+            {
+                Warning(node, prefix + ".shader",
+                    $"'{value}' isn't \"none\" or a .slangp or .glslp file's path in RetroArch's shader folder, so RetroArch's own settings are used");
+            }
+
+            return shader;
         }
 
         /// <summary>

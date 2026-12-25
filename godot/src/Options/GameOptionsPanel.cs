@@ -11,6 +11,7 @@ using Launcher.App.Settings;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
 using Launcher.Core.Files;
+using Launcher.Core.Launching;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Media;
@@ -26,8 +27,8 @@ namespace Launcher.App.Options;
 /// images and the model) and shows in the grid without a restart.
 /// <para>
 /// Spike (mkw-recomp's layout): the options are a <see cref="TabScreen"/> of their own (<c>ItemOptions.ShowGame</c>), and
-/// this page is one of its tabs (<see cref="GameTab"/>): Options (its emulator, memory card and model, Y removing its own model
-/// or its chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages. The
+/// this page is one of its tabs (<see cref="GameTab"/>): Options (its emulator, shader, memory card and model, Y removing its own emulator, shader,
+/// model or chosen template), Scraping (with Save to RomM) or Delete. Saves, Media and Metadata are their own pages. The
 /// game's system and file are the screen's footer's (<see cref="UiPanel.FooterContext"/>, set by <c>ItemOptions.ShowGame</c>).
 /// </para>
 /// </summary>
@@ -39,6 +40,7 @@ public sealed partial class GameOptionsPanel : ListPanel
     private readonly ItemOptions _options;
     private readonly GameTab _tab;
     private readonly SettingRow? _emulator;
+    private readonly SettingRow? _shader;
     private readonly SettingRow? _memoryCard;
     private readonly SettingRow? _model;
     private readonly SettingRow? _scrape;
@@ -60,6 +62,8 @@ public sealed partial class GameOptionsPanel : ListPanel
             case GameTab.Options:
                 _emulator = AddRow("Emulator", activated: ChooseEmulator);
                 _emulator.Opens = true;
+                _shader = AddRow("Shader", activated: ChooseShader);
+                _shader.Opens = true;
                 _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
                 _memoryCard.Opens = true;
                 _model = AddRow("Model", activated: ChooseModel);
@@ -95,6 +99,26 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     public override bool Handle(NavCommand command)
     {
+        if (command == NavCommand.Secondary && _emulator is not null && GetViewport().GuiGetFocusOwner() == _emulator)
+        {
+            if (_game.EmulatorOverride is not null)
+            {
+                SetEmulator(null);
+            }
+
+            return true;
+        }
+
+        if (command == NavCommand.Secondary && _shader is not null && GetViewport().GuiGetFocusOwner() == _shader)
+        {
+            if (_game.ShaderOverride is not null)
+            {
+                SetShader(null);
+            }
+
+            return true;
+        }
+
         if (command == NavCommand.Secondary && _model is not null && GetViewport().GuiGetFocusOwner() == _model)
         {
             if (_ownModel is null && _game.TemplateOverride is not null)
@@ -220,7 +244,7 @@ public sealed partial class GameOptionsPanel : ListPanel
 
     private void ShowLaunching()
     {
-        if (_emulator is null || _memoryCard is null)
+        if (_emulator is null || _shader is null || _memoryCard is null)
         {
             return;
         }
@@ -229,6 +253,10 @@ public sealed partial class GameOptionsPanel : ListPanel
         var system = config.FindSystem(_game.Key.SystemId);
         string NameOf(string id) => config.Emulators.TryGetValue(id, out var e) ? e.Name : id;
         config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs);
+
+        _shader.Visible = RetroArchShaders.Supports(runs?.Saves);
+        _shader.Value = _game.ShaderOverride is null ? null : "Its own";
+        _shader.Detail = _game.ShaderOverride is { } shader ? RetroArchShaders.NameOf(shader) : $"The system's: {RetroArchShaders.NameOf(system?.Shader)}";
 
         // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
         _memoryCard.Visible = config.Settings.Profiles.ManagesSaves && runs?.Saves == ProfileSaves.Pcsx2;
@@ -324,10 +352,41 @@ public sealed partial class GameOptionsPanel : ListPanel
             }
         }
 
+        Layer.Push(new ChoicePanel($"Emulator for {_game.Title}", "Only this game; the others keep the system's", choices, _game.EmulatorOverride ?? string.Empty,
+            choice => SetEmulator(choice.Id.Length == 0 ? null : choice.Id)));
+    }
+
+    /// <param name="id">Null goes back to the system's (Y on the row does too).</param>
+    private void SetEmulator(string? id)
+    {
         var key = _game.Key;
-        Layer.Push(new ChoicePanel($"Emulator for {_game.Title}", "Only this game; the others keep the system's", choices, _game.EmulatorOverride ?? string.Empty, choice =>
-            Run(library => library.SetEmulatorOverrideAsync(key, choice.Id.Length == 0 ? null : choice.Id, CancellationToken.None),
-                choice.Id.Length == 0 ? $"It launches with the system's emulator, {systemsName}." : $"It launches with {choice.Title}.")));
+        var config = _options.Settings.Services.Config;
+        var used = id ?? config.FindSystem(key.SystemId)?.Emulator ?? "?";
+        var name = config.Emulators.TryGetValue(used, out var e) ? e.Name : used;
+        Run(library => library.SetEmulatorOverrideAsync(key, id, CancellationToken.None),
+            id is null ? $"It launches with the system's emulator, {name}." : $"It launches with {name}.");
+    }
+
+    private void ChooseShader()
+    {
+        var config = _options.Settings.Services.Config;
+        var system = config.FindSystem(_game.Key.SystemId);
+        if (!config.Emulators.TryGetValue(_game.EmulatorOverride ?? system?.Emulator ?? string.Empty, out var runs))
+        {
+            return;
+        }
+
+        ShaderPicker.Open(_options.Settings, this, new ShaderRequest(
+            $"Shader for {_game.Title}", runs, _game.ShaderOverride, RetroArchShaders.NameOf(system?.Shader), SetShader));
+    }
+
+    /// <param name="shader">Null goes back to the system's (Y on the row does too).</param>
+    private void SetShader(string? shader)
+    {
+        var key = _game.Key;
+        var systems = RetroArchShaders.NameOf(_options.Settings.Services.Config.FindSystem(key.SystemId)?.Shader);
+        Run(library => library.SetShaderOverrideAsync(key, shader, CancellationToken.None),
+            shader is null ? $"It uses the system's shader: {systems}." : $"Its shader: {RetroArchShaders.NameOf(shader)}.");
     }
 
     /// <summary>What a choice of memory cards means for this game.</summary>

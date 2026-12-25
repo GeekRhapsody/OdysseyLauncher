@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- You can choose the shader RetroArch uses for a system or for a single game, such as a curved TV with scanlines or a handheld's screen. X on a system or a game, then Shader, lists well-known ones first and lets you browse every shader your RetroArch has.
 - You can turn on anti-aliasing (2× or 4×) in Settings, Graphics, for smoother edges on consoles and game boxes. It's off by default, as it makes the graphics card work harder.
 
 ### Changed
@@ -47,6 +48,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
 - Very dark parts of consoles and boxes, such as the Mega Drive's, have their true colour. Some had a slight blue tint.
 - Consoles and games no longer make a small jump once an hour while the launcher is open.
+- Remove now works on a system's or a game's Emulator row: the system goes back to its default emulator, and the game to its system's.
 
 ## 2.0.0 (2026-12-23)
 

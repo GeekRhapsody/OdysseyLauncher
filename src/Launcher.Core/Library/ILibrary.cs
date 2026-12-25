@@ -92,6 +92,12 @@ public sealed record GameDetails(
 
     /// <summary>The RomM server's id for this game, local or remote; null when it isn't the server's.</summary>
     public long? RommId { get; init; }
+
+    /// <summary>
+    /// The shader the user chose for it in RetroArch (2026-12-25): a <see cref="Launching.RetroArchShaders"/> value; null
+    /// for its system's.
+    /// </summary>
+    public string? ShaderOverride { get; init; }
 }
 
 /// <summary>A game's last scrape (<c>scrape_state</c>, M4). Null on <see cref="GameDetails"/> means never scraped.</summary>
@@ -301,6 +307,9 @@ public interface ILibrary
 
     /// <summary>The emulator profile this game launches with. Null goes back to the system's emulator.</summary>
     Task SetEmulatorOverrideAsync(GameKey game, string? emulatorId, CancellationToken cancellationToken);
+
+    /// <summary>The shader RetroArch uses for this game (a <see cref="Launching.RetroArchShaders"/> value). Null goes back to the system's.</summary>
+    Task SetShaderOverrideAsync(GameKey game, string? shader, CancellationToken cancellationToken);
 
     /// <summary>The template the game shows (a template id in the active theme, else the base theme); null = its system's.</summary>
     Task SetGameTemplateAsync(GameKey game, string? templateId, CancellationToken cancellationToken);

@@ -419,7 +419,7 @@ internal static partial class LibraryStore
                COALESCE(o.description, mt.description), COALESCE(o.release_date, mt.release_date),
                COALESCE(o.developer, mt.developer), COALESCE(o.publisher, mt.publisher), COALESCE(o.genre, mt.genre),
                COALESCE(o.players, mt.players), COALESCE(o.rating, mt.rating),
-               ss.status, ss.providers, ss.scraped_at, o.template, g.remote, g.romm_id, mt.age_ratings
+               ss.status, ss.providers, ss.scraped_at, o.template, g.remote, g.romm_id, mt.age_ratings, o.shader
         FROM games g
         JOIN rom_dirs d ON d.dir_id = g.dir_id
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
@@ -495,6 +495,7 @@ internal static partial class LibraryStore
         {
             Remote = reader.GetBoolean(28),
             RommId = reader.IsDBNull(29) ? null : reader.GetInt64(29),
+            ShaderOverride = NullableString(reader, 31),
         };
     }
 

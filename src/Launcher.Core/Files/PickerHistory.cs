@@ -19,6 +19,7 @@ public static class PickerUses
     public const string MediaFolder = "media-folder";
     public const string SaveRoot = "save-root";
     public const string SaveLocation = "save-location";
+    public const string Shader = "shader";
 }
 
 /// <summary>
