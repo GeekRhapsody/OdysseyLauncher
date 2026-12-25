@@ -2,20 +2,19 @@
 
 One image, laid out as xegs_layout.REGIONS says: the keyboard from above (the keys' tops and legends), the console's
 front strip from above (the ATARI logo in relief, the four buttons' tops and names), the cartridge's front (its label: a
-made-up game, Odyssey), the POWER and HELP buttons' tops, and swatches; the joystick's top (the beige CX40's, drawn
-where atari_2600_layout.py puts the 2600's) and its red. Run it with the system Python (Pillow):
+made-up game, Odyssey), the POWER and HELP buttons' tops, and swatches; the joystick's bezel (cx40_print.py's, its marks
+moulded in the beige, not painted). Run it with the system Python (Pillow):
 
     python tools/console-models/xegs_print.py <out folder>
 """
 
-import math
 import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import atari_2600_layout as AL  # noqa: E402
+import cx40_print  # noqa: E402
 import xegs_layout as L  # noqa: E402
 from atari5200_print import fuji  # noqa: E402
 from psp_print import ship, space  # noqa: E402
@@ -25,7 +24,7 @@ from windows_pc_print import FONTS, Region  # noqa: E402
 CASE = rgb(L.COLOURS["case"])
 KEY = rgb(L.COLOURS["key"])
 LEGEND = (88, 86, 82)
-JOY = (206, 200, 172)
+JOY = (200, 195, 178)
 CART = (52, 50, 48)
 BUTTONS = dict(start=(186, 214, 198), select=(238, 230, 150), option=(240, 192, 162), reset=(214, 202, 222),
                power=(198, 226, 168), help=(200, 194, 160))
@@ -119,33 +118,15 @@ def cart():
     return reg
 
 
-def stick_top():
-    """The beige CX40's top, drawn where atari_2600_layout.py puts the 2600's: the black boot's rings, the raised ring
-    of ticks round it."""
-    w, d, _ = AL.STICK["base"]
-    reg = Region(AL.REGIONS["stick"], w, d, shade(JOY, -0.06))
-    reg.rect_(1.0, 1.0, w - 1.0, d - 1.0, JOY, r=10.0)
-    cx, cy = w / 2 + 6.0, d / 2 + 3.0
-    for k in range(48):
-        a = 2 * math.pi * k / 48
-        reg.line([(cx + 23 * math.cos(a), cy + 23 * math.sin(a)), (cx + 27 * math.cos(a), cy + 27 * math.sin(a))],
-                 shade(JOY, -0.18), 1.1)
-    reg.circle(cx, cy, 21.0, (22, 22, 22))
-    for rr in (18.0, 15.0, 12.0):
-        reg.circle(cx, cy, rr, None, outline=(64, 64, 62), width=0.8)
-    return reg
-
-
 def main(out):
     os.makedirs(out, exist_ok=True)
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (keys(), strip(), cart(), button("power", "Power", True), button("help", "Help"), stick_top()):
+    for reg in (keys(), strip(), cart(), button("power", "Power", True), button("help", "Help"),
+                cx40_print.bezel(L.REGIONS["stick"], JOY, shade(JOY, 0.22))):
         reg.paste(image)
     d = ImageDraw.Draw(image)
-    x, y = AL.SWATCHES["red"]
-    d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=(232, 72, 40))
     colours = dict(case=CASE, dark=(16, 16, 16), well=shade(CASE, -0.35), key=shade(KEY, -0.06), cart=CART,
-                   black=(24, 24, 24), joy=JOY, led=(236, 36, 28),
+                   black=(24, 24, 24), joy=JOY, led=(236, 36, 28), red=(222, 40, 34),
                    **{name: shade(colour, -0.08) for name, colour in BUTTONS.items()})
     for name, (x, y) in L.SWATCHES.items():
         d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])

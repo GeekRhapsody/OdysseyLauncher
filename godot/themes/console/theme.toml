@@ -193,7 +193,7 @@ model = "models/systems/atarist.glb"           # built by tools/console-models/a
 model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, and its two controllers; its focused clip slides a Videocart into the slot past its door, presses RESET and 1 and plays on a controller's knob, then ejects the Videocart
 
 [systems.atari2600]
-model = "models/systems/atari2600.glb"         # built by tools/console-models/atari_2600.py: the four-switch woody and its CX40 joystick; its focused clip drops a cartridge in, flips POWER, flicks SELECT and RESET, and waggles the joystick
+model = "models/systems/atari2600.glb"         # built by tools/console-models/atari_2600.py: the four-switch woody, its CX40 joystick plugged in in front of it; its focused clip shows a cartridge's label, turns it over and drops it in, flips POWER, pushes SELECT and RESET and waggles the stick, then switches off and takes the cartridge out
 
 [systems.atari5200]
 model = "models/systems/atari5200.glb"         # built by tools/console-models/atari5200.py: an Atari 5200 (four ports) and its controller; its focused clip drops a cartridge in, switches on, presses START and plays on the stick and fire button, then takes the cartridge out

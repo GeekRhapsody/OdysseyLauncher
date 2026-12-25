@@ -1,145 +1,160 @@
 """The Atari 2600's printing, for the console theme's Atari 2600 model (tools/console-models/atari_2600.py).
 
-Draws its atlas, its regions as atari_2600_layout.py places them, each in millimetres as the model's planar UVs map it:
-the control panel's face seen square on (the orange outline, POWER, TV TYPE, VIDEO COMPUTER SYSTEM, GAME SELECT and
-GAME RESET, the switches' slots); the wood-grain strip across the front with ATARI and its mark; the cartridge's label (a
-made-up game, Odyssey); the joystick's top (the orange ring and TOP); and the swatches small parts take their colour
-from. Run it with the system Python (Pillow):
+Draws its two textures, their regions as atari_2600_layout.py places them. atari2600_print.png: the switch panel's three printed
+parts and the wood's Fuji and ATARI, all the console's own lettering (atari_2600_lettering.svg, traced from public domain
+photographs), the legends moulded in its top, the joystick's bezel (cx40_print.py) and the swatches everything else takes its
+colour from. atari2600_wood.png: the wood-grain foil unfolded, and the cartridge's picture and end labels (a made-up game,
+Odyssey). Run it with the system Python (Pillow, numpy and scipy):
 
     python tools/console-models/atari_2600_print.py <out folder>
-
-It writes atari_2600_print.png there.
 """
 
-import math
 import os
-import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import atari_2600_layout as L  # noqa: E402
+import cx40_print  # noqa: E402
+from cx40_print import ink, traced  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-ORANGE = rgb(L.COLOURS["orange"])
-RED_LEGEND = (214, 74, 62)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+GRAIN = 6                                                  # the wood's pixels a millimetre along it; twice that across
 
 
-def fuji(reg, x, y, size, colour):
-    """Atari's mark, size tall, its middle at (x, y): three columns, the outer two flaring out at their feet."""
-    s = size
-    reg.rect_(x - 0.08 * s, y - 0.5 * s, x + 0.08 * s, y + 0.5 * s, colour)
-    for side in (-1, 1):
-        pts = [(x + side * 0.16 * s, y - 0.5 * s), (x + side * 0.3 * s, y - 0.5 * s), (x + side * 0.3 * s, y - 0.05 * s),
-               (x + side * 0.58 * s, y + 0.5 * s), (x + side * 0.4 * s, y + 0.5 * s), (x + side * 0.16 * s, y + 0.05 * s)]
-        reg.poly(pts, colour)
+def region(name, ground):
+    """A region of the first texture, and how a point of its view lands in it."""
+    x0, x1, y0, y1 = L.VIEWS[name]
+    return Region(L.REGIONS[name], x1 - x0, y1 - y0, ground), lambda x, y: (x - x0, y1 - y)
 
 
 def panel():
-    _, _, length = L.frame(*L.PANEL)
-    reg = Region(L.REGIONS["panel"], L.WIDTH, length, CASE)
+    """The switch panel's printed parts."""
+    words = dict(vcs=[("vcs", "white")], left=[("power", "salmon"), ("on", "salmon"), ("off", "salmon"), ("tvtype", "amber"), ("color", "amber"), ("bw", "amber")],
+                 right=[("select", "amber"), ("reset", "amber"), ("arrow", "amber")])
+    out = []
+    for name, parts in words.items():
+        reg, at = region(name, C["floor"])
+        for word, colour in parts:
+            ink(reg, traced(word), at, C[colour])
+        if name == "right":                                # GAME RESET's arrow is GAME SELECT's again
+            ink(reg, traced("arrow"), lambda x, y: at(x + L.SWITCHES["game_reset"] - L.SWITCHES["game_select"], y), C["amber"])
+        out.append(reg)
+    return out
 
-    def at(x, s):
-        return x + L.WIDTH / 2, length - s
-    hw = L.PANEL_W / 2
-    a, b = at(-hw, length - 5.0)
-    c, e = at(hw, 4.0)
-    reg.rect_(a, b, c, e, ORANGE, r=1.5)
-    reg.rect_(a + 0.8, b + 0.8, c - 0.8, e - 0.8, shade(CASE, -0.15), r=1.0)
-    sw = L.SWITCH
-    for name, x in L.SWITCHES:
-        sx, sy = at(x, sw["s"])
-        reg.rect_(sx - sw["slot"][0] / 2, sy - sw["slot"][1] / 2, sx + sw["slot"][0] / 2, sy + sw["slot"][1] / 2,
-                  (6, 6, 8), r=sw["slot"][0] / 2)
-    def legend(text, x, s, size=3.4, colour=RED_LEGEND, font="arialbd.ttf"):
-        reg.text(text, font, size, *at(x, s), colour)
-    legend("POWER", -122.0, 60.0)
-    legend("ON", -140.0, 51.0, 3.0)
-    legend("OFF", -140.0, 27.0, 3.0)
-    legend("TV TYPE", -88.0, 56.0, 3.4, ORANGE)
-    legend("COLOR", -110.0, 46.0, 3.0, ORANGE)
-    legend("B•W", -110.0, 24.0, 3.0, ORANGE)
-    legend("VIDEO COMPUTER SYSTEM™", 0.0, 52.0, 4.4, (236, 236, 236))
-    for name, x in L.SWITCHES[2:]:
-        lines = name.upper().split("_")
-        legend(lines[0], x, 64.0, 3.0, ORANGE)
-        legend(lines[1], x, 60.0, 3.0, ORANGE)
-        for k in range(4):                                     # the arrow's dashes, pointing down
-            reg.rect_(*at(x + 9.0, 46.0 - k * 4.0), *at(x + 9.0 + 3.0 - k * 0.6, 45.0 - k * 4.0), ORANGE)
-        reg.poly([at(x + 8.0, 28.0), at(x + 12.0, 28.0), at(x + 10.0, 24.0)], ORANGE)
-    (x0, x1), (s0, s1) = L.CART_SLOT["x"], L.CART_SLOT["s"]
-    reg.rect_(*at(x0 - 2.0, s1 + 2.0), *at(x1 + 2.0, s0 - 2.0), shade(CASE, 0.15), r=2.0)
-    reg.rect_(*at(x0, s1), *at(x1, s0), (8, 8, 10), r=1.0)
+
+def legends():
+    """The ports' names, moulded in the housing's top: its own colour, their edges catching the light."""
+    reg, at = region("legends", C["body"])
+    lines = [("LEFT", -75.5, 17.2, 2.6), ("CONTROLLER", -75.5, 13.8, 2.6), ("RIGHT", 78.0, 17.2, 2.6), ("CONTROLLER", 78.0, 13.8, 2.6),
+             ("DIFFICULTY", -27.0, 17.2, 2.6), ("DIFFICULTY", 30.0, 17.2, 2.6), ("POWER", 1.0, 17.2, 2.6), ("CHANNEL", 111.0, 17.2, 2.6), ("2   3", 111.0, 13.8, 2.6)]
+    for x in (-27.0, 30.0):
+        lines += [("EXPERT", x - 8.6, 10.6, 2.4), ("NOVICE", x + 8.6, 10.6, 2.4)]
+    for text, x, y, size in lines:
+        for move, tone in ((-0.16, -0.30), (0.16, 0.34), (0.0, 0.05)):
+            reg.text(text, "GOTHICB.TTF", size, *at(x, y - move), shade(C["body"], tone))
     return reg
 
 
 def wood():
-    (y0, z0), (y1, z1) = L.WOOD["bottom"], L.WOOD["top"]
-    length = math.hypot(y1 - y0, z1 - z0)
-    reg = Region(L.REGIONS["wood"], L.WIDTH, length, (118, 74, 36))
-    rng = random.Random(2600)
-    layer = reg.layer()
-    d = ImageDraw.Draw(layer)
-    for k in range(70):                                         # the grain: long wavering streaks
-        y = rng.uniform(0, length)
-        colour = rng.choice([(92, 54, 24), (140, 92, 48), (104, 62, 30), (156, 104, 56)])
-        pts = [(x, y + 0.6 * math.sin(x / rng.uniform(12, 30) + k)) for x in range(0, int(L.WIDTH) + 10, 6)]
-        d.line([reg.p(px, py) for px, py in pts], fill=colour + (160,), width=max(1, round(rng.uniform(0.2, 0.8) * reg.sx)))
-    reg.over(layer)
-    fuji(reg, L.WIDTH - 22.0, length / 2 - 4.0, 12.0, (240, 238, 232))
-    reg.text("ATARI®", "arial.ttf", 4.4, L.WIDTH - 22.0, length / 2 + 7.5, (240, 238, 232))
+    """The wood-grain foil, GRAIN pixels a millimetre along it: a walnut brown, fine pale and dark flecks, and long broken dark lines."""
+    rng = np.random.default_rng(2600)
+    long = L.wood_path()[-1][0]
+    wide, high = round(2 * L.WOOD_VIEW * GRAIN), round(long * 2 * GRAIN)
+
+    def noise(along, across):
+        """Noise drawn out along the grain (millimetres), its spread 1."""
+        n = gaussian_filter(rng.standard_normal((high, wide)), (across * 2 * GRAIN, along * GRAIN), mode="wrap")
+        return n / n.std()
+    step = lambda v, a, b: np.clip((v - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((v - a) / (b - a), 0, 1))  # noqa: E731
+    ragged = noise(0.5, 0.05)
+    lines = step(noise(30.0, 0.24) + 0.45 * ragged + 0.40 * noise(6.0, 0.24), 1.25, 1.85)
+    fine = step(noise(12.0, 0.11) + 0.5 * ragged, 1.2, 2.2)
+    tone = 1.0 + 0.10 * noise(60.0, 2.2) + 0.055 * noise(6.0, 0.10) + 0.05 * ragged
+    base, dark = np.array((106, 65, 32), float), np.array((40, 23, 13), float)
+    colour = base * tone[..., None] * np.array((1.0, 1.0, 1.0))
+    amount = np.clip(0.88 * lines + 0.45 * fine, 0, 0.92)[..., None]
+    return Image.fromarray(np.uint8(np.clip(colour * (1 - amount) + dark * amount, 0, 255)))
+
+
+def atari(grain):
+    """The Fuji and ATARI on their piece of the wood."""
+    reg, at = region("atari", C["wood_end"])
+    x0, x1, y0, y1 = L.VIEWS["atari"]
+    top = L.wood_path()[-1][0]
+    box = [(x0 + L.WOOD_VIEW) * GRAIN, (top - y1) * 2 * GRAIN, (x1 + L.WOOD_VIEW) * GRAIN, (top - y0) * 2 * GRAIN]
+    reg.img.paste(grain.resize(reg.img.size, Image.BICUBIC, box=box), (0, 0))
+    ink(reg, traced("atari"), at, C["white"])
     return reg
 
 
-def label():
-    lw, lh, _ = L.CART["label"]
-    reg = Region(L.REGIONS["label"], lw, lh, (230, 226, 216))
-    art = space((660, 540))
-    d = ImageDraw.Draw(art)
-    ship(d, 220, 330, 3.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(2.0, 15.0, lw - 2.0, lh - 9.0)
-    reg.img.paste(art.convert("RGB").resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 13.0, (196, 46, 40))
-    reg.text("ODYSSEY", "arialbi.ttf", 9.0, lw / 2, 6.8, (255, 248, 230))
-    fuji(reg, 7.0, lh - 4.4, 5.0, (40, 40, 44))
-    reg.text("ATARI", "arialbd.ttf", 3.6, 18.0, lh - 4.4, (40, 40, 44), anchor="lm")
-    reg.text("GAME PROGRAM™", "arial.ttf", 2.6, lw - 3.0, lh - 4.4, (40, 40, 44), anchor="rm")
-    return reg
+def mark(reg, x, y, high, colour):
+    """The Fuji alone, its middle at (x, y)."""
+    loops = [loop for loop in traced("atari") if min(v for _, v in loop) > 12.4]
+    xs, ys = [p for loop in loops for p, _ in loop], [p for loop in loops for _, p in loop]
+    k, cx, cy = high / (max(ys) - min(ys)), (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    ink(reg, loops, lambda a, b: (x + (a - cx) * k, y - (b - cy) * k), colour)
 
 
-def stick_top():
-    w, d, _ = L.STICK["base"]
-    reg = Region(L.REGIONS["stick"], w, d, CASE)
-    reg.rect_(1.0, 1.0, w - 1.0, d - 1.0, shade(CASE, 0.08), r=10.0)
-    cx, cy = w / 2 + 6.0, d / 2 + 3.0
-    for k in range(40):                                         # the ring's dashes
-        a = 2 * math.pi * k / 40
-        if k % 10 in (0, 5):
-            continue
-        reg.line([(cx + 25 * math.cos(a), cy + 25 * math.sin(a)), (cx + 29 * math.cos(a), cy + 29 * math.sin(a))],
-                 ORANGE, 1.4)
-    reg.circle(cx, cy, 20.0, shade(CASE, -0.2))
-    reg.circle(cx, cy, 15.0, shade(CASE, 0.05))
-    reg.text("TOP", "arialbd.ttf", 4.0, cx - 21.0, cy - 21.0, ORANGE)
-    return reg
+def labels():
+    """The cartridge's picture label, black with a rounded picture, and its end label."""
+    w, h, _ = L.CART["label"]
+    ground, teal = (17, 17, 19), (88, 196, 214)
+    face = Region(L.WOOD_REGIONS["label"], w, h, ground)
+    face.text("game program™", "GOTHICB.TTF", 5.0, w / 2, 6.2, C["white"])
+    face.text("ODYSSEY", "GOTHICB.TTF", 7.6, w / 2, 13.6, teal)
+    face.text("Use with Joystick Controllers", "GOTHICB.TTF", 2.7, w / 2, 19.6, C["amber"])
+    art = space((520, 440))
+    ship(ImageDraw.Draw(art), 190, 262, 2.7, "#FFFFFF", "#FFB23C")
+    x0, y0, x1, y1 = (round(v) for v in face.box(8.0, 22.8, w - 8.0, h - 12.4))
+    hole = Image.new("L", (x1 - x0, y1 - y0), 0)
+    ImageDraw.Draw(hole).rounded_rectangle([0, 0, x1 - x0 - 1, y1 - y0 - 1], radius=face.width(5.0), fill=255)
+    face.img.paste(art.convert("RGB").resize(hole.size, Image.LANCZOS), (x0, y0), hole)
+    mark(face, 12.6, h - 6.4, 7.0, C["white"])
+    face.text("ATARI", "GOTHICB.TTF", 4.2, 18.4, h - 5.6, C["white"], anchor="lm")
+    face.text("CX2600", "GOTHICB.TTF", 2.6, w - 8.4, h - 5.6, C["white"], anchor="rm")
+    ew, eh = L.CART["end"]
+    end = Region(L.WOOD_REGIONS["end"], ew, eh, ground)
+    end.text("ODYSSEY", "GOTHICB.TTF", 7.4, ew / 2, eh / 2, teal)
+    return face, end
+
+
+def bled(image, rect, by=4):
+    """Carries a region's edges on past them, so its smaller mipmaps don't bring in what is beside it."""
+    x, y, w, h = rect
+    a = np.asarray(image).copy()
+    y0, y1, x0, x1 = max(0, y - by), min(a.shape[0], y + h + by), max(0, x - by), min(a.shape[1], x + w + by)
+    rows, columns = np.clip(np.arange(y0, y1), y, y + h - 1), np.clip(np.arange(x0, x1), x, x + w - 1)
+    a[y0:y1, x0:x1] = a[rows][:, columns]
+    return Image.fromarray(a)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (panel(), wood(), label(), stick_top()):
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["floor"])
+    grain = wood()
+    for reg in panel() + [legends(), atari(grain), cx40_print.bezel(L.REGIONS["stick"], C["bezel"], C["amber"])]:
         reg.paste(image)
+        image = bled(image, reg.rect)
     d = ImageDraw.Draw(image)
-    for name, colour in (("red", (228, 58, 40)), ("dark", rgb(L.COLOURS["dark"])), ("wood", (118, 74, 36))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "atari_2600_print.png")
-    image.save(path, optimize=True)
-    print(path)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 16, y - 16, x + 15, y + 15], fill=C[name])
+    foil = Image.new("RGB", (L.ATLAS, L.ATLAS), C["cart"])
+    x, y, w, h = L.WOOD_REGIONS["wood"]
+    foil.paste(grain.resize((w, h), Image.LANCZOS), (x, y))
+    foil = bled(foil, L.WOOD_REGIONS["wood"])
+    for reg in labels():
+        reg.paste(foil)
+    for name, picture in (("print", image), ("wood", foil)):
+        path = os.path.join(out, f"atari2600_{name}.png")
+        picture.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

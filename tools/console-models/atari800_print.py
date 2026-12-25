@@ -3,8 +3,7 @@
 One image, laid out as atari800_layout.REGIONS says: the keyboard deck from above (the keys' tops and legends, the
 function keys', the power light's), the lid's front face (the ATARI 800 plate), the front of the ports' block (the four
 joystick ports), the bay's back wall (its LEFT CARTRIDGE / RIGHT CARTRIDGE plate), the cartridge's front (its label: a
-made-up game, Odyssey), and swatches; the joystick's top (atari_2600_print.py's) and its red where atari_2600_layout.py
-puts them. Run it with the system Python (Pillow):
+made-up game, Odyssey), and swatches; the joystick's bezel (cx40_print.py's), its colours the Atari 2600's. Run it with the system Python (Pillow):
 
     python tools/console-models/atari800_print.py <out folder>
 """
@@ -16,9 +15,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import atari800_layout as L  # noqa: E402
-import atari_2600_layout as AL  # noqa: E402
+import cx40_print  # noqa: E402
 from atari5200_print import fuji  # noqa: E402
-from atari_2600_print import stick_top  # noqa: E402
+from atari_2600_layout import COLOURS as STICK  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
@@ -145,13 +144,11 @@ def cart():
 def main(out):
     os.makedirs(out, exist_ok=True)
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (deck(), badge(), ports(), plate(), cart(), stick_top()):
+    for reg in (deck(), badge(), ports(), plate(), cart(), cx40_print.bezel(L.REGIONS["stick"], rgb(STICK["bezel"]), rgb(STICK["amber"]))):
         reg.paste(image)
     d = ImageDraw.Draw(image)
-    x, y = AL.SWATCHES["red"]
-    d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=(200, 30, 26))
     colours = dict(case=CASE, key=KEY, dark=(14, 13, 12), metal=METAL, cart=CART, black=(22, 22, 24),
-                   light=(206, 200, 188), vent=(112, 104, 90), **FUNCTION)
+                   light=(206, 200, 188), vent=(112, 104, 90), **{name: rgb(STICK[name]) for name in ("body", "gloss", "bezel", "red")}, **FUNCTION)
     for name, (x, y) in L.SWATCHES.items():
         d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
     path = os.path.join(out, "atari800_print.png")

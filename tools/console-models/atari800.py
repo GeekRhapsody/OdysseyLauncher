@@ -6,20 +6,20 @@ extruded across its width, its top's ends chamfered down to the sides; the lid i
 hollowed, a hair smaller than the hole it leaves; the bay is cut under it, the slots into the bay's floor, and the
 vents' recess into the top behind it, its fins standing in it. The shell stands on the ports' block and two feet. The
 keys stand on the deck in its frame, each tapering to its printed top, the function keys in their column at the right,
-the power light under them. The CX40 is atari_2600.py's, its cord running from its strain relief to its 9-pin plug in
-port 1 (plugs.py's). The printing is one texture (atari800_print.py's), projected from above onto the deck and the keys,
+the power light under them. The joystick is cx40.py's, its cord running to its plug in port 1, the shade in its hollows
+and a studio's light on it baked into its vertex colours, as the Atari 2600's is. The printing is one texture (atari800_print.py's), projected from above onto the deck and the keys,
 and from in front onto the lid's face, the ports and the bay's back wall.
 
 A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
 top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
 holding the lid (on its hinge along its back edge), the cartridge (waiting over the left slot, shrunk to nothing),
-OPTION and START, and the joystick's shaft and button.
+OPTION and START, and the joystick's stick, its boot's middle ring and its button.
 
 The `focused` clip (8 s, looping): the lid swings up, the cartridge drops into the left slot and the lid shuts; OPTION
-and START; the joystick's shaft waggles and its button fires; then the lid swings up again, the cartridge rises out and
+and START; the joystick's stick waggles and its button fires; then the lid swings up again, the cartridge rises out and
 goes, and the lid shuts.
 
-Four materials (case, keys, joystick, cart) and one 1024² texture, within the system model budget. Run from the repo
+Three materials (case, keys, cart) and one 1024² texture, within the system model budget. Run from the repo
 root:
 
     python tools/console-models/atari800_print.py artifacts/atari800
@@ -30,20 +30,20 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import atari800_layout as L  # noqa: E402
-import plugs  # noqa: E402
-import atari_2600  # noqa: E402
-import atari_2600_layout as AL  # noqa: E402
+import cx40  # noqa: E402
+import cx40_layout as S  # noqa: E402
+from atari_2600_layout import LAMPS  # noqa: E402
 from amiga import paint, solid  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
-from mega_drive import prism_y  # noqa: E402
-from mega_drive_cartridge import (bevel, boolean, box, export, join, material, new_object, prism_x,  # noqa: E402
+from mega_drive import lit, prism_y  # noqa: E402
+from mega_drive_cartridge import (bevel, boolean, box, export, join, material, prism_x,  # noqa: E402
                                   triangles)
+from relief import shade  # noqa: E402
 
 TILT_YAW = -24.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 24.0    # degrees about the horizontal: the top tips up towards the viewer
@@ -241,24 +241,17 @@ def cartridge(m):
     return part
 
 
-def cord(m, points):
-    """The joystick's cord: a tube along the Bézier curve through four control points."""
-    p0, p1, p2, p3 = (Vector(p) for p in points)
-    path = [p0 * (1 - t) ** 3 + p1 * 3 * t * (1 - t) ** 2 + p2 * 3 * t * t * (1 - t) + p3 * t ** 3
-            for t in [k / 24 for k in range(25)]]
-    bm = bmesh.new()
-    rings, normal = [], Vector((0.0, 0.0, 1.0))
-    for k, p in enumerate(path):
-        tangent = (path[min(k + 1, 24)] - path[max(k - 1, 0)]).normalized()
-        normal = (normal - tangent * normal.dot(tangent)).normalized()
-        binormal = tangent.cross(normal)
-        rings.append([bm.verts.new(p + (normal * math.cos(a) + binormal * math.sin(a)) * 2.4)
-                      for a in [2 * math.pi * j / 8 for j in range(8)]])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(8):
-            bm.faces.new([a[j], a[(j + 1) % 8], b[(j + 1) % 8], b[j]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return colour(new_object("cord", bm, m["keys"]), m["keys"], "black")
+def joystick(m):
+    """The CX40 where it stands, its cord to port 1, and its moving parts."""
+    place = Matrix.Translation((*L.JOYSTICK["at"], 0.0))
+    tone = dict(shell="body", rubber="gloss", bezel="bezel", button="red", well="black", dark="dark")
+    tint = lambda obj, name: colour(obj, m["keys"], tone[name])  # noqa: E731
+    x0, x1, y0, y1 = S.VIEW
+    whole, moving = cx40.build(m["keys"], tint, atlas_uv(L.REGIONS["stick"], x1 - x0, y1 - y0), place)
+    (py0, py1), z = L.PORTS["y"], 6.2                           # the plug's middle: it rests on the table
+    port = Vector((L.PORTS["x"][0], py1 - z * (py1 - py0) / L.BASE, z))
+    way = lambda start, end: [start + Vector((3.0, 18.0, -9.0)), end + Vector((3.0, -20.0, -3.6))]  # noqa: E731
+    return [whole] + cx40.lead(m["keys"], tint, place, port, (0.0, -1.0, 0.0), way), moving
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
@@ -296,9 +289,8 @@ def timeline(f):
     press = -2.2
     return {"lid": Pose(pitch=L.LID["open"] * opening(f)), "cartridge": cart,
             "option": Pose(z=press * tap(f, 58)), "start": Pose(z=press * tap(f, 62)),
-            "shaft": Pose(pitch=18.0 * k * math.sin(2 * math.pi * 3.0 * t),
-                          roll=18.0 * k * math.cos(2 * math.pi * 2.0 * t)),
-            "fire": Pose(z=-2.0 * max(tap(f, f0) for f0 in (78, 98, 116, 134, 152)))}
+            **cx40.lean(S.LEAN * k * math.sin(2 * math.pi * 3.0 * t), S.LEAN * k * math.cos(2 * math.pi * 2.0 * t),
+                        max(tap(f, f0) for f0 in (78, 98, 116, 134, 152)))}
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
@@ -314,37 +306,30 @@ def main():
 
     body, (flap, hinge) = computer(m)
     fixed_keys, moving_keys = keys(m)
-    base, (shaft, shaft_at), (button, button_at) = atari_2600.joystick(
-        {"case": material("joystick", "#18181B", 0.5), "print": m["keys"]})
-    sx, sy = AL.STICK["at"]
-    jx, jy = L.JOYSTICK["at"]
-    move = Matrix.Translation((jx - sx, jy - sy, 0.0))
-    base.data.transform(move)
-    shaft_at, button_at = move @ shaft_at, move @ button_at
-    w, d, h = AL.STICK["base"]
-    black = (lambda o: colour(o, m["keys"], "black"))
-    relief, start, leaving = plugs.place(*plugs.grommet(black, 4.0), m["keys"], (jx, jy + d / 2 - 1.0, h * 0.4),
-                                         (0.0, 1.0, 0.0))
-    (py0, py1), z = L.PORTS["y"], 6.5                           # the plug's middle: it rests on the table
-    port = Vector((L.PORTS["x"][0], py1 - z * (py1 - py0) / L.BASE, z))
-    plug, end, back = plugs.place(*plugs.dsub(black, black, 13.0), m["keys"], port, (0.0, -1.0, 0.0))
-    wire = cord(m, [start, start + leaving * 30.0 + Vector((0.0, 0.0, -10.0)), end + back * 30.0, end])
-    whole = join([body, fixed_keys, base, wire] + relief + plug, "atari800")
-    for p in whole.data.polygons:
+    stick, waggling = joystick(m)
+    computer_ = join([body, fixed_keys], "computer")
+    held = []
+    for obj, where in waggling.values():                       # each stands where it rests while the light is baked
+        obj.location = where
+        held.append(obj)
+    for p in computer_.data.polygons:
         p.use_smooth = True
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
+    computer_.data.set_sharp_from_angle(angle=math.radians(35))
 
     root = bpy.data.objects.new("atari800_root", None)
     scene.collection.objects.link(root)
-    whole.parent = root
-    parts = {"lid": (flap, hinge), "cartridge": (cartridge(m), Vector(L.SEAT)), "shaft": (shaft, shaft_at),
-             "fire": (button, button_at)}
-    parts.update(moving_keys)
+    parts = {"lid": (flap, hinge), "cartridge": (cartridge(m), Vector(L.SEAT)), **moving_keys}
     nodes = {}
     for name, (part, where) in parts.items():
         for p in part.data.polygons:
             p.use_smooth = True
         part.data.set_sharp_from_angle(angle=math.radians(35))
+    shade([computer_] + [part for part, _ in parts.values()], [], strength=0.0)       # only the joystick's light is baked
+    lit(stick + held, stick + held, TILT_YAW, TILT_PITCH, L.SWATCHES, (L.ATLAS, L.ATLAS), reach=12.0, strength=0.65, lamps=LAMPS)
+    whole = join([computer_] + stick, "atari800")
+    whole.parent = root
+    parts.update(waggling)
+    for name, (part, where) in parts.items():
         part.parent = whole
         part.location = where
         nodes[name] = part
@@ -362,7 +347,7 @@ def main():
     print(f"Atari 800: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
           f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
           f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    export([root] + meshes, out, animations=True, shaded=True)
 
 
 if __name__ == "__main__":

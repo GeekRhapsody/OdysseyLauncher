@@ -2,7 +2,7 @@
 builds it). Plain Python: Blender's Python imports it too.
 
 The Atari 800 (1979), 400 mm wide, 318 deep and 124 high (a listing's 15.75 x 12.5 inches; the side photograph's
-height), its CX40 joystick in front of it (atari_2600.py's), a made-up game, Odyssey, on the cartridge. Millimetres: x
+height), its CX40 joystick in front of it (cx40.py's), a made-up game, Odyssey, on the cartridge. Millimetres: x
 from its middle (left to right), y back from its front, z up from the table. The rest was measured from Evan-Amos's
 photographs on Wikimedia Commons (from the front left and right, the back right, the right side straight on, opened) and
 another from the front left, scaled by its depth and by its keys' 19.05 mm pitch.
@@ -23,8 +23,7 @@ and deck_point() maps a point of that frame to the model's (y, z).
 One texture (ATLAS square, REGIONS): `deck` (the deck from above: the keys' tops and legends, the function keys', the
 power light's), `badge` (the lid's front face from in front: the ATARI 800 plate), `ports` (the block's front), `plate`
 (the bay's back wall, its LEFT CARTRIDGE / RIGHT CARTRIDGE plate), `cart` (the cartridge's front, its label), and
-swatches; the joystick's top drawn where atari_2600_layout.REGIONS["stick"] puts it and its red where its
-SWATCHES["red"] does, as atari_2600.joystick() maps them. A region is (x, y, width, height) in pixels.
+swatches; `stick` the joystick's bezel (cx40_layout.VIEW, cx40_print.py's). A region is (x, y, width, height) in pixels.
 """
 
 import math
@@ -79,10 +78,10 @@ JOYSTICK = dict(at=(-120.0, -112.0))     # where the CX40's middle stands
 COLOURS = dict(case="#D9D0B8", key="#3E3530", print="#FFFFFF")
 
 REGIONS = dict(deck=(0, 0, 1000, 348), badge=(0, 664, 640, 112), ports=(0, 784, 504, 30), plate=(0, 824, 563, 60),
-               cart=(664, 380, 210, 264))
+               cart=(664, 380, 210, 264), stick=(312, 356, 275, 300))
 SWATCHES = dict(case=(912, 680), key=(944, 680), dark=(976, 680), reset=(1008, 680), option=(912, 712),
                 select=(944, 712), start=(976, 712), metal=(1008, 712), cart=(912, 744), black=(944, 744),
-                light=(976, 744), vent=(1008, 744))
+                light=(976, 744), vent=(1008, 744), body=(912, 776), gloss=(944, 776), bezel=(976, 776), red=(1008, 776))
 
 FPS = 30
 LENGTH = 240                 # 8 s

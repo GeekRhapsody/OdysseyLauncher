@@ -16,7 +16,8 @@ ringed boot), `xbox` (the Xbox controller's oval
 block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed),
 `psx` (the first PlayStation controllers' thicker
 block, its corners round, the cable out of a hollow in its end), `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
-its housing a D in section, tapering to the cable), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
+its housing a D in section, tapering to the cable), `cx40` (Atari's own joystick's slimmer one: a flat tongue that swells and draws
+in to the cord), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
 relief), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
@@ -227,6 +228,15 @@ def dsub(body, cable, h=15.0):
                            (28.0, d_outline(22.0, 19.0, h * 0.8, 3.5))], None)
     relief, end = ribbed("relief", 27.0, [(4.0, 4.0), (4.0, 3.5), (4.0, 3.0), (0.0, 2.6)], None)
     return [(body, nose), (body, shell), (cable, relief)], end
+
+
+def cx40(body):
+    """The Atari joystick's plug: a flat body no wider than its port, swelling two thirds along, then drawn in to a narrow neck."""
+    nose = along("nose", [(-7.0, d_outline(17.6, 15.0, 8.2, 1.4)), (0.4, d_outline(17.6, 15.0, 8.2, 1.4))], None)
+    shell = along("plug", [(0.2, rect(16.6, 9.6, 1.4)), (0.8, rect(17.6, 10.4, 1.6)), (12.0, rect(19.6, 11.2, 1.8)), (22.0, rect(21.4, 11.6, 1.9)),
+                           (26.5, rect(20.8, 11.6, 2.0)), (30.0, rect(16.6, 11.0, 2.0)), (33.5, rect(12.0, 10.4, 2.0)), (38.0, rect(10.0, 10.0, 2.0)),
+                           (43.0, rect(9.4, 9.6, 2.0))], None)
+    return [(body, nose), (body, shell)], 43.0
 
 
 def din(body, cable, r=7.6):

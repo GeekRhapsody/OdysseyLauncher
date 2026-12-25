@@ -2,7 +2,7 @@
 builds it). Plain Python: Blender's Python imports it too.
 
 The Atari XE Game System (1987), 312 mm wide, 212 deep and 53 high (59 over its ribs), with its keyboard in front of it
-(333 x 146 x 18) and the CX40 joystick it came with, in its beige, at its right (atari_2600.py's), a made-up game,
+(333 x 146 x 18) and the CX40 joystick it came with, in its beige, at its right (cx40.py's), a made-up game,
 Odyssey, on the cartridge. Millimetres: x from the console's middle (left to right), y back from its front, z up from
 the table. Measured from Evan-Amos's photographs on Wikimedia Commons (from above, the front, the front right, the back
 straight on, the right side, with its keyboard, with its joystick) and from a museum's two, scaled by the keyboard's
@@ -21,8 +21,8 @@ runs to the console's left side.
 
 One texture (ATLAS square, REGIONS): `keys` (the keyboard from above: the keys' tops and legends), `strip` (the strip
 from above: the logo, the buttons' tops and names), `cart` (the cartridge's front, its label), `power` and `help` (those
-buttons' tops), and swatches; the joystick's top drawn where atari_2600_layout.REGIONS["stick"] puts it and its red
-where its SWATCHES["red"] does, as atari_2600.joystick() maps them. A region is (x, y, width, height) in pixels.
+buttons' tops), and swatches; `stick` the joystick's bezel (cx40_layout.VIEW,
+cx40_print.py's). A region is (x, y, width, height) in pixels.
 """
 
 import math
@@ -67,10 +67,10 @@ JOYSTICK = dict(at=(232.0, 30.0))        # where the CX40's middle stands
 COLOURS = dict(case="#BDBBAE", key="#E8E6DC", print="#FFFFFF")
 
 REGIONS = dict(keys=(0, 0, 800, 352), strip=(0, 664, 780, 125), cart=(660, 360, 168, 211), power=(840, 360, 72, 72),
-               help=(840, 440, 72, 72))
+               help=(840, 440, 72, 72), stick=(312, 356, 275, 300))
 SWATCHES = dict(case=(912, 600), dark=(944, 600), well=(976, 600), key=(1008, 600), start=(912, 632),
                 select=(944, 632), option=(976, 632), reset=(1008, 632), power=(912, 696), help=(944, 696),
-                cart=(976, 696), black=(1008, 696), joy=(912, 728), led=(944, 728))
+                cart=(976, 696), black=(1008, 696), joy=(912, 728), led=(944, 728), red=(976, 728))
 
 FPS = 30
 LENGTH = 240                 # 8 s
