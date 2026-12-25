@@ -45,9 +45,10 @@ def disc(m, x, y, r, top, foot):
     return faced(moved(plain(part, m), x, y), m)
 
 
-def grip(m, side):
-    """A grip: rounded sections from under its disc down to its tip."""
-    G = [tuple(u + (v - u) * t for u, v in zip(a, b)) for a, b in zip(P["grip"], P["grip"][1:]) for t in (0.0, 0.5)] + [P["grip"][-1]]
+def grip_rings(table, side, square=0.86):
+    """A grip's rounded sections from under its disc down to its tip, off a table of (x, y, half its width, its top, its bottom), a
+    little squarer than round (square: 1 is round)."""
+    G = [tuple(u + (v - u) * t for u, v in zip(a, b)) for a, b in zip(table, table[1:]) for t in (0.0, 0.5)] + [table[-1]]
     G = [G[0]] + [tuple((a + 2 * b + c) / 4 for a, b, c in zip(*three)) for three in zip(G, G[1:], G[2:])] + [G[-1]]
     rings = []
     for k, (x, y, half, top, low) in enumerate(G):
@@ -57,11 +58,15 @@ def grip(m, side):
         ring = []
         for j in range(36):
             a = 2 * math.pi * j / 36
-            u, v = (math.copysign(abs(f(a)) ** 0.86, f(a)) for f in (math.cos, math.sin))      # a little squarer than round
+            u, v = (math.copysign(abs(f(a)) ** square, f(a)) for f in (math.cos, math.sin))
             p = Vector((x, y, middle)) + across * half * u + Vector((0.0, 0.0, tall * v))
             ring.append((side * p.x, p.y, p.z))
         rings.append(ring)
-    return plain(finished(solid("grip", rings, m["media"]), 70.0), m)
+    return rings
+
+
+def grip(m, side):
+    return plain(finished(solid("grip", grip_rings(P["grip"], side), m["media"]), 70.0), m)
 
 
 def shoulder(m, side):
@@ -168,15 +173,19 @@ def lead(m, place):
     return relief + plug + plugs.place([(lambda o: plain(o, m), barrel)], 0.0, m["media"], middle, along)[0] + [tube(m, curve(path, 5)) for path in (first, second)]
 
 
-def tube(m, path):
-    """The cable along a path."""
+def tube_rings(path, r):
+    """The rings of a cable of radius r along a path."""
     points, rings, normal = [Vector(p) for p in path], [], Vector((0.0, 0.0, 1.0))
     for k, p in enumerate(points):
         ahead = (points[min(k + 1, len(points) - 1)] - points[max(k - 1, 0)]).normalized()
         normal = (normal - ahead * normal.dot(ahead)).normalized()
         across = ahead.cross(normal)
-        rings.append([tuple(p + (normal * math.cos(a) + across * math.sin(a)) * CABLE) for a in [2 * math.pi * j / 8 for j in range(8)]])
-    return plain(strip("cable", rings, m["media"], closed=True), m, "cable")
+        rings.append([tuple(p + (normal * math.cos(a) + across * math.sin(a)) * r) for a in [2 * math.pi * j / 8 for j in range(8)]])
+    return rings
+
+
+def tube(m, path):
+    return plain(strip("cable", tube_rings(path, CABLE), m["media"], closed=True), m, "cable")
 
 
 def build(m):

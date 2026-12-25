@@ -14,7 +14,8 @@ its end), `saturn` (the controller's plug: two wide flat blocks and a ribbed rel
 below the port's middle), `snes` (the Super Nintendo controller's wide flat block, a grip across its top, and its two
 ringed boot), `xbox` (the Xbox controller's oval
 block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat block, its sides ribbed),
-`jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
+`psx` (the first PlayStation controllers' thicker
+block, its corners round, the cable out of a hollow in its end), `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
 relief), `din` (the round DIN plug of cassette leads), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
@@ -162,6 +163,21 @@ def ps2(body, cable):
     sections += [(20.0, block(39.0, 6.8)), (24.4, block(38.4, 6.6)), (25.8, block(36.0, 5.4))]
     relief = along("relief", [(25.4, [(x, z + 1.0) for x, z in circle(3.0)]), (27.4, [(x, z + 0.6) for x, z in circle(2.7)]), (29.0, circle(2.2))], None)
     return [(body, nose), (body, along("plug", sections, None)), (cable, relief)], 28.6
+
+
+def psx(body, cable):
+    """The first PlayStation controllers' plug: a wide flat block, its far corners round, ribbed down its sides, a round hollow in its
+    end that the cable comes out of."""
+    def block(w, h, r=2.2):
+        return rect(w, h, r)
+    nose = along("nose", [(-4.0, rect(36.0, 4.4, 1.9)), (0.0, rect(36.0, 4.4, 1.9))], None)
+    sections = [(0.0, block(38.6, 12.4)), (0.8, block(40.4, 13.8))]
+    for k in range(4):                                      # the ribs' hollows, down its two sides
+        y = 4.0 + 3.6 * k
+        sections += [(y, block(40.4, 13.8)), (y + 0.8, block(39.2, 13.8)), (y + 2.0, block(39.2, 13.8)), (y + 2.8, block(40.4, 13.8))]
+    sections += [(28.4 - 9.0 * (1 - math.sin(a)), block(40.4 - 18.0 * (1 - math.cos(a)), 13.8 - 1.6 * (1 - math.cos(a)))) for a in [math.radians(15 * k) for k in range(6)]]
+    hollow = along("hollow", [(27.0, circle(4.6)), (28.6, circle(4.6))], None)
+    return [(body, nose), (body, along("plug", sections, None)), (cable, hollow)], 26.0
 
 
 def jaguar(body, cable):
