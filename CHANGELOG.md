@@ -32,6 +32,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The Console theme's Master System and its Control Pad are remade to match the real ones, lettering included, and the pad is now plugged in. The console is still black, but you can make out its shape in the grid. When you focus it, a cartridge drops in, the POWER ON window lights up green and the pad plays.
 - The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
 - The Console theme's Pokémon Mini is remade to match the real one: a clear front with the parts showing inside, its own lettering, and the C button on its shoulder. When you focus it, a cartridge slides into its back and a little space game plays on its screen, until a shake of the console clears the rocks.
+- The Console theme's Atari Lynx is remade to match the real one, lettering included. When you focus it, a game card drops in behind it, the red power light comes on and a racing game plays on its screen. Partway through, the picture turns upside down and the console flips over to match, as the real Lynx could for left-handed players.
 - The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
 
 ### Fixed

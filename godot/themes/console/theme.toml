@@ -214,7 +214,8 @@ model = "models/systems/atarijaguar.glb"       # built by tools/console-models/j
 model = "models/systems/atarijaguarcd.glb"     # built by tools/console-models/jaguar.py: the Jaguar with the Jaguar CD on it, and its controller; its focused clip presses the power button, spins the disc behind the lid's window and plays, then springs the lid open and shuts it
 
 [systems.atarilynx]
-model = "models/systems/atarilynx.glb"         # built by tools/console-models/lynx.py: an Atari Lynx II; its focused clip drops a game card into its back, plays, then FLIPs the picture and turns over to play the other way up, and back, and takes the card out
+model = "models/systems/atarilynx.glb"         # built by tools/console-models/lynx.py: an Atari Lynx II; its focused clip drops a game card in behind it, plays, then FLIPs the picture and turns over to play the other way up, and back, and takes the card out
+video = "videos/atarilynx.mp4"                 # drawn by tools/console-models/lynx_video.py: the LCD and the power light through the clip (Redline Riviera: its title, then the race, turned over for as long as the console is), played on its video material
 
 [systems.cdimono1]
 model = "models/systems/cdimono1.glb"          # built by tools/console-models/cdi.py: a Philips CD-i 220 and its gamepad; its focused clip opens the tray, drops a disc in, reads it and plays on the gamepad, then takes the disc out

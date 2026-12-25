@@ -244,6 +244,14 @@ PAINTINGS = {
     "dark ridge in the lower middle and looks up at an enormous ringed planet, glowing amber and teal, that fills the upper "
     "right, with a small sleek ship's engine trail crossing the sky. Strong simple shapes and high contrast, so that it reads "
     "when it is very small. Square, the picture filling the whole frame to its edges.",
+    # The Atari Lynx card's game, Redline Riviera, its cars and its palm (lynx_video.py).
+    "lynx_riviera_sprites": "Four sprites from a fictional 1991 handheld console road racing game in the sprite-scaling "
+    "style of the time, drawn as crisp 16-colour pixel art with dark outlines, in a 2x2 grid of four equal square panels, "
+    "each whole with a margin round it. Top left: a low, wide red 1980s sports car seen exactly from behind and slightly "
+    "above, driving straight ahead, a black rear spoiler, wide tail lights, no number plate. Top right: the same red car "
+    "from behind, steering into a left bend, its body turned so that a little of its right-hand side shows. Bottom left: "
+    "a rounded blue 1980s coupe seen exactly from behind and slightly above. Bottom right: one tall palm tree with a slim "
+    "curved trunk and a full crown of fronds, a tuft of grass at its foot." + ON_GREEN,
 }
 
 
