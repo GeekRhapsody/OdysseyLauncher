@@ -48,7 +48,7 @@ public sealed partial class FirmwarePrompt : ListPanel
 
         AddRow("Play anyway", "The emulator may refuse to start, or the game may not work", activated: () => Answer(true));
         AddRow("Cancel", "Nothing starts", activated: () => Answer(false));
-        AddNote($"Missing in {report.Target.Folder}: " + string.Join("; ", missing.Select(m => Name(m.File))) + "."
+        AddNote($"Missing in {report.Target.Folder}: " + string.Join("; ", missing.Select(m => NameOf(m.File))) + "."
             + (downloads.Count > 0 ? string.Empty
                 : rommSetUp ? " Your RomM server doesn't have it all, or can't be reached now, so put it there yourself."
                 : " Put it there yourself."));
@@ -74,7 +74,7 @@ public sealed partial class FirmwarePrompt : ListPanel
     }
 
     /// <summary>A file as the player would know it: a folder's rule by its description ("A PlayStation 2 BIOS…"), else its path and description.</summary>
-    private static string Name(FirmwareFile file) =>
+    private static string NameOf(FirmwareFile file) =>
         file.Folder && file.Path == "." ? file.Description ?? "a BIOS"
         : file.Description is { Length: > 0 } description && description != file.Path ? $"{file.Path} ({description})"
         : file.Path;

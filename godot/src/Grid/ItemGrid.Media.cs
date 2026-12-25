@@ -77,7 +77,9 @@ public sealed partial class ItemGrid
 
         if (_videoMaterial is not null && _videoModel is not null)
         {
-            _videoMaterial.SetShaderParameter(ShaderParams.Authored[_videoModel.VideoTexture], _videoModel.Authored[_videoModel.VideoTexture]);
+            // One the model has no picture for is unset again, as its material was made.
+            var picture = _videoModel.Authored[_videoModel.VideoTexture];
+            _videoMaterial.SetShaderParameter(ShaderParams.Authored[_videoModel.VideoTexture], picture is null ? default(Variant) : picture);
         }
 
         // Not waited for: as the app quits, Main waits for its thread with the rest of the work calling into Godot (GodotWork).

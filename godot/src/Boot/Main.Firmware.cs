@@ -57,7 +57,7 @@ public partial class Main
         {
             var files = await romm.GetFirmwareAsync(systemId, CancellationToken.None).ConfigureAwait(false);
             var best = report.MissingRequired.Select(m => RommFirmwareMatcher.Match(m, files).FirstOrDefault()).ToList();
-            return best.Contains(null) ? [] : best!;
+            return best.Contains(null) ? [] : [.. best.OfType<RommFirmwareMatch>()];
         }
         catch (Exception e) when (e is ProviderException or HttpRequestException or InvalidOperationException or TaskCanceledException)
         {

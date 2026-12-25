@@ -10,6 +10,7 @@ public class AntiAliasingSettingTests
         ConfigDir = "/home/user/.config",
         Settings = settings is null ? null : new ConfigFile("user/settings.toml", settings),
         FileExists = _ => true,
+        DefaultEmulators = BuiltInDefaults.Read(BuiltInDefaults.WindowsEmulatorsFileName), // Windows' on any OS
         PlatformSettings = null,
         PlatformSystems = null,
     });
