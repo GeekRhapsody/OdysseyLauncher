@@ -319,7 +319,7 @@ video = "videos/amiga.mp4"                    # drawn by tools/console-models/am
 model = "models/systems/xbox.glb"              # built by tools/console-models/xbox.py: the original Xbox and its Controller S; its focused clip switches on, lights the ring round eject green and plays on the pad
 
 [systems.xbox360]
-model = "models/systems/xbox360.glb"           # built by tools/console-models/xbox360.py: the first Xbox 360 in white, lying flat, its controller on its top; its focused clip lights the Ring of Light, slides the tray out, drops a disc on it and plays on the controller, then takes the disc out
+model = "models/systems/xbox360.glb"           # built by tools/console-models/xbox360.py: the first Xbox 360 in white, standing up, its wireless controller in front of it; its focused clip switches it on, the Ring of Light going round in green, slides the tray out for a disc (a made-up game), plays on the controller and switches off
 
 [systems.bbcmicro]
 model = "models/systems/bbcmicro.glb"          # built by tools/console-models/bbcmicro.py: the BBC Micro Model B, a twin disk drive on it and a Microvitec Cub on the drive; its focused clip slides a floppy into drive 0, boots it with SHIFT and BREAK to a teletext title, and plays

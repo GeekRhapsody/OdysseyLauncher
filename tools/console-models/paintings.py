@@ -238,6 +238,12 @@ PAINTINGS = {
     "rocket of an original design with one round window and three fins, seen from the side, flying up and to the right "
     "over the curve of a big cratered moon in the bottom left corner, a small ringed planet at the far right. The top "
     "third is plain white: a title will be written there later. Landscape 3:2.",
+    # The Xbox 360 card's disc, the made-up game Odyssey (xbox360_print.py).
+    "xbox360_disc": "The printed art of a 2006 high-definition console game's disc, a science fiction adventure, as a dramatic "
+    "digital matte painting: a lone astronaut in a white and orange suit of an original design, seen from behind, stands on a "
+    "dark ridge in the lower middle and looks up at an enormous ringed planet, glowing amber and teal, that fills the upper "
+    "right, with a small sleek ship's engine trail crossing the sky. Strong simple shapes and high contrast, so that it reads "
+    "when it is very small. Square, the picture filling the whole frame to its edges.",
 }
 
 
