@@ -117,14 +117,6 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     // A big item (carousel, single, list, coverflow) comes this far towards the camera when focused, in world units, at most.
     private const float BigFocusLift = 0.45f;
 
-    // A grid with labels (GridLayout.Labels): the room under each row for its items' labels, as a share of the view's
-    // height (two lines of Screens/GridLabels.cs's text in the overlay's 800-pixel base), the same on screen whatever the
-    // items' size (times OverlayScale); the gap between an item's foot and its label, over the items' height; and the rows' spacing over the
-    // items' height, less than the grid's since the labels' room parts the rows too.
-    public const float LabelRoom = 0.064f;
-    private const float LabelGap = 0.03f;
-    private const float LabelledPitchYFactor = 1.18f;
-
     // The slot-state texture's columns after the slots: a reshaped box's growth, its faces' aspects, and the plain colour
     // (item.gdshader).
     private const int ShapeColumn = Slots;
@@ -242,26 +234,6 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     private float _cameraDistance = 6.2f;
     private float _rowsVisible = 3.4f;
     private float _focusLine = 0.5f;
-
-    // The labels under the items (GridLayout.Labels; Screens/GridLabels.cs draws them in the overlay): whether the bound
-    // layout has them, each cell's title, where its label's top middle shows (shares of the view's width and height from
-    // its top left), its scale (1 at rest; the grid's zoom and depth in transitions), and a count that changes whenever
-    // any label's title, place or focus may have.
-    private bool _labels;
-    private readonly string?[] _cellTitle;
-    private readonly Vector2[] _labelAt;
-    private readonly float[] _labelScale;
-    private int _labelsVersion;
-
-    // Where the focused item and the one it left are drawn this frame (in the grid's root), and the screen they cover,
-    // which the labels leave to them (Screens/GridLabels.cs).
-    private Transform3D _focusDrawn;
-    private Transform3D _previousDrawn;
-    private Projection _focusedCover = NoCover;
-    private Projection _previousCover = NoCover;
-
-    /// <summary>A cover of nothing (shaders/grid_label.gdshader): its own label's share down is below the screen's top.</summary>
-    private static readonly Projection NoCover = new(new Vector4(0, 0, 0, -1), Vector4.Zero, Vector4.Zero, Vector4.Zero);
 
     private float _scroll;
     private float _scrollVelocity;
@@ -431,48 +403,14 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
     /// <summary>Where the scroll is, in lines (the list of titles beside a <see cref="GridShape.List"/> follows it).</summary>
     public float ScrollPosition => _scroll;
 
-    /// <summary>Whether the bound layout shows each item's title under it (<see cref="GridLayout.Labels"/>).</summary>
-    public bool HasLabels => _labels && _source is not null;
-
     /// <summary>The pool's cells: the most labels that can show at once.</summary>
     public int PoolSize => _maxCells;
-
-    /// <summary>Changes whenever a label's title, place or focus may have (each frame the grid moves, and not otherwise).</summary>
-    public int LabelsVersion => _labelsVersion;
-
-    /// <summary>A column's width at rest, as a share of the view's width: a label's.</summary>
-    public float LabelWidth => _pitchX * _scale / (_viewHeight * _viewAspect);
 
     /// <summary>
     /// The 2D UI's scale (<c>[ui] size</c>, A1 "UI size"): the overlay's text takes that much more of the view, so the
     /// rows' room for labels, and a set size's band between the heading and the details, follow it. Applied by <see cref="SetView"/>.
     /// </summary>
     public float OverlayScale { get; set; } = 1;
-
-    /// <summary>The room under each row for its labels, as a share of the view's height.</summary>
-    public float LabelRoomShare => LabelRoom * OverlayScale;
-
-    /// <summary>
-    /// Where the focused item, and the one it left (easing back), show, as shaders/grid_label.gdshader takes it: the
-    /// labels hide there, so an item that grows over another's label draws over it.
-    /// </summary>
-    public Projection FocusedCover => _focusedCover;
-
-    /// <inheritdoc cref="FocusedCover"/>
-    public Projection PreviousCover => _previousCover;
-
-    /// <summary>
-    /// The cell's label, if the layout has labels and the cell is bound: its title, where its top middle shows (shares of
-    /// the view's width and height from its top left), its scale (1 at rest), and whether its item is focused.
-    /// </summary>
-    public bool TryGetLabel(int cell, out string title, out Vector2 at, out float scale, out bool focused)
-    {
-        title = _cellTitle[cell] ?? string.Empty;
-        at = _labelAt[cell];
-        scale = _labelScale[cell];
-        focused = cell == _focusCell;
-        return _labels && _cellItem[cell] >= 0;
-    }
 
     /// <summary>How far LB and RB move the focus: four rows of a grid, a carousel's width, a coverflow's side, or 5 items.</summary>
     public int PageStep => _layout.Shape switch
