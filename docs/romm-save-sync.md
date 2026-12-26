@@ -97,7 +97,7 @@ batocera-emulationstation (MIT; ideas only, no code taken) syncs saves with RomM
 4. An empty file is no save.
 5. The conflict's question names the other device.
 
-**Sharing an account with it:** its RetroArch saves have the emulator `libretro` and their core; several files go as one zip; standalone PPSSPP's and PCSX2's states go in the banks `ppsspp` and `pcsx2`, which here are RetroArch's cores'. All three are handled (docs/ARCHITECTURE.md A5, "Save sync"). From 2026-12-26 our saves go up as its do (the same section, "As Batocera does"). The first sync of a game with a save on both sides asks which to keep even when the `.srm` is the same, as the zip's hash isn't the file's.
+**Sharing an account with it:** its RetroArch saves have the emulator `libretro` and their core; several files go as one zip; standalone PPSSPP's and PCSX2's states go in the banks `ppsspp` and `pcsx2`, which here are RetroArch's cores'. All three are handled (docs/ARCHITECTURE.md A5, "Save sync"). From 2026-12-26 our saves go up as its do (the same section, "As Batocera does"). A Game Boy game with a clock on both sides and no record is still asked about even when the save is the same, as the two zips' clocks differ. RomM's sigil translates the saves whose files differ between cores ("Saves sigil translates").
 
 **Left for later:** asking before a hardcore save is replaced, keeping both saves of a conflict, telling a clock's change alone apart, syncing before a save-state picker opens, asking when a session replaced another device's auto state without loading it, and its other emulators (where sigil would be weighed against our rules).
 

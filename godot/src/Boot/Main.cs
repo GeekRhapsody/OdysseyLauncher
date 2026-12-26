@@ -139,6 +139,11 @@ public partial class Main : Node3D
         var themesDir = OS.HasFeature("editor")
             ? ProjectSettings.GlobalizePath("res://" + Launcher.Core.Theming.ThemeLoader.FolderName)
             : Path.Combine(executableDir, Launcher.Core.Theming.ThemeLoader.FolderName);
+        if (OS.HasFeature("editor"))
+        {
+            Launcher.Core.Launching.Saves.SigilSaves.UseEditorFolder(ProjectSettings.GlobalizePath("res://.godot/mono/temp/bin/Debug"));
+        }
+
         var options = _options;
         var token = _shutdown.Token;
         var headless = _headless;

@@ -198,6 +198,8 @@ jobs:
           if (-not $updater) { throw "The export has no OdysseyUpdater.exe: the odyssey_export addon couldn't publish it (see the export's log)." }
           # A Native AOT helper is one file of a few MB; a framework-dependent apphost is about 150 KB and needs .NET.
           if ($updater.Length -lt 1MB) { throw "OdysseyUpdater.exe is only $($updater.Length) bytes: it wasn't published with Native AOT." }
+          $sigil = Get-ChildItem $out -Recurse -Include sigil.dll, THIRD_PARTY_LICENSES
+          if ($sigil.Count -ne 2) { throw 'The Windows export has no sigil.dll with its licences (Launcher.Core.csproj).' }
 
       - name: Export for Linux
         run: |
@@ -280,6 +282,19 @@ jobs:
         with:
           path: ${{ steps.ffmpeg.outputs.dir }}
           key: ${{ steps.ffmpeg.outputs.key }}
+
+      # sigil's build (R12), a few seconds, kept the same way, so a run downloads nothing it has built already.
+      - name: sigil's recipe
+        id: sigil
+        run: |
+          source tools/linux/common.sh
+          echo "key=sigil-linux-x86_64-$(sigil_recipe | sha256sum | cut -c 1-16)" >> "$GITHUB_OUTPUT"
+          echo "dir=$SIGIL_DIR" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.sigil.outputs.dir }}
+          key: ${{ steps.sigil.outputs.key }}
 
       # .NET, PowerShell, appimagetool and its runtime, PDFium (pinned in tools/linux/common.sh), and what's missing of
       # Ubuntu's packages, through sudo: the C tools, zsyncmake, appstreamcli and fusermount3.

@@ -47,6 +47,9 @@ public sealed partial class RommSaveSync
         /// <summary>A Vita game's save folder and user on Vita3K (<see cref="VitaGameAsync"/>, R11); null for another kind.</summary>
         public VitaGame? Vita { get; init; }
 
+        /// <summary>A RetroArch game whose save sigil translates (<see cref="SigilGameAsync"/>, R12); null for another.</summary>
+        public SigilGame? Sigil { get; init; }
+
         /// <summary>Why its saves don't sync though its states do (<see cref="SavesNoteAsync"/>, R7): it then has no saves; null when they sync.
         public string? SavesNote { get; init; }
 
@@ -111,7 +114,16 @@ public sealed partial class RommSaveSync
 
     /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), every RetroArch profile's core for the web player's saves, and Batocera's.</summary>
     private string[] PassEmulators() =>
-        [.. Kinds.Append(SyncedSaves.Pc).Append(Libretro).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>()).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Kinds.Append(SyncedSaves.Pc).Append(Libretro).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().SelectMany(CoreNames)).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>The names other clients give a core we run: Batocera names Beetle Saturn after its hardware build, and the N64's core has a build for GLES 3.</summary>
+    private static readonly string[][] CoreAliases = [["mednafen_saturn", "mednafen_saturn_hw"], ["mupen64plus_next", "mupen64plus_next_gles3"]];
+
+    /// <summary>A core by every name it goes by, its own first.</summary>
+    private static IEnumerable<string> CoreNames(string core) =>
+        CoreAliases.FirstOrDefault(names => names.Contains(core, StringComparer.OrdinalIgnoreCase)) is { } names ? names.Prepend(core).Distinct(StringComparer.OrdinalIgnoreCase) : [core];
+
+    private static bool SameCore(string core, string other) => CoreNames(core).Contains(other, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>
     private sealed record PresentSave(Target Target, SyncedSave Save, RommClientSave Client);
@@ -180,7 +192,7 @@ public sealed partial class RommSaveSync
         var (learned, records) = await _library.ReadAsync(
             c => (RommSaveStore.Learned(c, id, game.Key), RommSaveStore.Records(c, id, game.Key)), cancellationToken).ConfigureAwait(false);
         var ids = await GameIdsAsync(game, emulator!, kind, link.RomId, folder, learned, cancellationToken).ConfigureAwait(false);
-        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, ids.Switch, ids.Dolphin, ids.N3ds, ids.WiiU, ids.Vita), cancellationToken).ConfigureAwait(false);
+        var saves = await Task.Run(() => SyncedSaves.Of(kind, folder, game.RomPath, learned, ids.Switch, ids.Dolphin, ids.N3ds, ids.WiiU, ids.Vita, ids.Sigil), cancellationToken).ConfigureAwait(false);
         if (UnknownGame(kind, emulator!, ids, saves.Count, mode) is { } unknown)
         {
             return (null, SaveSyncState.NotSynced, unknown);
@@ -194,7 +206,7 @@ public sealed partial class RommSaveSync
 
         return (new Target(game, link.Profile, link.Account, link.Server, link.Token, kind, LibretroCore(emulator), folder, backups, link.RomId, note is null ? saves : [], records)
             {
-                Learned = learned, Switch = ids.Switch, Ps2Serial = ids.Ps2Serial, Dolphin = ids.Dolphin, N3ds = ids.N3ds, WiiU = ids.WiiU, Vita = ids.Vita, SavesNote = note,
+                Learned = learned, Switch = ids.Switch, Ps2Serial = ids.Ps2Serial, Dolphin = ids.Dolphin, N3ds = ids.N3ds, WiiU = ids.WiiU, Vita = ids.Vita, Sigil = ids.Sigil, SavesNote = note,
                 RommHasTitleId = ids.RommHasIt,
             },
             SaveSyncState.UpToDate, null);
@@ -202,7 +214,8 @@ public sealed partial class RommSaveSync
 
     /// <summary>What finds a game's saves besides its files, by its kind (A5 RomM, "Title ids"), and whether RomM has it already.</summary>
     private sealed record GameIds(
-        SwitchGame? Switch = null, string? Ps2Serial = null, DolphinGame? Dolphin = null, N3dsGame? N3ds = null, WiiUGame? WiiU = null, VitaGame? Vita = null, bool RommHasIt = false);
+        SwitchGame? Switch = null, string? Ps2Serial = null, DolphinGame? Dolphin = null, N3dsGame? N3ds = null, WiiUGame? WiiU = null, VitaGame? Vita = null, bool RommHasIt = false,
+        SigilGame? Sigil = null);
 
     /// <summary>The game's ids for its kind: a Switch game's title id and Eden user, a PS2 game's serial, a GameCube or Wii game's save target, a 3DS game's title id, a Wii U game's save target, a Vita game's save folder.</summary>
     private async Task<GameIds> GameIdsAsync(
@@ -228,6 +241,8 @@ public sealed partial class RommSaveSync
             case ProfileSaves.Vita3K:
                 var (vita, vitaHas) = await VitaGameAsync(game, emulator, romId, folder, cancellationToken).ConfigureAwait(false);
                 return new GameIds(Vita: vita, RommHasIt: vitaHas);
+            case ProfileSaves.RetroArch:
+                return new GameIds(Sigil: await SigilGameAsync(game, emulator, folder, cancellationToken).ConfigureAwait(false));
             default:
                 return new GameIds();
         }
@@ -301,19 +316,19 @@ public sealed partial class RommSaveSync
         var romId = game.RommId is { } rom ? (int)rom : 0;
         var ids = await GameIdsAsync(game, emulator!, kind, romId, folder, learned, cancellationToken).ConfigureAwait(false);
         var saves = await Task.Run(
-            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, ids.Switch, ids.Dolphin, ids.N3ds, ids.WiiU, ids.Vita), kind, game.RomPath, records)
+            () => WithRecorded(SyncedSaves.Of(kind, folder, game.RomPath, learned, ids.Switch, ids.Dolphin, ids.N3ds, ids.WiiU, ids.Vita, ids.Sigil), kind, game.RomPath, records, ids.Sigil)
                 .Concat(AllStates(kind, LibretroCore(emulator), folder, game.RomPath, learned, records, ids.Ps2Serial)).ToList(),
             cancellationToken).ConfigureAwait(false);
         return (folder, backups, saves);
     }
 
     /// <summary>The rules' saves, and those the records name that they don't (a file gone since, a name from the server).</summary>
-    private static List<SyncedSave> WithRecorded(IReadOnlyList<SyncedSave> saves, string kind, string romPath, IReadOnlyDictionary<string, StoredRecord> records)
+    private static List<SyncedSave> WithRecorded(IReadOnlyList<SyncedSave> saves, string kind, string romPath, IReadOnlyDictionary<string, StoredRecord> records, SigilGame? sigil)
     {
         var all = saves.ToList();
         foreach (var (slot, record) in records)
         {
-            if (!all.Any(s => s.Slot == slot) && SyncedSaves.ForServer(kind, romPath, slot, record.LocalName) is { } recorded)
+            if (!all.Any(s => s.Slot == slot) && SyncedSaves.ForServer(kind, romPath, slot, record.LocalName, sigil) is { } recorded)
             {
                 all.Add(recorded);
             }
@@ -344,7 +359,7 @@ public sealed partial class RommSaveSync
         var n3ds = await N3dsFromSessionAsync(target, learned).ConfigureAwait(false);
         var wiiU = await WiiUFromSessionAsync(target, learned).ConfigureAwait(false);
         var saves = await Task.Run(
-            () => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame, target.Dolphin, n3ds, wiiU, target.Vita), cancellationToken)
+            () => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame, target.Dolphin, n3ds, wiiU, target.Vita, target.Sigil), cancellationToken)
             .ConfigureAwait(false);
         return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, N3ds = n3ds, WiiU = wiiU };
     }
@@ -384,7 +399,7 @@ public sealed partial class RommSaveSync
     private static GameSaveStatus Status(Target target, IReadOnlyList<SyncedSave> states)
     {
         var slots = new List<SaveSlotStatus>();
-        foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records).Concat(states))
+        foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records, target.Sigil).Concat(states))
         {
             target.Records.TryGetValue(save.Slot, out var record);
             if (TooBig(target.Folder, save))
@@ -393,10 +408,10 @@ public sealed partial class RommSaveSync
                 continue;
             }
 
-            string? here, former;
+            string? here;
             try
             {
-                (here, former) = (SaveFiles.Hash(target.Folder, save), SaveFiles.FormerHash(target.Folder, save));
+                here = SaveFiles.Hash(target.Folder, save);
             }
             catch (SaveFileException)
             {
@@ -405,7 +420,7 @@ public sealed partial class RommSaveSync
             }
 
             var server = record?.SeenServerMd5 ?? record?.ServerMd5;
-            var state = Decide(here, former, server, record?.Last) switch
+            var state = SaveDecision.Decide(here, server, record?.Last) switch
             {
                 SaveAction.Upload => SaveSyncState.ToSend,
                 SaveAction.Download => SaveSyncState.ToFetch,

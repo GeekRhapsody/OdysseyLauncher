@@ -50,6 +50,20 @@ PDFIUM_BUILD=8138
 PDFIUM_SHA256=d6b1e28950a0392590d79bbdbb7eb19686872b688f8a36f170acb19e41473113
 PDFIUM_DIR="$ODYSSEY_LINUX_CACHE/native/pdfium-$PDFIUM_BUILD"
 
+# RomM's sigil for saves (R12): its release's source tarball, by the SHA-256 GitHub gives for it, the same version as
+# Windows' DLL (src/Launcher.Core/Launcher.Core.csproj). Built here, as its ready-made library needs a newer glibc.
+SIGIL_VERSION=2.2.0
+SIGIL_SHA256=85e54e2645a0eb06c904237f3423a42fd458d62fb0f007afedc4d6d1796b9887
+SIGIL_DIR="$ODYSSEY_LINUX_CACHE/native/sigil-$SIGIL_VERSION"
+SIGIL_CMAKE=(-DCMAKE_BUILD_TYPE=Release -DSIGIL_BUILD_SHARED=ON -DSIGIL_BUILD_CLI=OFF -DSIGIL_BUILD_TESTS=OFF)
+
+# How sigil is built, as ffmpeg_recipe.
+sigil_recipe() {
+    local tools
+    tools="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    echo "$SIGIL_VERSION ${SIGIL_CMAKE[*]} glibc-floor.h:$(sha256sum "$tools/glibc-floor.h" | cut -d ' ' -f 1)"
+}
+
 PWSH="$TOOLS_DIR/powershell-$POWERSHELL_VERSION/pwsh"
 APPIMAGETOOL="$TOOLS_DIR/appimagetool-$APPIMAGETOOL_VERSION-x86_64.AppImage"
 APPIMAGE_RUNTIME="$TOOLS_DIR/runtime-$RUNTIME_VERSION-x86_64"

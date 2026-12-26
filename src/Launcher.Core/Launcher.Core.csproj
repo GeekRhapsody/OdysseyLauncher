@@ -31,4 +31,31 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
   </ItemGroup>
 
+  <!--
+    RomM's sigil library (docs/ARCHITECTURE.md A5 RomM, "As Batocera does"; MPL-2.0), which translates saves: on Windows
+    the release's own DLL, by version and SHA-256, downloaded once into artifacts/ and copied beside Launcher.Core with
+    its licences. The Linux export is made on Windows too, so its target decides, not this computer: the AppImage has its
+    own build (tools/linux/setup.sh, the same version).
+  -->
+  <PropertyGroup>
+    <SigilVersion>2.2.0</SigilVersion>
+    <SigilSha256>0298eca0031b5eaadd81ae4bea8c1f09f103495aa7006802ca8ef6254af22a80</SigilSha256>
+    <SigilName>sigil-v$(SigilVersion)-windows-x86_64</SigilName>
+    <SigilDownloads>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\artifacts\sigil\'))</SigilDownloads>
+    <SigilFolder>$(SigilDownloads)$(SigilName)\</SigilFolder>
+    <ShipSigil Condition="$([MSBuild]::IsOSPlatform('Windows')) And '$(GodotTargetPlatform)' != 'linuxbsd'">true</ShipSigil>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(ShipSigil)' == 'true'">
+    <None Include="$(SigilFolder)shared\sigil.dll" Link="sigil.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(SigilFolder)LICENSE" Link="licenses\sigil\LICENSE" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(SigilFolder)THIRD_PARTY_LICENSES" Link="licenses\sigil\THIRD_PARTY_LICENSES" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <Target Name="FetchSigil" BeforeTargets="PrepareForBuild" Condition="'$(ShipSigil)' == 'true' And !Exists('$(SigilFolder)shared\sigil.dll')">
+    <DownloadFile SourceUrl="https://github.com/rommapp/argosy-sigil/releases/download/v$(SigilVersion)/$(SigilName).zip" DestinationFolder="$(SigilDownloads)" Retries="3" />
+    <VerifyFileHash File="$(SigilDownloads)$(SigilName).zip" Hash="$(SigilSha256)" />
+    <Unzip SourceFiles="$(SigilDownloads)$(SigilName).zip" DestinationFolder="$(SigilDownloads)" />
+  </Target>
+
 </Project>

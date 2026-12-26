@@ -215,6 +215,7 @@ The Classic View theme's system logos come from [es-theme-carbon](https://github
 - [ES-DE](https://es-de.org), whose systems catalogue is the basis of the built-in systems.
 - [Lucide](https://lucide.dev) for the status icons (ISC) and [Kenney](https://kenney.nl)'s Input Prompts for the button icons (CC0).
 - [FFmpeg](https://ffmpeg.org) (LGPL 2.1 or later) and [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD 3-clause and Apache 2.0, built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) for videos and manuals in the Linux AppImage, unmodified; the AppImage carries their licences and source details.
+- [sigil](https://github.com/rommapp/argosy-sigil) by the RomM project (MPL-2.0), unmodified, for converting saves between emulators. Its source is at that link, in the release with the same version; its licences are in `licenses/sigil` in the Windows package's data folder and in `usr/share/licenses/sigil` in the AppImage.
 - [LibGit2Sharp](https://github.com/libgit2/libgit2sharp) (MIT) and [libgit2](https://libgit2.org) (GPLv2 with a linking exception) for downloading themes.
 - [Ludusavi](https://github.com/mtkennerly/ludusavi)'s manifest, compiled from [PCGamingWiki](https://www.pcgamingwiki.com), for where PC games keep their saves.
 - [libretro](https://www.libretro.com)'s core information and docs (MIT) for the firmware list.
@@ -224,4 +225,4 @@ The Classic View theme's system logos come from [es-theme-carbon](https://github
 
 Odyssey Launcher is released under the [MIT licence](LICENSE), covering its code, tools, documentation, and the models, images, videos and sounds made for it.
 
-What comes from others keeps its own licence: the Slab and Classic View logos (CC BY-NC-SA, see [Credits](#credits)), the Lucide icons (ISC), and the libraries the release ships (Godot, the .NET runtime, LibGit2Sharp and libgit2, and in the Linux AppImage FFmpeg and PDFium). Console makers' names, logos and products are their owners' trademarks.
+What comes from others keeps its own licence: the Slab and Classic View logos (CC BY-NC-SA, see [Credits](#credits)), the Lucide icons (ISC), and the libraries the release ships (Godot, the .NET runtime, LibGit2Sharp and libgit2, sigil, and in the Linux AppImage FFmpeg and PDFium). Console makers' names, logos and products are their owners' trademarks.

@@ -144,13 +144,15 @@ public sealed partial class RommSaveSync : IDisposable
 
     /// <summary>
     /// As the game starts: its saves are marked unsent, so a crash or a power cut during it doesn't leave them here
-    /// until its next session (R10); the push after the game, or a later pass, clears the mark.
+    /// until its next session (R10); the push after the game, or a later pass, clears the mark. A Mega-CD game's shared
+    /// RAM cart is looked at too, to know after it what it wrote there (R12).
     /// </summary>
-    public Task StartingAsync(GameDetails game, Profile player)
+    public async Task StartingAsync(GameDetails game, Profile player)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(player);
-        return SetUnsentAsync(player, game.Key, true);
+        await RememberCartAsync(game, player).ConfigureAwait(false);
+        await SetUnsentAsync(player, game.Key, true).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -168,6 +170,7 @@ public sealed partial class RommSaveSync : IDisposable
         if (player is not null)
         {
             await SetUnsentAsync(player, game.Key, true).ConfigureAwait(false);
+            await ClaimCartAsync(game, player).ConfigureAwait(false);
         }
 
         // The saves first: a PC game RomM doesn't have is added before they go up, and its session needs its ROM.
@@ -320,7 +323,7 @@ public sealed partial class RommSaveSync : IDisposable
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(target.Server, target.Token, http, mode == Mode.Pull ? 1 : 3);
         var (present, _) = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
-        string[] emulators = target.ReadCore is { } core ? [.. new[] { target.Kind, core, Libretro }.Distinct(StringComparer.Ordinal)] : [target.Kind];
+        string[] emulators = target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [target.Kind];
         var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
         var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
         var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds());

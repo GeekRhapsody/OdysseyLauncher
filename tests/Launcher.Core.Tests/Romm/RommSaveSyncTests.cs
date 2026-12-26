@@ -699,44 +699,6 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.Equal(SaveSyncState.UpToDate, (await _b.StatusAsync(Lumines)).State);
     }
 
-    [Fact]
-    public async Task A_PSP_save_synced_in_the_old_zip_isn_t_a_change_and_goes_up_again_after_the_game()
-    {
-        await SyncOldPspAsync();
-
-        var pull = await _a.BeforeLaunchAsync(Lumines);
-        Assert.Equal(SaveSyncState.UpToDate, (await _a.StatusAsync(Lumines)).State);
-        var after = await _a.AfterGameAsync(Lumines);
-        var pass = await _a.Sync.PassAsync(null, Ct);
-        await _b.BeforeLaunchAsync(Lumines);
-
-        Assert.Equal((0, 0, 0), (pull.Downloaded, pull.Uploaded, pull.Conflicts.Count));
-        Assert.Equal((1, 0), (after.Uploaded, pass.Uploaded));
-        using (var archive = new ZipArchive(new MemoryStream(_server.Current(Ana, Lumines, "autosave")!.Bytes)))
-        {
-            Assert.Equal("ULUS10041DATA00/DATA.BIN", Assert.Single(archive.Entries).FullName);
-        }
-
-        Assert.Equal(Bytes(1), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
-    }
-
-    [Fact]
-    public async Task A_PSP_save_synced_in_the_old_zip_and_changed_there_comes_down_and_changed_on_both_sides_is_asked()
-    {
-        await SyncOldPspAsync();
-        _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(4))), "ppsspp", zipped: true);
-        var pull = await _a.BeforeLaunchAsync(Lumines);
-        Assert.Equal((1, 0), (pull.Downloaded, pull.Conflicts.Count));
-        Assert.Equal(Bytes(4), File.ReadAllBytes(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
-
-        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(5));
-        _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("ULUS10041DATA00/DATA.BIN", Bytes(6))), "ppsspp", zipped: true);
-        var both = await _a.BeforeLaunchAsync(Lumines);
-
-        Assert.Single(both.Conflicts);
-        Assert.Equal(Bytes(5), File.ReadAllBytes(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
-    }
-
     [Theory]
     [InlineData("ppsspp", 1)]
     [InlineData("other", 0)]
@@ -1202,19 +1164,6 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
 
     /// <summary>F-Zero's default channel's current, or null.</summary>
     private FakeRommSaves.Head? Head => _server.Heads.GetValueOrDefault((Ana, FZero, "autosave"));
-
-    /// <summary>Lumines's save on both sides and in its record as it was synced until 2026-12-26, its zip's names from <c>SAVEDATA/</c>.</summary>
-    private async Task SyncOldPspAsync()
-    {
-        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1));
-        var stored = _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1))), "ppsspp", zipped: true);
-        var record = new StoredRecord("ULUS10041.zip", stored.Md5, stored.Md5, stored.Id, stored.Md5, 1);
-        await _a.Library.WriteAsync(c =>
-        {
-            RommSaveStore.SetRecord(c, "ana", new GameKey("psp", "lumines [ulus10041].cso"), "autosave", Lumines, record);
-            return true;
-        }, Ct);
-    }
 
     /// <summary>Batocera's push of a save of several files: one zip, its slot's current.</summary>
     private void PutZip(params (string Name, byte[] Bytes)[] files) =>

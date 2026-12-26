@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages a Linux export into an AppImage (docs/ARCHITECTURE.md decisions log, 2026-11-02): the export's binary, PCK,
-# .NET data folder and themes in usr/bin, the FFmpeg setup.sh builds and PDFium in usr/lib (L4), with FFmpeg's licence
-# and how to get its source in usr/share/licenses/ffmpeg and PDFium's licences in usr/share/licenses/pdfium, with AppRun,
+# .NET data folder and themes in usr/bin, the FFmpeg and sigil (R12) setup.sh builds and PDFium in usr/lib (L4), with FFmpeg's licence
+# and how to get its source in usr/share/licenses/ffmpeg and PDFium's and sigil's licences in usr/share/licenses/{pdfium,sigil}, with AppRun,
 # the desktop entry, the icon and the AppStream metadata (APP_ID in common.sh, checked by appstreamcli), squashed by
 # appimagetool with the static type2 runtime, so the AppImage needs no libfuse2, and with zsync's update information,
 # for AppImageUpdate and the like (decisions log, 2026-11-05). Every ELF file in it is checked against the glibc floor
@@ -35,12 +35,18 @@ for needed in "$export_dir/OdysseyLauncher.x86_64" "$export_dir/OdysseyLauncher.
 done
 
 ffmpeg_libs=("${FFMPEG_LIBS[@]/#/$FFMPEG_DIR/lib/}")
-for needed in "${ffmpeg_libs[@]}" "$FFMPEG_DIR/COPYING.LGPLv2.1" "$FFMPEG_DIR/recipe.txt" "$PDFIUM_DIR/lib/libpdfium.so" "$PDFIUM_DIR/licenses/pdfium.txt"; do
+for needed in "${ffmpeg_libs[@]}" "$FFMPEG_DIR/COPYING.LGPLv2.1" "$FFMPEG_DIR/recipe.txt" "$PDFIUM_DIR/lib/libpdfium.so" "$PDFIUM_DIR/licenses/pdfium.txt" "$SIGIL_DIR/lib/libsigil.so" "$SIGIL_DIR/LICENSE"; do
     if [[ ! -f $needed ]]; then
         echo "error: there's no $needed: run tools/linux/setup.sh" >&2
         exit 1
     fi
 done
+
+# Made on Windows, but Windows' own sigil has no place in it (Launcher.Core.csproj).
+if [[ -n $(find "$export_dir" -name sigil.dll -print -quit) ]]; then
+    echo "error: the Linux export in $export_dir has Windows' sigil.dll" >&2
+    exit 1
+fi
 
 app_dir="$ODYSSEY_LINUX_CACHE/AppDir"
 echo "==> The AppDir, in $app_dir"
@@ -84,6 +90,19 @@ usr/lib/libpdfium.so is PDFium (https://pdfium.googlesource.com/pdfium/), as bui
 (https://github.com/bblanchon/pdfium-binaries), release chromium/$PDFIUM_BUILD, unmodified. pdfium.txt is PDFium's
 licence (BSD 3-clause); each other file here is the licence of a library built into it, and pdfium-binaries.txt that
 of pdfium-binaries' build scripts.
+EOF
+
+# sigil, with its licence (MPL-2.0), those of what's built into it, and where its source is.
+mkdir -p "$app_dir/usr/share/licenses/sigil"
+cp "$SIGIL_DIR/lib/libsigil.so" "$app_dir/usr/lib/"
+cp "$SIGIL_DIR/LICENSE" "$SIGIL_DIR/THIRD_PARTY_LICENSES" "$app_dir/usr/share/licenses/sigil/"
+cat > "$app_dir/usr/share/licenses/sigil/SOURCE.txt" << EOF
+usr/lib/libsigil.so is RomM's sigil $SIGIL_VERSION (https://github.com/rommapp/argosy-sigil), unmodified, built by
+tools/linux/setup.sh in Odyssey Launcher's repository (https://github.com/GeekRhapsody/OdysseyLauncher) under the Mozilla
+Public License 2.0 (LICENSE here). THIRD_PARTY_LICENSES has the licences of the libraries built into it.
+
+Source:      https://github.com/rommapp/argosy-sigil/releases/download/v$SIGIL_VERSION/sigil-v$SIGIL_VERSION-source.tar.gz
+Its SHA-256: $SIGIL_SHA256
 EOF
 
 # Folders and programs (every ELF file, the .NET runtime's included) 755, everything else 644.

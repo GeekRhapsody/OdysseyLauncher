@@ -5,7 +5,7 @@ namespace Launcher.Core.Tests.Launching;
 
 /// <summary>
 /// The Mega-CD's backup RAM per game (A5 Profiles, "The Mega-CD's backup RAM"): the core options file a Genesis Plus GX
-/// launch has RetroArch read, the keys guarded, and a game's first copy of the shared backup RAM.
+/// launch has RetroArch read, and the keys guarded.
 /// </summary>
 public sealed class ProfileSavesSegaCdTests : IDisposable
 {
@@ -126,47 +126,26 @@ public sealed class ProfileSavesSegaCdTests : IDisposable
         Assert.Equal("game_specific_options = \"true\"\nglobal_core_options = \"false\"\n", File.ReadAllText(main));
     }
 
-    [Theory]
-    [InlineData("Snatcher (Europe).cue", "europe")]
-    [InlineData("Snatcher (USA).cue", "usa")]
-    [InlineData("Snatcher.cue", "japan, the newest")]
-    public void A_game_s_first_launch_copies_its_region_s_shared_backup_RAM(string rom, string expected)
-    {
-        Config(string.Empty);
-        var europe = _dir.File("data/saves/claudio/megacd/scd_E.brm", "europe", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        _dir.File("data/saves/claudio/megacd/scd_U.brm", "usa", new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
-        _dir.File("data/saves/claudio/megacd/scd_J.brm", "japan, the newest", new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
-
-        ProfileSaves.Prepare(ProfileSaves.RetroArch, Context(rom: rom));
-
-        Assert.Equal(expected, File.ReadAllText(Path.Combine(Folder, Path.GetFileNameWithoutExtension(rom) + ".brm")));
-        Assert.Equal("europe", File.ReadAllText(europe));
-    }
-
     [Fact]
-    public void A_game_s_own_backup_RAM_is_never_replaced_and_an_empty_shared_one_never_chosen()
+    public void A_game_starts_with_no_copy_of_the_shared_backup_RAM_as_on_Batocera()
     {
         Config(string.Empty);
-        var own = _dir.File("data/saves/claudio/megacd/Snatcher (Europe).brm", "the game's own, from RomM");
-        _dir.File("data/saves/claudio/megacd/scd_E.brm", "europe");
-        _dir.File("data/saves/claudio/megacd/scd_U.brm");
+        var shared = _dir.File("data/saves/claudio/megacd/scd_E.brm", "europe");
 
         ProfileSaves.Prepare(ProfileSaves.RetroArch, Context());
-        ProfileSaves.Prepare(ProfileSaves.RetroArch, Context(rom: "Snatcher (USA).cue"));
 
-        Assert.Equal("the game's own, from RomM", File.ReadAllText(own));
-        Assert.Equal("europe", File.ReadAllText(Path.Combine(Folder, "Snatcher (USA).brm")));
+        Assert.False(File.Exists(Path.Combine(Folder, "Snatcher (Europe).brm")));
+        Assert.Equal("europe", File.ReadAllText(shared));
     }
 
     [Fact]
-    public void A_Mega_Drive_game_never_copies_the_shared_backup_RAM()
+    public void The_RAM_cart_s_options_are_the_core_s_own_the_Wide_one_s_too()
     {
         Config(string.Empty);
-        _dir.File("data/saves/claudio/megacd/scd_E.brm", "europe");
+        _dir.File("RetroArch/config/Genesis Plus GX Wide/Genesis Plus GX Wide.opt", "genesis_plus_gx_wide_cart_size = \"1meg\"\ngenesis_plus_gx_wide_overscan = \"disabled\"\n");
 
-        ProfileSaves.Prepare(ProfileSaves.RetroArch, Context(system: "megadrive"));
-
-        Assert.False(File.Exists(Path.Combine(Folder, "Snatcher (Europe).brm")));
+        Assert.Empty(ProfileSaves.SegaCdCartOptions(Context()));
+        Assert.Equal([new("genesis_plus_gx_cart_size", "1meg")], ProfileSaves.SegaCdCartOptions(Context(core: "genesis_plus_gx_wide_libretro.dll")));
     }
 
     /// <summary>retroarch.cfg beside the program (a portable RetroArch), with <paramref name="lines"/>.</summary>

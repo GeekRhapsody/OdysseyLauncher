@@ -24,9 +24,6 @@ public static class SaveFiles
 
     private const string Part = ".odyssey-part";
 
-    /// <summary>What a PSP zip's names began with until 2026-12-26: such zips are still on servers and among the kept copies.</summary>
-    private const string FormerPspPrefix = SyncedSaves.SaveData + "/";
-
     /// <summary>A whole folder's last version while the server's takes its place, when it isn't kept (a Switch game's).</summary>
     private const string Replaced = ".odyssey-replaced";
 
@@ -47,12 +44,20 @@ public static class SaveFiles
     /// <summary>An empty file's MD5: no emulator's save, so neither side's (R10).</summary>
     public const string EmptyMd5 = "d41d8cd98f00b204e9800998ecf8427e";
 
-    /// <summary>The save's hash here, or null when it isn't here (no file, or an empty one; a zipped save with no file in its folders).</summary>
-    /// <exception cref="SaveFileException">A zipped save is past the limits.</exception>
+    /// <summary>
+    /// The save's hash here, or null when it isn't here (no file, or an empty one; a zipped save with no file in its
+    /// folders). One that sigil translates has sigil's fingerprint, which isn't its bytes' hash (R12).
+    /// </summary>
+    /// <exception cref="SaveFileException">A zipped save is past the limits, or sigil can't read one it translates.</exception>
     /// <exception cref="InvalidDataException">A file that is a zip has a corrupt entry.</exception>
     public static string? Hash(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (save.Sigil is not null)
+        {
+            return SigilSaves.Collect(folder, save)?.Identity;
+        }
+
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
@@ -63,26 +68,15 @@ public static class SaveFiles
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileHash(f.Path, whole: false))));
     }
 
-    /// <summary>
-    /// The hash <see cref="Hash"/> gave the same files until 2026-12-26, when a PSP zip's names began with
-    /// <c>SAVEDATA/</c>: a server's zip or a record with it is this save. Null for another save, or one that isn't here.
-    /// </summary>
-    public static string? FormerHash(string folder, SyncedSave save)
-    {
-        ArgumentNullException.ThrowIfNull(save);
-        if (!save.IsPsp)
-        {
-            return null;
-        }
-
-        var files = Files(folder, save);
-        return files.Count == 0 ? null : CombinedHash(files.Select(f => (FormerPspPrefix + f.Name, FileHash(f.Path, whole: false))));
-    }
-
     /// <summary>The save's size here (a zipped save's files together) and when it was last written, for a negotiation.</summary>
     public static (long Size, DateTimeOffset Written) Stat(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (save.Sigil is not null)
+        {
+            return SigilSaves.Stat(folder, save);
+        }
+
         if (!save.Zipped)
         {
             var file = new FileInfo(Path.Combine(folder, save.Paths[0]));
@@ -99,6 +93,11 @@ public static class SaveFiles
     public static byte[]? Read(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
+        if (save.Sigil is not null)
+        {
+            return SigilSaves.Read(folder, save)?.Bytes;
+        }
+
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
@@ -186,11 +185,18 @@ public static class SaveFiles
     /// GameCube game's zip as its <c>.gci</c> files in its card folder, the game's files it lacks removed (R7). The caller
     /// keeps a copy of what's replaced first.
     /// </summary>
+    /// <param name="storedName">The name RomM has it under, for a save sigil translates (<see cref="SigilSaves.Restore"/>).</param>
     /// <exception cref="SaveFileException">A zip with a file outside its place, or past the limits; nothing is written.</exception>
-    public static void Write(string folder, SyncedSave save, byte[] bytes)
+    public static void Write(string folder, SyncedSave save, byte[] bytes, string? storedName = null)
     {
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(bytes);
+        if (save.Sigil is not null)
+        {
+            SigilSaves.Restore(folder, save, bytes, storedName);
+            return;
+        }
+
         if (!save.Zipped)
         {
             Replace(Path.Combine(folder, save.Paths[0]), bytes, null);
@@ -329,15 +335,14 @@ public static class SaveFiles
         return targets;
     }
 
-    /// <summary>A PSP zip's <see cref="Targets"/>, its names from the save folders or, as they were, from <c>SAVEDATA/</c>.</summary>
+    /// <summary>A PSP zip's <see cref="Targets"/>, its names from the save folders.</summary>
     /// <exception cref="SaveFileException">A file isn't in a save folder; nothing is written.</exception>
     private static List<(ZipArchiveEntry Entry, string Path)> PspTargets(List<ZipArchiveEntry> entries, string saveData, string name)
     {
-        var prefix = entries.Any(e => e.FullName.StartsWith(FormerPspPrefix, StringComparison.Ordinal)) ? FormerPspPrefix : string.Empty;
-        var stray = entries.FirstOrDefault(e => !e.FullName.StartsWith(prefix, StringComparison.Ordinal));
-        var targets = stray is null ? Targets(entries, saveData, saveData, name, prefix.Length) : [];
-        stray ??= targets.FirstOrDefault(t => Path.GetDirectoryName(t.Path) == Path.GetFullPath(saveData)).Entry;
-        return stray is null ? targets : throw new SaveFileException($"The server's {name} has a file outside its place ({stray.FullName}), so it wasn't used.");
+        var targets = Targets(entries, saveData, saveData, name);
+        return targets.FirstOrDefault(t => Path.GetDirectoryName(t.Path) == Path.GetFullPath(saveData)).Entry is { } stray
+            ? throw new SaveFileException($"The server's {name} has a file outside its place ({stray.FullName}), so it wasn't used.")
+            : targets;
     }
 
     /// <summary>

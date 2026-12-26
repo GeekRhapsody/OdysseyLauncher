@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 namespace Launcher.Core.Platform.Linux;
 
 /// <summary>
-/// Loads the native libraries the AppImage carries (L4: FFmpeg for videos, PDFium for manuals) from its own folders,
+/// Loads the native libraries the AppImage carries (L4: FFmpeg for videos, PDFium for manuals; R12: sigil for saves) from its own folders,
 /// never the system's (docs/ARCHITECTURE.md A1 <c>Platform</c>). A binding names its library <c>odyssey-&lt;file&gt;</c>
 /// (<see cref="Prefix"/>), a name no system has, which this resolves to the file already loaded from beside the
 /// executable, from its <c>../lib</c> (the AppImage's <c>usr/lib</c>) or from beside Launcher.Core (the tests). A
@@ -24,6 +24,9 @@ internal static class BundledLibraries
 
     /// <summary>pdfium-binaries' PDFium (tools/linux/common.sh, <c>PDFIUM_BUILD</c>), which needs nothing but libc's.</summary>
     internal static readonly string[] Pdfium = ["libpdfium.so"];
+
+    /// <summary>RomM's sigil (tools/linux/common.sh, <c>SIGIL_VERSION</c>), which needs nothing but libc's.</summary>
+    internal static readonly string[] Sigil = ["libsigil.so"];
 
     private static readonly object Gate = new();
     private static readonly Dictionary<string, nint> Loaded = new(StringComparer.Ordinal);
@@ -97,14 +100,16 @@ internal static class BundledLibraries
 
     private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? searchPath)
     {
-        if (!name.StartsWith(Prefix, StringComparison.Ordinal))
+        // sigil's binding is Windows' too, so it has the one name on both.
+        var file = name == SigilNativeMethods.Library ? Sigil[0] : name.StartsWith(Prefix, StringComparison.Ordinal) ? name[Prefix.Length..] : null;
+        if (file is null)
         {
             return 0;
         }
 
         lock (Gate)
         {
-            return Loaded.GetValueOrDefault(name[Prefix.Length..]);
+            return Loaded.GetValueOrDefault(file);
         }
     }
 }

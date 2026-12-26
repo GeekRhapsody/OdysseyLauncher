@@ -18,8 +18,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
-- Save sync now stores your saves on RomM the way Batocera's upcoming sync does, so the two can share most of them. Batocera's Nintendo 64, Saturn and Mega-CD saves can't be read yet and are left alone. Save sync now needs RomM 5.5 or later.
-- Update the launcher on all your computers together: older versions can't read the new PSP saves and could replace them with their own. Then press "Sync all saves" once (Settings, Library, RomM server) to store the saves you already have the new way.
+- Save sync now stores your saves on RomM the way Batocera's upcoming sync does, so the two can share them. That includes Game Boy games with a clock, Nintendo 64, Saturn and Mega-CD, whose save files differ between emulators: the launcher converts them with RomM's own save library. Save sync now needs RomM 5.5 or later.
+- Mega-CD and Sega CD saves on the RAM cartridge now sync with RomM too, in RetroArch's Genesis Plus GX. A new game no longer starts with a copy of the saves your games shared before; those files are still in your save folder, and games you've already played keep their saves.
 - The Console theme uses less than half the video memory it did, and the launcher starts faster with it. With 86 systems it takes about 590 MB instead of 1,290 MB while you browse, and about 420 MB instead of 1,120 MB while a game runs.
 - The Console theme's Mega Drive, its controller, 32X, Mega-CD and Sega CD are remade to match the real ones. The Mega-CD and Sega CD cards now show the later models, beside a Mega Drive II or a Genesis 2. When you focus one, its lid opens and a disc drops in.
 - The Console theme's Neo Geo and its arcade stick are remade to match the real ones, with the curved hump round the cartridge slot. The console is drawn larger, with the stick plugged in in front. When you focus it, it switches on and plays a few fighting-game moves on the stick.

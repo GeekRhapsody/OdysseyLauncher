@@ -58,6 +58,12 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// </summary>
     public string? Skipped { get; init; }
 
+    /// <summary>
+    /// The game sigil translates the save of (R12), or null: its bytes and hash are then sigil's, not its file's
+    /// (<see cref="SigilSaves"/>).
+    /// </summary>
+    public SigilGame? Sigil { get; init; }
+
     /// <summary>A PSP game's save folders, the one zipped save with no place of its own: they're in <see cref="SyncedSaves.SaveData"/>.</summary>
     public bool IsPsp => Zipped && Whole is null && Root is null && Parts is null;
 }
@@ -110,16 +116,17 @@ public static partial class SyncedSaves
     /// <param name="n3dsGame">A 3DS game's title id (<see cref="ProfileSaves.Azahar"/>, R8), when it's known.</param>
     /// <param name="wiiUGame">A Wii U game's save target and account (<see cref="ProfileSaves.Cemu"/>, R11).</param>
     /// <param name="vitaGame">A Vita game's save folder and user (<see cref="ProfileSaves.Vita3K"/>, R11).</param>
+    /// <param name="sigilGame">A RetroArch game whose save sigil translates (R12).</param>
     public static IReadOnlyList<SyncedSave> Of(
         string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null, DolphinGame? dolphinGame = null,
-        N3dsGame? n3dsGame = null, WiiUGame? wiiUGame = null, VitaGame? vitaGame = null)
+        N3dsGame? n3dsGame = null, WiiUGame? wiiUGame = null, VitaGame? vitaGame = null, SigilGame? sigilGame = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         ArgumentNullException.ThrowIfNull(learned);
         var stem = Stem(romPath);
         return kind switch
         {
-            ProfileSaves.RetroArch => RetroArch(folder, stem),
+            ProfileSaves.RetroArch => RetroArch(folder, stem, sigilGame),
             ProfileSaves.Pcsx2 => [Plain(Autosave, MemoryCards.FileName(romPath))],
             ProfileSaves.Mednafen => Mednafen(folder, stem),
             ProfileSaves.DuckStation => DuckStation(folder, stem, learned),
@@ -138,9 +145,9 @@ public static partial class SyncedSaves
     /// yet). RetroArch's and Mednafen's are named after this computer's file of the game, whatever the other computer's
     /// was called (RetroArch's by the slot, Mednafen's with the game's MD5 the name carries); the others keep their name on
     /// the server without RomM's time tag, when that's a plain file name the game's could be. Null for one that isn't
-    /// (another game's, a path, a stranger's slot, a savestate).
+    /// (another game's, a path, a stranger's slot, a savestate), or that's part of the save sigil translates (R12).
     /// </summary>
-    public static SyncedSave? ForServer(string kind, string romPath, string slot, string serverName)
+    public static SyncedSave? ForServer(string kind, string romPath, string slot, string serverName, SigilGame? sigilGame = null)
     {
         ArgumentNullException.ThrowIfNull(serverName);
         var name = WithoutTimeTag(serverName);
@@ -152,7 +159,7 @@ public static partial class SyncedSaves
         var stem = Stem(romPath);
         return kind switch
         {
-            ProfileSaves.RetroArch when RetroArchSuffix(slot) is { } suffix => Plain(slot, stem + "." + suffix),
+            ProfileSaves.RetroArch when RetroArchSuffix(slot) is { } suffix && (sigilGame is null || !SigilSaves.Holds(sigilGame, suffix)) => Plain(slot, stem + "." + suffix),
             ProfileSaves.Mednafen when MednafenEnd().Match(name) is { Success: true } end && MednafenSlot(end.Groups[2].Value) == slot
                 => Plain(slot, $"{stem}.{end.Groups[1].Value}.{end.Groups[2].Value}"),
             ProfileSaves.DuckStation when DuckStationSlot(name) == slot && !name.StartsWith(DuckStationShared, StringComparison.OrdinalIgnoreCase) => Plain(slot, name),
@@ -294,11 +301,11 @@ public static partial class SyncedSaves
     /// clock, Beetle PSX's second card, Genesis Plus GX's Mega-CD backup RAM with a launch's per-game option), each in
     /// <c>autosave.&lt;suffix&gt;</c>. Savestates, their thumbnails and replays aren't saves; a core's files not named
     /// after a game (Genesis Plus GX's <c>scd_E.brm</c> and RAM cart, every Mega-CD game's) are shared, as PCSX2's folder
-    /// cards are, and not synced.
+    /// cards are, and not synced. A game whose save sigil translates (R12) has its core's files in the one slot.
     /// </summary>
-    private static List<SyncedSave> RetroArch(string folder, string stem)
+    private static List<SyncedSave> RetroArch(string folder, string stem, SigilGame? sigilGame)
     {
-        var saves = new List<SyncedSave> { Plain(Autosave, stem + ".srm"), Plain(Clock, stem + ".rtc") };
+        List<SyncedSave> saves = sigilGame is null ? [Plain(Autosave, stem + ".srm"), Plain(Clock, stem + ".rtc")] : [SigilSaves.Save(sigilGame)];
         if (!Directory.Exists(folder))
         {
             return saves;
@@ -308,7 +315,7 @@ public static partial class SyncedSaves
         {
             var name = Path.GetFileName(file);
             if (name.StartsWith(stem + ".", StringComparison.Ordinal) && RetroArchSuffix(Autosave + "." + name[(stem.Length + 1)..]) is { } suffix
-                && suffix is not ("srm" or "rtc"))
+                && suffix is not ("srm" or "rtc") && (sigilGame is null || !SigilSaves.Holds(sigilGame, suffix)))
             {
                 saves.Add(Plain(Autosave + "." + suffix, name));
             }

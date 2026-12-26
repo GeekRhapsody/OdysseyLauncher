@@ -10,7 +10,7 @@
 #                                                 appimagetool, and the static AppImage runtime it's given, so the
 #                                                 AppImage needs no libfuse2 (tools/linux/make-appimage.sh)
 #   gcc, make, nasm, pkg-config, binutils,        Ubuntu's packages, by apt, those missing: the C tools for FFmpeg,
-#   zsync, appstream, fuse3                       objdump for the glibc floor check, zsyncmake for the AppImage's
+#   zsync, appstream, fuse3, cmake                objdump for the glibc floor check, zsyncmake for the AppImage's
 #                                                 .zsync file, appstreamcli for its AppStream metadata, and
 #                                                 fusermount3 to mount it in smoke.sh as a user
 #   ~/.cache/odyssey-linux/native/ffmpeg-<v>/     FFmpeg for videos (L4): its libraries (lib/), headers, licence,
@@ -19,6 +19,8 @@
 #                                                 about a minute and a half, only when the recipe changes
 #   ~/.cache/odyssey-linux/native/pdfium-<build>/ PDFium for manuals (L4): pdfium-binaries' libpdfium.so (lib/),
 #                                                 its licences and its VERSION
+#   ~/.cache/odyssey-linux/native/sigil-<v>/      RomM's sigil for saves (R12): libsigil.so (lib/), its licences and
+#                                                 recipe.txt, built from its source tarball in a few seconds
 #
 # The downloads are pinned in tools/linux/common.sh. What's already there is kept, so run it again at any time.
 #
@@ -56,7 +58,7 @@ fetch "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERS
 echo "==> The C and packaging tools (Ubuntu's packages)"
 # Each tool, and the package that has it.
 packages=()
-for pair in gcc:gcc make:make nasm:nasm pkg-config:pkg-config objdump:binutils zsyncmake:zsync appstreamcli:appstream     fusermount3:fuse3; do
+for pair in gcc:gcc make:make nasm:nasm pkg-config:pkg-config cmake:cmake objdump:binutils zsyncmake:zsync appstreamcli:appstream     fusermount3:fuse3; do
     command -v "${pair%%:*}" > /dev/null || packages+=("${pair#*:}")
 done
 
@@ -110,6 +112,29 @@ if [[ ! -f $PDFIUM_DIR/lib/libpdfium.so ]]; then
 fi
 
 check_glibc_floor "$PDFIUM_DIR/lib/libpdfium.so"
+
+echo "==> sigil $SIGIL_VERSION into $SIGIL_DIR"
+recipe="$(sigil_recipe)"
+if [[ ! -f $SIGIL_DIR/recipe.txt || $(< "$SIGIL_DIR/recipe.txt") != "$recipe" ]]; then
+    tarball="$TOOLS_DIR/sigil-v$SIGIL_VERSION-source.tar.gz"
+    fetch "https://github.com/rommapp/argosy-sigil/releases/download/v$SIGIL_VERSION/sigil-v$SIGIL_VERSION-source.tar.gz" "$SIGIL_SHA256" "$tarball"
+    build="$ODYSSEY_LINUX_CACHE/build/sigil-$SIGIL_VERSION"
+    rm -rf "$build" "$SIGIL_DIR"
+    mkdir -p "$build" "$SIGIL_DIR/lib"
+    tar -xzf "$tarball" -C "$build" --strip-components=1
+    cp "$here/glibc-floor.h" "$build/"
+    (
+        cd "$build"
+        cmake -S . -B out "${SIGIL_CMAKE[@]}" "-DCMAKE_C_FLAGS=-include $build/glibc-floor.h" > configure.log 2>&1 || { tail -n 30 configure.log; exit 1; }
+        cmake --build out -j"$(nproc)" > make.log 2>&1 || { tail -n 30 make.log; exit 1; }
+    )
+    cp -L "$build/out/libsigil.so" "$SIGIL_DIR/lib/"
+    strip --strip-unneeded "$SIGIL_DIR/lib/libsigil.so"
+    cp "$build/LICENSE" "$build/THIRD_PARTY_LICENSES" "$SIGIL_DIR/"
+    echo "$recipe" > "$SIGIL_DIR/recipe.txt"
+fi
+
+check_glibc_floor "$SIGIL_DIR/lib/libsigil.so"
 
 dotnet --list-sdks
 dotnet --list-runtimes | grep Microsoft.NETCore.App

@@ -32,7 +32,8 @@ public static partial class SaveBackups
     public static string Root(string saveRoot, string profileId) => Path.Combine(saveRoot, profileId, FolderName);
 
     /// <summary>Keeps <paramref name="bytes"/> as a copy of the save, unless one with its MD5 is there; then the oldest beyond <see cref="Kept"/> go.</summary>
-    public static KeptCopy Keep(string root, string systemId, SyncedSave save, byte[] bytes, string md5, KeptFrom from, DateTimeOffset at)
+    /// <param name="storedName">The name a save sigil translates goes by on RomM, which its copy's extension keeps (<see cref="SigilSaves.KeptExtension"/>).</param>
+    public static KeptCopy Keep(string root, string systemId, SyncedSave save, byte[] bytes, string md5, KeptFrom from, DateTimeOffset at, string? storedName = null)
     {
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(bytes);
@@ -43,7 +44,7 @@ public static partial class SaveBackups
 
         var folder = Folder(root, systemId, save.Name);
         Directory.CreateDirectory(folder);
-        var name = string.Create(CultureInfo.InvariantCulture, $"{at.UtcDateTime:yyyyMMdd-HHmmss-fff}-{(from == KeptFrom.Here ? "here" : "server")}-{md5}{Path.GetExtension(save.Name)}");
+        var name = string.Create(CultureInfo.InvariantCulture, $"{at.UtcDateTime:yyyyMMdd-HHmmss-fff}-{(from == KeptFrom.Here ? "here" : "server")}-{md5}{(storedName is null ? Path.GetExtension(save.Name) : SigilSaves.KeptExtension(storedName))}");
         var path = Path.Combine(folder, name);
         File.WriteAllBytes(path + ".odyssey-part", bytes);
         File.Move(path + ".odyssey-part", path, overwrite: true);
@@ -91,12 +92,19 @@ public static partial class SaveBackups
     {
         ArgumentNullException.ThrowIfNull(save);
         ArgumentNullException.ThrowIfNull(copy);
-        if (SaveFiles.Read(folder, save) is { } current)
-        {
-            Keep(root, systemId, save, current, SaveFiles.HashOf(current, save.Zipped), KeptFrom.Here, at);
-        }
+        KeepHere(root, systemId, folder, save, at);
+        SaveFiles.Write(folder, save, File.ReadAllBytes(copy.Path), SigilSaves.NameOfKept(copy.Path));
+    }
 
-        SaveFiles.Write(folder, save, File.ReadAllBytes(copy.Path));
+    /// <summary>Keeps a copy of the save as it is here, when it's here.</summary>
+    public static void KeepHere(string root, string systemId, string folder, SyncedSave save, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        var unit = save.Sigil is null ? null : SigilSaves.Read(folder, save);
+        if ((unit?.Bytes ?? (save.Sigil is null ? SaveFiles.Read(folder, save) : null)) is { } current)
+        {
+            Keep(root, systemId, save, current, SaveFiles.HashOf(current, save.Zipped), KeptFrom.Here, at, unit?.Name);
+        }
     }
 
     /// <summary>A save's copies' folder: by its name, which is unique to its game in its system's folder.</summary>

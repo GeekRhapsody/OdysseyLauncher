@@ -63,7 +63,7 @@ public sealed partial class RommSaveSync
         IReadOnlyList<RommChannel> channels = SyncFile is { } syncFile && await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is { } fileId
             ? await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false)
             : [];
-        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && core.Equals(target.ReadCore, StringComparison.OrdinalIgnoreCase))
+        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && target.ReadCore is { } mine && SameCore(mine, core))
             .ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
 
         bool Unknown(KeyValuePair<string, ServerSave> s) => s.Value.Emulator == Libretro && records.GetValueOrDefault(s.Key)?.Last?.ServerMd5 != s.Value.Md5;
@@ -72,12 +72,8 @@ public sealed partial class RommSaveSync
             channels.FirstOrDefault(c => c.IsOf(slot))?.Current?.Save is { } current && current.ContentHash == save.Md5 ? current.Core : null;
     }
 
-    /// <summary>What the member names of sigil's units say a save alone in its file is (its docs/sync.md): not RetroArch's <c>.srm</c>, though RomM offers it as one.</summary>
-    private static readonly HashSet<string> SigilMembers =
-        new(StringComparer.OrdinalIgnoreCase) { "eeprom", "sram", "flash", "pak1", "pak2", "pak3", "pak4", "backup.ram", "cart.ram" };
-
-    /// <summary>Whether the server's save is one of Batocera's N64, Saturn or Mega-CD saves, which written as the <c>.srm</c> would break it.</summary>
-    private static bool IsUnreadable(string serverName) => SigilMembers.Contains(SyncedSaves.WithoutTimeTag(serverName));
+    /// <summary>Whether the server's save is one of sigil's own names, for a RetroArch game whose saves it doesn't translate here: written as the <c>.srm</c>, it would break it.</summary>
+    private static bool IsUnreadable(Target target, string serverName) => target is { Kind: ProfileSaves.RetroArch, Sigil: null } && SigilSaves.IsMember(serverName);
 
     private static string UnreadableNote(Target target) =>
         $"RomM has a save of {target.Game.Title} in a form this version can't read yet, so your save stays as it is on this computer and that one stays on RomM.";
@@ -90,8 +86,8 @@ public sealed partial class RommSaveSync
     private static string LabelOf(Target target, SyncedSave save, int? fileId) =>
         save.Slot == SyncedSaves.Autosave && target.SaveCore is not null && fileId is not null ? Libretro : target.Kind;
 
-    /// <summary>A save just sent: RomM's answer, its MD5 here, the emulator it was sent as, and the ROM file its channel is keyed to.</summary>
-    private sealed record Upload(RommSave Sent, string Here, string Label, int? FileId);
+    /// <summary>A save just sent: RomM's answer, its fingerprint here, the hash of the bytes sent, the emulator it was sent as, and the ROM file its channel is keyed to.</summary>
+    private sealed record Upload(RommSave Sent, string Here, string Hash, string Label, int? FileId);
 
     /// <summary>
     /// What to record once a save is sent: both sides as it, once it's its slot's current. RomM makes it that only when
@@ -104,8 +100,8 @@ public sealed partial class RommSaveSync
     private async Task<SyncRecord> AfterUploadAsync(
         Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? before, Upload upload, Outcome outcome, CancellationToken cancellationToken)
     {
-        var (sent, here, label, file) = upload;
-        var synced = new SyncRecord(here, sent.ContentHash ?? here);
+        var (sent, here, hash, label, file) = upload;
+        var synced = new SyncRecord(here, sent.ContentHash ?? hash);
         if ((server?.Md5 is null && save.Slot != SyncedSaves.Autosave) || sent.ChannelId is not { } channelId || file is not { } fileId)
         {
             return synced;
@@ -132,7 +128,7 @@ public sealed partial class RommSaveSync
             return unsynced;
         }
 
-        if (current is not null && target.Kind == ProfileSaves.RetroArch && IsUnreadable(current.FileName))
+        if (current is not null && IsUnreadable(target, current.FileName))
         {
             Note(outcome, UnreadableNote(target));
             return unsynced;

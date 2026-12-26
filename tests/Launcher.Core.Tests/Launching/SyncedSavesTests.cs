@@ -247,22 +247,20 @@ public sealed class SyncedSavesTests : IDisposable
     [Fact]
     public void A_zipped_save_hashes_as_RomM_hashed_the_one_recorded()
     {
-        // The three files of the zip uploaded to the owner's RomM 5.5.2 (named from SAVEDATA/, as they were until
-        // 2026-12-26), which RomM hashed as upload-zip.json says.
+        // The three files of the zip uploaded to the owner's RomM 5.5.2 (named from SAVEDATA/), which RomM hashed as
+        // upload-zip.json says.
         var root = _dir.Combine("psp", "PSP");
         Write(root, "SAVEDATA/ULJM00000DATA00/DATA.BIN", [.. Enumerable.Range(0, 2560).Select(i => (byte)(i % 256))]);
         Write(root, "SAVEDATA/ULJM00000DATA00/PARAM.SFO", Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("PSF", 50))));
         Write(root, "SAVEDATA/ULJM00000SYS/SYS.BIN", Encoding.ASCII.GetBytes(new string('x', 100)));
-        var save = new SyncedSave("autosave", "ULJM00000.zip", ["ULJM00000DATA00", "ULJM00000SYS"], Zipped: true);
-        Assert.Equal(root, ProfileSaves.PpssppPspFolder(root));
+        var save = new SyncedSave("autosave", "ULJM00000.zip", ["SAVEDATA/ULJM00000DATA00", "SAVEDATA/ULJM00000SYS"], Zipped: true) { Root = "." };
         using var recorded = System.Text.Json.JsonDocument.Parse(RommSaveClientTests.Saves("upload-zip.json"));
         var romm = recorded.RootElement.GetProperty("content_hash").GetString();
 
         var travelled = SaveFiles.HashOf(SaveFiles.Read(root, save)!, zipped: true);
 
-        Assert.Equal(romm, SaveFiles.FormerHash(root, save));
-        Assert.Equal(SaveFiles.Hash(root, save), travelled);
-        Assert.NotEqual(romm, travelled);
+        Assert.Equal(romm, SaveFiles.Hash(root, save));
+        Assert.Equal(romm, travelled);
     }
 
     [Fact]
@@ -273,36 +271,14 @@ public sealed class SyncedSavesTests : IDisposable
         var save = new SyncedSave("autosave", "ULUS10041.zip", [], Zipped: true);
 
         SaveFiles.Write(root, save, Zip(("ULUS10041DATA00/DATA.BIN", [7, 7])));
-        SaveFiles.Write(root, save, Zip(("SAVEDATA/ULUS10041DATA00/OLD_ZIP.BIN", [8])));
-        var escape = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("SAVEDATA/../../evil.txt", [6]), ("SAVEDATA/X/Y.BIN", [5]))));
-        var escapeNow = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("X/Y.BIN", [5]), ("../evil.txt", [6]))));
-        var outside = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("SAVEDATA/X/Y.BIN", [5]), ("SYSTEM/ppsspp.ini", [4]))));
+        var escape = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("X/Y.BIN", [5]), ("../evil.txt", [6]))));
         var loose = Assert.Throws<SaveFileException>(() => SaveFiles.Write(root, save, Zip(("X/Y.BIN", [5]), ("DATA.BIN", [4]))));
 
         Assert.Equal([7, 7], File.ReadAllBytes(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "DATA.BIN")));
         Assert.True(File.Exists(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "OLD.BIN")));
-        Assert.Contains("outside", escape.Message, StringComparison.Ordinal);
-        Assert.All((SaveFileException[])[escapeNow, outside, loose], e => Assert.Contains("outside", e.Message, StringComparison.Ordinal));
-        Assert.Equal([8], File.ReadAllBytes(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "OLD_ZIP.BIN")));
+        Assert.All((SaveFileException[])[escape, loose], e => Assert.Contains("outside", e.Message, StringComparison.Ordinal));
         Assert.False(File.Exists(Path.Combine(root, "SAVEDATA", "X", "Y.BIN")));
         Assert.False(File.Exists(Path.Combine(root, "SAVEDATA", "DATA.BIN")));
-        Assert.False(File.Exists(Path.Combine(root, "SYSTEM", "ppsspp.ini")));
-    }
-
-    [Fact]
-    public void A_PSP_copy_kept_in_the_old_zip_is_put_back()
-    {
-        var root = _dir.Combine("psp");
-        var backups = _dir.Combine("backups");
-        var save = new SyncedSave("autosave", "ULUS10041.zip", ["ULUS10041DATA00"], Zipped: true);
-        var old = Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", [7]));
-        Write(root, "SAVEDATA/ULUS10041DATA00/DATA.BIN", [1]);
-        var copy = SaveBackups.Keep(backups, "psp", save, old, SaveFiles.HashOf(old, zipped: true), KeptFrom.Here, DateTimeOffset.UnixEpoch);
-
-        SaveBackups.Restore(backups, "psp", root, save, copy, DateTimeOffset.UnixEpoch.AddDays(1));
-
-        Assert.Equal([7], File.ReadAllBytes(Path.Combine(root, "SAVEDATA", "ULUS10041DATA00", "DATA.BIN")));
-        Assert.Equal(2, SaveBackups.List(backups, "psp", save.Name).Count);
     }
 
     [Fact]

@@ -18,7 +18,8 @@ using Launcher.Core.Romm;
 /// game's (R6), a zip whose memory PCSX2 compresses with zstd, hashed by its contents as RomM hashes it. Then GameCube
 /// and Wii games on standalone Dolphin (R7): their code read from the disc once, then kept, and their save one zip. Then
 /// a 3DS game on standalone Azahar and on RetroArch's Azahar core (R8): its title id read from its compressed ROM once,
-/// then kept, and its save and extdata one zip.
+/// then kept, and its save and extdata one zip. Then the saves RomM's sigil translates (R12): a Game Boy Color game's
+/// with its clock, an N64 game's, and a Mega-CD game's launch, which reads its disc's id and looks at the shared cart.
 /// </summary>
 internal static class LaunchPullBench
 {
@@ -75,6 +76,10 @@ internal static class LaunchPullBench
         await MeasureZipGamesAsync(work, fakeEmulator, server, [N3dsGame, N3dsCoreGame]);
         Console.WriteLine("Wii U and Vita (R11), online: no save sync, then sync:");
         await MeasureZipGamesAsync(work, fakeEmulator, server, [WiiUGame, VitaGame]);
+        Console.WriteLine("Saves sigil translates (R12), RetroArch, online: no save sync, then sync:");
+        await MeasureZipGamesAsync(work, fakeEmulator, server, [ClockGame, N64Game]);
+        await MeasureZipGameAsync("Mega-CD, no save sync", work, fakeEmulator, server, MegaCdGame, sync: false, newer: false);
+        await MeasureZipGameAsync("Mega-CD, saves up to date", work, fakeEmulator, server, MegaCdGame, sync: true, newer: false);
 
         return 0;
     }
@@ -135,6 +140,35 @@ internal static class LaunchPullBench
             ("00040000/0008b600/data/00000001/main.dat", Random(seed, 512 * 1024)),
             ("00040000/0008b600/data/00000001.metadata", Random(seed + 20, 64)),
             ("00040000/0008b600/extdata/user/extra.dat", Random(seed + 10, 1024 * 1024))))]);
+
+    // Game Boy Color: a ROM's header (MBC3 with a clock), 32 KB of RAM and mGBA's 48-byte clock. N64: EEPROM and SRAM.
+    private static readonly ZipGame ClockGame = new(
+        "Game Boy Color with a clock", "gbc", "Game (USA).gbc", ClockRom(), "retroarch", "mgba_libretro.dll", "retroarch", "gbc", "Game (USA) [2026-12-26_13-34-27-245].zip",
+        [.. Enumerable.Range(1, 2).Select(seed => Zip(("save.sram", Random(seed, 32 * 1024)), ("clock.rtc", new byte[48])))]);
+
+    private static readonly ZipGame N64Game = new(
+        "N64", "n64", "Game (USA).z64", new byte[4096], "retroarch", "mupen64plus_next_libretro.dll", "retroarch", "n64", "Game (USA) [2026-12-26_13-34-27-245].zip",
+        [.. Enumerable.Range(1, 2).Select(seed => Zip(("eeprom", Random(seed, 0x200)), ("sram", Random(seed + 10, 32 * 1024))))]);
+
+    // Only launched with nothing on RomM: a made-up card needs more than random bytes.
+    private static readonly ZipGame MegaCdGame = new(
+        "Mega-CD", "megacd", "Game (USA).iso", MegaCdDisc(), "retroarch", "genesis_plus_gx_libretro.dll", "retroarch", "megacd", "Game (USA) [2026-12-26_13-34-27-245].zip", ClockGame.Versions);
+
+    private static byte[] ClockRom()
+    {
+        var rom = new byte[32 * 1024];
+        rom[0x147] = 0x10;
+        rom[0x14D] = unchecked((byte)(0 - 0x10 - (0x14C - 0x134 + 1)));
+        return rom;
+    }
+
+    private static byte[] MegaCdDisc()
+    {
+        var disc = new byte[16 * 2048];
+        Encoding.ASCII.GetBytes("SEGADISCSYSTEM  ").CopyTo(disc, 0);
+        Encoding.ASCII.GetBytes("GM T-99999     ").CopyTo(disc, 0x180);
+        return disc;
+    }
 
     private static readonly ZipGame N3dsCoreGame = N3dsGame with { Name = "RetroArch's Azahar core", Saves = "retroarch", Core = "azahar_libretro.dll", SaveFolder = "n3ds/Azahar" };
 

@@ -43,6 +43,8 @@
     <None Include="Media\Videos\*.mp4" CopyToOutputDirectory="PreserveNewest" />
     <!-- A made-up PS2 disc in every format and CHD codec, for its serial (tools/linux/make-test-discs.sh, R6). -->
     <None Include="Launching\Discs\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Made-up Saturn and Mega-CD cards (tools/test-cards/make_cards.c). -->
+    <None Include="Launching\Cards\*.gz" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
