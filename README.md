@@ -47,7 +47,7 @@ Odyssey Launcher runs on Windows and Linux, and performance is its headline feat
 
 ### RomM
 
-Connect your [RomM](https://romm.app) server (version 5 or later) during the setup or in the settings.
+Connect your [RomM](https://romm.app) server (version 5 or later; 5.5 or later to sync saves) during the setup or in the settings.
 
 - The server's games show beside your own. Press A on one to download it and play. If the download stops, it picks up where it left off.
 - Link your profile to your RomM account and your saves sync before and after each game. So do savestates from RetroArch, PCSX2 and PPSSPP. Play offline and they sync once the server is back.

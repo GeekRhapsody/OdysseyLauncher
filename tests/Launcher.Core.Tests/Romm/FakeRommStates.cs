@@ -139,6 +139,16 @@ internal sealed partial class FakeRommStates
                     list.Add(Json(key.Slot, head, _channels.GetValueOrDefault((key.User, fileId))));
                 }
 
+                // A slot only plain uploads went to has a channel with no current.
+                foreach (var slot in _saves.Saves.Where(s => s.User == User(request) && s.RomId == rom && !_saves.Heads.ContainsKey((s.User, rom, s.Slot))).Select(s => s.Slot).Distinct())
+                {
+                    list.Add(new JsonObject
+                    {
+                        ["id"] = FakeRommSaves.ChannelId(rom, slot), ["label"] = slot == SyncedSaves.Autosave ? "default" : slot, ["is_own"] = true,
+                        ["is_hardcore"] = false, ["current_snapshot_id"] = null, ["current"] = null,
+                    });
+                }
+
                 return FakeHttpHandler.Json(list.ToJsonString());
             }
 
@@ -203,25 +213,42 @@ internal sealed partial class FakeRommStates
         }
     }
 
-    /// <summary>A push of one of the user's own saves (<c>copy_of</c>), which becomes its slot's current; refused when it's stale.</summary>
+    /// <summary>Fails the next push (HTTP 500), as a server that goes down after an upload does.</summary>
+    public bool FailNext { get; set; }
+
+    /// <summary>The saves pushes copied into their channels, by id.</summary>
+    public List<int> Copied { get; } = [];
+
+    /// <summary>
+    /// A push of one of the user's own saves (<c>copy_of</c>), which becomes its slot's current, by the emulator and core
+    /// the push names; refused when it's stale.
+    /// </summary>
     private HttpResponseMessage CopySave(int user, JsonNode manifest, int saveId)
     {
         var save = _saves.Saves.Single(s => s.Id == saveId && s.User == user);
         var key = (user, save.RomId, save.Slot);
         var channel = _channels.GetValueOrDefault((user, manifest["rom_file_id"]!.GetValue<int>()));
-        if (_saves.Heads[key].IsHardcore)
+        var head = _saves.Heads.GetValueOrDefault(key);
+        if (FailNext)
+        {
+            FailNext = false;
+            return FakeHttpHandler.Json("{}", HttpStatusCode.BadRequest);
+        }
+
+        if (head is { IsHardcore: true })
         {
             return FakeHttpHandler.Json("""{"hardcore_downgrade": true}""", HttpStatusCode.Conflict);
         }
 
-        if (RefuseNext || manifest["expected_current_id"]!.GetValue<int>() != SnapshotOf(_saves.Heads[key]))
+        if (RefuseNext || manifest["expected_current_id"]?.GetValue<int>() != (head is null ? null : SnapshotOf(head)))
         {
             RefuseNext = false;
             Refused++;
-            return FakeHttpHandler.Json(new JsonObject { ["current"] = Json(save.Slot, _saves.Heads[key], channel)["current"]!.DeepClone() }.ToJsonString(), HttpStatusCode.Conflict);
+            return FakeHttpHandler.Json(new JsonObject { ["current"] = head is null ? null : Json(save.Slot, head, channel)["current"]!.DeepClone() }.ToJsonString(), HttpStatusCode.Conflict);
         }
 
-        _saves.Heads[key] = new FakeRommSaves.Head(save);
+        Copied.Add(saveId);
+        _saves.Heads[key] = new FakeRommSaves.Head(save with { Emulator = manifest["emulator"]!.GetValue<string>(), Core = manifest["core"]?.GetValue<string>() });
         return FakeHttpHandler.Json(Json(save.Slot, _saves.Heads[key], channel)["current"]!.ToJsonString(), HttpStatusCode.Created);
     }
 
@@ -232,7 +259,7 @@ internal sealed partial class FakeRommStates
     {
         var current = states?.Current is { } snapshot ? Json(snapshot) : new JsonObject { ["states"] = new JsonObject() };
         current["id"] = SnapshotOf(head);
-        current["save"] = new JsonObject { ["id"] = head.Save.Id, ["content_hash"] = head.Save.Md5, ["emulator"] = head.Save.Emulator, ["core"] = head.Save.Core };
+        current["save"] = new JsonObject { ["id"] = head.Save.Id, ["file_name"] = head.Save.FileName, ["content_hash"] = head.Save.Md5, ["emulator"] = head.Save.Emulator, ["core"] = head.Save.Core };
         current["device"] = head.Device is null ? null : new JsonObject { ["id"] = "device-" + head.Device, ["name"] = head.Device };
         return new JsonObject
         {

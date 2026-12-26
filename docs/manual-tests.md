@@ -1311,6 +1311,20 @@ This checks R10 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R10) on your R
 - Any step where the wrong save was played, with the log's `Saves:` lines (as [RomM save sync](#romm-save-sync)'s Send back).
 - Step 6: what RomM shows as the save's file name and emulator, and whether the clock carried over in each direction.
 
+## RomM save sync: as Batocera's
+
+This checks R12's first phase (ARCHITECTURE.md A5 RomM, "As Batocera does"; ROADMAP.md R12) on your RomM server (about 45 minutes). Use two computers, or two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2, **both with this version**: an older one can't read the new PSP zips, and could replace them.
+
+1. **A first save** (about 10 minutes). In A, play a SNES or GBA game that has no savestates on RomM, save in it, quit. RomM's page for the game shows a snapshot with the save, its emulator `libretro` and its core. Launch it in B: your progress is there. Save further on in B, quit, and launch it in A: B's progress is there.
+2. **With savestates** (about 10 minutes). The same with a game that has some: they carry over too, and none is missing on RomM.
+3. **A PSP game synced before** (about 10 minutes). In A, launch a PSP game an earlier version synced, without playing it on: no question about its save. Quit: the log has `<id>.zip ... sent to RomM` once, though nothing changed. Launch it in B: your progress is there.
+4. **All saves** (about 10 minutes, by how many games you have). Press "Sync all saves" (Settings, Library, RomM server). The log has `made its channel's first snapshot on RomM` for games synced before. Press it again: it sends nothing, and the log has no more such lines.
+5. **With Batocera** (a build with its RomM save sync, version 45). Carry a SNES save and a PSP save each way, with the same core on both.
+
+### Send back
+
+- Any step where the wrong save was played or a question was asked that shouldn't have been, with the log's `Saves:` lines (as [RomM save sync](#romm-save-sync)'s Send back).
+
 ## Mega-CD backup RAM per game
 
 This checks that a Mega-CD or Sega CD game in Genesis Plus GX keeps its own backup RAM, and syncs it (ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM"), with your real RetroArch, the two user folders of "RomM save sync" and a Mega-CD game on RomM whose saves you know (about 45 minutes). Before you start, copy RetroArch's `retroarch.cfg`, `retroarch-core-options.cfg` and `config\Genesis Plus GX\` somewhere, to compare.

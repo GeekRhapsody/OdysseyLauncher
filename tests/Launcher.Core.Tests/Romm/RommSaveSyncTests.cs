@@ -400,6 +400,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     {
         FindFZero();
         await MakeConflictAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(OnServer()!);
         var pull = await _a.BeforeLaunchAsync();
         _a.Sync.SyncFile = async (_, ct) =>
         {
@@ -510,6 +511,143 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_first_save_makes_its_channel_s_snapshot_as_Batocera_s_and_carries_on_on_the_other_computer()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+
+        var first = await _a.AfterGameAsync();
+        await _b.BeforeLaunchAsync();
+        Assert.Equal(Bytes(1), _b.ReadSave());
+        _b.WriteSave(Bytes(2));
+        await _b.AfterGameAsync();
+        await _a.BeforeLaunchAsync();
+
+        Assert.Empty(first.Problems);
+        Assert.Equal(Bytes(2), _a.ReadSave());
+        Assert.Equal(("libretro", "snes9x"), (Head!.Save.Emulator, Head.Save.Core));
+        Assert.Equal(Bytes(2), Head.Save.Bytes);
+        Assert.Single(_states.Copied);
+    }
+
+    [Fact]
+    public async Task A_launch_with_nothing_new_reads_the_channels_once_as_before_for_the_states_alone()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        var before = _handler.Count("/api/channels");
+
+        await _a.BeforeLaunchAsync();
+
+        Assert.Equal(before + 1, _handler.Count("/api/channels"));
+    }
+
+    [Fact]
+    public async Task A_first_snapshot_that_fails_leaves_the_save_to_be_sent_again()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        _states.FailNext = true;
+
+        var after = await _a.AfterGameAsync();
+        Assert.Single(after.Problems);
+        await _b.BeforeLaunchAsync();
+        Assert.False(File.Exists(_b.SavePath()));
+        await _a.Sync.SendUnsentAsync(null, Ct);
+        await _b.BeforeLaunchAsync();
+
+        Assert.Equal(Bytes(1), Head!.Save.Bytes);
+        Assert.Equal(Bytes(1), _b.ReadSave());
+        Assert.Equal(Bytes(1), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task A_first_snapshot_another_device_got_in_before_is_asked_about()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        _states.RefuseNext = true;
+
+        var after = await _a.AfterGameAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(9), "libretro", core: "snes9x"));
+        var pull = await _a.BeforeLaunchAsync();
+
+        Assert.Single(after.Problems);
+        Assert.Single(pull.Conflicts);
+        Assert.Equal(Bytes(1), _a.ReadSave());
+    }
+
+    [Fact]
+    public async Task A_pass_makes_the_snapshot_a_save_already_in_sync_lacks_and_only_once()
+    {
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        Assert.Equal("retroarch", OnServer()!.Emulator);
+        FindFZero();
+
+        await _a.BeforeLaunchAsync();
+        Assert.Empty(_states.Copied);
+        var pass = await _a.Sync.PassAsync(null, Ct);
+        var again = await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal((0, 0, 0), (pass.Uploaded, again.Uploaded, pass.Problems.Count));
+        Assert.Single(_states.Copied);
+        Assert.Equal(("libretro", "snes9x"), (Head!.Save.Emulator, Head.Save.Core));
+        Assert.Equal(SaveSyncState.UpToDate, (await _a.StatusAsync()).State);
+    }
+
+    [Fact]
+    public async Task A_clock_keeps_its_own_slot_and_label_and_still_carries_on_on_the_other_computer()
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        File.WriteAllBytes(Path.ChangeExtension(_a.SavePath(), ".rtc"), Bytes(2));
+
+        await _a.AfterGameAsync();
+        await _b.BeforeLaunchAsync();
+
+        Assert.Equal("retroarch", OnServer("autosave.rtc")!.Emulator);
+        Assert.Equal(Bytes(2), File.ReadAllBytes(Path.ChangeExtension(_b.SavePath(), ".rtc")));
+    }
+
+    [Fact]
+    public async Task A_save_sent_while_the_channel_holds_another_core_s_unseen_replaces_it_with_that_one_kept()
+    {
+        FindFZero();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(7), "libretro", core: "bsnes"));
+        _a.WriteSave(Bytes(1));
+
+        var after = await _a.AfterGameAsync();
+        await _b.BeforeLaunchAsync();
+
+        Assert.Empty(after.Problems);
+        Assert.Equal(Bytes(1), Head!.Save.Bytes);
+        Assert.Equal(Bytes(1), _b.ReadSave());
+        Assert.Equal(KeptFrom.Server, _a.Kept(Bytes(7))!.From);
+    }
+
+    [Theory]
+    [InlineData("eeprom")]
+    [InlineData("backup.ram")]
+    public async Task Batocera_s_save_in_a_form_not_read_yet_is_left_both_ways(string name)
+    {
+        FindFZero();
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", name, Bytes(5), "libretro", core: "snes9x"));
+
+        var pull = await _a.BeforeLaunchAsync();
+        _a.WriteSave(Bytes(2));
+        var after = await _a.AfterGameAsync();
+
+        Assert.Equal((0, 0, 0), (pull.Downloaded, pull.Conflicts.Count, after.Uploaded));
+        Assert.Single(pull.Notes);
+        Assert.Equal(Bytes(2), _a.ReadSave());
+        Assert.Equal(Bytes(5), Head!.Save.Bytes);
+    }
+
+    [Fact]
     public async Task A_save_deleted_there_isn_t_deleted_here_nor_sent_back()
     {
         _a.WriteSave(Bytes(1));
@@ -554,11 +692,65 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.Equal(("ULUS10041.zip", "ppsspp", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
         using (var archive = new ZipArchive(new MemoryStream(zip.Bytes)))
         {
-            Assert.Equal(["SAVEDATA/ULUS10041DATA00/DATA.BIN", "SAVEDATA/ULUS10041DATA00/PARAM.SFO"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+            Assert.Equal(["ULUS10041DATA00/DATA.BIN", "ULUS10041DATA00/PARAM.SFO"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
         }
 
         Assert.Equal(Bytes(2), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/PARAM.SFO")));
         Assert.Equal(SaveSyncState.UpToDate, (await _b.StatusAsync(Lumines)).State);
+    }
+
+    [Fact]
+    public async Task A_PSP_save_synced_in_the_old_zip_isn_t_a_change_and_goes_up_again_after_the_game()
+    {
+        await SyncOldPspAsync();
+
+        var pull = await _a.BeforeLaunchAsync(Lumines);
+        Assert.Equal(SaveSyncState.UpToDate, (await _a.StatusAsync(Lumines)).State);
+        var after = await _a.AfterGameAsync(Lumines);
+        var pass = await _a.Sync.PassAsync(null, Ct);
+        await _b.BeforeLaunchAsync(Lumines);
+
+        Assert.Equal((0, 0, 0), (pull.Downloaded, pull.Uploaded, pull.Conflicts.Count));
+        Assert.Equal((1, 0), (after.Uploaded, pass.Uploaded));
+        using (var archive = new ZipArchive(new MemoryStream(_server.Current(Ana, Lumines, "autosave")!.Bytes)))
+        {
+            Assert.Equal("ULUS10041DATA00/DATA.BIN", Assert.Single(archive.Entries).FullName);
+        }
+
+        Assert.Equal(Bytes(1), File.ReadAllBytes(_b.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
+    }
+
+    [Fact]
+    public async Task A_PSP_save_synced_in_the_old_zip_and_changed_there_comes_down_and_changed_on_both_sides_is_asked()
+    {
+        await SyncOldPspAsync();
+        _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(4))), "ppsspp", zipped: true);
+        var pull = await _a.BeforeLaunchAsync(Lumines);
+        Assert.Equal((1, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal(Bytes(4), File.ReadAllBytes(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
+
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(5));
+        _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("ULUS10041DATA00/DATA.BIN", Bytes(6))), "ppsspp", zipped: true);
+        var both = await _a.BeforeLaunchAsync(Lumines);
+
+        Assert.Single(both.Conflicts);
+        Assert.Equal(Bytes(5), File.ReadAllBytes(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
+    }
+
+    [Theory]
+    [InlineData("ppsspp", 1)]
+    [InlineData("other", 0)]
+    public async Task Batocera_s_PSP_save_from_RetroArch_s_core_comes_down_when_its_core_is_PPSSPP_s(string core, int downloaded)
+    {
+        _states.RomOf[LuminesFile] = Lumines;
+        UseStates();
+        _server.Heads[(Ana, Lumines, "autosave")] =
+            new(_server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("ULUS10041DATA00/DATA.BIN", Bytes(3))), "libretro", zipped: true, core: core));
+
+        var pull = await _a.BeforeLaunchAsync(Lumines);
+
+        Assert.Equal(downloaded, pull.Downloaded);
+        Assert.Equal(downloaded == 1, File.Exists(_a.PspPath("SAVEDATA/ULUS10041DATA00/DATA.BIN")));
     }
 
     [Fact]
@@ -1008,8 +1200,27 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         _server.Heads[(Ana, FZero, "autosave")] = new(OnServer()! with { Core = core }, hardcore);
     }
 
+    /// <summary>F-Zero's default channel's current, or null.</summary>
+    private FakeRommSaves.Head? Head => _server.Heads.GetValueOrDefault((Ana, FZero, "autosave"));
+
+    /// <summary>Lumines's save on both sides and in its record as it was synced until 2026-12-26, its zip's names from <c>SAVEDATA/</c>.</summary>
+    private async Task SyncOldPspAsync()
+    {
+        _a.WritePsp("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1));
+        var stored = _server.Put(Ana, Lumines, "autosave", "ULUS10041.zip", Zip(("SAVEDATA/ULUS10041DATA00/DATA.BIN", Bytes(1))), "ppsspp", zipped: true);
+        var record = new StoredRecord("ULUS10041.zip", stored.Md5, stored.Md5, stored.Id, stored.Md5, 1);
+        await _a.Library.WriteAsync(c =>
+        {
+            RommSaveStore.SetRecord(c, "ana", new GameKey("psp", "lumines [ulus10041].cso"), "autosave", Lumines, record);
+            return true;
+        }, Ct);
+    }
+
     /// <summary>Batocera's push of a save of several files: one zip, its slot's current.</summary>
-    private void PutZip(params (string Name, byte[] Bytes)[] files)
+    private void PutZip(params (string Name, byte[] Bytes)[] files) =>
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).zip", Zip(files), "libretro", zipped: true, core: "snes9x"));
+
+    private static byte[] Zip(params (string Name, byte[] Bytes)[] files)
     {
         using var bytes = new MemoryStream();
         using (var zip = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
@@ -1021,7 +1232,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
             }
         }
 
-        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).zip", bytes.ToArray(), "libretro", zipped: true, core: "snes9x"));
+        return bytes.ToArray();
     }
 
     private async Task MakeConflictAsync()

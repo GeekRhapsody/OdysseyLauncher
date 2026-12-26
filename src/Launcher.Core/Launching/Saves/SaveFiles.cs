@@ -24,6 +24,9 @@ public static class SaveFiles
 
     private const string Part = ".odyssey-part";
 
+    /// <summary>What a PSP zip's names began with until 2026-12-26: such zips are still on servers and among the kept copies.</summary>
+    private const string FormerPspPrefix = SyncedSaves.SaveData + "/";
+
     /// <summary>A whole folder's last version while the server's takes its place, when it isn't kept (a Switch game's).</summary>
     private const string Replaced = ".odyssey-replaced";
 
@@ -58,6 +61,22 @@ public static class SaveFiles
 
         var files = Files(folder, save);
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileHash(f.Path, whole: false))));
+    }
+
+    /// <summary>
+    /// The hash <see cref="Hash"/> gave the same files until 2026-12-26, when a PSP zip's names began with
+    /// <c>SAVEDATA/</c>: a server's zip or a record with it is this save. Null for another save, or one that isn't here.
+    /// </summary>
+    public static string? FormerHash(string folder, SyncedSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        if (!save.IsPsp)
+        {
+            return null;
+        }
+
+        var files = Files(folder, save);
+        return files.Count == 0 ? null : CombinedHash(files.Select(f => (FormerPspPrefix + f.Name, FileHash(f.Path, whole: false))));
     }
 
     /// <summary>The save's size here (a zipped save's files together) and when it was last written, for a negotiation.</summary>
@@ -161,7 +180,7 @@ public static class SaveFiles
 
     /// <summary>
     /// Puts the save's bytes in place: a file beside its place, then moved over it; a PSP game's zip's files each so,
-    /// every one under <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder, none deleted; a whole folder's zip (a
+    /// every one in a save folder in PPSSPP's <see cref="SyncedSaves.SaveData"/>, none deleted; a whole folder's zip (a
     /// PC game's copy, a Switch game's title folder, a Wii game's <c>data/</c>) as the folder whole, written beside it,
     /// then moved, a PC game's last version kept as <c>.previous</c> (R3: a save the game deleted mustn't come back); a
     /// GameCube game's zip as its <c>.gci</c> files in its card folder, the game's files it lacks removed (R7). The caller
@@ -194,7 +213,7 @@ public static class SaveFiles
 
         // A whole folder's files go into a folder beside it, which then replaces it.
         var whole = save.Whole is { } relative ? Path.Combine(folder, relative) : null;
-        var targets = Targets(Entries(zip), root, whole ?? Path.Combine(root, SyncedSaves.SaveData), save.Name);
+        var targets = save.IsPsp ? PspTargets(Entries(zip), root, save.Name) : Targets(Entries(zip), root, whole ?? root, save.Name);
         var into = whole is null ? null : whole + PcSaves.Writing;
         if (into is not null && Directory.Exists(into))
         {
@@ -310,6 +329,17 @@ public static class SaveFiles
         return targets;
     }
 
+    /// <summary>A PSP zip's <see cref="Targets"/>, its names from the save folders or, as they were, from <c>SAVEDATA/</c>.</summary>
+    /// <exception cref="SaveFileException">A file isn't in a save folder; nothing is written.</exception>
+    private static List<(ZipArchiveEntry Entry, string Path)> PspTargets(List<ZipArchiveEntry> entries, string saveData, string name)
+    {
+        var prefix = entries.Any(e => e.FullName.StartsWith(FormerPspPrefix, StringComparison.Ordinal)) ? FormerPspPrefix : string.Empty;
+        var stray = entries.FirstOrDefault(e => !e.FullName.StartsWith(prefix, StringComparison.Ordinal));
+        var targets = stray is null ? Targets(entries, saveData, saveData, name, prefix.Length) : [];
+        stray ??= targets.FirstOrDefault(t => Path.GetDirectoryName(t.Path) == Path.GetFullPath(saveData)).Entry;
+        return stray is null ? targets : throw new SaveFileException($"The server's {name} has a file outside its place ({stray.FullName}), so it wasn't used.");
+    }
+
     /// <summary>
     /// <paramref name="written"/> becomes <paramref name="folder"/>, whose last version is kept as <c>.previous</c> with
     /// <paramref name="keepPrevious"/>, else deleted once the new one is in place.
@@ -338,10 +368,11 @@ public static class SaveFiles
     /// <summary>
     /// The folder a zipped save's names are relative to: its own (<see cref="SyncedSave.Root"/>: a Wii game's title
     /// category, a GameCube game's card, R7), else its whole folder (a PC game's copy, R3; a Switch game's title folder),
-    /// else PPSSPP's PSP folder in the profile's system folder (<see cref="ProfileSaves.PpssppPspFolder"/>).
+    /// else PPSSPP's <see cref="SyncedSaves.SaveData"/> (in <see cref="ProfileSaves.PpssppPspFolder"/>).
     /// </summary>
     private static string ZipRoot(string folder, SyncedSave save) =>
-        save.Root is { } root ? Path.Combine(folder, root) : save.Whole is { } whole ? Path.Combine(folder, whole) : ProfileSaves.PpssppPspFolder(folder);
+        save.Root is { } root ? Path.Combine(folder, root) : save.Whole is { } whole ? Path.Combine(folder, whole)
+        : Path.Combine(ProfileSaves.PpssppPspFolder(folder), SyncedSaves.SaveData);
 
     /// <summary>
     /// A file's hash, read again only when its size or time changed since it was last hashed: a <paramref name="whole"/>

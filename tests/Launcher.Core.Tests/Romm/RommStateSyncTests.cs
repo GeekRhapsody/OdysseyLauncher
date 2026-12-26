@@ -210,6 +210,7 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         Assert.Equal(2, report.Uploaded);
         Assert.Equal(Bytes(8), _saves.Current(Ana, FZero, "autosave")!.Bytes);
         Assert.Equal(Bytes(1), OnServer("0"));
+        Assert.Contains("\"emulator\":\"libretro\"", _handler.Requests.Last(r => r.Uri.AbsolutePath == "/api/snapshots").Body, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -223,7 +224,8 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         var passB = await _b.Sync.PassAsync(null, Ct);
 
         Assert.Equal((1, 1), (passA.Uploaded, passB.Uploaded));
-        Assert.Equal(channelReads, _handler.Count("/api/channels"));
+        // The one read is for its save's snapshot.
+        Assert.Equal(channelReads + 1, _handler.Count("/api/channels"));
         Assert.False(File.Exists(_b.StatePath("F-Zero (USA).state")));
     }
 

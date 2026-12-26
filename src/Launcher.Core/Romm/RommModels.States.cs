@@ -43,6 +43,10 @@ public sealed record RommSnapshotInfo
 /// <summary>The save in a snapshot: its hash, as RomM's saves give it, and the libretro core that wrote it when the client said.</summary>
 public sealed record RommSnapshotSave
 {
+    public int Id { get; init; }
+
+    public string FileName { get; init; } = string.Empty;
+
     public string? ContentHash { get; init; }
 
     public string? Core { get; init; }

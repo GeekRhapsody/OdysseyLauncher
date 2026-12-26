@@ -13,7 +13,7 @@ namespace Launcher.Core.Launching.Saves;
 /// <param name="Name">The file's name on RomM (RomM adds a time tag): a plain save's own name, or a zipped save's <c>&lt;id&gt;.zip</c>.</param>
 /// <param name="Paths">
 /// With '/': a plain save's one file, relative to the profile's system folder, whether it's there or not; a zipped
-/// save's folders that are there now, relative to PPSSPP's PSP folder in it (<see cref="ProfileSaves.PpssppPspFolder"/>).
+/// save's folders that are there now, relative to its zip's root (a PSP game's, to <see cref="SyncedSaves.SaveData"/> in PPSSPP's PSP folder).
 /// </param>
 /// <param name="Zipped">Its folders travel as one zip (a PSP game's save folders, a PC game's copy).</param>
 public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> Paths, bool Zipped)
@@ -21,8 +21,7 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// <summary>
     /// A save that's one folder, relative to the profile's system folder with '/', which its zip's names are relative to
     /// and which a zip from the server replaces whole: a PC game's copy (R3), a Switch game's title folder in Eden's NAND.
-    /// Null for a PSP game's, whose zip's names are relative to PPSSPP's PSP folder and which only adds files under
-    /// <see cref="SyncedSaves.SaveData"/>.
+    /// Null for a PSP game's (<see cref="IsPsp"/>), which only adds files under <see cref="SyncedSaves.SaveData"/>.
     /// </summary>
     public string? Whole { get; init; }
 
@@ -58,6 +57,9 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// R11): never sent, and left out of a zip from the server, which another client puts it in. Null for none.
     /// </summary>
     public string? Skipped { get; init; }
+
+    /// <summary>A PSP game's save folders, the one zipped save with no place of its own: they're in <see cref="SyncedSaves.SaveData"/>.</summary>
+    public bool IsPsp => Zipped && Whole is null && Root is null && Parts is null;
 }
 
 /// <summary>A part of a zipped save (<see cref="SyncedSave.Parts"/>): its names' prefix in the zip, and its folder, relative to the profile's system folder, with '/'.</summary>
@@ -365,8 +367,9 @@ public static partial class SyncedSaves
 
     /// <summary>
     /// A PSP game's save folders (<c>SAVEDATA/&lt;id&gt;…</c> in PPSSPP's PSP folder, a game may have several: its saves, its system data),
-    /// and those it wrote before, as one zip named by the id: with no folder here yet, a save that isn't here. None when
-    /// the id can't be read and the game wrote nothing yet.
+    /// and those it wrote before, as one zip named by the id, its names from the save folders as sigil's are (Batocera's
+    /// sync reads no other): with no folder here yet, a save that isn't here. None when the id can't be read and the game
+    /// wrote nothing yet.
     /// </summary>
     private static List<SyncedSave> Psp(string folder, string? id, IReadOnlyCollection<string> learned)
     {
@@ -377,7 +380,7 @@ public static partial class SyncedSaves
         {
             foreach (var save in Directory.EnumerateDirectories(root, id + "*"))
             {
-                folders.Add(SaveData + "/" + Path.GetFileName(save));
+                folders.Add(Path.GetFileName(save));
             }
         }
 
@@ -385,11 +388,11 @@ public static partial class SyncedSaves
         {
             if (path.StartsWith(SaveData + "/", StringComparison.Ordinal) && Directory.Exists(Path.Combine(psp, path)))
             {
-                folders.Add(path);
+                folders.Add(path[(SaveData.Length + 1)..]);
             }
         }
 
-        var name = id ?? (folders.Count > 0 ? folders.Min![(SaveData.Length + 1)..] : null);
+        var name = id ?? (folders.Min);
         if (name is null)
         {
             return [];

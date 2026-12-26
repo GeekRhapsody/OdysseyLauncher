@@ -59,6 +59,9 @@ public sealed partial class RommSaveSync
         /// it's the same save whichever PPSSPP wrote it.
         /// </summary>
         public string? SaveCore => Kind == ProfileSaves.RetroArch ? Core : null;
+
+        /// <summary>The core whose saves of Batocera's (<see cref="Libretro"/>) are the game's: its own, or PPSSPP's for a PSP game, whose zip is the same whichever PPSSPP wrote it.</summary>
+        public string? ReadCore => Kind == ProfileSaves.Ppsspp ? PpssppCore : SaveCore;
     }
 
     /// <summary>PPSSPP's libretro core, whose saves are PPSSPP's (<see cref="SavesKind"/>).</summary>
@@ -100,8 +103,9 @@ public sealed partial class RommSaveSync
     }
 
     /// <summary>
-    /// The emulator Batocera names a RetroArch core's saves with (R10; docs/romm-save-sync.md). RomM's answer doesn't
-    /// say which core, so one is the game's only when its channel says so (<see cref="WithoutOtherCoresAsync"/>).
+    /// The emulator Batocera names a RetroArch core's saves with (R10; docs/romm-save-sync.md), and so do we
+    /// (<see cref="LabelOf"/>). RomM's answer doesn't say which core, so one is the game's only when its channel says so
+    /// (<see cref="WithoutOtherCoresAsync"/>).
     /// </summary>
     private const string Libretro = "libretro";
 
@@ -389,10 +393,10 @@ public sealed partial class RommSaveSync
                 continue;
             }
 
-            string? here;
+            string? here, former;
             try
             {
-                here = SaveFiles.Hash(target.Folder, save);
+                (here, former) = (SaveFiles.Hash(target.Folder, save), SaveFiles.FormerHash(target.Folder, save));
             }
             catch (SaveFileException)
             {
@@ -401,7 +405,7 @@ public sealed partial class RommSaveSync
             }
 
             var server = record?.SeenServerMd5 ?? record?.ServerMd5;
-            var state = SaveDecision.Decide(here, server, record?.Last) switch
+            var state = Decide(here, former, server, record?.Last) switch
             {
                 SaveAction.Upload => SaveSyncState.ToSend,
                 SaveAction.Download => SaveSyncState.ToFetch,

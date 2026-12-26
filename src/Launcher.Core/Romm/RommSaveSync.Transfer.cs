@@ -132,7 +132,7 @@ public sealed partial class RommSaveSync
     /// <summary>Whether a save <paramref name="emulator"/> wrote may be the target's.</summary>
     private static bool Wrote(string? emulator, Target target) =>
         emulator is null || emulator == target.Kind
-        || (target.SaveCore is { } core && (emulator == Libretro || emulator.Equals(core, StringComparison.OrdinalIgnoreCase)));
+        || (target.ReadCore is { } core && (emulator == Libretro || emulator.Equals(core, StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>Each of the target's saves and the server's: decided, then done, one game's at a time.</summary>
     private async Task<Outcome> SyncTargetAsync(Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, CancellationToken cancellationToken)
@@ -156,7 +156,7 @@ public sealed partial class RommSaveSync
                 return outcome;
             }
 
-            server = await WithoutOtherCoresAsync(target, session, server, cancellationToken).ConfigureAwait(false);
+            server = await WithoutOtherCoresAsync(target, session, server, records, cancellationToken).ConfigureAwait(false);
             target = await TitleFromServerAsync(target, server).ConfigureAwait(false);
             foreach (var save in Slots(target, server))
             {
@@ -216,9 +216,22 @@ public sealed partial class RommSaveSync
     private async Task SyncSaveAsync(
         Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? record, Outcome outcome, CancellationToken cancellationToken)
     {
-        var here = await Task.Run(() => SaveFiles.Hash(target.Folder, save), cancellationToken).ConfigureAwait(false);
-        var action = SaveDecision.Decide(here, server?.Md5, record?.Last);
+        if (target.Kind == ProfileSaves.RetroArch && server is not null && IsUnreadable(server.FileName))
+        {
+            Note(outcome, UnreadableNote(target));
+            return;
+        }
+
+        var (here, former) = await Task.Run(() => (SaveFiles.Hash(target.Folder, save), SaveFiles.FormerHash(target.Folder, save)), cancellationToken).ConfigureAwait(false);
+        var action = Decide(here, former, server?.Md5, record?.Last);
         var step = action == SaveAction.Missing && session.Mode == Mode.Pull && ComesBack(save) ? Step.Download : StepFor(action, session.Mode);
+        var sends = session.Mode is Mode.AfterGame or Mode.Pass;
+        if (step == Step.Record && sends && former is not null && server!.Md5 == former)
+        {
+            // The same save in the zip only this launcher read, until 2026-12-26: sent again as the others read it.
+            step = Step.Upload;
+        }
+
         if (step == Step.Download && session.Mode == Mode.Pass && target.DeferDownloads)
         {
             step = Step.Seen;
@@ -253,6 +266,24 @@ public sealed partial class RommSaveSync
 
                 break;
         }
+
+        // One sent as Batocera's has its snapshot, or it wouldn't have been taken for the game's.
+        if (sends && here is not null && server is { Emulator: not Libretro } && action is SaveAction.Same or SaveAction.Nothing && step != Step.Upload)
+        {
+            await MakeFirstSnapshotAsync(target, session, save, server, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="SaveDecision.Decide"/>, with <paramref name="former"/>, the hash this computer's files had before
+    /// 2026-12-26 (<see cref="SaveFiles.FormerHash"/>), taken for <paramref name="here"/>: a PSP save synced then isn't
+    /// a changed one.
+    /// </summary>
+    private static SaveAction Decide(string? here, string? former, string? server, SyncRecord? last)
+    {
+        return SaveDecision.Decide(here, Now(server), last is null ? null : new SyncRecord(Now(last.LocalMd5), Now(last.ServerMd5)));
+
+        string? Now(string? md5) => md5 is not null && md5 == former ? here : md5;
     }
 
     /// <summary>
@@ -316,19 +347,9 @@ public sealed partial class RommSaveSync
         Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? record, string here, Outcome outcome, CancellationToken cancellationToken)
     {
         var system = target.Game.Key.SystemId;
-        if (server?.Md5 is { } replaced && await Task.Run(() => SaveBackups.Find(target.Backups, system, save.Name, replaced), cancellationToken).ConfigureAwait(false) is null)
+        if (server is not null && !await KeepServerSaveAsync(target, session, save, server, outcome, cancellationToken).ConfigureAwait(false))
         {
-            var old = await session.Client.DownloadSaveAsync(server.SaveId, session.DeviceId, session.SessionId, cancellationToken, keeping: true).ConfigureAwait(false);
-            if (old is null)
-            {
-                outcome.Problems.Add($"The server's {save.Name} couldn't be kept before it was replaced, so it wasn't.");
-                outcome.Failed++;
-                return;
-            }
-
-            var kept = IsPacked(save, server) ? SaveFiles.Unpack(old, save.Name).Save : old;
-            var md5 = ReferenceEquals(kept, old) ? replaced : SaveFiles.HashOf(kept, save.Zipped);
-            await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, kept, md5, KeptFrom.Server, _clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+            return;
         }
 
         var bytes = await Task.Run(() => SaveFiles.Read(target.Folder, save), cancellationToken).ConfigureAwait(false);
@@ -337,8 +358,10 @@ public sealed partial class RommSaveSync
             return;
         }
 
+        var fileId = SyncFile is { } syncFile ? await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) : null;
+        var label = LabelOf(target, save, fileId);
         var sent = await session.Client.UploadSaveAsync(
-            new RommSaveUpload(target.RomId, save.Slot, target.Kind, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true, target.SaveCore), cancellationToken)
+            new RommSaveUpload(target.RomId, save.Slot, label, session.DeviceId, session.SessionId, here, save.Name, bytes, Overwrite: true, target.SaveCore), cancellationToken)
             .ConfigureAwait(false);
         if (sent is null)
         {
@@ -348,10 +371,32 @@ public sealed partial class RommSaveSync
         }
 
         await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, bytes, here, KeptFrom.Here, _clock.GetUtcNow()), CancellationToken.None).ConfigureAwait(false);
-        var synced = await AfterUploadAsync(target, session, save, server, record, sent, here, outcome, cancellationToken).ConfigureAwait(false);
+        var synced = await AfterUploadAsync(target, session, save, server, record, new Upload(sent, here, label, fileId), outcome, cancellationToken).ConfigureAwait(false);
         await RecordAsync(target, save, synced.LocalMd5, synced.ServerMd5!, sent.Id).ConfigureAwait(false);
         outcome.Uploaded++;
         _log.Write(LogLevel.Info, $"Saves: {save.Name} of {target.Game.Title} sent to RomM ({target.Profile.Id}).");
+    }
+
+    /// <summary>The server's save, about to be replaced, kept here first (unless a kept copy has its MD5); false when it couldn't be.</summary>
+    private async Task<bool> KeepServerSaveAsync(Target target, Session session, SyncedSave save, ServerSave server, Outcome outcome, CancellationToken cancellationToken)
+    {
+        var system = target.Game.Key.SystemId;
+        if (server.Md5 is not { } replaced || await Task.Run(() => SaveBackups.Find(target.Backups, system, save.Name, replaced), cancellationToken).ConfigureAwait(false) is not null)
+        {
+            return true;
+        }
+
+        if (await session.Client.DownloadSaveAsync(server.SaveId, session.DeviceId, session.SessionId, cancellationToken, keeping: true).ConfigureAwait(false) is not { } old)
+        {
+            outcome.Problems.Add($"The server's {save.Name} couldn't be kept before it was replaced, so it wasn't.");
+            outcome.Failed++;
+            return false;
+        }
+
+        var kept = IsPacked(save, server) ? SaveFiles.Unpack(old, save.Name).Save : old;
+        var md5 = ReferenceEquals(kept, old) ? replaced : SaveFiles.HashOf(kept, save.Zipped);
+        await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, kept, md5, KeptFrom.Server, _clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>Whether the server's save is a zip of the files we sync one by one (Batocera's, of a save and its clock).</summary>

@@ -292,7 +292,7 @@ public sealed partial class RommSaveSync
             files.Add(new RommStateFile(slot, state.Name, bytes, thumbnail, Path.GetFileName(SyncedStates.Thumbnail(target.Folder, state))));
         }
 
-        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator, rules.Bank, slots, files, session.DeviceId);
+        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator == ProfileSaves.RetroArch ? Libretro : rules.Emulator, rules.Bank, slots, files, session.DeviceId);
         var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
         if (result.HardcoreDowngrade)
         {

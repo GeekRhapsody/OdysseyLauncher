@@ -9,7 +9,8 @@ namespace Launcher.Core.Romm;
 // R10 (ROADMAP.md R10; docs/romm-api.md, "Uploads RomM leaves out"): what a save's channel says that a negotiation
 // doesn't. RomM keeps an upload but leaves it out of its slot's current when the current is hardcore or another core's,
 // and goes on offering the current: taken for a change on the server, it came back over the newer save. Also which core
-// wrote a save of Batocera's, and which device sent the one a conflict is with.
+// wrote a save of Batocera's, and which device sent the one a conflict is with. And the default channel's snapshots
+// (2026-12-26): Batocera reads a game's current one and nothing else, and a plain upload never makes a channel's first.
 public sealed partial class RommSaveSync
 {
     /// <summary>The most a conflict's question waits for the other device's name.</summary>
@@ -48,12 +49,13 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// The server's saves without those of Batocera's that another core wrote, or whose core isn't known: its saves are
-    /// all "libretro"'s in a negotiation, and only their channel names the core. No request without one.
+    /// all "libretro"'s in a negotiation, as ours are, and only their channel names the core. The one last synced is known
+    /// to be the game's, so a launch with nothing new makes no request for it.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, ServerSave>> WithoutOtherCoresAsync(
-        Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, CancellationToken cancellationToken)
+        Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, IReadOnlyDictionary<string, StoredRecord> records, CancellationToken cancellationToken)
     {
-        if (!server.Values.Any(s => s.Emulator == Libretro))
+        if (!server.Any(Unknown))
         {
             return server;
         }
@@ -61,61 +63,138 @@ public sealed partial class RommSaveSync
         IReadOnlyList<RommChannel> channels = SyncFile is { } syncFile && await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is { } fileId
             ? await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false)
             : [];
-        return server.Where(s => s.Value.Emulator != Libretro || CoreOf(s.Key, s.Value) is { } core && core.Equals(target.SaveCore, StringComparison.OrdinalIgnoreCase))
+        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && core.Equals(target.ReadCore, StringComparison.OrdinalIgnoreCase))
             .ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+
+        bool Unknown(KeyValuePair<string, ServerSave> s) => s.Value.Emulator == Libretro && records.GetValueOrDefault(s.Key)?.Last?.ServerMd5 != s.Value.Md5;
 
         string? CoreOf(string slot, ServerSave save) =>
             channels.FirstOrDefault(c => c.IsOf(slot))?.Current?.Save is { } current && current.ContentHash == save.Md5 ? current.Core : null;
     }
 
+    /// <summary>What the member names of sigil's units say a save alone in its file is (its docs/sync.md): not RetroArch's <c>.srm</c>, though RomM offers it as one.</summary>
+    private static readonly HashSet<string> SigilMembers =
+        new(StringComparer.OrdinalIgnoreCase) { "eeprom", "sram", "flash", "pak1", "pak2", "pak3", "pak4", "backup.ram", "cart.ram" };
+
+    /// <summary>Whether the server's save is one of Batocera's N64, Saturn or Mega-CD saves, which written as the <c>.srm</c> would break it.</summary>
+    private static bool IsUnreadable(string serverName) => SigilMembers.Contains(SyncedSaves.WithoutTimeTag(serverName));
+
+    private static string UnreadableNote(Target target) =>
+        $"RomM has a save of {target.Game.Title} in a form this version can't read yet, so your save stays as it is on this computer and that one stays on RomM.";
+
     /// <summary>
-    /// What to record once a save is sent: both sides as it, unless RomM left it out of its slot's current, which is
-    /// still the save it was to replace. Another core's is then replaced by a snapshot of the upload, as the player's
-    /// newest save is the game's whichever core wrote it. A hardcore one stays (the owner's decision, 2026-12-21): the
-    /// server is recorded as it is and this side as not synced, so the old save never comes back over this one, and a
-    /// change to it is asked about.
+    /// The emulator a save is sent as: Batocera's name for a RetroArch game's main save, whose snapshot names the core.
+    /// A save that gets no snapshot (another slot's, a ROM with no file on RomM) keeps its kind, as <see cref="Libretro"/>
+    /// without one is nobody's (<see cref="WithoutOtherCoresAsync"/>).
+    /// </summary>
+    private static string LabelOf(Target target, SyncedSave save, int? fileId) =>
+        save.Slot == SyncedSaves.Autosave && target.SaveCore is not null && fileId is not null ? Libretro : target.Kind;
+
+    /// <summary>A save just sent: RomM's answer, its MD5 here, the emulator it was sent as, and the ROM file its channel is keyed to.</summary>
+    private sealed record Upload(RommSave Sent, string Here, string Label, int? FileId);
+
+    /// <summary>
+    /// What to record once a save is sent: both sides as it, once it's its slot's current. RomM makes it that only when
+    /// the channel has a current it may replace. The default channel's first snapshot is made here from the upload; and
+    /// when RomM left the upload out as another core's, a snapshot of it replaces that one, as the player's newest save
+    /// is the game's whichever core wrote it. A hardcore one stays (the owner's decision, 2026-12-21): the server is
+    /// recorded as it is and this side as not synced, so the old save never comes back over this one, and a change to
+    /// it is asked about. A failure records nothing, so the next sync sends the save again.
     /// </summary>
     private async Task<SyncRecord> AfterUploadAsync(
-        Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? before, RommSave sent, string here, Outcome outcome, CancellationToken cancellationToken)
+        Target target, Session session, SyncedSave save, ServerSave? server, StoredRecord? before, Upload upload, Outcome outcome, CancellationToken cancellationToken)
     {
+        var (sent, here, label, file) = upload;
         var synced = new SyncRecord(here, sent.ContentHash ?? here);
-        if (server?.Md5 is not { } replaced || sent.ChannelId is not { } channelId || SyncFile is not { } syncFile
-            || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
+        if ((server?.Md5 is null && save.Slot != SyncedSaves.Autosave) || sent.ChannelId is not { } channelId || file is not { } fileId)
         {
             return synced;
         }
 
         var channels = await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false);
-        var channel = channels.FirstOrDefault(c => c.Id == channelId);
-        if (channel?.Current?.Save?.ContentHash != replaced)
+        if (channels.FirstOrDefault(c => c.Id == channelId) is not { } channel)
         {
             return synced;
         }
 
-        var hardcore = channel.IsHardcore;
-        if (!hardcore)
+        var current = channel.Current?.Save;
+        var first = channel.CurrentSnapshotId is null;
+        if (first ? save.Slot != SyncedSaves.Autosave
+            : current?.ContentHash == synced.ServerMd5 || (label != Libretro && current?.ContentHash != server?.Md5))
         {
-            var push = new RommSnapshotPush(fileId, channelId, channel.CurrentSnapshotId, target.Kind, target.SaveCore, new Dictionary<string, string>(), [], session.DeviceId) { CopyOfSave = sent.Id };
-            var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
-            if (result.Snapshot is { } made)
-            {
-                return synced with { ServerMd5 = made.Save?.ContentHash ?? synced.ServerMd5 };
-            }
-
-            hardcore = result.HardcoreDowngrade;
+            return synced;
         }
 
-        if (hardcore)
+        var unsynced = new SyncRecord(before?.Last?.LocalMd5, current?.ContentHash ?? synced.ServerMd5);
+        if (channel.IsHardcore)
         {
-            Note(outcome, $"RomM has a hardcore save of {target.Game.Title}, so {save.Name} was stored beside it and your other devices don't get it.");
+            Note(outcome, HardcoreSave(target, save));
+            return unsynced;
+        }
+
+        if (current is not null && target.Kind == ProfileSaves.RetroArch && IsUnreadable(current.FileName))
+        {
+            Note(outcome, UnreadableNote(target));
+            return unsynced;
+        }
+
+        // A save no negotiation offered (another core's) isn't kept yet.
+        if (current is not null && !await KeepServerSaveAsync(
+            target, session, save, new ServerSave(current.Id, current.ContentHash, current.FileName, null, null), outcome, cancellationToken).ConfigureAwait(false))
+        {
+            return unsynced;
+        }
+
+        var result = await session.Client.PushSnapshotAsync(CopyOf(sent.Id, fileId, channel, target, label, session), cancellationToken).ConfigureAwait(false);
+        if (result.Snapshot is { } made)
+        {
+            return synced with { ServerMd5 = made.Save?.ContentHash ?? synced.ServerMd5 };
+        }
+
+        if (result.HardcoreDowngrade)
+        {
+            Note(outcome, HardcoreSave(target, save));
         }
         else
         {
             outcome.Problems.Add($"RomM stored {save.Name}, but another device sent its own meanwhile. The next sync tries again.");
         }
 
-        return new SyncRecord(before?.Last?.LocalMd5, replaced);
+        return unsynced;
     }
+
+    /// <summary>
+    /// The first snapshot of a game's default channel, from a save already in sync: one sent before 2026-12-26, or by a
+    /// client that makes none. Batocera would take the game for one without a save, and send its own.
+    /// </summary>
+    private async Task MakeFirstSnapshotAsync(Target target, Session session, SyncedSave save, ServerSave server, CancellationToken cancellationToken)
+    {
+        if (save.Slot != SyncedSaves.Autosave || SyncFile is not { } syncFile || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
+        {
+            return;
+        }
+
+        var channels = await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false);
+        var channel = channels.FirstOrDefault(c => c.IsOf(save.Slot));
+        if (channel is { IsHardcore: true } or { CurrentSnapshotId: not null })
+        {
+            return;
+        }
+
+        // Refused when another device made one meanwhile, which the next sync then sees.
+        var result = await session.Client.PushSnapshotAsync(CopyOf(server.SaveId, fileId, channel, target, LabelOf(target, save, fileId), session), cancellationToken).ConfigureAwait(false);
+        if (result.Snapshot is not null)
+        {
+            _log.Write(LogLevel.Info, $"Saves: {save.Name} of {target.Game.Title} made its channel's first snapshot on RomM ({target.Profile.Id}).");
+        }
+    }
+
+    /// <summary>A push of one of the user's saves as its channel's current, the channel's states carried.</summary>
+    private static RommSnapshotPush CopyOf(int saveId, int fileId, RommChannel? channel, Target target, string label, Session session) =>
+        new(fileId, channel?.Id, channel?.CurrentSnapshotId, label, target.SaveCore, new Dictionary<string, string>(), [], session.DeviceId) { CopyOfSave = saveId };
+
+    private static string HardcoreSave(Target target, SyncedSave save) =>
+        $"RomM has a hardcore save of {target.Game.Title}, so {save.Name} was stored beside it and your other devices don't get it.";
 
     private static string HardcoreStates(Target target) => $"RomM has a hardcore save of {target.Game.Title}, which takes no savestates, so they stay on this computer.";
 
