@@ -24,7 +24,7 @@ public static class SaveFiles
 
     private const string Part = ".odyssey-part";
 
-    /// <summary>A whole folder's last version while the server's takes its place, when it isn't kept (a Switch game's).</summary>
+    /// <summary>A whole folder's last version while the server's takes its place, when it isn't kept (a Switch game's title folder).</summary>
     private const string Replaced = ".odyssey-replaced";
 
     /// <summary>
@@ -65,6 +65,11 @@ public static class SaveFiles
         }
 
         var files = Files(folder, save);
+        if (save.IsLoneFile && files.Count == 1)
+        {
+            return FileHash(files[0].Path, whole: false);
+        }
+
         return files.Count == 0 ? null : CombinedHash(files.Select(f => (f.Name, FileHash(f.Path, whole: false))));
     }
 
@@ -108,6 +113,11 @@ public static class SaveFiles
         if (files.Count == 0)
         {
             return null;
+        }
+
+        if (save.IsLoneFile)
+        {
+            return File.ReadAllBytes(files[0].Path);
         }
 
         using var bytes = new MemoryStream();
@@ -161,6 +171,18 @@ public static class SaveFiles
             : (ReadEntry(save), clock is null ? null : ReadEntry(clock));
     }
 
+    /// <summary><see cref="HashOf(byte[], bool)"/> for the save's bytes, a GameCube game's one file among them, which isn't in a zip.</summary>
+    /// <exception cref="SaveFileException">A zip past the limits.</exception>
+    /// <exception cref="InvalidDataException">A zipped save's bytes aren't a zip, or a zip's entry is corrupt.</exception>
+    public static string HashOf(byte[] bytes, SyncedSave save)
+    {
+        ArgumentNullException.ThrowIfNull(save);
+        return save.CardCode is not null && !IsZip(bytes) ? Md5(bytes) : HashOf(bytes, save.Zipped);
+    }
+
+    /// <summary>Whether the bytes start as a zip's do.</summary>
+    internal static bool IsZip(byte[] bytes) => bytes.AsSpan().StartsWith("PK\x03\x04"u8);
+
     /// <summary>The hash of a save's bytes as they travel (a zip's of its files, and a file that is a zip's of its contents), as RomM gives it.</summary>
     /// <exception cref="SaveFileException">A zip past the limits.</exception>
     /// <exception cref="InvalidDataException">A zipped save's bytes aren't a zip, or a zip's entry is corrupt.</exception>
@@ -180,9 +202,9 @@ public static class SaveFiles
     /// <summary>
     /// Puts the save's bytes in place: a file beside its place, then moved over it; a PSP game's zip's files each so,
     /// every one in a save folder in PPSSPP's <see cref="SyncedSaves.SaveData"/>, none deleted; a whole folder's zip (a
-    /// PC game's copy, a Switch game's title folder, a Wii game's <c>data/</c>) as the folder whole, written beside it,
+    /// PC game's copy, a Wii game's <c>data/</c>) as the folder whole, written beside it,
     /// then moved, a PC game's last version kept as <c>.previous</c> (R3: a save the game deleted mustn't come back); a
-    /// GameCube game's zip as its <c>.gci</c> files in its card folder, the game's files it lacks removed (R7). The caller
+    /// GameCube game's zip, or its one file, as its <c>.gci</c> files in its card folder, the game's files it lacks removed (R7). The caller
     /// keeps a copy of what's replaced first.
     /// </summary>
     /// <param name="storedName">The name RomM has it under, for a save sigil translates (<see cref="SigilSaves.Restore"/>).</param>
@@ -203,6 +225,13 @@ public static class SaveFiles
             return;
         }
 
+        if (save.CardCode is { } lone && !IsZip(bytes))
+        {
+            var place = ZipRoot(folder, save);
+            WriteCard(place, save, lone, [(SyncedSaves.GciName(place, save.Paths, bytes), bytes, null)]);
+            return;
+        }
+
         using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
         if (save.Parts is { } parts)
         {
@@ -213,7 +242,7 @@ public static class SaveFiles
         var root = ZipRoot(folder, save);
         if (save.CardCode is { } code)
         {
-            WriteCard(root, save, code, Entries(zip));
+            WriteCard(root, save, code, [.. Entries(zip).Select(e => (e.FullName, ReadEntry(e), (DateTime?)e.LastWriteTime.UtcDateTime))]);
             return;
         }
 
@@ -238,24 +267,19 @@ public static class SaveFiles
     }
 
     /// <summary>
-    /// A GameCube game's zip into its card folder: each file a <c>.gci</c> at the zip's root carrying the game's code
-    /// (no other game's save is ever written), then the game's files here the zip lacks removed, so a save deleted
+    /// A GameCube game's files into its card folder: each a <c>.gci</c> with a plain name carrying the game's code (no
+    /// other game's save is ever written), then the game's files here that didn't come removed, so a save deleted
     /// elsewhere doesn't come back.
     /// </summary>
-    /// <exception cref="SaveFileException">A file in the zip isn't one of the game's <c>.gci</c> files; nothing is written.</exception>
-    private static void WriteCard(string card, SyncedSave save, string code, List<ZipArchiveEntry> entries)
+    /// <exception cref="SaveFileException">A file isn't one of the game's <c>.gci</c> files; nothing is written.</exception>
+    private static void WriteCard(string card, SyncedSave save, string code, List<(string Name, byte[] Bytes, DateTime? Written)> files)
     {
-        var files = new List<(string Name, byte[] Bytes, DateTime Written)>();
-        foreach (var entry in entries)
+        foreach (var (name, bytes, _) in files)
         {
-            var bytes = ReadEntry(entry);
-            if (entry.FullName != Path.GetFileName(entry.FullName) || !entry.FullName.EndsWith(".gci", StringComparison.OrdinalIgnoreCase)
-                || bytes.Length < 4 || Encoding.ASCII.GetString(bytes, 0, 4) != code)
+            if (name != Path.GetFileName(name) || !name.EndsWith(".gci", StringComparison.OrdinalIgnoreCase) || !SyncedSaves.IsGci(bytes, code))
             {
-                throw new SaveFileException($"The server's {save.Name} has a file that isn't one of the game's saves ({entry.FullName}), so it wasn't used.");
+                throw new SaveFileException($"The server's {save.Name} has a file that isn't one of the game's saves ({name}), so it wasn't used.");
             }
-
-            files.Add((entry.FullName, bytes, entry.LastWriteTime.UtcDateTime));
         }
 
         foreach (var (name, bytes, written) in files)
@@ -278,7 +302,7 @@ public static class SaveFiles
     /// <exception cref="SaveFileException">A file isn't in one of the parts; nothing is written.</exception>
     private static void WriteParts(string folder, SyncedSave save, IReadOnlyList<SavePart> parts, List<ZipArchiveEntry> entries)
     {
-        entries.RemoveAll(e => save.Skipped is { } skipped && e.FullName.StartsWith(skipped + "/", StringComparison.Ordinal));
+        entries.RemoveAll(e => (save.Skipped is { } skipped && e.FullName.StartsWith(skipped + "/", StringComparison.Ordinal)) || (save.HasSizeFiles && SyncedSaves.IsSizeFile(e.Name)));
         var writes = new List<(string Whole, string Into, List<(ZipArchiveEntry Entry, string Path)> Targets)>();
         foreach (var part in parts)
         {
@@ -306,6 +330,14 @@ public static class SaveFiles
             foreach (var (entry, target) in targets)
             {
                 Replace(target, ReadEntry(entry), entry.LastWriteTime.UtcDateTime);
+            }
+
+            if (save.HasSizeFiles && Directory.Exists(whole))
+            {
+                foreach (var size in Directory.EnumerateFiles(whole).Where(f => SyncedSaves.IsSizeFile(Path.GetFileName(f))))
+                {
+                    File.Copy(size, Path.Combine(into, Path.GetFileName(size)));
+                }
             }
 
             ReplaceFolder(whole, into, keepPrevious: false);
@@ -372,7 +404,7 @@ public static class SaveFiles
 
     /// <summary>
     /// The folder a zipped save's names are relative to: its own (<see cref="SyncedSave.Root"/>: a Wii game's title
-    /// category, a GameCube game's card, R7), else its whole folder (a PC game's copy, R3; a Switch game's title folder),
+    /// category, a GameCube game's card, R7), else its whole folder (a PC game's copy, R3),
     /// else PPSSPP's <see cref="SyncedSaves.SaveData"/> (in <see cref="ProfileSaves.PpssppPspFolder"/>).
     /// </summary>
     private static string ZipRoot(string folder, SyncedSave save) =>
@@ -443,7 +475,7 @@ public static class SaveFiles
                 : [];
             foreach (var file in found)
             {
-                if (file.Name.EndsWith(Part, StringComparison.Ordinal))
+                if (file.Name.EndsWith(Part, StringComparison.Ordinal) || (save.HasSizeFiles && SyncedSaves.IsSizeFile(file.Name)))
                 {
                     continue;
                 }

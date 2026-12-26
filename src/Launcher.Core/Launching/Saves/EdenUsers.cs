@@ -17,7 +17,7 @@ public static class EdenUsers
     /// <summary>Where the users' save folders are in a NAND, with '/': the user space's save data, of no particular title.</summary>
     public const string SaveFolders = "user/save/0000000000000000";
 
-    /// <summary>The device's saves (a user of all zeros): every user's, not synced.</summary>
+    /// <summary>The device's saves (a user of all zeros), which every user shares; a game's travel with its own.</summary>
     public const string Device = "00000000000000000000000000000000";
 
     private const string ProfilesFile = "system/save/8000000000000010/su/avators/profiles.dat";

@@ -375,7 +375,7 @@ public static partial class SigilSaves
     /// <exception cref="SaveFileException">The zip has one, or can't be read.</exception>
     private static void CheckArrived(SigilGame game, SyncedSave save, byte[] bytes)
     {
-        if (!IsZip(bytes))
+        if (!SaveFiles.IsZip(bytes))
         {
             return;
         }
@@ -412,11 +412,9 @@ public static partial class SigilSaves
         }
     }
 
-    private static bool IsZip(byte[] bytes) => bytes.AsSpan().StartsWith("PK\x03\x04"u8);
-
     /// <summary>What's known of a save about to be put in place, which decides how the core's files are read.</summary>
     private static uint Arrived(string folder, SigilGame game, byte[] bytes) =>
-        Features(folder, game, arriving: true, clockArrived: IsZip(bytes));
+        Features(folder, game, arriving: true, clockArrived: SaveFiles.IsZip(bytes));
 
     private static RomFacts FactsOf(SigilGame game)
     {

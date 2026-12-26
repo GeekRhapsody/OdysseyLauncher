@@ -66,8 +66,8 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
         var zip = _server.Current(Ana, IceRink, SyncedSaves.Autosave)!;
         await _core.BeforeLaunchAsync(IceRink);
 
-        Assert.Equal(("GILE.zip", "dolphin", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
-        Assert.Equal(["51-GILE-season.gci"], Entries(zip.Bytes));
+        Assert.Equal(("51-GILE-season.gci", "dolphin", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
+        Assert.Equal(NintendoDiscs.Gci("GILE", "season", 1, "51"), zip.Bytes);
         Assert.Equal(1, _core.Read("gc", "User/GC/USA/Card A/51-GILE-season.gci")[0x40]);
 
         _core.Write("gc", "User/GC/USA/Card A/51-GILE-season.gci", NintendoDiscs.Gci("GILE", "season", 7, "51"));
@@ -77,6 +77,32 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
         Assert.Equal(7, _standalone.Read("gc", "Card A/51-GILE-season.gci")[0x40]);
         Assert.Equal(2, _standalone.Read("gc", "Card A/01-GTEE-other game.gci")[0x40]);
         Assert.Equal(SaveSyncState.UpToDate, (await _standalone.StatusAsync(IceRink)).State);
+    }
+
+    [Fact]
+    public async Task A_GameCube_game_s_second_save_makes_it_a_zip_and_deleting_it_a_file_again()
+    {
+        const string Season = "Card A/51-GILE-season.gci", Ghost = "Card A/51-GILE-ghost.gci", Core = "User/GC/USA/";
+        _standalone.Write("gc", Season, NintendoDiscs.Gci("GILE", "season", 1, "51"));
+        await _standalone.AfterGameAsync(IceRink);
+        await _core.BeforeLaunchAsync(IceRink);
+
+        _core.Write("gc", Core + Ghost, NintendoDiscs.Gci("GILE", "ghost", 2, "51"));
+        await _core.AfterGameAsync(IceRink);
+        var both = _server.Current(Ana, IceRink, SyncedSaves.Autosave)!;
+        await _standalone.BeforeLaunchAsync(IceRink);
+        Assert.Equal("GILE.zip", SyncedSaves.WithoutTimeTag(both.FileName));
+        Assert.Equal(["51-GILE-ghost.gci", "51-GILE-season.gci"], Entries(both.Bytes));
+        Assert.Equal(2, _standalone.Read("gc", Ghost)[0x40]);
+
+        File.Delete(_standalone.SavePath("gc", Season));
+        await _standalone.AfterGameAsync(IceRink);
+        await _core.BeforeLaunchAsync(IceRink);
+
+        Assert.Equal("51-GILE-ghost.gci", SyncedSaves.WithoutTimeTag(_server.Current(Ana, IceRink, SyncedSaves.Autosave)!.FileName));
+        Assert.False(File.Exists(_core.SavePath("gc", Core + Season)));
+        Assert.Equal(2, _core.Read("gc", Core + Ghost)[0x40]);
+        Assert.Equal((0, 0), (await _core.Sync.PassAsync(null, Ct)) is var pass ? (pass.Uploaded, pass.Downloaded) : default);
     }
 
     [Fact]
@@ -132,7 +158,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
         await _standalone.AfterGameAsync(IceRink);
 
         Assert.Equal(new GameTitleId("GILP", GameTitleId.FromRomm), await _standalone.TitleIdAsync(IceRink));
-        Assert.Equal("GILP.zip", SyncedSaves.WithoutTimeTag(_server.Current(Ana, IceRink, SyncedSaves.Autosave)!.FileName));
+        Assert.Equal("51-GILP-season.gci", SyncedSaves.WithoutTimeTag(_server.Current(Ana, IceRink, SyncedSaves.Autosave)!.FileName));
         Assert.Equal(0, sent);
     }
 
@@ -253,7 +279,7 @@ public sealed class DolphinSaveSyncTests : IAsyncLifetime
             return new Computer(root, handler, library);
         }
 
-        private string SavePath(string system, string relative) => Path.Combine(_root, "data", "saves", "ana", system, relative);
+        public string SavePath(string system, string relative) => Path.Combine(_root, "data", "saves", "ana", system, relative);
 
         public void Write(string system, string relative, byte[] bytes)
         {

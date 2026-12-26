@@ -323,7 +323,7 @@ public sealed partial class RommSaveSync : IDisposable
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(target.Server, target.Token, http, mode == Mode.Pull ? 1 : 3);
         var (present, _) = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
-        string[] emulators = target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [target.Kind];
+        string[] emulators = target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
         var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
         var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
         var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds());

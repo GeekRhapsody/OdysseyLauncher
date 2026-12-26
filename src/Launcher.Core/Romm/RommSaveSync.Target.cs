@@ -114,7 +114,15 @@ public sealed partial class RommSaveSync
 
     /// <summary>The emulators a pass asks the server about: the kinds, PC games' (R3), every RetroArch profile's core for the web player's saves, and Batocera's.</summary>
     private string[] PassEmulators() =>
-        [.. Kinds.Append(SyncedSaves.Pc).Append(Libretro).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().SelectMany(CoreNames)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        [.. Kinds.SelectMany(KindNames).Append(SyncedSaves.Pc).Append(Libretro).Concat(_library.Config.Emulators.Values.Select(LibretroCore).OfType<string>().SelectMany(CoreNames)).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
+    /// A kind by every name its saves have on RomM, its own first. Batocera's are its emulators' names, and its Switch
+    /// add-on's are these (es_systems_switch.cfg in github.com/foclabroc/New-batocera-switch, 2026-12-26): sigil's zip is
+    /// the same from Eden, Citron and Ryujinx.
+    /// </summary>
+    private static IEnumerable<string> KindNames(string kind) =>
+        kind == ProfileSaves.Eden ? [kind, "eden-emu", "eden-pgo", "eden-nightly", "citron-emu", "ryujinx-emu"] : [kind];
 
     /// <summary>The names other clients give a core we run: Batocera names Beetle Saturn after its hardware build, and the N64's core has a build for GLES 3.</summary>
     private static readonly string[][] CoreAliases = [["mednafen_saturn", "mednafen_saturn_hw"], ["mupen64plus_next", "mupen64plus_next_gles3"]];

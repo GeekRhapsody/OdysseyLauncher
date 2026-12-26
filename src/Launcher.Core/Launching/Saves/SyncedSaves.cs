@@ -20,15 +20,14 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
 {
     /// <summary>
     /// A save that's one folder, relative to the profile's system folder with '/', which its zip's names are relative to
-    /// and which a zip from the server replaces whole: a PC game's copy (R3), a Switch game's title folder in Eden's NAND.
+    /// and which a zip from the server replaces whole: a PC game's copy (R3), a Wii game's <c>data/</c> (R7).
     /// Null for a PSP game's (<see cref="IsPsp"/>), which only adds files under <see cref="SyncedSaves.SaveData"/>.
     /// </summary>
     public string? Whole { get; init; }
 
     /// <summary>
     /// Whether a <see cref="Whole"/> folder replaced by the server's keeps its last version beside it as
-    /// <c>.previous</c> (a PC game's, R3). A Switch game's doesn't: a folder left among the title folders would be read
-    /// as a title, and the kept copies have it.
+    /// <c>.previous</c> (a PC game's, R3). A Wii game's doesn't: the kept copies have it.
     /// </summary>
     public bool KeepPrevious { get; init; }
 
@@ -42,12 +41,23 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     /// <summary>
     /// A GameCube game's code (R7): its save is the <c>.gci</c> files in <see cref="Root"/> that carry it, among every
     /// other game's. A zip from the server holds only such files, and replaces the game's: one here it lacks is removed.
+    /// One file alone travels as it is, not in a zip, as sigil sends it.
     /// </summary>
     public string? CardCode { get; init; }
 
+    /// <summary>Whether it's a GameCube game's one <c>.gci</c> file, which travels as it is.</summary>
+    public bool IsLoneFile => CardCode is not null && Paths.Count == 1;
+
+    /// <summary>The name it goes to RomM by: its own, or a lone <c>.gci</c> file's.</summary>
+    public string SentName => IsLoneFile ? Paths[0] : Name;
+
+    /// <summary>Whether its parts have a size file of the emulator's own (<see cref="SyncedSaves.IsSizeFile"/>), which stays here: a Switch game's.</summary>
+    public bool HasSizeFiles { get; init; }
+
     /// <summary>
     /// A zipped save whose zip's names are in parts, each one folder here (R8: a 3DS game's <c>&lt;high&gt;/&lt;low&gt;/data</c>,
-    /// its title's save, and <c>&lt;high&gt;/&lt;low&gt;/extdata</c>, its extdata, which are far apart on Azahar's SD card).
+    /// its title's save, and <c>&lt;high&gt;/&lt;low&gt;/extdata</c>, its extdata, which are far apart on Azahar's SD card; a
+    /// Switch game's user's and device's saves).
     /// A zip from the server replaces each part it has whole, and leaves a part it lacks as it is. Null for the others.
     /// </summary>
     public IReadOnlyList<SavePart>? Parts { get; init; }

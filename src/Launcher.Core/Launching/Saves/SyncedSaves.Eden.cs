@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Launcher.Core.Launching.Saves;
 
 /// <summary>
@@ -7,8 +9,9 @@ namespace Launcher.Core.Launching.Saves;
 public sealed record SwitchGame(string? TitleId, string? User);
 
 // Eden and its forks (A5 RomM, "Save sync", eden): a game's save is its title folder in the profile's NAND,
-// nand/user/save/0000000000000000/<user>/<title id>, which travels as one zip named after the title id, its names
-// relative to the title folder, so each computer's own Eden user takes it.
+// nand/user/save/0000000000000000/<user>/<title id>, and for some games (Animal Crossing) the same folder under the
+// device's user of all zeros. They travel as one zip named after the title id, in sigil's shape: "<title id>/..." and
+// "device/<title id>/...", so each computer's own Eden user takes it, and Batocera's too.
 public static partial class SyncedSaves
 {
     /// <summary>Where the users' save folders are in the profile's system folder, with '/'.</summary>
@@ -38,8 +41,21 @@ public static partial class SyncedSaves
         return place is null ? [] : [EdenSave(title, place)];
     }
 
-    /// <summary>The save of <paramref name="title"/> in the title folder <paramref name="place"/> (relative to the system folder), as one zip.</summary>
-    internal static SyncedSave EdenSave(string title, string place) => new(Autosave, title + ".zip", ["."], Zipped: true) { Whole = place };
+    /// <summary>The save of <paramref name="title"/> in the title folder <paramref name="place"/> (relative to the system folder), with the device's of the game, as one zip.</summary>
+    internal static SyncedSave EdenSave(string title, string place) => new(Autosave, title + ".zip", [], Zipped: true)
+    {
+        Parts = [new SavePart(title, place), new SavePart("device/" + title, $"{EdenSaveFolders}/{EdenUsers.Device}/{title}")],
+        HasSizeFiles = true,
+    };
+
+    /// <summary>
+    /// The size file Eden and its like keep in a title folder (<c>.yuzu_save_size</c>, a fork's under its own name): the
+    /// emulator's own, so it neither travels nor goes with a folder that's replaced, as in sigil.
+    /// </summary>
+    internal static bool IsSizeFile(string name) => SizeFile().IsMatch(name);
+
+    [GeneratedRegex(@"^\.[a-z0-9]+_save_size$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex SizeFile();
 
     /// <summary>The title id of a learned path that's a user's title folder in the NAND (<c>nand/user/save/0000000000000000/&lt;user&gt;/&lt;id&gt;</c>), or null.</summary>
     internal static string? EdenTitle(string path)

@@ -67,7 +67,7 @@ public sealed class SwitchSaveSyncTests : IAsyncLifetime
         Assert.Equal(("0100ABCD12340000.zip", "eden", null), (SyncedSaves.WithoutTimeTag(zip.FileName), zip.Emulator, zip.Core));
         using (var archive = new ZipArchive(new MemoryStream(zip.Bytes)))
         {
-            Assert.Equal(["data_008_0000.bin", "meta/index.bin"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+            Assert.Equal(["0100ABCD12340000/data_008_0000.bin", "0100ABCD12340000/meta/index.bin"], archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
         }
 
         Assert.Equal("day 12", File.ReadAllText(_b.TitlePath(MoonGarden, "data_008_0000.bin")));
@@ -88,6 +88,31 @@ public sealed class SwitchSaveSyncTests : IAsyncLifetime
         Assert.False(File.Exists(_b.TitlePath(MoonGarden, "data_009_0000.bin")));
         var userFolder = Path.GetDirectoryName(Path.GetDirectoryName(_b.TitlePath(MoonGarden, "x")))!;
         Assert.Equal([MoonGarden], Directory.GetDirectories(userFolder).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData("eden-emu")]
+    [InlineData("citron-emu")]
+    [InlineData("ryujinx-emu")]
+    public async Task Batocera_s_save_comes_down_whichever_emulator_wrote_it_and_goes_back_up(string emulator)
+    {
+        using var zip = new MemoryStream();
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var writer = new StreamWriter(archive.CreateEntry($"{MoonGarden}/data.bin").Open());
+            writer.Write("from Batocera");
+        }
+
+        _server.Put(Ana, Tagged, "autosave", MoonGarden + ".zip", zip.ToArray(), emulator, zipped: true, core: emulator);
+
+        var pull = await _a.BeforeLaunchAsync(Tagged);
+        Assert.Equal((1, 0), (pull.Downloaded, pull.Problems.Count));
+        Assert.Equal("from Batocera", File.ReadAllText(_a.TitlePath(MoonGarden, "data.bin")));
+        _a.WriteTitle(MoonGarden, "data.bin", "further on");
+        var push = await _a.AfterGameAsync(Tagged);
+
+        Assert.Equal((1, 0), (push.Uploaded, push.Problems.Count));
+        Assert.Equal(0, (await _a.BeforeLaunchAsync(Tagged)).Downloaded);
     }
 
     [Fact]

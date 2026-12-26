@@ -32,7 +32,7 @@ public static partial class SaveBackups
     public static string Root(string saveRoot, string profileId) => Path.Combine(saveRoot, profileId, FolderName);
 
     /// <summary>Keeps <paramref name="bytes"/> as a copy of the save, unless one with its MD5 is there; then the oldest beyond <see cref="Kept"/> go.</summary>
-    /// <param name="storedName">The name a save sigil translates goes by on RomM, which its copy's extension keeps (<see cref="SigilSaves.KeptExtension"/>).</param>
+    /// <param name="storedName">The name a save that has several forms (one sigil translates, a GameCube game's) goes by on RomM, which its copy's extension keeps (<see cref="SigilSaves.KeptExtension"/>).</param>
     public static KeptCopy Keep(string root, string systemId, SyncedSave save, byte[] bytes, string md5, KeptFrom from, DateTimeOffset at, string? storedName = null)
     {
         ArgumentNullException.ThrowIfNull(save);
@@ -103,7 +103,7 @@ public static partial class SaveBackups
         var unit = save.Sigil is null ? null : SigilSaves.Read(folder, save);
         if ((unit?.Bytes ?? (save.Sigil is null ? SaveFiles.Read(folder, save) : null)) is { } current)
         {
-            Keep(root, systemId, save, current, SaveFiles.HashOf(current, save.Zipped), KeptFrom.Here, at, unit?.Name);
+            Keep(root, systemId, save, current, SaveFiles.HashOf(current, save), KeptFrom.Here, at, unit?.Name ?? save.SentName);
         }
     }
 

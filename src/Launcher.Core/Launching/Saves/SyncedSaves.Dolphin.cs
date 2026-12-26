@@ -12,7 +12,7 @@ public sealed record DolphinGame(string Target, bool Wii, bool Core)
 }
 
 // Dolphin (A5 RomM, "Save sync", dolphin), standalone and RetroArch's core alike, in the shape RomM converts for both
-// (docs/romm-api.md, "GameCube and Wii"): a GameCube game's .gci files as one zip, at its root; a Wii game's data/
+// (docs/romm-api.md, "GameCube and Wii"): a GameCube game's .gci file as it is, or several as one zip, at its root; a Wii game's data/
 // folder as one zip of "<code in hex>/data/...". The launch gives standalone Dolphin "Card A" and "nand" in the profile's
 // system folder (ProfileSaves.Prepare); the core keeps Dolphin's whole User folder in it (RetroArch's save folder plus
 // "User": Boot.cpp), its cards in User/GC/<region>/Card A and its NAND in User/Wii.
@@ -98,6 +98,51 @@ public static partial class SyncedSaves
         {
             return null;
         }
+    }
+
+    /// <summary>A <c>.gci</c>'s header: its directory entry on a card, then its blocks.</summary>
+    private const int GciHeader = 0x40;
+
+    private const int GciBlock = 0x2000;
+    private const int GciFileName = 8;
+    private const int GciFileNameLength = 32;
+
+    /// <summary>Whether the bytes are a <c>.gci</c> of the game: its code first, and whole blocks after the header.</summary>
+    internal static bool IsGci(byte[] bytes, string code) =>
+        bytes.Length > GciHeader && (bytes.Length - GciHeader) % GciBlock == 0 && System.Text.Encoding.Latin1.GetString(bytes, 0, 4) == code;
+
+    /// <summary>
+    /// The file a lone <c>.gci</c> from the server goes in: the game's here that holds the same save (by the name in its
+    /// header), else the name Dolphin gives it. A name on the server can have been changed to be stored, and Dolphin
+    /// loads every file in the folder whatever its name.
+    /// </summary>
+    internal static string GciName(string card, IReadOnlyList<string> files, byte[] bytes)
+    {
+        if (bytes.Length < GciHeader)
+        {
+            return "too short.gci";
+        }
+
+        var inside = bytes.AsSpan(GciFileName, GciFileNameLength).ToArray();
+        return files.FirstOrDefault(f => GciHeaderOf(Path.Combine(card, f)) is { } header && header.AsSpan(GciFileName, GciFileNameLength).SequenceEqual(inside)) ?? DolphinName(bytes);
+    }
+
+    /// <summary><c>&lt;maker&gt;-&lt;code&gt;-&lt;name&gt;.gci</c>, with what a file name can't hold escaped as Dolphin does (NandPaths, EscapeFileName).</summary>
+    private static string DolphinName(byte[] gci)
+    {
+        var text = System.Text.Encoding.Latin1.GetString(gci);
+        var name = text.Substring(GciFileName, GciFileNameLength);
+        var end = name.IndexOf('\0', StringComparison.Ordinal);
+        var whole = $"{text.Substring(4, 2)}-{text[..4]}-{(end < 0 ? name : name[..end])}".Replace("__", "\u0001", StringComparison.Ordinal);
+        return string.Concat(whole.Select(c => c == '\u0001' ? "__5f____5f__"
+            : c is < ' ' or >= '\u007f' || "\"*/:<>?\\|".Contains(c, StringComparison.Ordinal) ? $"__{(int)c:x2}__" : c.ToString())) + ".gci";
+    }
+
+    private static byte[]? GciHeaderOf(string path)
+    {
+        var header = new byte[GciHeader];
+        using var file = File.OpenRead(path);
+        return file.ReadAtLeast(header, GciHeader, throwOnEndOfStream: false) == GciHeader ? header : null;
     }
 
     /// <summary>

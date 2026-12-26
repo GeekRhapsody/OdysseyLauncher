@@ -131,7 +131,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>Whether a save <paramref name="emulator"/> wrote may be the target's.</summary>
     private static bool Wrote(string? emulator, Target target) =>
-        emulator is null || emulator == target.Kind || (target.ReadCore is { } core && (emulator == Libretro || SameCore(core, emulator)));
+        emulator is null || KindNames(target.Kind).Contains(emulator, StringComparer.Ordinal) || (target.ReadCore is { } core && (emulator == Libretro || SameCore(core, emulator)));
 
     /// <summary>Each of the target's saves and the server's: decided, then done, one game's at a time.</summary>
     private async Task<Outcome> SyncTargetAsync(Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, CancellationToken cancellationToken)
@@ -283,7 +283,7 @@ public sealed partial class RommSaveSync
         string? brought = null;
         try
         {
-            brought = bytes is null ? null : SaveFiles.HashOf(bytes, save.Zipped);
+            brought = bytes is null ? null : SaveFiles.HashOf(bytes, save);
         }
         catch (Exception e) when (e is SaveFileException or InvalidDataException)
         {
@@ -299,7 +299,7 @@ public sealed partial class RommSaveSync
 
         // Batocera's zip of the save and its clock: the clock's own slot then carries it on.
         var (mine, clock) = IsPacked(save, server) ? SaveFiles.Unpack(bytes, save.Name) : (bytes, null);
-        brought = ReferenceEquals(mine, bytes) ? brought : SaveFiles.HashOf(mine, save.Zipped);
+        brought = ReferenceEquals(mine, bytes) ? brought : SaveFiles.HashOf(mine, save);
 
         // Once the bytes are here, the write and its record finish whatever the time limit says: a save is never half-written.
         var system = target.Game.Key.SystemId;
@@ -312,7 +312,7 @@ public sealed partial class RommSaveSync
             }
 
             SaveFiles.Write(target.Folder, save, mine, server.FileName);
-            SaveBackups.Keep(target.Backups, system, save, mine, brought, KeptFrom.Server, at, save.Sigil is null ? null : server.FileName);
+            SaveBackups.Keep(target.Backups, system, save, mine, brought, KeptFrom.Server, at, StoredName(save, server));
             if (clock is not null)
             {
                 WriteClock(target, clock, at);
@@ -351,7 +351,7 @@ public sealed partial class RommSaveSync
         var fileId = SyncFile is { } syncFile ? await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) : null;
         var label = LabelOf(target, save, fileId);
         var sent = await session.Client.UploadSaveAsync(
-            new RommSaveUpload(target.RomId, save.Slot, label, session.DeviceId, session.SessionId, hash, unit?.Name ?? save.Name, bytes, Overwrite: true, target.SaveCore), cancellationToken)
+            new RommSaveUpload(target.RomId, save.Slot, label, session.DeviceId, session.SessionId, hash, unit?.Name ?? save.SentName, bytes, Overwrite: true, target.SaveCore), cancellationToken)
             .ConfigureAwait(false);
         if (sent is null)
         {
@@ -360,7 +360,7 @@ public sealed partial class RommSaveSync
             return;
         }
 
-        await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, bytes, hash, KeptFrom.Here, _clock.GetUtcNow(), unit?.Name), CancellationToken.None).ConfigureAwait(false);
+        await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, bytes, hash, KeptFrom.Here, _clock.GetUtcNow(), unit?.Name ?? save.SentName), CancellationToken.None).ConfigureAwait(false);
         var synced = await AfterUploadAsync(target, session, save, server, record, new Upload(sent, here, hash, label, fileId), outcome, cancellationToken).ConfigureAwait(false);
         await RecordAsync(target, save, synced.LocalMd5, synced.ServerMd5!, sent.Id).ConfigureAwait(false);
         outcome.Uploaded++;
@@ -384,10 +384,13 @@ public sealed partial class RommSaveSync
         }
 
         var kept = IsPacked(save, server) ? SaveFiles.Unpack(old, save.Name).Save : old;
-        var md5 = ReferenceEquals(kept, old) ? replaced : SaveFiles.HashOf(kept, save.Zipped);
-        await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, kept, md5, KeptFrom.Server, _clock.GetUtcNow(), save.Sigil is null ? null : server.FileName), cancellationToken).ConfigureAwait(false);
+        var md5 = ReferenceEquals(kept, old) ? replaced : SaveFiles.HashOf(kept, save);
+        await Task.Run(() => SaveBackups.Keep(target.Backups, system, save, kept, md5, KeptFrom.Server, _clock.GetUtcNow(), StoredName(save, server)), cancellationToken).ConfigureAwait(false);
         return true;
     }
+
+    /// <summary>The name to keep a copy of the server's save by, when it says which form it's in; null for a save with one form, whose copy may have been unpacked.</summary>
+    private static string? StoredName(SyncedSave save, ServerSave server) => save.Sigil is null && save.CardCode is null ? null : server.FileName;
 
     /// <summary>Whether the server's save is a zip of the files we sync one by one (Batocera's, of a save and its clock).</summary>
     private static bool IsPacked(SyncedSave save, ServerSave server) =>

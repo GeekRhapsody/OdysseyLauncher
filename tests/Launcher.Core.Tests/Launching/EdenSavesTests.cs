@@ -92,7 +92,7 @@ public sealed class EdenSavesTests : IDisposable
 
         Assert.Equal(("autosave", "0100ABCD12340000.zip", true), (save.Slot, save.Name, save.Zipped));
         using var zip = new ZipArchive(new MemoryStream(SaveFiles.Read(Folder, save)!));
-        Assert.Equal(["data_008_0000.bin"], zip.Entries.Select(e => e.FullName));
+        Assert.Equal([$"{MoonGarden}/data_008_0000.bin"], zip.Entries.Select(e => e.FullName));
         Assert.Equal(SaveFiles.HashOf(SaveFiles.Read(Folder, save)!, zipped: true), SaveFiles.Hash(Folder, save));
     }
 
@@ -104,7 +104,7 @@ public sealed class EdenSavesTests : IDisposable
 
         var save = Assert.Single(SyncedSaves.Of(ProfileSaves.Eden, Folder, "Moon Garden.nsp", learned, new SwitchGame(MoonGarden, InesFolder)));
 
-        Assert.Equal(learned[0], save.Whole);
+        Assert.Equal(new SavePart(MoonGarden, learned[0]), save.Parts![0]);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class EdenSavesTests : IDisposable
     {
         var save = SyncedSaves.ForServerSwitch("autosave", "0100ABCD12340000 [2026-12-19_10-00-00-000].zip", InesFolder);
 
-        Assert.Equal($"nand/user/save/0000000000000000/{InesFolder}/{MoonGarden}", save?.Whole);
+        Assert.Equal($"nand/user/save/0000000000000000/{InesFolder}/{MoonGarden}", save?.Parts![0].Folder);
         Assert.Null(SyncedSaves.ForServerSwitch("autosave", "0100ABCD12340000.zip", null));
         Assert.Null(SyncedSaves.ForServerSwitch("autosave.2", "0100ABCD12340000.zip", InesFolder));
         Assert.Null(SyncedSaves.ForServerSwitch("autosave", "0100ABCD12340800.zip", InesFolder));
@@ -152,7 +152,7 @@ public sealed class EdenSavesTests : IDisposable
         WriteTitle(InesFolder, MoonGarden, "data_008_0000.bin", "old");
         WriteTitle(InesFolder, MoonGarden, "stale.bin", "old");
         var save = SyncedSaves.Of(ProfileSaves.Eden, Folder, "Moon Garden.nsp", [], new SwitchGame(MoonGarden, InesFolder)).Single();
-        var bytes = Zip(("data_008_0000.bin", "new"));
+        var bytes = Zip(($"{MoonGarden}/data_008_0000.bin", "new"));
 
         SaveFiles.Write(Folder, save, bytes);
 
@@ -163,12 +163,55 @@ public sealed class EdenSavesTests : IDisposable
     }
 
     [Fact]
-    public void A_zip_with_a_file_outside_the_title_folder_writes_nothing()
+    public void The_device_s_save_of_the_game_travels_with_it_and_stays_when_a_zip_has_none()
+    {
+        WriteTitle(InesFolder, MoonGarden, "data.bin", "user");
+        WriteTitle(EdenUsers.Device, MoonGarden, "island.bin", "island");
+        WriteTitle(EdenUsers.Device, "0100000000AAA000", "other.bin", "another game's");
+        var save = SyncedSaves.Of(ProfileSaves.Eden, Folder, "Moon Garden.nsp", [], new SwitchGame(MoonGarden, InesFolder)).Single();
+
+        using (var zip = new ZipArchive(new MemoryStream(SaveFiles.Read(Folder, save)!)))
+        {
+            Assert.Equal([$"{MoonGarden}/data.bin", $"device/{MoonGarden}/island.bin"], zip.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal));
+        }
+
+        SaveFiles.Write(Folder, save, Zip(($"{MoonGarden}/data.bin", "new")));
+        Assert.Equal("island", File.ReadAllText(TitleFile(EdenUsers.Device, MoonGarden, "island.bin")));
+        SaveFiles.Write(Folder, save, Zip(($"device/{MoonGarden}/island.bin", "new island")));
+
+        Assert.Equal("new island", File.ReadAllText(TitleFile(EdenUsers.Device, MoonGarden, "island.bin")));
+        Assert.Equal("new", File.ReadAllText(TitleFile(InesFolder, MoonGarden, "data.bin")));
+        Assert.Equal("another game's", File.ReadAllText(TitleFile(EdenUsers.Device, "0100000000AAA000", "other.bin")));
+    }
+
+    [Fact]
+    public void The_emulator_s_size_file_neither_travels_nor_goes()
+    {
+        WriteTitle(InesFolder, MoonGarden, ".yuzu_save_size", "here");
+        var save = SyncedSaves.Of(ProfileSaves.Eden, Folder, "Moon Garden.nsp", [], new SwitchGame(MoonGarden, InesFolder)).Single();
+        Assert.Null(SaveFiles.Hash(Folder, save));
+        WriteTitle(InesFolder, MoonGarden, "data.bin", "a");
+        var without = SaveFiles.HashOf(Zip(($"{MoonGarden}/data.bin", "a")), zipped: true);
+
+        Assert.Equal(without, SaveFiles.Hash(Folder, save));
+        SaveFiles.Write(Folder, save, Zip(($"{MoonGarden}/data.bin", "b"), ($"{MoonGarden}/.citron_save_size", "theirs")));
+
+        Assert.Equal("here", File.ReadAllText(TitleFile(InesFolder, MoonGarden, ".yuzu_save_size")));
+        Assert.False(File.Exists(TitleFile(InesFolder, MoonGarden, ".citron_save_size")));
+        Assert.Equal("b", File.ReadAllText(TitleFile(InesFolder, MoonGarden, "data.bin")));
+    }
+
+    [Theory]
+    [InlineData("../0100000000AAA000/data.bin")]
+    [InlineData("0100ABCD12340000/../0100000000AAA000/data.bin")]
+    [InlineData("0100000000AAA000/data.bin")]
+    [InlineData("data.bin")]
+    public void A_zip_with_a_file_outside_the_title_folder_writes_nothing(string name)
     {
         WriteTitle(InesFolder, MoonGarden, "data.bin", "old");
         var save = SyncedSaves.Of(ProfileSaves.Eden, Folder, "Moon Garden.nsp", [], new SwitchGame(MoonGarden, InesFolder)).Single();
 
-        Assert.Throws<SaveFileException>(() => SaveFiles.Write(Folder, save, Zip(("../0100000000AAA000/data.bin", "evil"))));
+        Assert.Throws<SaveFileException>(() => SaveFiles.Write(Folder, save, Zip(($"{MoonGarden}/data.bin", "new"), (name, "evil"))));
 
         Assert.Equal("old", File.ReadAllText(TitleFile(InesFolder, MoonGarden, "data.bin")));
         Assert.False(Directory.Exists(Path.Combine(Nand, "user", "save", "0000000000000000", InesFolder, "0100000000AAA000")));

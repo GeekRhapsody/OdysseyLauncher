@@ -1313,7 +1313,7 @@ This checks R10 (ARCHITECTURE.md A5 RomM, "Save sync"; ROADMAP.md R10) on your R
 
 ## RomM save sync: as Batocera's
 
-This checks R12 (ARCHITECTURE.md A5 RomM, "As Batocera does" and "Saves sigil translates"; ROADMAP.md R12) on your RomM server (about an hour and a quarter). Use two computers, or two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2, both with this version.
+This checks R12 (ARCHITECTURE.md A5 RomM, "As Batocera does" and "Saves sigil translates"; ROADMAP.md R12) on your RomM server (about an hour and a half). Use two computers, or two user folders set up as in [RomM save sync](#romm-save-sync)'s steps 1 and 2, both with this version.
 
 1. **A first save** (about 10 minutes). In A, play a SNES or GBA game that has no savestates on RomM, save in it, quit. RomM's page for the game shows a snapshot with the save, its emulator `libretro` and its core. Launch it in B: your progress is there. Save further on in B, quit, and launch it in A: B's progress is there.
 2. **With savestates** (about 10 minutes). The same with a game that has some: they carry over too, and none is missing on RomM.
@@ -1322,7 +1322,8 @@ This checks R12 (ARCHITECTURE.md A5 RomM, "As Batocera does" and "Saves sigil tr
 5. **A Game Boy clock** (about 15 minutes). In A, play Pokémon Gold, Silver or Crystal: set the clock, save, quit. RomM shows the save as a zip. Launch it in B: your progress is there and the game's clock is right. In B, open the game's menu, close it and quit without saving: the log sends nothing. Save further on in B, quit, and launch it in A: B's progress is there, and the clock is still right.
 6. **N64 and Saturn** (about 15 minutes). The same there and back with a game of each. For the N64, one that saves to a controller pak too, if you have one.
 7. **Mega-CD** (about 15 minutes). The same with a game that saves to the console's own memory. Then with one that saves to the RAM cart, when another game already has a save on that cart in both: the log names what the game wrote there, the save reaches B, and the other game's save on the cart still loads in both.
-8. **With Batocera** (a build with its RomM save sync, version 45). Carry a SNES save, a PSP save and one from each of steps 5 to 7 each way, with the same core on both.
+8. **Switch and GameCube** (about 15 minutes). A game of each, there and back. For the Switch, one whose save every user shares (Animal Crossing: New Horizons) as well, if you have it.
+9. **With Batocera** (a build with its RomM save sync, version 45). Carry a SNES save, a PSP save and one from each of steps 5 to 8 each way, with the same core on both.
 
 ### Send back
 

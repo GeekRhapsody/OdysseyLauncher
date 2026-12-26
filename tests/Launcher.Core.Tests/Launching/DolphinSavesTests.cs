@@ -92,6 +92,55 @@ public sealed class DolphinSavesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Folder, "Card A/01-GTEE-other game.gci")));
     }
 
+    [Fact]
+    public void A_lone_gci_travels_as_it_is_into_the_file_that_holds_the_same_save_else_Dolphin_s_name()
+    {
+        WriteFile("Card A/renamed by hand.gci", NintendoDiscs.Gci("GILE", "season", 1, "51"));
+        WriteFile("Card A/01-GTEE-other game.gci", NintendoDiscs.Gci("GTEE", "other", 3));
+        var save = Save(Folder, "GILE");
+        Assert.Equal(("renamed by hand.gci", 1), (save.SentName, SaveFiles.Read(Folder, save)![0x40]));
+        Assert.Equal(SaveFiles.HashOf(SaveFiles.Read(Folder, save)!, save), SaveFiles.Hash(Folder, save));
+
+        SaveFiles.Write(Folder, save, NintendoDiscs.Gci("GILE", "season", 9, "51"));
+        Assert.Equal(["01-GTEE-other game.gci", "renamed by hand.gci"], CardFiles());
+        SaveFiles.Write(Folder, Save(Folder, "GILE"), NintendoDiscs.Gci("GILE", "a/b__c", 8, "51"));
+
+        Assert.Equal(["01-GTEE-other game.gci", "51-GILE-a__2f__b__5f____5f__c.gci"], CardFiles());
+    }
+
+    [Fact]
+    public void A_file_that_isn_t_the_game_s_gci_writes_nothing()
+    {
+        WriteFile("Card A/51-GILE-kept.gci", NintendoDiscs.Gci("GILE", "kept", 1, "51"));
+        var save = Save(Folder, "GILE");
+
+        foreach (var bytes in (byte[][])[[], [1, 2, 3], NintendoDiscs.Gci("GTEE", "other", 2), NintendoDiscs.Gci("GILE", "cut off", 2, "51")[..0x1000]])
+        {
+            Assert.Throws<SaveFileException>(() => SaveFiles.Write(Folder, save, bytes));
+        }
+
+        Assert.Equal(["51-GILE-kept.gci"], CardFiles());
+        Assert.Equal(1, File.ReadAllBytes(Path.Combine(Folder, "Card A/51-GILE-kept.gci"))[0x40]);
+    }
+
+    [Fact]
+    public void A_kept_copy_of_a_lone_gci_is_put_back()
+    {
+        var backups = _dir.Combine("backups");
+        WriteFile("Card A/51-GILE-season.gci", NintendoDiscs.Gci("GILE", "season", 1, "51"));
+        SaveBackups.KeepHere(backups, "gc", Folder, Save(Folder, "GILE"), DateTimeOffset.UnixEpoch);
+        var copy = Assert.Single(SaveBackups.List(backups, "gc", "GILE.zip"));
+        WriteFile("Card A/51-GILE-season.gci", NintendoDiscs.Gci("GILE", "season", 2, "51"));
+
+        SaveBackups.Restore(backups, "gc", Folder, Save(Folder, "GILE"), copy, DateTimeOffset.UnixEpoch.AddDays(1));
+
+        Assert.Equal(".gci", Path.GetExtension(copy.Path));
+        Assert.Equal(1, File.ReadAllBytes(Path.Combine(Folder, "Card A/51-GILE-season.gci"))[0x40]);
+        Assert.Equal(2, SaveBackups.List(backups, "gc", "GILE.zip").Count);
+    }
+
+    private IEnumerable<string?> CardFiles() => Directory.GetFiles(Path.Combine(Folder, "Card A")).Select(Path.GetFileName).Order(StringComparer.Ordinal);
+
     [Theory]
     [InlineData("01-GTEE-other game.gci", "GTEE")]
     [InlineData("sub/51-GILE-nested.gci", "GILE")]
