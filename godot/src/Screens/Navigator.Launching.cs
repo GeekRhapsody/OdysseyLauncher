@@ -89,12 +89,18 @@ public sealed partial class Navigator
     /// </summary>
     public bool LaunchDownloaded(GameDetails game)
     {
+        // It's on this computer now, so its cloud goes.
+        if (_games is { } shown)
+        {
+            UpdateFacts(shown, game);
+        }
+
         if (_screen != Screen.Games || game.Remote || game.GameId != _focusKey || Launcher is null || _games is not { } games)
         {
             return false;
         }
 
-        // It's on this computer now: the overlay no longer says it's on RomM.
+        // The overlay no longer says it's on RomM.
         _focusedGame = game;
         _overlay.ShowHeading(games.Row(_focusedIndex).Title, games.SystemName(_focusedIndex));
         Play(game);

@@ -39,13 +39,14 @@ public sealed partial class InterfacePage : ListPanel
     private readonly SettingRow _profile;
     private readonly SettingRow _uiSize;
     private readonly SettingRow _buttonIcons;
+    private readonly SettingRow _badges;
     private readonly SettingRow _sounds;
 
     public InterfacePage(SettingsController settings)
         : base("Interface")
     {
         _settings = settings;
-        Subtitle = "The status bar, the menus and their sounds";
+        Subtitle = "The status bar, the menus and their sounds, and the games' badges";
 
         AddSection("Status bar");
         _clock = AddToggleRow("Clock", $"The time, top right, in your {(OperatingSystem.IsWindows() ? "Windows" : "system's")} time format", "show_clock", ui => ui.ShowClock);
@@ -58,6 +59,9 @@ public sealed partial class InterfacePage : ListPanel
         _uiSize.Adjuster = direction => Step(UiSizeChoices, (int)Ui.Size, direction, SaveUiSize);
         _buttonIcons = AddRow("Button icons", "Which buttons the hints along the bottom show", activated: ChooseButtonIcons);
         _buttonIcons.Adjuster = direction => Step(ButtonIconChoices, (int)Ui.ButtonIcons, direction, SaveButtonIcons);
+
+        AddSection("Games");
+        _badges = AddToggleRow("Badges", "A star on favourites, and a cloud on games that are only on your RomM server", "show_badges", ui => ui.ShowBadges);
 
         AddSection("Sound");
         _sounds = AddToggleRow("Navigation sounds", "A tock when the focus moves, a whoosh when you enter a system, and a pop for OK and Back in the menus", "navigation_sounds",
@@ -87,6 +91,7 @@ public sealed partial class InterfacePage : ListPanel
         ShowToggle(_battery, ui.ShowBattery);
         ShowToggle(_network, ui.ShowNetwork);
         ShowToggle(_profile, ui.ShowProfile);
+        ShowToggle(_badges, ui.ShowBadges);
         ShowToggle(_sounds, ui.NavigationSounds);
         _uiSize.Value = UiSizeChoices[(int)ui.Size].Title;
         _uiSize.ShowSlider((int)ui.Size, UiSizeChoices.Length);

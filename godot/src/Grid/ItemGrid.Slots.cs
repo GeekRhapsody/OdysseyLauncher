@@ -46,6 +46,7 @@ public sealed partial class ItemGrid
         }
 
         WriteShape(cell);
+        UpdateBadges(cell);
     }
 
     /// <summary>Shows a resolution in a cell's slot: requests its media, or shows its fallback.</summary>
@@ -116,6 +117,7 @@ public sealed partial class ItemGrid
 
         ReleaseNode(cell);
         RemoveInstance(cell);
+        HideBadges(cell);
         _cellTemplate[cell] = -1;
         _cellModel[cell] = null;
         WriteShape(cell);
@@ -272,6 +274,7 @@ public sealed partial class ItemGrid
             return;
         }
 
+        WriteBadges(cell);
         var phase = cell == _focusCell ? -1 : _cellPhase[cell];
         var animated = _cellScene[cell] is not { } playing ? 0 : playing.Parts is not null ? 2 + PartRow(cell) : model.HasClip(ModelClip.Idle) ? 1 : 0;
 

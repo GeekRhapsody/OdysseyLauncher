@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Games now show badges: a star on your favourites, and a cloud on games that are only on your RomM server. The list layout shows them beside the titles. You can turn them off in Settings, Interface.
 - You can choose the shader RetroArch uses for a system or for a single game, such as a curved TV with scanlines or a handheld's screen. X on a system or a game, then Shader, lists well-known ones first and lets you browse every shader your RetroArch has.
 - You can turn on anti-aliasing (2× or 4×) in Settings, Graphics, for smoother edges on consoles and game boxes. It's off by default, as it makes the graphics card work harder.
 

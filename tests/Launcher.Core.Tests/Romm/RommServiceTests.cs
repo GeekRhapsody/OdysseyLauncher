@@ -163,6 +163,7 @@ public sealed class RommServiceTests : IAsyncLifetime
 
         Assert.Equal((null, 512L), (plan!.Refusal, plan.TotalBytes));
         Assert.Equal((false, true, 512L), (game.Remote, game.IsFavourite, game.SizeBytes));
+        Assert.False((await _library.GetGamesAsync("snes", Ct)).Games.Single(g => g.GameId == game.GameId).Remote);
         Assert.True(File.Exists(_dir.Combine("ROMs", "snes", "F-Zero (USA).sfc")));
         Assert.Null(await _romm.PlanDownloadAsync(key, Ct));
     }

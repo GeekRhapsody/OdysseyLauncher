@@ -353,6 +353,16 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         Array.Fill(_cellItem, -1);
         Array.Fill(_cellTemplate, -1);
         Array.Fill(_cellCurve, 1f);
+        _cellBadges = new GameBadges[maxCells];
+        _badgePlace = new Transform3D[maxCells];
+        _badgeBob = new float[maxCells];
+        _badgeOpacity = new float[maxCells];
+        if (!systemCards)
+        {
+            (_badges, _badgeNode, _badgeMaterial) = MakeBadges(maxCells);
+            _root.AddChild(_badgeNode);
+        }
+
         _cellTitle = new string?[maxCells];
         _labelAt = new Vector2[maxCells];
         _labelScale = new float[maxCells];
@@ -469,6 +479,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
                 SetParameter(m, ShaderParams.GridFade, value);
             }
 
+            _badgeMaterial?.SetShaderParameter(ShaderParams.GridFade, value);
             Visible = value < 1;
         }
     }
@@ -793,6 +804,8 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         {
             SetParameter(m, ShaderParams.IdleBob, _shownBob);
         }
+
+        _badgeMaterial?.SetShaderParameter(ShaderParams.IdleBob, _shownBob);
     }
 
     /// <summary>
@@ -1039,6 +1052,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
         _source.Describe(item, out var info);
         _atlas.SetTitle(cell, info.Title);
         _cellTitle[cell] = info.Title;
+        _cellBadges[cell] = info.Badges;
         _labelsVersion++;
         var template = Math.Clamp(info.Template, 0, _templates.Count - 1);
         var model = info.Model ?? _templates[template];
@@ -1342,6 +1356,8 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             _warmNode.Visible = true;
         }
 
+        WarmBadges(true);
+
         _rootDirty = true;
     }
 
@@ -1360,6 +1376,7 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             SetParameter(_templateMaterial[t], ShaderParams.GridFade, _gridFade);
         }
 
+        WarmBadges(false);
         _warmNode.Visible = false;
         _warmNode.Mesh = null;
         _warmNode.MaterialOverride = null;

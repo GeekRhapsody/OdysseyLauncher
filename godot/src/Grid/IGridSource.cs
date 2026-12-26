@@ -1,9 +1,23 @@
+using System;
 using Godot;
 using Launcher.App.Models;
 using Launcher.Core.Library;
 using Launcher.Core.Theming;
 
 namespace Launcher.App.Grid;
+
+/// <summary>The badges on a game's item, as shaders/badge.gdshader reads them.</summary>
+[Flags]
+public enum GameBadges
+{
+    None = 0,
+
+    /// <summary>The current profile's favourite: a star.</summary>
+    Favourite = 1,
+
+    /// <summary>Only on the RomM server (A5 RomM): a cloud.</summary>
+    Remote = 2,
+}
 
 /// <summary>What a grid cell shows. Filled by an <see cref="IGridSource"/>; no strings are built for it.</summary>
 public struct CellInfo
@@ -21,6 +35,9 @@ public struct CellInfo
 
     /// <summary>The colour of a box with no art, or of a system card.</summary>
     public Color Plain;
+
+    /// <summary>The item's badges (games only).</summary>
+    public GameBadges Badges;
 }
 
 /// <summary>The items a grid shows, in order.</summary>

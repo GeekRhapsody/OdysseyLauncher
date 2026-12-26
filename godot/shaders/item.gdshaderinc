@@ -45,9 +45,7 @@ const int CLEAR_CODE = 128;
 const int PART_CODE = 256;
 const int HIDDEN_PARTS = 64;
 
-// The idle bob's speed, in radians a second: whole cycles in the 3,600 s after which Godot starts TIME again, so
-// nothing jumps then.
-const float BOB_SPEED = TAU * 745.0 / 3600.0;
+#include "res://shaders/idle_bob.gdshaderinc"
 
 // Media, one layer per pool cell and slot channel, BC7 with mips. The whole image is squeezed into the square and
 // cropped here to the face. The cover's layers are 512²; every other slot's are 256² (Grid/SlotLayout.cs).
@@ -245,7 +243,7 @@ void vertex() {
 	// Unfocused items bob gently, unless an idle clip animates them (A7); it costs nothing on the CPU (A3). One whose
 	// clip is blending back to rest does too, or it would jump when that ends.
 	if (custom.g >= 0.0 && abs(animated - 1.0) > 0.5) {
-		VERTEX.y += sin(TIME * BOB_SPEED + custom.g) * 0.012 * idle_bob;
+		VERTEX.y += bob_height(TIME, custom.g) * idle_bob;
 	}
 
 	// A generated spine or back, or the generated backing of art drawn whole, takes its colour from the cover once the

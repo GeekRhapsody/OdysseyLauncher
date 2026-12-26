@@ -273,6 +273,7 @@ public sealed partial class Navigator : Node
         DebugHooks.Layout = $"{_systemsGrid.Layout}/{GridLayout.Games(Display, null)}";
         _systemsGrid.Fade = 0;
         _gamesGrid.Fade = 1;
+        ApplyBadges();
         _overlay.SetHints(SystemsHintsNow);
         OnFocusChanged();
     }
@@ -620,9 +621,9 @@ public sealed partial class Navigator : Node
                             ShowRemoteHeading(remote, game);
                         }
 
-                        if (_games is { } games && games.Row(_focusedIndex).IsFavourite != game.IsFavourite)
+                        if (_games is { } games && (games.Row(_focusedIndex).IsFavourite != game.IsFavourite || games.Row(_focusedIndex).Remote != game.Remote))
                         {
-                            UpdateFavourite(games, key, game.IsFavourite);
+                            UpdateFacts(games, game);
                         }
 
                         if (shown is not null)
@@ -647,16 +648,32 @@ public sealed partial class Navigator : Node
         }, token);
     }
 
-    /// <summary>A game's favourite changed: its row in the shown list and the cached lists, and the overlay.</summary>
-    private void UpdateFavourite(GamesSource shown, long gameId, bool favourite)
+    /// <summary>
+    /// A game's favourite changed, or it's no longer only on the RomM server: its row in the shown list and the cached
+    /// lists, its badges, and the overlay when it's the focused one.
+    /// </summary>
+    private void UpdateFacts(GamesSource shown, GameDetails game)
     {
-        shown.SetFavourite(gameId, favourite);
+        shown.SetFacts(game.GameId, game.IsFavourite, game.Remote);
         foreach (var list in _cache)
         {
-            list.SetFavourite(gameId, favourite);
+            list.SetFacts(game.GameId, game.IsFavourite, game.Remote);
         }
 
-        _overlay.ShowFavourite(favourite);
+        _gamesGrid.RefreshItem(shown.IndexOf(game.GameId));
+        _overlay.List.RefreshTitles();
+        if (_focusKey == game.GameId)
+        {
+            _overlay.ShowFavourite(game.IsFavourite);
+        }
+    }
+
+    /// <summary>The games' badges, on their items and beside the list layout's titles, as <c>[ui] show_badges</c> says.</summary>
+    private void ApplyBadges()
+    {
+        var shown = _services.Config.Settings.Ui.ShowBadges;
+        _gamesGrid.ShowBadges(shown);
+        _overlay.List.ShowBadges(shown);
     }
 
     // ---- Systems → games ------------------------------------------------------------------------
@@ -1198,6 +1215,7 @@ public sealed partial class Navigator : Node
                         if (game == _gamesGrid.FocusIndex && _screen == Screen.Games)
                         {
                             _overlay.ShowHeading(source.Row(game).Title, source.SystemName(game));
+                            _overlay.ShowFavourite(source.Row(game).IsFavourite);
                             _detailsDue = _clock;
                         }
                     }
@@ -1205,7 +1223,7 @@ public sealed partial class Navigator : Node
                     if (changed.Count > 0)
                     {
                         _overlay.List.RefreshTitles();
-                        GD.Print($"Titles: {changed.Count} game(s) in {source.Id} renamed in place.");
+                        GD.Print($"Titles: {changed.Count} game(s) in {source.Id} updated in place.");
                     }
                 });
             }
@@ -1363,6 +1381,7 @@ public sealed partial class Navigator : Node
     public void OnConfigChanged()
     {
         _cache.Clear();
+        ApplyBadges();
         RebindSystems(_services.Systems);
         if (_screen == Screen.Systems)
         {

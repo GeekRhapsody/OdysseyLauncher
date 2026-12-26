@@ -123,6 +123,23 @@ public sealed class ConfigWriterTests : IDisposable
     }
 
     [Fact]
+    public void Badges_turned_off_are_written_and_turned_on_again_leave_nothing()
+    {
+        Write("settings.toml", "[display]\ntheme = \"retro-tv\"\n");
+        var writer = Writer();
+
+        var off = writer.Save([new ConfigEdit(ConfigFileKind.Settings, ["ui", "show_badges"], false)]);
+        Assert.True(off.Saved, off.Problem);
+        Assert.Equal("[display]\ntheme = \"retro-tv\"\n\n[ui]\nshow_badges = false\n", File.ReadAllText(ConfigFile("settings.toml")));
+        Assert.False(off.Config!.Config.Settings.Ui.ShowBadges);
+
+        var on = writer.Save([new ConfigEdit(ConfigFileKind.Settings, ["ui", "show_badges"], true)]);
+        Assert.True(on.Saved, on.Problem);
+        Assert.DoesNotContain("show_badges", File.ReadAllText(ConfigFile("settings.toml")), StringComparison.Ordinal);
+        Assert.True(on.Config!.Config.Settings.Ui.ShowBadges);
+    }
+
+    [Fact]
     public void Layouts_and_a_systems_own_games_grid_size_are_written_and_removed_again()
     {
         var writer = Writer();

@@ -498,9 +498,10 @@ public static class Layouts
 /// <param name="ButtonIcons">Which buttons the controls' hints show (2026-11-05): the last device used's, or one kind always.</param>
 /// <param name="Size">The size of the whole 2D UI (2026-11-05): menus, text and the controls' hints.</param>
 /// <param name="ShowProfile"><c>show_profile</c> (2026-12-03): the current profile's name with the status indicators, when there are profiles.</param>
+/// <param name="ShowBadges"><c>show_badges</c> (2026-12-26): a star on favourites and a cloud on games only on the RomM server, in the games grid.</param>
 public sealed record UiSettings(
     bool ShowClock = true, bool ShowBattery = true, bool ShowNetwork = true, bool NavigationSounds = true,
-    ButtonIcons ButtonIcons = ButtonIcons.Automatic, UiSize Size = UiSize.Medium, bool ShowProfile = true);
+    ButtonIcons ButtonIcons = ButtonIcons.Automatic, UiSize Size = UiSize.Medium, bool ShowProfile = true, bool ShowBadges = true);
 
 /// <summary>
 /// The size of the whole 2D UI (<c>[ui] size</c>, docs/ARCHITECTURE.md A1 "UI size"): smaller for a desk's monitor at arm's

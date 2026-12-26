@@ -61,6 +61,7 @@ public sealed partial class ItemGrid
                     SetCellTransform(replaced, _cellBase[replaced]);
                     UseBatched(replaced);
                     _previousCell = -1;
+                    FadeBadges(replaced);
                 }
 
                 _previousCell = _focusCell;
@@ -113,6 +114,7 @@ public sealed partial class ItemGrid
 
             _focusDrawn = FocusTransform(_focusCell, _focusBlend, _swayTime, launch, _turnYaw, _turnPitch, _inspectBlend);
             SetCellTransform(_focusCell, _focusDrawn);
+            FadeBadges(_focusCell);
         }
 
         if (_previousCell >= 0)
@@ -121,6 +123,7 @@ public sealed partial class ItemGrid
             _previousInspect = Math.Max(0, _previousInspect - dt * InspectBlendPerSecond);
             _previousDrawn = FocusTransform(_previousCell, _previousBlend, 0, 0, _previousYaw, _previousPitch, _previousInspect);
             SetCellTransform(_previousCell, _previousDrawn);
+            FadeBadges(_previousCell);
 
             // A batched model's clip has blended back to rest by now (ClipBlendSeconds), so it can rejoin its MultiMesh.
             if (_previousBlend <= 0 && _previousInspect <= 0 && _focusTime >= ClipBlendSeconds)
@@ -233,6 +236,7 @@ public sealed partial class ItemGrid
 
     private void SetCellTransform(int cell, Transform3D transform)
     {
+        PlaceBadges(cell, transform);
         if (_cellNode[cell] is { } node)
         {
             node.Transform = transform;

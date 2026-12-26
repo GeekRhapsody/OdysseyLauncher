@@ -25,6 +25,7 @@ public sealed record SystemSummary(string SystemId, string Name, int GameCount, 
 /// Its regions as region codes (<see cref="Scraping.RegionCodes.Normalise"/>: <c>us,eu</c>), from its file name's tag,
 /// else RomM's; null for none. Its theme's <c>region_templates</c> go by them (A6).
 /// </param>
+/// <param name="Remote">Only on the RomM server (A5 RomM), as <see cref="GameDetails.Remote"/>: the grid's cloud badge.</param>
 public readonly record struct GameRow(
     long GameId,
     string Title,
@@ -35,7 +36,8 @@ public readonly record struct GameRow(
     long CoverMtimeMs = 0,
     string? Template = null,
     string? SortTitle = null,
-    string? Regions = null);
+    string? Regions = null,
+    bool Remote = false);
 
 /// <summary>One indexed media file: what the grid needs to name its derivative and crop it.</summary>
 /// <param name="Path">Relative to DataDir (<c>media/&lt;system&gt;/&lt;folder&gt;/...</c>).</param>

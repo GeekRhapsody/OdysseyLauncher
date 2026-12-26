@@ -465,8 +465,9 @@ public sealed class GamesSource : IGridSource
 
     /// <summary>
     /// Main thread: the list read again after titles changed (M7). When it holds the same games in the same order, the
-    /// titles are updated in place and the indices that changed returned; otherwise null, and the list must be bound
-    /// again. A game whose chosen template changed (2026-10-07) also needs the list bound again, to its templates.
+    /// titles, and which games are favourites or only on the RomM server, are updated in place and the indices that
+    /// changed returned; otherwise null, and the list must be bound again. A game whose chosen template changed
+    /// (2026-10-07) also needs the list bound again, to its templates.
     /// </summary>
     public List<int>? UpdateTitles(IReadOnlyList<GameRow> rows)
     {
@@ -487,9 +488,10 @@ public sealed class GamesSource : IGridSource
         for (var i = 0; i < rows.Count; i++)
         {
             if (!string.Equals(rows[i].Title, _rows[i].Title, StringComparison.Ordinal)
-                || !string.Equals(rows[i].SortTitle, _rows[i].SortTitle, StringComparison.Ordinal))
+                || !string.Equals(rows[i].SortTitle, _rows[i].SortTitle, StringComparison.Ordinal)
+                || rows[i].IsFavourite != _rows[i].IsFavourite || rows[i].Remote != _rows[i].Remote)
             {
-                _rows[i] = _rows[i] with { Title = rows[i].Title, SortTitle = rows[i].SortTitle };
+                _rows[i] = _rows[i] with { Title = rows[i].Title, SortTitle = rows[i].SortTitle, IsFavourite = rows[i].IsFavourite, Remote = rows[i].Remote };
                 _letters[i] = LetterOf(rows[i].SortTitle ?? rows[i].Title);
                 changed.Add(i);
             }
@@ -498,17 +500,21 @@ public sealed class GamesSource : IGridSource
         return changed;
     }
 
-    /// <summary>Main thread: the game's row says whether it's a favourite, when the list holds it.</summary>
-    public void SetFavourite(long gameId, bool favourite)
+    /// <summary>Main thread: the game's row says whether it's a favourite and only on the RomM server, when the list holds it.</summary>
+    public void SetFacts(long gameId, bool favourite, bool remote)
     {
-        for (var i = 0; i < _rows.Length; i++)
+        if (IndexOf(gameId) is var i and >= 0)
         {
-            if (_rows[i].GameId == gameId)
-            {
-                _rows[i] = _rows[i] with { IsFavourite = favourite };
-                return;
-            }
+            _rows[i] = _rows[i] with { IsFavourite = favourite, Remote = remote };
         }
+    }
+
+    /// <summary>The game's badges; no star in Favourites, where every game would have one.</summary>
+    public GameBadges Badges(int index)
+    {
+        ref readonly var row = ref _rows[index];
+        return (row.IsFavourite && Id != Navigator.FavouritesId ? GameBadges.Favourite : GameBadges.None)
+            | (row.Remote ? GameBadges.Remote : GameBadges.None);
     }
 
     public void Describe(int index, out CellInfo cell)
@@ -521,6 +527,7 @@ public sealed class GamesSource : IGridSource
             Template = _template[index],
             Model = model >= 0 ? _models[model] : null,
             Plain = _colours[index],
+            Badges = Badges(index),
         };
     }
 

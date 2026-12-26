@@ -142,11 +142,14 @@ public partial class Main : Node3D
         var options = _options;
         var token = _shutdown.Token;
         var headless = _headless;
+        var badges = headless ? Task.CompletedTask : Task.Run(BadgeIcons.Load, token);
         _ = Task.Run(async () =>
         {
             try
             {
-                _services = await AppServices.LoadAsync(options, executableDir, themesDir, headless ? null : ShowEarly, token).ConfigureAwait(false);
+                var services = await AppServices.LoadAsync(options, executableDir, themesDir, headless ? null : ShowEarly, token).ConfigureAwait(false);
+                await badges.ConfigureAwait(false);
+                _services = services;
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {

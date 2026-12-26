@@ -975,6 +975,19 @@ public class ConfigLoaderTests
     }
 
     [Fact]
+    public void Badges_show_unless_the_ui_settings_turn_them_off()
+    {
+        Assert.True(Load().Config.Settings.Ui.ShowBadges);
+
+        var off = Load(settings: """
+            [ui]
+            show_badges = false
+            """);
+        Assert.Empty(off.Diagnostics);
+        Assert.False(off.Config.Settings.Ui.ShowBadges);
+    }
+
+    [Fact]
     public void Button_icons_are_automatic_unless_the_ui_settings_choose_a_kind()
     {
         Assert.Equal(ButtonIcons.Automatic, Load().Config.Settings.Ui.ButtonIcons);

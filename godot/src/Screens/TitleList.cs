@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Launcher.App.Grid;
 using Launcher.App.Ui;
 using Launcher.Core.Theming;
 
@@ -16,10 +17,18 @@ public sealed partial class TitleList : Control
     private const float RowHeight = 34;
     private const float FocusShare = 0.36f;
     private const float FadeRows = 1.5f;
+    private const float BadgeSize = 18;
+    private const float BadgeStep = 24;
 
     private readonly Label[] _titles;
     private readonly Label[] _systems;
     private readonly int[] _bound;
+
+    // Each title's badges (GameBadges), before its system: the star at the right, then the cloud, as on the items.
+    private readonly TextureRect[] _stars;
+    private readonly TextureRect[] _clouds;
+    private readonly GameBadges[] _badges;
+    private bool _showBadges;
     private readonly Panel _highlight;
     private readonly StyleBoxFlat _box;
     private readonly LabelSettings _plain;
@@ -63,6 +72,9 @@ public sealed partial class TitleList : Control
         _titles = new Label[pool];
         _systems = new Label[pool];
         _bound = new int[pool];
+        _stars = new TextureRect[pool];
+        _clouds = new TextureRect[pool];
+        _badges = new GameBadges[pool];
         Array.Fill(_bound, -1);
         for (var i = 0; i < pool; i++)
         {
@@ -88,7 +100,38 @@ public sealed partial class TitleList : Control
                 Visible = false,
             };
             AddChild(_systems[i]);
+            _stars[i] = Badge(BadgeIcons.FavouriteColour);
+            _clouds[i] = Badge(BadgeIcons.RemoteColour);
         }
+    }
+
+    /// <summary>Main thread, once the icons are loaded: whether the games' badges show beside their titles (<c>[ui] show_badges</c>).</summary>
+    public void ShowBadges(bool shown)
+    {
+        _showBadges = shown;
+        for (var i = 0; i < _badges.Length; i++)
+        {
+            _stars[i].Texture = BadgeIcons.Favourite;
+            _clouds[i].Texture = BadgeIcons.Remote;
+        }
+
+        RefreshTitles();
+    }
+
+    private TextureRect Badge(Color colour)
+    {
+        var badge = new TextureRect
+        {
+            SelfModulate = colour,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.LinearWithMipmaps,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Size = new Vector2(BadgeSize, BadgeSize),
+            Visible = false,
+        };
+        AddChild(badge);
+        return badge;
     }
 
     /// <summary>Main thread: the list takes the theme's colours (A6 Menus). Its labels share these settings, so each lays out once.</summary>
@@ -123,6 +166,11 @@ public sealed partial class TitleList : Control
         foreach (var label in _systems)
         {
             label.Visible = false;
+        }
+
+        for (var i = 0; i < _badges.Length; i++)
+        {
+            _stars[i].Visible = _clouds[i].Visible = false;
         }
     }
 
@@ -160,6 +208,7 @@ public sealed partial class TitleList : Control
             {
                 title.Visible = false;
                 system.Visible = false;
+                _stars[i].Visible = _clouds[i].Visible = false;
                 _bound[i] = -1;
                 continue;
             }
@@ -170,6 +219,7 @@ public sealed partial class TitleList : Control
                 title.Text = source.Row(n).Title;
                 system.Text = _showSystems ? source.SystemName(n) : string.Empty;
                 title.LabelSettings = n == focus ? _focused : _plain;
+                _badges[i] = _showBadges ? source.Badges(n) : GameBadges.None;
             }
             else if (focusChanged)
             {
@@ -181,7 +231,8 @@ public sealed partial class TitleList : Control
             var alpha = Math.Clamp(Math.Min(y + RowHeight, height - y) / (RowHeight * FadeRows), 0, 1);
             title.Visible = alpha > 0;
             title.Position = new Vector2(14, y);
-            title.Size = new Vector2(width - (_showSystems ? 190 : 28), RowHeight);
+            var right = PlaceBadges(i, width - (_showSystems ? 176 : 14), y, alpha);
+            title.Size = new Vector2(right - 14, RowHeight);
             title.Modulate = new Color(1, 1, 1, alpha);
             system.Visible = _showSystems && alpha > 0;
             if (_showSystems)
@@ -195,5 +246,25 @@ public sealed partial class TitleList : Control
         _highlight.Visible = focus >= 0 && focus < source.Count;
         _highlight.Position = new Vector2(0, focusY + (focus - scroll) * RowHeight);
         _highlight.Size = new Vector2(width, RowHeight);
+    }
+
+    /// <summary>Label <paramref name="i"/>'s badges, ending at <paramref name="right"/>; returns where its title must end.</summary>
+    private float PlaceBadges(int i, float right, float y, float alpha)
+    {
+        right = PlaceBadge(_stars[i], (_badges[i] & GameBadges.Favourite) != 0, right, y, alpha);
+        return PlaceBadge(_clouds[i], (_badges[i] & GameBadges.Remote) != 0, right, y, alpha);
+    }
+
+    private static float PlaceBadge(TextureRect badge, bool shown, float right, float y, float alpha)
+    {
+        badge.Visible = shown && alpha > 0;
+        if (!shown)
+        {
+            return right;
+        }
+
+        badge.Position = new Vector2(right - BadgeSize, y + (RowHeight - BadgeSize) / 2);
+        badge.Modulate = new Color(1, 1, 1, alpha);
+        return right - BadgeStep;
     }
 }

@@ -368,6 +368,13 @@ public static class ShaderParams
     public static readonly StringName TintCase = "tint_case";
     public static readonly StringName IdleBob = "idle_bob";
 
+    /// <summary>badge.gdshader's: the badges' icons and colours.</summary>
+    public static readonly StringName BadgeStar = "star";
+    public static readonly StringName BadgeCloud = "cloud";
+    public static readonly StringName BadgeStarColour = "star_colour";
+    public static readonly StringName BadgeCloudColour = "cloud_colour";
+    public static readonly StringName BadgeDiscColour = "disc_colour";
+
     /// <summary>The focused game's video (A6 Game videos): its picture, where it shows, and whether it's fitted whole.</summary>
     public static readonly StringName VideoFrame = "video_frame";
     public static readonly StringName VideoState = "video_state";

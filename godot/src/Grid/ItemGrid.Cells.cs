@@ -80,6 +80,7 @@ public sealed partial class ItemGrid
             _source!.Describe(item, out var info);
             var template = Math.Clamp(info.Template, 0, _templates.Count - 1);
             _cellItem[cell] = item;
+            _cellBadges[cell] = info.Badges;
             _stateImage.SetPixel(PlainColumn, cell, info.Plain);
             _stateDirty = true;
             _cellPhase[cell] = item * 2.39996f % Mathf.Tau;

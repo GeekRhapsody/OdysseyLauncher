@@ -1382,3 +1382,19 @@ This checks what the fake emulator can't: that RetroArch shows the shader chosen
 
 - Any shader that didn't show, or whose description is wrong.
 - The log's `Launch` lines for a game that went wrong, and `video_driver` and `video_shader_enable` from retroarch.cfg.
+
+## Badges on games
+
+This checks what the captures can't: your own library and RomM server, and how the badges read on the Deck (ARCHITECTURE.md A1 Grid, "Badges"; about 10 minutes).
+
+1. **A favourite.** In a system's games, press L3 on a game: a star comes on its top right corner at once. L3 again takes it off. Do the same in the list layout (the star is beside the title too) and the coverflow. In Favourites no game has a star.
+2. **RomM.** With the server online, open a system that has games on it: those that aren't downloaded have a cloud. Download one and let it start: when you're back, its cloud is gone. Turn the server off: its games go from the grid as before.
+3. **Other shapes.** Mark an arcade game as a favourite, and a game with its own model: is the corner a good place for the star?
+4. **The Deck.** Scroll fast through your biggest system, in the grid and the coverflow: it's as smooth as before. Can you read the badges at arm's length, in the grid and in the showcase's strip?
+5. **Profiles.** Switch profile: the stars are that profile's favourites.
+6. **Off.** Turn Badges off in Settings, Interface: they go at once, from the titles too.
+
+### Send back
+
+- A badge that stayed after it should have gone, or didn't come, and what you did just before.
+- A game whose badge is in a bad place (which system and model).

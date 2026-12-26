@@ -90,6 +90,8 @@ games_sort_order = "ascending"
 show_clock = true
 show_battery = true
 show_network = true
+# A star on your favourite games, and a cloud on games that are only on your RomM server.
+show_badges = true
 # A tock when the focus moves to another system or game, and a whoosh when you enter a system.
 navigation_sounds = true
 # The buttons the controls along the bottom show: "automatic" (those of the controller or keyboard you last used),

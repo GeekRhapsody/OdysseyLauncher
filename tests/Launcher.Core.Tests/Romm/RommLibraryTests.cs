@@ -120,6 +120,34 @@ public sealed class RommLibraryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Every_list_says_which_games_are_only_on_the_server()
+    {
+        Rom("snes/Super Mario World (USA).sfc");
+        Rom("nes/Metroid (USA).nes");
+        await _library.RescanAsync(null, null, Ct);
+        _library.ShowRemote = true;
+        await Apply(File(1, "F-Zero (USA).sfc"), File(2, "Super Mario World (USA).sfc"));
+        foreach (var path in (string[])["f-zero (usa).sfc", "super mario world (usa).sfc"])
+        {
+            var key = new GameKey("snes", path);
+            await _library.SetFavouriteAsync(key, true, Ct);
+            var session = await _library.BeginSessionAsync(key, "retroarch", string.Empty, _clock.GetUtcNow(), Ct);
+            await _library.EndSessionAsync(new PlaySessionEnd(session, key, _clock.GetUtcNow(), TimeSpan.FromMinutes(5), 0, true), Ct);
+        }
+
+        (string, bool)[] snes = [("F-Zero", true), ("Super Mario World", false)];
+        Assert.Equal(snes, (await _library.GetGamesAsync("snes", Ct)).Games.Select(g => (g.Title, g.Remote)));
+        Assert.Equal(snes, Remote(await _library.GetFavouritesAsync(default, Ct)));
+        Assert.Equal(snes, Remote(await _library.GetRecentlyPlayedAsync(10, Ct)));
+        (string, bool)[] all = [snes[0], ("Metroid", false), snes[1]];
+        Assert.Equal(all, Remote(await _library.GetAllGamesAsync(default, Ct)));
+        Assert.Equal(all, Remote(await _library.GetGamesAsync(["snes", "nes"], default, Ct)));
+
+        static IEnumerable<(string, bool)> Remote(IReadOnlyList<VirtualGameRow> rows) =>
+            rows.Select(r => (r.Game.Title, r.Game.Remote)).Order();
+    }
+
+    [Fact]
     public async Task A_game_already_local_is_linked_and_not_shown_twice()
     {
         Rom("snes/F-Zero (USA).sfc");

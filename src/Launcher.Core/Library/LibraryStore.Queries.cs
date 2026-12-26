@@ -48,7 +48,7 @@ internal static partial class LibraryStore
         + "COALESCE(m.size_bytes, a.size_bytes), COALESCE(m.mtime_ms, a.mtime_ms)";
 
     private const string GamesColumns =
-        "g.game_id, COALESCE(o.title, g.title), " + CoverColumns + ", o.template, o.sort_name, g.region";
+        "g.game_id, COALESCE(o.title, g.title), " + CoverColumns + ", o.template, o.sort_name, g.region, g.remote";
 
     private const string GamesFrom = """
         FROM games g
@@ -122,7 +122,7 @@ internal static partial class LibraryStore
 
     // Uses the partial index play_stats_recent.
     private const string RecentSql = $"""
-        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), {CoverColumns}, o.template, o.sort_name, g.region
+        SELECT g.system_id, g.game_id, COALESCE(o.title, g.title), {CoverColumns}, o.template, o.sort_name, g.region, g.remote
         FROM user.play_stats p
         JOIN games g ON g.system_id = p.system_id AND g.path_key = p.path_key
         LEFT JOIN user.game_overrides o ON o.system_id = g.system_id AND o.path_key = g.path_key
@@ -156,7 +156,8 @@ internal static partial class LibraryStore
                 reader.IsDBNull(7) ? 0 : reader.GetInt64(7),
                 NullableString(reader, 8),
                 NullableString(reader, 9),
-                RegionCodes.Normalise(NullableString(reader, 10))));
+                RegionCodes.Normalise(NullableString(reader, 10)),
+                reader.GetBoolean(11)));
         }
 
         return games;
@@ -392,7 +393,8 @@ internal static partial class LibraryStore
                 reader.IsDBNull(8) ? 0 : reader.GetInt64(8),
                 NullableString(reader, 9),
                 NullableString(reader, 10),
-                RegionCodes.Normalise(NullableString(reader, 11)))));
+                RegionCodes.Normalise(NullableString(reader, 11)),
+                reader.GetBoolean(12))));
         }
 
         return rows;
