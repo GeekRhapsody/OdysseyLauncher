@@ -26,6 +26,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
         ("gba", "mgba", "Game.gba", MadeUpSaves.GbaRom("SRAM_V113", clock: false)),
         ("n64", "mupen64plus_next", "Game.z64", new byte[16]),
         ("saturn", "mednafen_saturn", "Game.cue", new byte[16]),
+        ("nds", "melondsds", "Game.nds", new byte[16]),
         ("megacd", "genesis_plus_gx", "Game.iso", MadeUpSaves.SegaCdDisc("T-99999")),
         ("snes", "snes9x", "Game.sfc", new byte[16]),
     ];
@@ -68,7 +69,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
     /// <summary>Two saves of each system in its core's own files, and the name each goes up by.</summary>
     private static (string File, byte[] First, byte[] Second, string Sent) SavesOf(string system) => system switch
     {
-        "gbc" or "gba" => ("Game.srm", MadeUpSaves.Fill(0x8000, 1), MadeUpSaves.Fill(0x8000, 2), "Game.srm"),
+        "gbc" or "gba" or "nds" => ("Game.srm", MadeUpSaves.Fill(0x8000, 1), MadeUpSaves.Fill(0x8000, 2), "Game.srm"),
         "n64" => ("Game.srm", MadeUpSaves.N64(eeprom: 1), MadeUpSaves.N64(eeprom: 2, sram: 3), "Game.srm"),
         "saturn" => ("Game.srm", MadeUpSaves.Card("saturn-1.bkr"), MadeUpSaves.Card("saturn-2.bkr"), "backup.ram"),
         _ => ("Game.brm", MadeUpSaves.Card("segacd-1.brm"), MadeUpSaves.Card("segacd-2.brm"), "backup.ram"),
@@ -79,6 +80,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
     [InlineData("gba")]
     [InlineData("n64")]
     [InlineData("saturn")]
+    [InlineData("nds")]
     [InlineData("megacd")]
     public async Task A_save_goes_there_and_back_and_then_nothing_moves(string system)
     {
@@ -158,6 +160,87 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
         Assert.Equal(MadeUpSaves.Card("segacd-2.brm"), _a.Read("megacd", "Game.brm"));
         Assert.Equal(MadeUpSaves.Fill(0x8000, 5), _a.Read("gbc", "Game.srm"));
         Assert.Equal((0, 0), (await _a.Sync.PassAsync(null, Ct)) is var again ? (again.Uploaded, again.Downloaded) : default);
+    }
+
+    [Theory]
+    [InlineData("saturn", "kronos", "kronos/saturn/Game.ram")]
+    [InlineData("saturn", "yabasanshiro", "yabasanshiro/backup.bin")]
+    [InlineData("nds", "desmume", "Game.dsv")]
+    [InlineData("gbc", "gambatte", "Game.srm")]
+    public async Task A_save_carries_on_in_another_core_and_back(string system, string core, string file)
+    {
+        using var c = await Computer.OpenAsync(_dir.Combine("c"), _handler, null, (system, core));
+        var (mine, first, second, _) = SavesOf(system);
+        _a.Write(system, mine, first);
+        await _a.PlayedAsync(system);
+
+        var brought = await c.LaunchAsync(system);
+        Assert.Equal((1, 0), (brought.Downloaded, brought.Problems.Count));
+        Assert.True(File.Exists(c.PathOf(system, file)));
+
+        await c.StartAsync(system);
+        c.PlayOn(system, core, second);
+        var sent = await c.PlayedAsync(system);
+        var back = await _a.LaunchAsync(system);
+
+        Assert.Equal((1, 0, 1, 0), (sent.Uploaded, sent.Problems.Count, back.Downloaded, back.Problems.Count));
+        Assert.Equal(second, _a.Read(system, mine));
+        Assert.Equal(core, Head(system)!.Save.Core);
+        var (again, there) = (await _a.Sync.PassAsync(null, Ct), await c.Sync.PassAsync(null, Ct));
+        Assert.Equal((0, 0, 0, 0), (again.Uploaded, again.Downloaded, there.Uploaded, there.Downloaded));
+    }
+
+    [Theory]
+    [InlineData("nds", "desmume", "Game.dsv", true)]
+    [InlineData("nds", "desmume", "Game.dsv", false)]
+    [InlineData("saturn", "kronos", "kronos/saturn/Game.ram", true)]
+    [InlineData("saturn", "yabasanshiro", "yabasanshiro/backup.bin", true)]
+    [InlineData("saturn", "yabasanshiro", "yabasanshiro/backup.bin", false)]
+    public async Task A_game_moved_to_another_core_and_back_never_goes_back_to_the_file_the_first_left(string system, string core, string file, bool online)
+    {
+        var (mine, first, second, _) = SavesOf(system);
+        _a.Write(system, mine, first);
+        await _a.StartAsync(system);
+        await _a.PlayedAsync(system);
+        _handler.Offline = !online;
+
+        _a.UseCore(system, core);
+        await _a.LaunchAsync(system);
+        await _a.StartAsync(system);
+        Assert.True(File.Exists(_a.PathOf(system, file)));
+        _a.PlayOn(system, core, second);
+        await _a.PlayedAsync(system);
+
+        _a.UseCore(system, null);
+        Assert.Equal(first, _a.Read(system, mine));
+        var back = await _a.LaunchAsync(system);
+        await _a.StartAsync(system);
+
+        Assert.Equal(second, _a.Read(system, mine));
+        Assert.Equal((0, online ? 0 : 1), (back.Conflicts.Count, back.Problems.Count)); // Offline, that the server didn't answer.
+        Assert.NotNull(_a.Kept(system, SaveFiles.HashOf(first, zipped: false)));
+        _handler.Offline = false;
+        await _a.Sync.PassAsync(null, Ct);
+        await _b.LaunchAsync(system);
+        Assert.Equal(second, _b.Read(system, mine));
+    }
+
+    [Fact]
+    public async Task Sync_all_saves_after_a_change_of_core_sends_the_newest_save_not_the_file_left_behind()
+    {
+        var (mine, first, second, _) = SavesOf("nds");
+        _a.UseCore("nds", "desmume");
+        _a.PlayOn("nds", "desmume", first);
+        File.SetLastWriteTimeUtc(_a.PathOf("nds", "Game.dsv"), DateTime.UtcNow.AddDays(-3));
+        _a.UseCore("nds", null);
+        _a.Write("nds", mine, second);
+        _a.UseCore("nds", "desmume");
+
+        var pass = await _a.Sync.PassAsync(null, Ct);
+
+        Assert.Equal((1, 0), (pass.Uploaded, pass.Problems.Count));
+        Assert.Equal(second, Head("nds")!.Save.Bytes);
+        Assert.Equal(second, _a.Read("nds", "Game.dsv")[..second.Length]);
     }
 
     [Fact]
@@ -278,7 +361,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
 
         private static GameKey Key(string system) => new(system, Games.Single(g => g.System == system).Rom.ToLowerInvariant());
 
-        public static async Task<Computer> OpenAsync(string root, FakeHttpHandler handler, string? problem)
+        public static async Task<Computer> OpenAsync(string root, FakeHttpHandler handler, string? problem, (string System, string Core)? core = null)
         {
             foreach (var game in Games)
             {
@@ -288,7 +371,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
             }
 
             File.WriteAllText(Path.Combine(root, "emu.exe"), "exe");
-            var library = await LibraryService.OpenAsync(Load(root), Path.Combine(root, "data"), null, Ct);
+            var library = await LibraryService.OpenAsync(Load(root, core), Path.Combine(root, "data"), null, Ct);
             foreach (var (system, _, _, _) in Games)
             {
                 await library.RescanAsync(system, null, Ct);
@@ -312,6 +395,22 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
             await Sync.AfterGameAsync(await GameAsync(system), Ana, DateTimeOffset.UtcNow.AddHours(-1), TimeSpan.Zero, Ct);
 
         public async Task<GameSaveStatus> StatusAsync(string system) => await Sync.StatusAsync(await GameAsync(system), Ana, Ct);
+
+        /// <summary>The system's emulator changed to one with another core, or back to the first (null).</summary>
+        public void UseCore(string system, string? core) => _library.Config = Load(_root, core is null ? null : (system, core));
+
+        /// <summary>The game played on in <paramref name="core"/>: its own file now has <paramref name="save"/>, written as that core would, elsewhere first.</summary>
+        public void PlayOn(string system, string core, byte[] save)
+        {
+            var elsewhere = Path.Combine(_root, "elsewhere", Guid.NewGuid().ToString("N"), system);
+            SigilSaves.Restore(elsewhere, new SyncedSave("autosave", "Game.srm", ["Game.srm"], Zipped: false) { Sigil = SigilSaves.Game(system, core, RomPath(system)) }, save, null);
+            foreach (var file in Directory.GetFiles(elsewhere, "*", SearchOption.AllDirectories))
+            {
+                Write(system, Path.GetRelativePath(elsewhere, file), File.ReadAllBytes(file));
+            }
+        }
+
+        public string RomPath(string system) => Path.Combine(_root, "ROMs", system, Games.Single(g => g.System == system).Rom);
 
         public string PathOf(string system, string file) => Path.Combine(_root, "data", "saves", "ana", system, file);
 
@@ -343,7 +442,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
             _library.Dispose();
         }
 
-        private static AppConfig Load(string root)
+        private static AppConfig Load(string root, (string System, string Core)? core)
         {
             var exe = Path.Combine(root, "emu.exe");
             var result = new ConfigLoader().Load(new ConfigSources
@@ -373,7 +472,7 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
                     [emulators.ra-{g.System}]
                     name = "RetroArch"
                     executable = '{exe}'
-                    core = '{Path.Combine(root, "cores", g.Core + "_libretro.dll")}'
+                    core = '{Path.Combine(root, "cores", (core is { } other && other.System == g.System ? other.Core : g.Core) + "_libretro.dll")}'
                     args = ["{"{rom}"}"]
                     saves = "retroarch"
                     """))),

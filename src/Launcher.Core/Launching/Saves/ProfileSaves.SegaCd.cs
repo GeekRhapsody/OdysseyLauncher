@@ -111,23 +111,19 @@ public static partial class ProfileSaves
         return trimmed.StartsWith(key, StringComparison.Ordinal) && trimmed.Length > key.Length && trimmed[key.Length] is ' ' or '\t' or '=';
     }
 
-    /// <summary>The core's options that say where a Mega-CD game's RAM cart is, by sigil's keys (R12): those RetroArch has set, the Wide core's under the other's prefix.</summary>
-    internal static Dictionary<string, string> SegaCdCartOptions(SaveContext context)
+    /// <summary>
+    /// The core's options that decide a game's save files, by sigil's keys (R12), those RetroArch has set: where a Mega-CD
+    /// game's RAM cart is, the Wide core's under the other's prefix, and whether Kronos keeps Beetle Saturn's files or
+    /// its own, and which cartridge.
+    /// </summary>
+    internal static Dictionary<string, string> SigilOptions(SaveContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        var options = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (GenesisPlusGx.TryGetValue(Path.GetFileNameWithoutExtension(context.Core) ?? string.Empty, out var core))
-        {
-            var set = ExistingSaves.ReadKeys(RetroArchCoreOptionsSource(context, core.Name, Path.Combine(context.DataDir, "profiles")), '=');
-            foreach (var option in (string[])["_cart_bram", "_cart_size", "_region_detect"])
-            {
-                if (set.GetValueOrDefault(core.Prefix + option) is { Length: > 0 } value)
-                {
-                    options["genesis_plus_gx" + option] = value;
-                }
-            }
-        }
-
-        return options;
+        var core = Path.GetFileNameWithoutExtension(context.Core) ?? string.Empty;
+        var (prefix, sigil, name, keys) = GenesisPlusGx.TryGetValue(core, out var genesis)
+            ? (genesis.Prefix, "genesis_plus_gx", genesis.Name, (string[])["_cart_bram", "_cart_size", "_region_detect"])
+            : ("kronos", "kronos", "Kronos", ["_use_beetle_saves", "_addon_cartridge"]);
+        var set = ExistingSaves.ReadKeys(RetroArchCoreOptionsSource(context, name, Path.Combine(context.DataDir, "profiles")), '=');
+        return keys.Where(k => !string.IsNullOrEmpty(set.GetValueOrDefault(prefix + k))).ToDictionary(k => sigil + k, k => set[prefix + k], StringComparer.Ordinal);
     }
 }

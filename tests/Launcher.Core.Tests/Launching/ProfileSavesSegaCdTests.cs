@@ -144,8 +144,19 @@ public sealed class ProfileSavesSegaCdTests : IDisposable
         Config(string.Empty);
         _dir.File("RetroArch/config/Genesis Plus GX Wide/Genesis Plus GX Wide.opt", "genesis_plus_gx_wide_cart_size = \"1meg\"\ngenesis_plus_gx_wide_overscan = \"disabled\"\n");
 
-        Assert.Empty(ProfileSaves.SegaCdCartOptions(Context()));
-        Assert.Equal([new("genesis_plus_gx_cart_size", "1meg")], ProfileSaves.SegaCdCartOptions(Context(core: "genesis_plus_gx_wide_libretro.dll")));
+        Assert.Empty(ProfileSaves.SigilOptions(Context()));
+        Assert.Equal([new("genesis_plus_gx_cart_size", "1meg")], ProfileSaves.SigilOptions(Context(core: "genesis_plus_gx_wide_libretro.dll")));
+    }
+
+    [Fact]
+    public void Kronos_s_options_say_whose_files_it_keeps()
+    {
+        Config(string.Empty);
+        _dir.File("RetroArch/config/Kronos/Kronos.opt", "kronos_use_beetle_saves = \"enabled\"\nkronos_addon_cartridge = \"4M_backup_ram\"\nkronos_meshmode = \"disabled\"\n");
+
+        var options = ProfileSaves.SigilOptions(Context(system: "saturn", core: "kronos_libretro.dll"));
+
+        Assert.Equal([new("kronos_use_beetle_saves", "enabled"), new("kronos_addon_cartridge", "4M_backup_ram")], options);
     }
 
     /// <summary>retroarch.cfg beside the program (a portable RetroArch), with <paramref name="lines"/>.</summary>

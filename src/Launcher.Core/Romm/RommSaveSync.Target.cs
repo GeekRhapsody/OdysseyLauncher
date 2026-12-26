@@ -131,6 +131,9 @@ public sealed partial class RommSaveSync
     private static IEnumerable<string> CoreNames(string core) =>
         CoreAliases.FirstOrDefault(names => names.Contains(core, StringComparer.OrdinalIgnoreCase)) is { } names ? names.Prepend(core).Distinct(StringComparer.OrdinalIgnoreCase) : [core];
 
+    /// <summary>Whether a save <paramref name="other"/> wrote is the target's, on <paramref name="core"/>: the same core's, or one sigil turns into its own (R12).</summary>
+    private static bool ReadsCore(Target target, string core, string other) => SameCore(core, other) || (target.Sigil is { } game && SigilSaves.Reads(game, other));
+
     private static bool SameCore(string core, string other) => CoreNames(core).Contains(other, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>A save that's here, as a negotiation sends it.</summary>

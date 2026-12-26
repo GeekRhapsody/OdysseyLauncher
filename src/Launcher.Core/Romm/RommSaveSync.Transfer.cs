@@ -131,7 +131,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>Whether a save <paramref name="emulator"/> wrote may be the target's.</summary>
     private static bool Wrote(string? emulator, Target target) =>
-        emulator is null || KindNames(target.Kind).Contains(emulator, StringComparer.Ordinal) || (target.ReadCore is { } core && (emulator == Libretro || SameCore(core, emulator)));
+        emulator is null || KindNames(target.Kind).Contains(emulator, StringComparer.Ordinal) || (target.ReadCore is { } core && (emulator == Libretro || ReadsCore(target, core, emulator)));
 
     /// <summary>Each of the target's saves and the server's: decided, then done, one game's at a time.</summary>
     private async Task<Outcome> SyncTargetAsync(Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, CancellationToken cancellationToken)
@@ -219,6 +219,11 @@ public sealed partial class RommSaveSync
         {
             Note(outcome, UnreadableNote(target));
             return;
+        }
+
+        if (save.Sigil is not null)
+        {
+            await Task.Run(() => CarryOver(target, session.Mode, save), CancellationToken.None).ConfigureAwait(false);
         }
 
         var here = await Task.Run(() => SaveFiles.Hash(target.Folder, save), cancellationToken).ConfigureAwait(false);

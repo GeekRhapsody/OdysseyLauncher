@@ -64,6 +64,30 @@ internal static class MadeUpSaves
         return disc;
     }
 
+    /// <summary>A Saturn disc's first sector, with its product code.</summary>
+    public static byte[] SaturnDisc(string product)
+    {
+        var disc = new byte[2048 * 16];
+        Encoding.ASCII.GetBytes("SEGA SEGASATURN ").CopyTo(disc, 0);
+        Encoding.ASCII.GetBytes(product.PadRight(10) + "V1.000").CopyTo(disc, 0x20);
+        return disc;
+    }
+
+    /// <summary>DeSmuME's <c>.dsv</c>: the save, and the footer DeSmuME knows it by.</summary>
+    public static byte[] Dsv(byte[] save, uint type, uint addressSize)
+    {
+        using var bytes = new MemoryStream();
+        bytes.Write(save);
+        bytes.Write("|<--Snip above here to create a raw sav by excluding this DeSmuME savedata footer:"u8);
+        foreach (var value in (uint[])[(uint)save.Length, (uint)save.Length, type, addressSize, (uint)save.Length, 0])
+        {
+            bytes.Write(BitConverter.GetBytes(value));
+        }
+
+        bytes.Write("|-DESMUME SAVE-|"u8);
+        return bytes.ToArray();
+    }
+
     public static byte[] Fill(int size, byte value)
     {
         var bytes = new byte[size];

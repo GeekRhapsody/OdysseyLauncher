@@ -46,6 +46,7 @@ public static unsafe partial class SigilSaves
             GameBoy => SigilNativeMethods.PlatformGb,
             GameBoyColor => SigilNativeMethods.PlatformGbc,
             GameBoyAdvance => SigilNativeMethods.PlatformGba,
+            Saturn => SigilNativeMethods.PlatformSaturn,
             _ => SigilNativeMethods.PlatformSegaCd,
         };
         SigilNativeMethods.GameResult* discs = null;
@@ -53,12 +54,6 @@ public static unsafe partial class SigilSaves
         var error = SigilNativeMethods.ExtractDiscs(game.RomPath, platform, null, &discs, &count);
         try
         {
-            // Without its disc's id, the game's saves on a shared cart could be taken for gone.
-            if (error == SigilNativeMethods.ErrorIo && game.SharesCart)
-            {
-                throw new SaveFileException($"{Path.GetFileName(game.RomPath)} can't be read now, so its save waits for the next sync.");
-            }
-
             if (error != SigilNativeMethods.Ok || count == 0)
             {
                 return new RomFacts(null, []);
@@ -149,7 +144,7 @@ public static unsafe partial class SigilSaves
             pairs[at++] = new SigilNativeMethods.SaveOption { Key = memory.Text(key), Value = memory.Text(value) };
         }
 
-        var ids = game.SharesCart ? FactsOf(game).Ids : [];
+        var ids = game.SharesFile ? FactsOf(game).Ids : [];
         var claimed = Claimed(folder, game);
         return new SigilNativeMethods.SyncRequest
         {

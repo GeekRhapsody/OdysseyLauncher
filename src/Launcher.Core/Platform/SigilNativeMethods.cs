@@ -12,12 +12,10 @@ internal static unsafe partial class SigilNativeMethods
 {
     public const int Ok = 0;
 
-    /// <summary>A disc or ROM sigil can't open.</summary>
-    public const int ErrorIo = -2;
-
     public const int PlatformGb = 14;
     public const int PlatformGbc = 15;
     public const int PlatformGba = 18;
+    public const int PlatformSaturn = 19;
     public const int PlatformSegaCd = 20;
 
     /// <summary>The ROM's cartridge has a clock (<c>SIGIL_FEATURE_RTC</c>).</summary>

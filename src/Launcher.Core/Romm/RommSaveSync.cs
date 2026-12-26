@@ -144,14 +144,15 @@ public sealed partial class RommSaveSync : IDisposable
 
     /// <summary>
     /// As the game starts: its saves are marked unsent, so a crash or a power cut during it doesn't leave them here
-    /// until its next session (R10); the push after the game, or a later pass, clears the mark. A Mega-CD game's shared
-    /// RAM cart is looked at too, to know after it what it wrote there (R12).
+    /// until its next session (R10); the push after the game, or a later pass, clears the mark. A file the game's core
+    /// shares between games is looked at too, to know after it what it wrote there (R12).
     /// </summary>
     public async Task StartingAsync(GameDetails game, Profile player)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(player);
-        await RememberCartAsync(game, player).ConfigureAwait(false);
+        await CarryOverAsync(game, player).ConfigureAwait(false);
+        await RememberSharedAsync(game, player).ConfigureAwait(false);
         await SetUnsentAsync(player, game.Key, true).ConfigureAwait(false);
     }
 
@@ -170,7 +171,7 @@ public sealed partial class RommSaveSync : IDisposable
         if (player is not null)
         {
             await SetUnsentAsync(player, game.Key, true).ConfigureAwait(false);
-            await ClaimCartAsync(game, player).ConfigureAwait(false);
+            await ClaimSharedAsync(game, player).ConfigureAwait(false);
         }
 
         // The saves first: a PC game RomM doesn't have is added before they go up, and its session needs its ROM.
@@ -323,7 +324,8 @@ public sealed partial class RommSaveSync : IDisposable
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(target.Server, target.Token, http, mode == Mode.Pull ? 1 : 3);
         var (present, _) = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
-        string[] emulators = target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
+        // A save sigil translates can be any core's it knows, so those of every core here are asked about.
+        string[] emulators = target.Sigil is not null ? PassEmulators() : target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
         var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
         var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
         var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds());

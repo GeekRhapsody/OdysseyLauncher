@@ -48,7 +48,7 @@ public sealed partial class RommSaveSync
         channels.FirstOrDefault(c => c.IsOf(SyncedStates.IsState(slot) ? SyncedSaves.Autosave : slot))?.Current?.Device is { } from && from.Id != thisDevice ? from.Name : null;
 
     /// <summary>
-    /// The server's saves without those of Batocera's that another core wrote, or whose core isn't known: its saves are
+    /// The server's saves without those of Batocera's that a core the game's can't read wrote, or whose core isn't known: its saves are
     /// all "libretro"'s in a negotiation, as ours are, and only their channel names the core. The one last synced is known
     /// to be the game's, so a launch with nothing new makes no request for it.
     /// </summary>
@@ -63,7 +63,7 @@ public sealed partial class RommSaveSync
         IReadOnlyList<RommChannel> channels = SyncFile is { } syncFile && await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is { } fileId
             ? await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false)
             : [];
-        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && target.ReadCore is { } mine && SameCore(mine, core))
+        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && target.ReadCore is { } mine && ReadsCore(target, mine, core))
             .ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
 
         bool Unknown(KeyValuePair<string, ServerSave> s) => s.Value.Emulator == Libretro && records.GetValueOrDefault(s.Key)?.Last?.ServerMd5 != s.Value.Md5;

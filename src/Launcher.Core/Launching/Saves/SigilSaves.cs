@@ -7,7 +7,7 @@ using Launcher.Core.Scanning;
 namespace Launcher.Core.Launching.Saves;
 
 /// <summary>A RetroArch game whose save sigil translates (R12): each core keeps it in a form of its own, and RomM has it in sigil's.</summary>
-/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>saturn</c>, <c>segacd</c>).</param>
+/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>nds</c>, <c>saturn</c>, <c>segacd</c>).</param>
 /// <param name="Layout">sigil's name for its core, which says what files it writes.</param>
 /// <param name="RomPath">The file RetroArch loads, whose name its saves take.</param>
 public sealed record SigilGame(string Platform, string Layout, string RomPath)
@@ -18,8 +18,14 @@ public sealed record SigilGame(string Platform, string Layout, string RomPath)
     /// <summary>Why the library can't be used, or null: its saves are then left alone, never sent in another form.</summary>
     public string? Problem { get; init; }
 
-    /// <summary>Its RAM cart is one file for every game (the Mega-CD's), so what's whose has to be remembered.</summary>
-    public bool SharesCart => Platform == SigilSaves.SegaCd;
+    /// <summary>
+    /// Its saves, or some, are in one file for every game (the Mega-CD's RAM cart, Yaba Sanshiro's backup RAM), so what's
+    /// whose has to be remembered.
+    /// </summary>
+    public bool SharesFile => Platform == SigilSaves.SegaCd || Layout == SigilSaves.YabaSanshiro;
+
+    /// <summary>Whether its core's options decide its files.</summary>
+    public bool HasOptions => Platform == SigilSaves.SegaCd || Layout == SigilSaves.Kronos;
 }
 
 /// <summary>A save as sigil gathers it: what goes to RomM, under which name, and its hashes.</summary>
@@ -27,24 +33,25 @@ public sealed record SigilGame(string Platform, string Layout, string RomPath)
 /// <param name="Identity">The save's own fingerprint, which a clock that only ticked, or a part the game doesn't use, doesn't change.</param>
 public sealed record SigilUnit(byte[] Bytes, string Name, string ContentHash, string Identity)
 {
-    /// <summary>What sigil remembers for the next call, on a cart games share.</summary>
+    /// <summary>What sigil remembers for the next call, on a file games share.</summary>
     internal byte[]? State { get; init; }
 
-    /// <summary>The names of the cart's saves that no game is known to own, those new or changed since the state it was given first.</summary>
+    /// <summary>The names of the shared file's saves that no game is known to own, those new or changed since the state it was given first.</summary>
     internal IReadOnlyList<string> Unowned { get; init; } = [];
 
     internal int UnownedChanged { get; init; }
 }
 
-/// <summary>A shared cart as it was when a game started (<see cref="SigilSaves.AtLaunch"/>).</summary>
-public sealed record SigilLaunch(byte[]? State, bool HadCart);
+/// <summary>A file games share as it was when a game started (<see cref="SigilSaves.AtLaunch"/>).</summary>
+public sealed record SigilLaunch(byte[]? State, bool WasThere);
 
 /// <summary>
 /// The saves RomM's sigil translates (R12; docs/ARCHITECTURE.md A5 RomM, "As Batocera does"): Game Boy and Game Boy Color,
-/// GBA, N64, Saturn (Beetle Saturn) and Mega-CD (Genesis Plus GX) games on RetroArch, as Batocera translates them.
+/// GBA, N64, DS, Saturn and Mega-CD (Genesis Plus GX) games on RetroArch, as Batocera translates them, so a save also
+/// passes from one core to another.
 /// Odyssey decides what syncs and keeps the copies; sigil only turns a core's files into RomM's form and back. N64 and
 /// GBA saves go up as the core's own <c>.srm</c>, which every version of sigil reads, Batocera's older one too. sigil is
-/// told of the game's own files and, on the Mega-CD, the RAM cart every game shares, and of no other. Does file I/O.
+/// told of the game's own files and the one its core shares between games, if any, and of no other. Does file I/O.
 /// </summary>
 public static partial class SigilSaves
 {
@@ -54,8 +61,24 @@ public static partial class SigilSaves
     private const string GameBoyAdvance = "gba";
     private const string N64 = "n64";
     private const string Saturn = "saturn";
+    private const string Ds = "nds";
 
-    /// <summary>The folder beside a profile's systems for what sigil remembers of shared carts.</summary>
+    internal const string Kronos = "kronos";
+    internal const string YabaSanshiro = "yabasanshiro";
+    private const string BeetleSaturn = "mednafen_saturn";
+    private const string Yabause = "yabause";
+    private const string MelonDs = "melonds";
+    private const string DeSmuMe = "desmume";
+
+    /// <summary>Yaba Sanshiro's backup RAM, every game's.</summary>
+    private const string YabaSanshiroFile = "yabasanshiro/backup.bin";
+
+    /// <summary>Kronos's files of a game, before its name.</summary>
+    private const string KronosFolder = "kronos/saturn/";
+
+    private static readonly string[] KronosCarts = ["512K", "1M", "2M", "4M"];
+
+    /// <summary>The folder beside a profile's systems for what sigil remembers of files games share.</summary>
     public const string FolderName = ".odyssey-sigil";
 
     private const string ClockFile = ".rtc";
@@ -75,7 +98,7 @@ public static partial class SigilSaves
     /// <summary>The systems whose saves are translated, by the launcher's ids.</summary>
     private static readonly Dictionary<string, string> Platforms = new(StringComparer.Ordinal)
     {
-        ["gb"] = GameBoy, ["sgb"] = GameBoy, ["gbc"] = GameBoyColor, ["gba"] = GameBoyAdvance, ["n64"] = N64, ["saturn"] = Saturn, ["megacd"] = SegaCd, ["segacd"] = SegaCd,
+        ["gb"] = GameBoy, ["sgb"] = GameBoy, ["gbc"] = GameBoyColor, ["gba"] = GameBoyAdvance, ["n64"] = N64, ["nds"] = Ds, ["saturn"] = Saturn, ["megacd"] = SegaCd, ["segacd"] = SegaCd,
     };
 
     /// <summary>The cores covered on the systems where another core's files are left as they are, by sigil's name for them.</summary>
@@ -85,8 +108,22 @@ public static partial class SigilSaves
         {
             ["mupen64plus_next"] = "mupen64plus_next", ["mupen64plus_next_gles3"] = "mupen64plus_next", ["parallel_n64"] = "parallel_n64",
         },
-        [Saturn] = new(StringComparer.OrdinalIgnoreCase) { ["mednafen_saturn"] = "mednafen_saturn", ["mednafen_saturn_hw"] = "mednafen_saturn" },
+        [Saturn] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["mednafen_saturn"] = BeetleSaturn, ["mednafen_saturn_hw"] = BeetleSaturn, [Kronos] = Kronos, [Yabause] = Yabause, [YabaSanshiro] = YabaSanshiro,
+        },
+
+        // DeSmuME 2015's .dsv is DeSmuME's (both cores' mc.cpp). Not SkyEmu's, 8 MB whatever the game's, nor NooDS's, whose files weren't checked.
+        [Ds] = new(StringComparer.OrdinalIgnoreCase) { ["melondsds"] = "melondsds", [MelonDs] = MelonDs, [DeSmuMe] = DeSmuMe, ["desmume2015"] = DeSmuMe },
         [SegaCd] = new(StringComparer.OrdinalIgnoreCase) { ["genesis_plus_gx"] = "genesis_plus_gx", ["genesis_plus_gx_wide"] = "genesis_plus_gx" },
+    };
+
+    /// <summary>The Game Boy's and GBA's cores whose saves sigil knows the forms of; any other's is read by that core alone.</summary>
+    private static readonly Dictionary<string, string[]> HandheldCores = new(StringComparer.Ordinal)
+    {
+        [GameBoy] = ["gambatte", "mgba", "sameboy", "gearboy", "tgbdual", "vbam"],
+        [GameBoyColor] = ["gambatte", "mgba", "sameboy", "gearboy", "tgbdual", "vbam"],
+        [GameBoyAdvance] = ["mgba", "vbam", "vba_next", "gpsp"],
     };
 
     /// <summary>What the member names of sigil's units say a save alone in its file is (its docs/sync.md): not a core's own file.</summary>
@@ -125,16 +162,25 @@ public static partial class SigilSaves
     /// <summary>Whether <paramref name="serverName"/> is one of sigil's own names, which written as a core's file would break its save.</summary>
     public static bool IsMember(string serverName) => Members.Contains(SyncedSaves.WithoutTimeTag(serverName));
 
+    /// <summary>Whether a save <paramref name="core"/> wrote can be the game's here: sigil knows both cores' forms, and turns one into the other.</summary>
+    public static bool Reads(SigilGame game, string core)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return Cores.TryGetValue(game.Platform, out var known)
+            ? known.ContainsKey(core)
+            : HandheldCores[game.Platform] is var cores && cores.Contains(game.Layout, StringComparer.OrdinalIgnoreCase) && cores.Contains(core, StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>The game's save, in the one slot Batocera reads.</summary>
     internal static SyncedSave Save(SigilGame game)
     {
-        var name = Stem(game) + (game.SharesCart ? ".brm" : ".srm");
+        var name = Stem(game) + (game.Platform == SegaCd ? ".brm" : ".srm");
         return new SyncedSave(SyncedSaves.Autosave, name, [name], Zipped: false) { Sigil = game };
     }
 
     /// <summary>Whether a core's file of the game, by its suffix, is part of its save, so it has no slot of its own.</summary>
     internal static bool Holds(SigilGame game, string suffix) =>
-        suffix is "srm" or "rtc" || (game.Platform == Saturn && suffix is "bkr" or "bcr") || (game.SharesCart && suffix == "brm");
+        suffix is "srm" or "rtc" || (game.Platform == Saturn && suffix is "bkr" or "bcr") || (game.Platform == Ds && suffix is "sav" or "dsv") || (game.Platform == SegaCd && suffix == "brm");
 
     /// <summary>The game's save as sigil gathers it, or null when it has none here (a blank one, or a card with no save of the game).</summary>
     /// <exception cref="SaveFileException">The library, the game's file or its save can't be read.</exception>
@@ -191,21 +237,20 @@ public static partial class SigilSaves
     public static IReadOnlyList<string> Hashes(string folder, SyncedSave save) =>
         Collect(folder, save) is { } unit && Read(folder, save) is { } sent ? [unit.ContentHash, sent.ContentHash] : [];
 
-    /// <summary>The size of the save's files here and when they were last written: the game's own, or a shared cart when it has none.</summary>
+    /// <summary>The size of the save's files here and when they were last written: the game's own, or the shared one when it has none.</summary>
     public static (long Size, DateTimeOffset Written) Stat(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
-        var stem = Stem(save.Sigil!);
         var files = Files(folder, save.Sigil!);
-        var own = files.Where(f => f.StartsWith(stem, StringComparison.Ordinal)).ToList();
+        var own = files.Where(f => !IsShared(f)).ToList();
         var infos = (own.Count > 0 ? own : files).Select(f => new FileInfo(Path.Combine(folder, f))).ToList();
         return infos.Count == 0 ? (0, DateTimeOffset.UnixEpoch) : (infos.Sum(f => f.Length), infos.Max(f => f.LastWriteTimeUtc));
     }
 
     /// <summary>
     /// Puts a save from RomM, in any form sigil reads, into the core's own files, then gathers them again: when that isn't
-    /// the save that came, every file goes back as it was. A shared cart is kept whole among the copies first, and only
-    /// the game's saves on it are replaced.
+    /// the save that came, every file goes back as it was. A shared file is kept whole among the copies first, and only
+    /// the game's saves in it are replaced.
     /// </summary>
     /// <param name="storedName">The name RomM has it under, which places a save its bytes don't (<c>cart.ram</c>, <c>pak2</c>).</param>
     /// <exception cref="SaveFileException">It isn't a save sigil can read or place; nothing here is changed.</exception>
@@ -217,11 +262,11 @@ public static partial class SigilSaves
         Directory.CreateDirectory(folder);
         var files = Files(folder, game);
         var held = files.ToDictionary(f => f, f => (Bytes: File.ReadAllBytes(Path.Combine(folder, f)), Written: File.GetLastWriteTimeUtc(Path.Combine(folder, f))), StringComparer.Ordinal);
-        KeepSharedCarts(folder, game, held.Where(h => IsSharedCart(h.Key)).Select(h => (h.Key, h.Value.Bytes)));
+        KeepShared(folder, held.Where(h => IsShared(h.Key)).Select(h => (h.Key, h.Value.Bytes)));
         var arrived = Arrived(folder, game, bytes);
 
-        // The cart as it is now, or sigil refuses it as changed since this game's last sync, by another game.
-        var state = game.SharesCart && files.Count > 0 ? Gather(folder, game, files, ReadState(folder, game))?.State : null;
+        // The shared file as it is now, or sigil refuses it as changed since this game's last sync, by another game.
+        var state = game.SharesFile && files.Count > 0 ? Gather(folder, game, files, ReadState(folder, game))?.State : null;
         try
         {
             var (identity, single, after) = Put(folder, game, files, arrived, state, bytes, storedName);
@@ -243,24 +288,24 @@ public static partial class SigilSaves
         }
     }
 
-    /// <summary>A shared cart as the game starts, for <see cref="Claim"/>; null for a game with none.</summary>
+    /// <summary>A shared file as the game starts, for <see cref="Claim"/>; null for a game with none.</summary>
     /// <exception cref="SaveFileException">As <see cref="Collect"/>.</exception>
     public static SigilLaunch? AtLaunch(string folder, SyncedSave save)
     {
         ArgumentNullException.ThrowIfNull(save);
-        if (save.Sigil is not { SharesCart: true })
+        if (save.Sigil is not { SharesFile: true })
         {
             return null;
         }
 
         var game = Ready(save);
         var files = Files(folder, game);
-        return new SigilLaunch(files.Count == 0 ? null : Gather(folder, game, files, ReadState(folder, game))?.State, files.Any(IsSharedCart));
+        return new SigilLaunch(files.Count == 0 ? null : Gather(folder, game, files, ReadState(folder, game))?.State, files.Any(IsShared));
     }
 
     /// <summary>
-    /// After a game, the cart's saves that no game is known to own and that were written since it started are its own
-    /// from now on, as on Batocera. A cart that wasn't there when it started is all the game's. Their names.
+    /// After a game, the shared file's saves that no game is known to own and that were written since it started are its
+    /// own from now on, as on Batocera. A file that wasn't there when it started is all the game's. Their names.
     /// </summary>
     /// <exception cref="SaveFileException">As <see cref="Collect"/>.</exception>
     public static IReadOnlyList<string> Claim(string folder, SyncedSave save, SigilLaunch launch)
@@ -273,7 +318,7 @@ public static partial class SigilSaves
             return [];
         }
 
-        List<string> names = [.. launch.HadCart ? unit.Unowned.Take(unit.UnownedChanged) : unit.Unowned];
+        List<string> names = [.. launch.WasThere ? unit.Unowned.Take(unit.UnownedChanged) : unit.Unowned];
         if (names.Count > 0)
         {
             var file = StatePath(folder, game, ".claimed");
@@ -308,39 +353,46 @@ public static partial class SigilSaves
         ArgumentNullException.ThrowIfNull(save);
         var game = save.Sigil ?? throw new ArgumentException($"{save.Name} isn't a save sigil translates.", nameof(save));
         return (game.Problem ?? Problem()) is { } problem ? throw new SaveFileException($"{save.Name} can't be synced: {problem}.")
-            : game.SharesCart && SharedBackupRam.Contains(Stem(game), StringComparer.OrdinalIgnoreCase)
+            : game.Platform == SegaCd && SharedBackupRam.Contains(Stem(game), StringComparer.OrdinalIgnoreCase)
                 ? throw new SaveFileException($"{save.Name} can't be synced: it's also the backup RAM that Genesis Plus GX shares between games. Rename the game's file.")
             : game;
     }
 
     private static string Stem(SigilGame game) => Path.GetFileNameWithoutExtension(game.RomPath);
 
-    /// <summary>The files here that sigil is told of: the core's of the game, and the Mega-CD's shared RAM carts. Never <c>scd_*.brm</c>.</summary>
+    /// <summary>The files here that sigil is told of, relative to the folder with '/': the core's of the game, and the one it shares between games. Never <c>scd_*.brm</c>.</summary>
     private static List<string> Files(string folder, SigilGame game)
     {
         var stem = Stem(game);
         IEnumerable<string> names = game.Platform switch
         {
             GameBoy or GameBoyColor => [stem + ".srm", stem + ClockFile],
-            Saturn => [stem + ".srm", stem + ".bkr", stem + ".bcr"],
+            Saturn => game.Layout switch
+            {
+                Kronos => [$"{KronosFolder}{stem}.ram", .. KronosCarts.Select(s => $"{KronosFolder}{stem}-ext{s}.ram"), stem + ".bkr", stem + ".bcr"],
+                YabaSanshiro => [YabaSanshiroFile],
+                Yabause => [stem + ".srm"],
+                _ => [stem + ".srm", stem + ".bkr", stem + ".bcr"],
+            },
+            Ds => [stem + (game.Layout switch { MelonDs => ".sav", DeSmuMe => ".dsv", _ => ".srm" })],
             SegaCd => [stem + ".brm", .. CartSizes.Select(s => $"{stem}_{s}_cart.brm"), .. CartSizes.Select(s => s + "_cart.brm")],
             _ => [stem + ".srm"],
         };
         return [.. names.Where(n => File.Exists(Path.Combine(folder, n)))];
     }
 
-    private static bool IsSharedCart(string file) => CartSizes.Any(s => file == s + "_cart.brm");
+    private static bool IsShared(string file) => file == YabaSanshiroFile || CartSizes.Any(s => file == s + "_cart.brm");
 
     /// <summary>The core's options for sigil. Beetle Saturn before 2026-05-26 keeps its save in <c>.bkr</c>, as a file on its own shows.</summary>
     private static Dictionary<string, string> OptionsOf(SigilGame game, List<string> files)
     {
         var options = new Dictionary<string, string>(game.Options, StringComparer.Ordinal);
-        if (game.Platform == Saturn && files.Contains(Stem(game) + ".bkr") && !files.Contains(Stem(game) + ".srm"))
+        if (game.Layout == BeetleSaturn && files.Contains(Stem(game) + ".bkr") && !files.Contains(Stem(game) + ".srm"))
         {
             options["beetle_saturn_save_method"] = "mednafen";
         }
 
-        if (game.SharesCart)
+        if (game.Platform == SegaCd)
         {
             options["genesis_plus_gx_system_bram"] = "per game";
         }
@@ -423,8 +475,15 @@ public static partial class SigilSaves
             return known;
         }
 
-        // A drive that isn't connected: read without its ROM, the save could be taken for a changed one.
-        if (!File.Exists(game.RomPath))
+        // A drive that isn't connected, or fails: read without its ROM, the save could be taken for a changed one, and
+        // without its disc's id a game's saves in a shared file for gone. One that opens but sigil can't read (a .7z, a
+        // playlist of .ccd discs) has no id at any time, which is no reason to wait.
+        try
+        {
+            using var file = File.OpenRead(game.RomPath);
+            file.ReadByte();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new SaveFileException($"{Path.GetFileName(game.RomPath)} can't be read now, so its save waits for the next sync.");
         }
@@ -449,11 +508,12 @@ public static partial class SigilSaves
         }
     }
 
-    /// <summary>A copy of each shared cart, whole, among the profile's kept copies, as it holds other games' saves too.</summary>
-    private static void KeepSharedCarts(string folder, SigilGame game, IEnumerable<(string Name, byte[] Bytes)> carts)
+    /// <summary>A copy of each shared file, whole, among the profile's kept copies, as it holds other games' saves too.</summary>
+    private static void KeepShared(string folder, IEnumerable<(string Name, byte[] Bytes)> files)
     {
-        foreach (var (name, bytes) in carts)
+        foreach (var (path, bytes) in files)
         {
+            var name = Path.GetFileName(path);
             SaveBackups.Keep(Path.Combine(Path.GetDirectoryName(folder)!, SaveBackups.FolderName), Path.GetFileName(folder), new SyncedSave(string.Empty, name, [name], Zipped: false),
                 bytes, SaveFiles.Md5(bytes), KeptFrom.Here, DateTimeOffset.UtcNow);
         }
@@ -464,18 +524,18 @@ public static partial class SigilSaves
         Path.Combine(Path.GetDirectoryName(folder)!, FolderName, Path.GetFileName(folder), Stem(game) + suffix);
 
     private static byte[]? ReadState(string folder, SigilGame game) =>
-        game.SharesCart && StatePath(folder, game, ".state") is var file && File.Exists(file) ? File.ReadAllBytes(file) : null;
+        game.SharesFile && StatePath(folder, game, ".state") is var file && File.Exists(file) ? File.ReadAllBytes(file) : null;
 
     private static void KeepState(string folder, SigilGame game, byte[]? state)
     {
-        if (game.SharesCart && state is { Length: > 0 })
+        if (game.SharesFile && state is { Length: > 0 })
         {
             SaveFiles.Replace(StatePath(folder, game, ".state"), state, null);
         }
     }
 
     private static string[] Claimed(string folder, SigilGame game) =>
-        game.SharesCart && StatePath(folder, game, ".claimed") is var file && File.Exists(file) ? File.ReadAllLines(file) : [];
+        game.SharesFile && StatePath(folder, game, ".claimed") is var file && File.Exists(file) ? File.ReadAllLines(file) : [];
 
     /// <summary>Project64's file for a controller pak, which an older sigil gave a lone one.</summary>
     [GeneratedRegex(@"_Cont_([1-4])\.mpk$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]

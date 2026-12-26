@@ -25,7 +25,9 @@ public sealed class SigilSavesTests : IDisposable
 
     [Theory]
     [InlineData("snes", "snes9x")]
-    [InlineData("saturn", "kronos")]
+    [InlineData("saturn", "other")]
+    [InlineData("nds", "noods")]
+    [InlineData("nds", "skyemu")]
     [InlineData("megacd", "picodrive")]
     [InlineData("n64dd", "mupen64plus_next")]
     [InlineData("n64", "other")]
@@ -224,6 +226,131 @@ public sealed class SigilSavesTests : IDisposable
         Assert.Equal(both.Identity, SigilSaves.Read(b, save)!.Identity);
     }
 
+    [Theory]
+    [InlineData("kronos", "kronos/saturn/Game.ram")]
+    [InlineData("yabause", "Game.srm")]
+    [InlineData("yabasanshiro", "yabasanshiro/backup.bin")]
+    public void A_Beetle_Saturn_save_reaches_another_core_s_own_file_and_comes_back(string core, string file)
+    {
+        var (beetle, from) = Game("saturn", "mednafen_saturn", MadeUpSaves.SaturnDisc("T-99999G"), "Game.iso");
+        var (other, to) = Game("saturn", core, MadeUpSaves.SaturnDisc("T-99999G"), "Game.iso");
+        Put(beetle, "Game.srm", MadeUpSaves.Card("saturn-1.bkr"));
+
+        var unit = SigilSaves.Read(beetle, from)!;
+        SigilSaves.Restore(other, to, unit.Bytes, unit.Name);
+        var back = SigilSaves.Read(other, to)!;
+        SigilSaves.Restore(beetle, from, MadeUpSaves.Card("saturn-2.bkr"), "backup.ram");
+        SigilSaves.Restore(beetle, from, back.Bytes, back.Name);
+
+        Assert.Equal([file], Tree(other));
+        Assert.Equal((unit.Name, unit.Identity), (back.Name, back.Identity));
+        Assert.Equal(unit.Identity, SigilSaves.Read(beetle, from)!.Identity);
+    }
+
+    [Fact]
+    public void Kronos_keeps_its_cartridge_beside_its_save_and_Beetle_Saturn_s_files_when_told_to()
+    {
+        var (beetle, from) = Game("saturn", "mednafen_saturn");
+        Put(beetle, "Game.srm", MadeUpSaves.Card("saturn-1.bkr"));
+        Put(beetle, "Game.bcr", MadeUpSaves.Card("saturn-cart-1.bcr"));
+        var unit = SigilSaves.Read(beetle, from)!;
+        var (own, save) = Game("saturn", "kronos");
+        var (theirs, _) = Game("saturn", "kronos");
+        var told = save with { Sigil = save.Sigil! with { Options = new Dictionary<string, string> { ["kronos_use_beetle_saves"] = "enabled" } } };
+
+        SigilSaves.Restore(own, save, unit.Bytes, unit.Name);
+        SigilSaves.Restore(theirs, told, unit.Bytes, unit.Name);
+
+        Assert.Equal(["kronos/saturn/Game-ext512K.ram", "kronos/saturn/Game.ram"], Tree(own));
+        Assert.Equal(["Game.bcr", "Game.bkr"], Tree(theirs));
+        Assert.Equal([unit.Identity, unit.Identity], [SigilSaves.Read(own, save)!.Identity, SigilSaves.Read(theirs, told)!.Identity]);
+    }
+
+    [Fact]
+    public void A_cartridge_s_save_a_core_has_no_place_for_is_refused_and_the_one_here_stays()
+    {
+        var (folder, save) = Game("saturn", "yabause");
+        SigilSaves.Restore(folder, save, MadeUpSaves.Card("saturn-1.bkr"), "backup.ram");
+        var here = Read(folder, "Game.srm");
+
+        Assert.Throws<SaveFileException>(() => SigilSaves.Restore(folder, save, MadeUpSaves.Zip(("backup.ram", MadeUpSaves.Card("saturn-2.bkr")), ("cart.ram", MadeUpSaves.Card("saturn-cart-1.bcr"))), "Game.zip"));
+
+        Assert.Equal(here, Read(folder, "Game.srm"));
+    }
+
+    [Fact]
+    public void Yaba_Sanshiro_s_shared_file_keeps_another_game_s_save_and_a_new_one_is_the_game_s_that_wrote_it()
+    {
+        const string Shared = "yabasanshiro/backup.bin";
+        var (folder, save) = Game("saturn", "yabasanshiro", MadeUpSaves.SaturnDisc("T-99999G"), "Game.iso");
+        var other = Assert.Single(SyncedSaves.Of(ProfileSaves.RetroArch, folder, Rom(folder, "Other.iso", MadeUpSaves.SaturnDisc("T-88888G")), [],
+            sigilGame: SigilSaves.Game("saturn", "yabasanshiro", Rom(folder, "Other.iso", MadeUpSaves.SaturnDisc("T-88888G")))));
+        SigilSaves.Restore(folder, other, MadeUpSaves.Card("saturn-other.bkr"), "backup.ram");
+        Assert.Null(SigilSaves.Read(folder, save));
+        var theirs = SigilSaves.Read(folder, other)!.Identity;
+        var before = Read(folder, Shared);
+
+        // The game writes its own save, as Yaba Sanshiro would: here by way of sigil, then forgotten by it.
+        var launch = SigilSaves.AtLaunch(folder, save)!;
+        SigilSaves.Restore(folder, save, MadeUpSaves.Card("saturn-1.bkr"), "backup.ram");
+        File.Delete(Path.Combine(Path.GetDirectoryName(folder)!, SigilSaves.FolderName, "saturn", "Game.state"));
+        Assert.Null(SigilSaves.Read(folder, save));
+        var claimed = SigilSaves.Claim(folder, save, launch);
+
+        Assert.StartsWith("ODYSSEYSAVE", Assert.Single(claimed), StringComparison.Ordinal);
+        Assert.Equal("backup.ram", SigilSaves.Read(folder, save)!.Name);
+        Assert.Equal(theirs, SigilSaves.Read(folder, other)!.Identity);
+        var kept = Directory.GetFiles(Path.Combine(Path.GetDirectoryName(folder)!, SaveBackups.FolderName, "saturn", "backup.bin"));
+        Assert.Equal(before, File.ReadAllBytes(Assert.Single(kept)));
+    }
+
+    [Theory]
+    [InlineData(0x2000)]
+    [InlineData(0x80000)]
+    public void A_DS_save_goes_from_melonDS_DS_to_DeSmuME_to_melonDS_with_the_same_bytes(int size)
+    {
+        var (melonDsDs, from) = Game("nds", "melondsds");
+        var (deSmuMe, over) = Game("nds", "desmume2015");
+        var (melonDs, to) = Game("nds", "melonds");
+        var chip = MadeUpSaves.Fill(size, 7);
+        chip[^1] = 1;
+        Put(melonDsDs, "Game.srm", chip);
+
+        var first = SigilSaves.Read(melonDsDs, from)!;
+        SigilSaves.Restore(deSmuMe, over, first.Bytes, first.Name);
+        var second = SigilSaves.Read(deSmuMe, over)!;
+        SigilSaves.Restore(melonDs, to, second.Bytes, second.Name);
+
+        Assert.Equal(("Game.srm", SaveFiles.Md5(chip)), (first.Name, first.ContentHash));
+        var dsv = Read(deSmuMe, "Game.dsv");
+        Assert.Equal(size + 122, dsv.Length);
+        Assert.Equal(chip, dsv[..size]);
+        Assert.EndsWith("|-DESMUME SAVE-|", System.Text.Encoding.ASCII.GetString(dsv), StringComparison.Ordinal);
+        Assert.Equal((first.Name, first.ContentHash, first.Identity), (second.Name, second.ContentHash, second.Identity));
+        Assert.Equal(chip, Read(melonDs, "Game.sav"));
+    }
+
+    [Fact]
+    public void A_DeSmuME_file_from_another_client_is_read_without_its_footer()
+    {
+        var (folder, save) = Game("nds", "melondsds");
+
+        SigilSaves.Restore(folder, save, MadeUpSaves.Dsv(MadeUpSaves.Fill(0x10000, 7), type: 4, addressSize: 2), "Game.dsv");
+
+        Assert.Equal(MadeUpSaves.Fill(0x10000, 7), Read(folder, "Game.srm"));
+    }
+
+    [Theory]
+    [InlineData("saturn", "mednafen_saturn", "kronos", true)]
+    [InlineData("nds", "melondsds", "desmume", true)]
+    [InlineData("nds", "melondsds", "noods", false)]
+    [InlineData("gb", "gambatte", "mgba", true)]
+    [InlineData("gb", "gambatte", "skyemu", false)]
+    [InlineData("gb", "skyemu", "gambatte", false)]
+    [InlineData("gba", "mgba", "vba_next", true)]
+    public void A_save_passes_between_two_cores_sigil_knows_alone(string system, string mine, string theirs, bool reads) =>
+        Assert.Equal(reads, SigilSaves.Reads(SigilSaves.Game(system, mine, "Game.bin")!, theirs));
+
     [Fact]
     public void An_older_Beetle_Saturn_s_file_is_read_and_written_where_it_is()
     {
@@ -253,6 +380,24 @@ public sealed class SigilSavesTests : IDisposable
 
         Assert.Equal(("backup.ram", SaveFiles.HashOf(MadeUpSaves.Card("segacd-1.brm"), zipped: false)), (unit.Name, unit.ContentHash));
         Assert.All((string[])["scd_E.brm", "scd_U.brm", "scd_J.brm"], region => Assert.Equal(shared, Read(folder, region)));
+    }
+
+    [Theory]
+    [InlineData("megacd", "genesis_plus_gx", "Game.7z", "segacd-1.brm")]
+    [InlineData("megacd", "genesis_plus_gx", "Game.m3u", "segacd-1.brm")]
+    [InlineData("saturn", "yabasanshiro", "Game.ccd", "saturn-1.bkr")]
+    [InlineData("saturn", "yabasanshiro", "Game.m3u", "saturn-1.bkr")]
+    public void A_disc_sigil_can_t_read_still_has_its_save_synced_and_one_that_isn_t_there_waits(string system, string core, string name, string card)
+    {
+        var (folder, save) = Game(system, core, "Disc 1.ccd"u8.ToArray(), name);
+
+        SigilSaves.Restore(folder, save, MadeUpSaves.Card(card), "backup.ram");
+        Assert.Equal("backup.ram", SigilSaves.Read(folder, save)!.Name);
+
+        var (away, other) = Game(system, core, "Disc 1.ccd"u8.ToArray(), name);
+        File.Delete(other.Sigil!.RomPath);
+        Assert.Throws<SaveFileException>(() => SigilSaves.Restore(away, other, MadeUpSaves.Card(card), "backup.ram"));
+        Assert.Empty(Tree(away));
     }
 
     [Fact]
@@ -429,6 +574,17 @@ public sealed class SigilSavesTests : IDisposable
         Directory.CreateDirectory(folder);
         return (folder, Assert.Single(SyncedSaves.Of(ProfileSaves.RetroArch, folder, path, [], sigilGame: SigilSaves.Game(system, core, path)!)));
     }
+
+    /// <summary>Another game's file beside the folder's own.</summary>
+    private static string Rom(string folder, string name, byte[] rom)
+    {
+        var roms = Path.Combine(folder, "..", "..", "ROMs");
+        Put(roms, name, rom);
+        return Path.GetFullPath(Path.Combine(roms, name));
+    }
+
+    private static IEnumerable<string> Tree(string folder) =>
+        Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal);
 
     private static void Put(string folder, string name, byte[] bytes)
     {

@@ -94,5 +94,6 @@ int main(int argc, char **argv) {
     saturn(out, "saturn-1.bkr", 0, "ODYSSEYSAVE", 1);
     saturn(out, "saturn-2.bkr", 0, "ODYSSEYSAVE", 2);
     saturn(out, "saturn-cart-1.bcr", 1, "ODYSSEYCART", 3);
+    saturn(out, "saturn-other.bkr", 0, "OTHER_GAME_", 9);
     return 0;
 }
