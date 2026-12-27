@@ -18,7 +18,7 @@ block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat bl
 block, its corners round, the cable out of a hollow in its end), `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `cx40` (Atari's own joystick's slimmer one: a flat tongue that swells and draws
 in to the cord), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
-relief), `din` (the round DIN plug of cassette leads), `duo` (the PC Engine Duo's pads' square block over a mini-DIN, six ridges across its
+relief), `din` (the round DIN plug of cassette leads), `duo` (the PC Engine Duo's and the SuperGrafx's pads' square block over a mini-DIN, six ridges across its
 top, and its ribbed relief), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
