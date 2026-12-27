@@ -76,7 +76,7 @@ public sealed partial class RommClient
 
     /// <summary>
     /// A push's manifest: <c>expected_current_id</c> always, null for an empty channel; what's left out (<c>save</c>, or
-    /// <c>states</c> in a save's copy) is carried from the channel's current.
+    /// <c>states</c> in a save's copy) is carried from the channel's current. A core named with no slots loses its last ones.
     /// </summary>
     private static JsonObject Manifest(RommSnapshotPush push)
     {
@@ -89,7 +89,7 @@ public sealed partial class RommClient
         if (push.Core is { } core)
         {
             manifest["core"] = core;
-            if (push.Bank.Count > 0)
+            if (push.Bank.Count > 0 || push.CopyOfSave is null)
             {
                 manifest["states"] = new JsonObject(push.AlsoBanks.Prepend(core)
                     .Select(name => KeyValuePair.Create(name, (JsonNode?)new JsonObject(push.Bank.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))))));

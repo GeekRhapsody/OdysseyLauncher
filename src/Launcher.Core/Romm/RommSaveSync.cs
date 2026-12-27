@@ -92,7 +92,7 @@ public sealed record KeptSave(SyncedSave Save, IReadOnlyList<KeptCopy> Copies);
 /// launch, a pull of what the server has that's strictly newer, within <see cref="PullLimit"/>; after the game, a push
 /// in which the session that ended wins a conflict; and passes over every game with saves, which never settle one.
 /// Decided by MD5s against each save's record of its last sync (<see cref="SaveDecision"/>), never by RomM's answer,
-/// which goes by times. Nothing is replaced without a kept copy (<see cref="SaveBackups"/>), and nothing is deleted.
+/// which goes by times. Nothing is replaced without a kept copy (<see cref="SaveBackups"/>), and nothing is deleted but a state the player deletes (<see cref="DeleteStateAsync"/>).
 /// One game's sync at a time. Network and file I/O: never on the main thread, never in a bench.
 /// </summary>
 public sealed partial class RommSaveSync : IDisposable

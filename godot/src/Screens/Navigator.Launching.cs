@@ -5,6 +5,7 @@ using Godot;
 using Launcher.App.Grid;
 using Launcher.App.Launching;
 using Launcher.Core.Config;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 
 namespace Launcher.App.Screens;
@@ -15,6 +16,9 @@ public sealed partial class Navigator
 
     /// <summary>The profile playing the game being launched (the picker before a launch, P1); null: the current one.</summary>
     private Profile? _launchPlayer;
+
+    /// <summary>The savestate the game being launched starts from (<see cref="LaunchState"/>); null: as usual.</summary>
+    private SyncedSave? _launchState;
 
     /// <summary>
     /// Raised when a game whose system asks who's playing (<c>profile_picker</c>, P1) is chosen: the handler shows the
@@ -132,6 +136,21 @@ public sealed partial class Navigator
         });
     }
 
+    /// <summary>
+    /// Main thread: starts <paramref name="game"/> from one of the current profile's savestates, chosen in the picker over
+    /// it, so who's playing isn't asked. Nothing happens when it isn't the focused game any more.
+    /// </summary>
+    public void LaunchState(GameDetails game, SyncedSave state)
+    {
+        if (_screen != Screen.Games || _focusKey != game.GameId || Launcher is null)
+        {
+            return;
+        }
+
+        BeginLaunch();
+        (_launchGame, _launchPlayer, _launchState) = (game, null, state);
+    }
+
     /// <summary>Whether the system's games ask who's playing first: its <c>profile_picker</c>, with two profiles or more.</summary>
     private bool AsksPlayer(string systemId) =>
         _services.Config.Settings.Profiles.List.Count >= 2 && _services.Config.FindSystem(systemId) is { ProfilePicker: true };
@@ -150,7 +169,7 @@ public sealed partial class Navigator
     public void FinishLaunch(string? failure)
     {
         _gamesGrid.StopLaunch();
-        _launchGame = null;
+        (_launchGame, _launchState) = (null, null);
         if (_screen == Screen.Launching)
         {
             _screen = Screen.Games;

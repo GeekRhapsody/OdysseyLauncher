@@ -801,7 +801,7 @@ public partial class Main : Node3D
 
         // The focused system card plays its theme's video (A6 Card videos), in the grid and on its details' view, and the
         // focused game its own on a template that shows it (A6 Game videos), with the same decoder. A game's details are
-        // on its screen's Game and Details tabs (X, spike); Y on a game is kept for a save-state picker.
+        // on its screen's Game and Details tabs (X, spike).
         _systemsGrid!.VideoDecoder = _videoDecoder;
         _gamesGrid!.VideoDecoder = _videoDecoder;
         ModelView.VideoDecoder = _videoDecoder;
@@ -815,6 +815,9 @@ public partial class Main : Node3D
             }
         };
 
+        // Y on a game: its savestates.
+        navigator.StatesRequested += OpenStates;
+
         // View (Select) or P in the grids: restart, shut down or sleep the system, or quit.
         navigator.PowerRequested += () =>
         {
@@ -827,8 +830,18 @@ public partial class Main : Node3D
 
         // The overlay's text is about the grid (its controls, the focused game), so it steps aside for the settings.
         // The progress cards stay (spike: the settings screen has no list of jobs since its tabs replaced its main page).
-        _ui.Opened += () => _overlay!.Visible = false;
-        _ui.AllClosed += () => _overlay!.Visible = !_options.NoOverlay;
+        // It stays, but for its hints, under a panel that keeps the grid in view (the savestate picker).
+        _ui.Opened += () =>
+        {
+            var kept = _ui.Top is { KeepsGrid: true };
+            _overlay!.Visible = kept && !_options.NoOverlay;
+            _overlay.HintsVisible = !kept;
+        };
+        _ui.AllClosed += () =>
+        {
+            _overlay!.Visible = !_options.NoOverlay;
+            _overlay.HintsVisible = true;
+        };
 
         // A full-screen image or video has the whole window: the status indicators step aside for it.
         _ui.TopChanged += ShowStatusBar;

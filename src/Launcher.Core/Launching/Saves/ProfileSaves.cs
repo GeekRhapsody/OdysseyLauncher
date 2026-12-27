@@ -119,7 +119,7 @@ public static partial class ProfileSaves
 
             var guards = RetroArchGuards(context, profiles);
             var coreOptions = OwnSaveOptions(context, profiles);
-            return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(profiles, folder, coreOptions)}"], guards);
+            return new SaveSetup(folder, WithAppended([], WriteRetroArchAppend(profiles, folder, coreOptions)), guards);
         }
 
         var states = Path.Combine(folder, StatesFolder);
@@ -227,6 +227,27 @@ public static partial class ProfileSaves
 
         File.WriteAllText(file, string.Join('\n', lines) + "\n");
         return file;
+    }
+
+    /// <summary>
+    /// RetroArch's <paramref name="arguments"/> with <paramref name="file"/> appended to its config. It reads only its last
+    /// <c>--appendconfig</c>, which can name several files with <c>|</c> between them, so the file joins one that's there.
+    /// </summary>
+    internal static IReadOnlyList<string> WithAppended(IReadOnlyList<string> arguments, string file)
+    {
+        const string Argument = "--appendconfig=";
+        var result = arguments.ToList();
+        var appended = result.FindLastIndex(a => a.StartsWith(Argument, StringComparison.Ordinal));
+        if (appended < 0)
+        {
+            result.Insert(0, Argument + file);
+        }
+        else
+        {
+            result[appended] += "|" + file;
+        }
+
+        return result;
     }
 
     /// <summary>

@@ -367,6 +367,167 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         Assert.Null(OnServer("0"));
     }
 
+    // ---- The savestate picker --------------------------------------------------------------------------
+
+    [Fact]
+    public async Task The_picker_lists_the_states_newest_first_each_with_the_emulator_of_its_session()
+    {
+        var start = DateTimeOffset.UtcNow.AddDays(-3);
+        await _a.PlayedAsync("other", start, TimeSpan.FromHours(1));
+        await _a.PlayedAsync("ra", start.AddDays(1), TimeSpan.FromHours(1));
+        _a.WriteState("F-Zero (USA).state", Bytes(1), start.AddMinutes(30));
+        _a.WriteState("F-Zero (USA).state.auto", Bytes(2), start.AddDays(1).AddHours(1));
+        _a.WriteState("F-Zero (USA).state4", Bytes(3), start.AddDays(1).AddSeconds(-2));
+        _a.WriteState("F-Zero (USA).state5", Bytes(4), start.AddDays(2));
+        _a.WriteState("F-Zero (USA).state.png", [1, 2, 3], start);
+
+        var listed = await _a.Sync.StatesAsync(await _a.GameAsync(), _a.Ana, Ct);
+
+        Assert.Null(listed.Why);
+        Assert.True(listed.OnRomm);
+        Assert.Equal([("state:5", null), ("state:auto", "ra"), ("state:4", "ra"), ("state:0", "other")], listed.States.Select(s => (s.Save.Slot, s.EmulatorId)));
+        Assert.Equal([1, 2, 3], SyncedStates.ReadThumbnail(listed.States[3].Folder, listed.States[3].Save));
+        Assert.Equal(0, _handler.Count("/api/"));
+    }
+
+    [Fact]
+    public async Task The_picker_says_why_it_can_t_list_the_states_of_a_player_whose_saves_aren_t_managed()
+    {
+        var listed = await _a.Sync.StatesAsync(await _a.GameAsync(), _a.Ana with { ManageSaves = false }, Ct);
+
+        Assert.Empty(listed.States);
+        Assert.Contains("Ana", listed.Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_state_deleted_in_the_picker_goes_from_here_and_RomM_and_its_copy_can_be_put_back()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        _a.WriteState("F-Zero (USA).state2.png", [1, 2, 3]);
+        await _a.AfterGameAsync();
+
+        Assert.Equal(StateDeletion.Everywhere, await _a.DeleteAsync("state:2"));
+
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state2")));
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state2.png")));
+        Assert.Equal(["0"], _server.Slots(Ana, FZeroFile, Core));
+
+        // Neither computer brings it back.
+        await _a.BeforeLaunchAsync();
+        await _b.BeforeLaunchAsync();
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state2")));
+        Assert.False(File.Exists(_b.StatePath("F-Zero (USA).state2")));
+
+        var kept = (await _a.Sync.KeptCopiesAsync(await _a.GameAsync(), _a.Ana, Ct)).Single(k => k.Save.Slot == "state:2");
+        await _a.Sync.RestoreAsync(await _a.GameAsync(), _a.Ana, kept, kept.Copies[0], Ct);
+        await _a.AfterGameAsync();
+        Assert.Equal(Bytes(2), OnServer("2"));
+    }
+
+    [Fact]
+    public async Task The_last_state_deleted_leaves_RomM_none()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        await _a.AfterGameAsync();
+
+        Assert.Equal(StateDeletion.Everywhere, await _a.DeleteAsync("state:0"));
+
+        Assert.Empty(_server.Slots(Ana, FZeroFile, Core));
+    }
+
+    [Fact]
+    public async Task A_state_deleted_while_RomM_is_out_of_reach_is_deleted_there_by_the_next_sync()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        await _a.AfterGameAsync();
+        _handler.Offline = true;
+
+        Assert.Equal(StateDeletion.RommLater, await _a.DeleteAsync("state:0"));
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state")));
+
+        _handler.Offline = false;
+        await _a.BeforeLaunchAsync();
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state")));
+        Assert.Equal(Bytes(1), OnServer("0"));
+
+        await _a.Sync.SendUnsentAsync(null, Ct);
+        Assert.Null(OnServer("0"));
+    }
+
+    [Fact]
+    public async Task A_newer_state_from_another_computer_isn_t_deleted_with_this_one_s()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        await _a.AfterGameAsync();
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", Bytes(7)));
+
+        await _a.DeleteAsync("state:0");
+
+        Assert.Equal(Bytes(7), OnServer("0"));
+        Assert.NotNull(_a.Kept("F-Zero (USA).state", Bytes(1)));
+    }
+
+    [Fact]
+    public async Task A_state_changed_here_since_it_synced_is_deleted_with_its_older_one_on_RomM_kept_here()
+    {
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", Bytes(1)));
+        await _a.BeforeLaunchAsync();
+        _a.WriteState("F-Zero (USA).state", Bytes(2));
+
+        Assert.Equal(StateDeletion.Everywhere, await _a.DeleteAsync("state:0"));
+
+        Assert.Null(OnServer("0"));
+        Assert.NotNull(_a.Kept("F-Zero (USA).state", Bytes(1)));
+        Assert.NotNull(_a.Kept("F-Zero (USA).state", Bytes(2)));
+    }
+
+    [Fact]
+    public async Task Deleting_a_state_another_core_made_leaves_the_game_s_core_s_alone()
+    {
+        await _a.PlayedAsync("other", DateTimeOffset.UtcNow.AddHours(-1), TimeSpan.FromHours(2));
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", Bytes(7)));
+        _server.PushFromElsewhere(Ana, FZeroFile, "bsnes", ("0", Bytes(1)));
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+
+        Assert.Equal(StateDeletion.Everywhere, await _a.DeleteAsync("state:0"));
+
+        Assert.Null(OnServer("0", "bsnes"));
+        Assert.Equal(Bytes(7), OnServer("0"));
+    }
+
+    [Fact]
+    public async Task Without_RomM_a_state_is_deleted_here_with_a_copy_kept()
+    {
+        _a.Sync.SyncFile = null;
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+
+        Assert.Equal(StateDeletion.HereOnly, await _a.DeleteAsync("state:0"));
+
+        Assert.False(File.Exists(_a.StatePath("F-Zero (USA).state")));
+        Assert.NotNull(_a.Kept("F-Zero (USA).state", Bytes(1)));
+        Assert.Equal(0, _handler.Count("/api/"));
+    }
+
+    [Fact]
+    public async Task The_sync_before_a_launch_leaves_the_state_the_game_starts_from()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        await _a.AfterGameAsync();
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", Bytes(7)), ("2", Bytes(8)));
+
+        using (_a.Sync.Playing((await _a.GameAsync()).Key, "state:0"))
+        {
+            await _a.BeforeLaunchAsync();
+        }
+
+        Assert.Equal(Bytes(1), _a.ReadState("F-Zero (USA).state"));
+        Assert.Equal(Bytes(8), _a.ReadState("F-Zero (USA).state2"));
+        await _a.AfterGameAsync();
+        Assert.Equal(Bytes(7), _a.ReadState("F-Zero (USA).state"));
+    }
+
     private sealed class Computer : IDisposable
     {
         private readonly string _root;
@@ -416,10 +577,30 @@ public sealed class RommStateSyncTests : IAsyncLifetime
 
         public string StatePath(string name) => Path.Combine(Folder, name);
 
-        public void WriteState(string name, byte[] bytes)
+        public void WriteState(string name, byte[] bytes, DateTimeOffset? at = null)
         {
             Directory.CreateDirectory(Folder);
             File.WriteAllBytes(StatePath(name), bytes);
+            if (at is { } written)
+            {
+                File.SetLastWriteTimeUtc(StatePath(name), written.UtcDateTime);
+            }
+        }
+
+        /// <summary>A play session of Ana's with <paramref name="emulator"/>.</summary>
+        public async Task PlayedAsync(string emulator, DateTimeOffset startedAt, TimeSpan played)
+        {
+            var key = (await GameAsync()).Key;
+            var session = await Library.BeginSessionAsync(key, emulator, "ana", startedAt, Ct);
+            await Library.EndSessionAsync(new PlaySessionEnd(session, key, startedAt, played, 0, CountAsPlay: true), Ct);
+        }
+
+        /// <summary>Deletes the state in <paramref name="slot"/>, as the picker does.</summary>
+        public async Task<StateDeletion> DeleteAsync(string slot)
+        {
+            var game = await GameAsync();
+            var state = (await Sync.StatesAsync(game, Ana, Ct)).States.Single(s => s.Save.Slot == slot);
+            return await Sync.DeleteStateAsync(game, Ana, state, Ct);
         }
 
         public void WriteSave(byte[] bytes) => WriteState("F-Zero (USA).srm", bytes);
@@ -460,6 +641,13 @@ public sealed class RommStateSyncTests : IAsyncLifetime
                     name = "RetroArch"
                     executable = '{Path.Combine(root, "emu.exe")}'
                     core = '{Path.Combine(root, "cores", core + "_libretro.dll")}'
+                    args = ["{"{rom}"}"]
+                    saves = "retroarch"
+
+                    [emulators.other]
+                    name = "RetroArch: bsnes"
+                    executable = '{Path.Combine(root, "emu.exe")}'
+                    core = '{Path.Combine(root, "cores", "bsnes_libretro.dll")}'
                     args = ["{"{rom}"}"]
                     saves = "retroarch"
                     """),

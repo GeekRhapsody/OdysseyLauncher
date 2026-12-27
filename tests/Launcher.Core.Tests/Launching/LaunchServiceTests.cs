@@ -121,13 +121,13 @@ public sealed class LaunchServiceTests : IAsyncLifetime
         Gamepad[] pads = [new(0, "Steam Deck", "0300f617de2800000512000000026800")];
 
         // The system's emulator has no controller setup, and no pads were given: nothing is written.
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), null, pads, null, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), null, pads, null, null, Ct)).Status);
         Assert.Null(starting!.Controllers);
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", null, null, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", null, null, null, Ct)).Status);
         Assert.False(File.Exists(portable));
 
         // Eden's way, with Eden's portable folder beside the program: the file is written there before the start.
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, null, Ct)).Status);
         Assert.Equal(portable, starting!.Controllers!.ConfigFile);
         Assert.Null(starting.ControllerError);
         Assert.Contains("player_0_connected=true", File.ReadAllText(portable), StringComparison.Ordinal);
@@ -135,7 +135,7 @@ public sealed class LaunchServiceTests : IAsyncLifetime
         // The system turned it off.
         File.Delete(portable);
         _launcher.Config = LoadConfig(LogArg);
-        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, Ct)).Status);
+        Assert.Equal(LaunchStatus.Exited, (await _launcher.LaunchAsync(await Game(), "fake-alt", pads, null, null, Ct)).Status);
         Assert.False(File.Exists(portable));
     }
 

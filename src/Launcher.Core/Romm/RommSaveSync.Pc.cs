@@ -12,7 +12,8 @@ public sealed partial class RommSaveSync
     /// <summary>The Steam system: Steam keeps its games' saves, so they never sync with RomM (the owner's decision, R3).</summary>
     public const string SteamSystem = "steam";
 
-    private readonly HashSet<GameKey> _playing = [];
+    /// <summary>The games being played, each with the slot of the savestate it starts from, if any.</summary>
+    private readonly Dictionary<GameKey, string?> _playing = [];
 
     /// <summary>Why a PC game's saves don't sync without <see cref="PcSaves"/>, which the app gives on Windows alone.</summary>
     public const string WindowsOnly = "PC games' saves sync with RomM on Windows only, for now.";
@@ -32,11 +33,12 @@ public sealed partial class RommSaveSync
     public Func<GameDetails, bool, CancellationToken, Task<RommSaveTarget>>? AddEntry { get; set; }
 
     /// <summary>The game is being played until the result is disposed: a pass leaves its saves alone meanwhile.</summary>
-    public IDisposable Playing(GameKey game)
+    /// <param name="loading">The slot of the savestate the player starts it from: the sync before the launch leaves that one as it is.</param>
+    public IDisposable Playing(GameKey game, string? loading = null)
     {
         lock (_playing)
         {
-            _playing.Add(game);
+            _playing[game] = loading;
         }
 
         return new PlayingMark(this, game);
@@ -46,7 +48,16 @@ public sealed partial class RommSaveSync
     {
         lock (_playing)
         {
-            return _playing.Contains(game);
+            return _playing.ContainsKey(game);
+        }
+    }
+
+    /// <summary>The slot of the savestate the game is started from, or null.</summary>
+    private string? LoadingOf(GameKey game)
+    {
+        lock (_playing)
+        {
+            return _playing.GetValueOrDefault(game);
         }
     }
 

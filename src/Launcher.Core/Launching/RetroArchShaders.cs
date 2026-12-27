@@ -18,32 +18,12 @@ public sealed record ShaderSource(string Folder, string Driver, string? Extensio
 /// <param name="Guard">The key of RetroArch's config the launch changes, to be put back after the game.</param>
 public sealed record ShaderSetup(string Preset, string? AppendFile, ConfigGuard? Guard)
 {
-    private const string AppendArgument = "--appendconfig=";
-
-    /// <summary>
-    /// <paramref name="arguments"/> with the shader's before them. RetroArch reads only its last <c>--appendconfig</c>,
-    /// which can name several files with <c>|</c> between them, so the shader's file joins one that's there (the saves').
-    /// </summary>
+    /// <summary><paramref name="arguments"/> with the shader's before them, its config joining the saves' (<see cref="ProfileSaves.WithAppended"/>).</summary>
     public IReadOnlyList<string> AddTo(IReadOnlyList<string> arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
-        List<string> result = [$"--set-shader={Preset}", .. arguments];
-        if (AppendFile is null)
-        {
-            return result;
-        }
-
-        var appended = result.FindLastIndex(a => a.StartsWith(AppendArgument, StringComparison.Ordinal));
-        if (appended < 0)
-        {
-            result.Insert(0, AppendArgument + AppendFile);
-        }
-        else
-        {
-            result[appended] += "|" + AppendFile;
-        }
-
-        return result;
+        string[] result = [$"--set-shader={Preset}", .. arguments];
+        return AppendFile is null ? result : ProfileSaves.WithAppended(result, AppendFile);
     }
 
     /// <summary>Puts RetroArch's own setting back. Returns why it couldn't be, for the user, or null.</summary>

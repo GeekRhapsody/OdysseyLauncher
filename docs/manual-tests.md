@@ -494,7 +494,7 @@ This checks what a capture can't: a video's sound, and a real manual. Use the ex
 1. **The Game tab.** In a system's games, press X on a game. Its screen opens on the Game tab: its screenshot above its description, its cover and a few facts at the right, its system and file at the bottom left. After 3 seconds the video takes the screenshot's place, its sound in step with the picture (watch a hit or an explosion); it plays again from its start when it ends. Right moves onto the description; up and down scroll a long one. Moving to another tab, or B, stops the video and its sound at once.
 2. **A video Windows can't play.** On a game whose video is H.264 4:4:4 (about a fifth of ScreenScraper's arcade videos), the screenshot stays.
 3. **The Details tab.** Every fact the game has, a row each. On a game with a manual, "Read the manual" comes first and opens it full screen.
-4. **Y.** In the games grid, Y does nothing (it's kept for a save-state picker to come). L3 still adds or removes the favourite.
+4. **Y.** In the games grid, Y opens the game's savestates ([The savestate picker](#the-savestate-picker)). L3 still adds or removes the favourite.
 
 ### Send back
 
@@ -1420,3 +1420,20 @@ This checks what the captures can't: your own library and RomM server, and how t
 
 - A badge that stayed after it should have gone, or didn't come, and what you did just before.
 - A game whose badge is in a bad place (which system and model).
+
+## The savestate picker
+
+This checks what the fake emulator can't: that each real emulator loads the state it's given, and RomM's side of a delete (ARCHITECTURE.md A5 Profiles, "Savestate picker"; about 45 minutes). RetroArch must be 1.21 or later. Turn off RetroAchievements' hardcore mode, in which RetroArch loads no states.
+
+1. **RetroArch, a slot** (about 10 minutes). Play a game, save states in slots 1 and 3 at different places (F7 and F6 change the slot, F2 saves), quit. Press Y on it: both are there, newest first, each with its screenshot, time and core. A on Slot 1: the game starts where you saved it. Quit, start RetroArch on its own: its current slot is the one it had before.
+2. **RetroArch's auto state** (about 5 minutes). Turn on RetroArch's Auto Save State (Settings, Saving), play, quit. Y, then A on Auto: the game carries on from where you quit. With RetroArch's Auto Load State off, a plain A on the game still starts it from the beginning.
+3. **PCSX2** (about 5 minutes). The same with a PS2 game: slot 1, and Resume if you use Save State On Shutdown.
+4. **PPSSPP** (about 5 minutes). The same with a PSP game on standalone PPSSPP.
+5. **Another core** (about 5 minutes). Save a state with a game's core, change the game's core (X, Options), then Y: the state still names the core that made it. A on it: the game starts in that core, from the state.
+6. **Delete, with RomM** (about 10 minutes). For a game that syncs, Y, X on a state: the question says it goes from RomM too. Delete it: the strip closes up, and on RomM the game's Save data no longer shows it. Launch the game on your other computer: the state doesn't come. Delete the game's only state too: RomM shows none. Then put one back from the game's Saves tab, play and quit: it's on RomM again.
+7. **Delete, with RomM off** (about 5 minutes). Stop the server and delete a state: the strip says it's deleted there at the next sync. Start the server and wait for the launcher to find it (or play the game and quit): it's gone from RomM.
+
+### Send back
+
+- A state that didn't load, with its emulator and version, and the log's `Launch:` line.
+- A state still on RomM after step 6 or 7, with the log's `Saves:` lines.

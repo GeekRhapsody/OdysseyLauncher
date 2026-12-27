@@ -181,7 +181,7 @@ The hints along the bottom of each screen show the buttons for the controller yo
 | Open, play | A | Enter, Space |
 | Back | B | Escape, Backspace |
 | The focused game's screen, or a system's options | X | O |
-| A system's details | Y | I |
+| A system's details, or a game's savestates | Y | I |
 | Favourite | L3 | F |
 | Inspect (bring the game up close) | R3 | Z |
 | Turn the focused item | Right stick | W, A, S, D |

@@ -53,6 +53,48 @@ public partial class Main
         }
     }
 
+    /// <summary>A game's savestates are being read for the picker: another Y waits for them.</summary>
+    private bool _readingStates;
+
+    /// <summary>
+    /// The navigator's <see cref="Launcher.App.Screens.Navigator.StatesRequested"/>: the game's savestates are read on a
+    /// worker, then shown in the picker. One chosen starts the game with the emulator that made it.
+    /// </summary>
+    private void OpenStates(long gameId)
+    {
+        if (_ui!.IsOpen || _readingStates || _settings is not { } settings || _services!.Config.Settings.Profiles.Current is not { } player)
+        {
+            return;
+        }
+
+        _readingStates = true;
+        var (library, sync, config) = (_services.Library, _services.SaveSync, _services.Config);
+        _ = Task.Run(async () =>
+        {
+            GameDetails? game = null;
+            GameStates? listed = null;
+            try
+            {
+                game = await library.GetGameAsync(gameId, CancellationToken.None).ConfigureAwait(false);
+                listed = game is null ? null : await sync.StatesAsync(game, player, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                GD.PushError($"Savestates: game {gameId}'s couldn't be read: {e.Message}");
+            }
+
+            _queue.Post(() =>
+            {
+                _readingStates = false;
+                if (game is not null && listed is not null && !_ui.IsOpen)
+                {
+                    _ui.Push(new StatePicker(settings.Ui, sync, config, game, player, listed,
+                        state => _navigator!.LaunchState(game with { EmulatorOverride = state.EmulatorId ?? game.EmulatorOverride }, state.Save)));
+                }
+            });
+        });
+    }
+
     /// <summary>
     /// <c>--open=romm-account</c> (the current profile's RomM account, from its edit screen), <c>saves</c> (the Saves page
     /// of the game at <c>--start-index</c> of <c>--start-system</c>, from its options) and <c>save-conflict</c> (the

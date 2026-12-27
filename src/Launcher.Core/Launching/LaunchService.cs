@@ -95,7 +95,7 @@ public sealed class LaunchRunningEventArgs(GameDetails game, LaunchPlan plan, in
     /// <summary>The process the runner started, for <see cref="IWindowFocus.BeforeLaunch"/>.</summary>
     public int ProcessId { get; } = processId;
 
-    /// <summary>From <see cref="LaunchService.LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, CancellationToken)"/> to the process started: the launcher's own part of a launch's time to the emulator.</summary>
+    /// <summary>From <see cref="LaunchService.LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, SyncedSave?, CancellationToken)"/> to the process started: the launcher's own part of a launch's time to the emulator.</summary>
     public TimeSpan Prepared { get; init; }
 }
 
@@ -229,9 +229,9 @@ public sealed class LaunchService
     /// <summary>The user's local application data; on Linux <c>$XDG_DATA_HOME</c>, where Vita3K keeps its games.</summary>
     public string LocalApplicationData { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-    /// <inheritdoc cref="LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, CancellationToken)"/>
+    /// <inheritdoc cref="LaunchAsync(GameDetails, string?, IReadOnlyList{Gamepad}?, Profile?, SyncedSave?, CancellationToken)"/>
     public Task<LaunchOutcome> LaunchAsync(GameDetails game, string? emulatorOverride, CancellationToken cancellationToken) =>
-        LaunchAsync(game, emulatorOverride, null, null, cancellationToken);
+        LaunchAsync(game, emulatorOverride, null, null, null, cancellationToken);
 
     /// <summary>
     /// Launches <paramref name="game"/> and completes when it has ended (after <see cref="Exited"/> or
@@ -247,9 +247,10 @@ public sealed class LaunchService
     /// The profile playing (A5 Profiles): the game's saves and play session are its own. Null is the current profile.
     /// Nothing else changes: the current profile, and the favourites and lists, stay as they were.
     /// </param>
+    /// <param name="state">One of the player's savestates of the game to start it from (<see cref="RommSaveSync.StatesAsync"/>); null starts it as usual.</param>
     /// <exception cref="InvalidOperationException">A game is already running.</exception>
     public async Task<LaunchOutcome> LaunchAsync(
-        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, CancellationToken cancellationToken)
+        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, SyncedSave? state, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(game);
         cancellationToken.ThrowIfCancellationRequested();
@@ -267,7 +268,7 @@ public sealed class LaunchService
                 LaunchOutcome outcome;
                 try
                 {
-                    outcome = await RunAsync(game, emulatorOverride, gamepads, player, asked, cancellationToken).ConfigureAwait(false);
+                    outcome = await RunAsync(game, emulatorOverride, gamepads, player, state, asked, cancellationToken).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -291,7 +292,7 @@ public sealed class LaunchService
 
     /// <param name="asked">When the launch was asked for (<see cref="TimeProvider.GetTimestamp"/>).</param>
     private async Task<LaunchOutcome> RunAsync(
-        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, long asked, CancellationToken cancellationToken)
+        GameDetails game, string? emulatorOverride, IReadOnlyList<Gamepad>? gamepads, Profile? player, SyncedSave? state, long asked, CancellationToken cancellationToken)
     {
         // One reading of the profiles for the whole launch, so its saves and its play session are the same profile's.
         var profiles = Config.Settings.Profiles;
@@ -396,8 +397,8 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, $"The game's memory card setting couldn't be read: {e.Message}");
         }
 
-        // From its saves' pull to its end, a pass leaves the game's saves alone (R3).
-        using var playing = SaveSync?.Playing(game.Key);
+        // From its saves' pull to its end, a pass leaves the game's saves alone (R3), and the pull the state it starts from.
+        using var playing = SaveSync?.Playing(game.Key, state?.Slot);
 
         // A PC game's folders are caught up into their owner's copy before the pull, which may change the player's
         // copy; the copy goes into them after it (R3; A5 Profiles, "PC games", "The swap.").
@@ -413,7 +414,7 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, refused);
         }
 
-        var (saves, savesError) = RedirectSaves(game, plan, card, profiles, player);
+        var (saves, savesError) = RedirectSaves(game, plan, card, profiles, player, state);
         if (savesError is not null)
         {
             return Fail(game, plan, LaunchFailure.MissingFile, savesError);
@@ -636,8 +637,9 @@ public sealed class LaunchService
     /// when the emulator's profile says how (<c>saves</c>). A save root that isn't there (a drive not connected) stops
     /// the launch, so a game never saves where the player wouldn't find it; the default root is made. A player whose
     /// saves aren't managed (P5) gets the emulator's own folders, a config left at a profile's put back first.
+    /// <paramref name="state"/> is one of the profile's, so it's loaded from there.
     /// </summary>
-    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card, ProfileSettings profiles, Profile? player)
+    private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card, ProfileSettings profiles, Profile? player, SyncedSave? state)
     {
         var config = Config;
         if (player is not { } profile || plan.RunFile || DataDir is not { } dataDir
@@ -670,7 +672,8 @@ public sealed class LaunchService
                 return (null, null);
             }
 
-            return (ProfileSaves.Prepare(kind, context), null);
+            var setup = ProfileSaves.Prepare(kind, context);
+            return (state is null ? setup : StateLoading.AddTo(setup, kind, state, context), null);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

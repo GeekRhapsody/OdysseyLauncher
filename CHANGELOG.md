@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Press Y on a game to see its savestates, with a screenshot of each and the core or emulator that made it. A starts the game from one, and X deletes it from this computer and from RomM, keeping a copy. This works with RetroArch 1.21 or later, PCSX2 and PPSSPP.
 - The Steam store scraper now finds the logos of newer games and can download a short, silent clip of a game's trailer. For the clips, turn on Video in Settings, Scraping, Media to scrape. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.
 
 ## 2.1.0 (2026-12-27)

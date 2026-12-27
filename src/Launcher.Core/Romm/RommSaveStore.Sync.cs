@@ -228,4 +228,10 @@ internal sealed record StoredRecord(string LocalName, string? LocalMd5, string? 
 {
     /// <summary>Null when it was never synced (only seen).</summary>
     public SyncRecord? Last => SyncedAt is null ? null : new SyncRecord(LocalMd5, ServerMd5);
+
+    /// <summary>
+    /// A state the player deleted, none here and one still on the server: the next sync that sends deletes that one there
+    /// (<see cref="RommSaveSync.DeleteStateAsync"/>). A state gone from here any other way keeps both its MD5s.
+    /// </summary>
+    public bool DeletionOwed => SyncedAt is not null && LocalMd5 is null && ServerMd5 is not null;
 }

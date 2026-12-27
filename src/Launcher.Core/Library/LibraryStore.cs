@@ -312,6 +312,28 @@ internal static partial class LibraryStore
         return (long)command.ExecuteScalar()!;
     }
 
+    /// <summary>The profile's sessions of the game, newest first: the emulator, and when each started and ended (null while it runs).</summary>
+    public static List<(string Emulator, DateTimeOffset StartedAt, DateTimeOffset? EndedAt)> Sessions(SqliteConnection connection, GameKey game, string profile)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT emulator, started_at, ended_at FROM user.play_sessions
+            WHERE system_id = $system AND path_key = $key AND profile = $profile ORDER BY started_at DESC
+            """;
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        command.Parameters.AddWithValue("$profile", profile);
+        using var reader = command.ExecuteReader();
+        var sessions = new List<(string, DateTimeOffset, DateTimeOffset?)>();
+        while (reader.Read())
+        {
+            sessions.Add((reader.GetString(0), DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(1)),
+                reader.IsDBNull(2) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(2))));
+        }
+
+        return sessions;
+    }
+
     public static void EndSession(SqliteConnection connection, PlaySessionEnd end)
     {
         var endedAt = end.StartedAt.ToUnixTimeMilliseconds() + (long)end.Duration.TotalMilliseconds;

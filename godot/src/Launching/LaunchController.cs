@@ -10,6 +10,7 @@ using Launcher.App.Boot;
 using Launcher.Core.Config;
 using Launcher.Core.Diagnostics;
 using Launcher.Core.Launching;
+using Launcher.Core.Launching.Saves;
 using Launcher.Core.Launching.Controllers;
 using Launcher.Core.Library;
 using Launcher.Core.Platform;
@@ -245,11 +246,12 @@ public partial class LaunchController : Node
     /// <summary>Main thread: launches a game the player picked.</summary>
     /// <param name="pad">The pad the game was chosen with (<see cref="Gamepads.Pressing"/>), or -1: player 1 if its controllers are set up.</param>
     /// <param name="player">The profile playing (the picker before a launch, P1); null: the current one.</param>
-    public void Launch(GameDetails game, int pad, Profile? player = null)
+    /// <param name="state">The player's savestate of it to start from; null: as usual.</param>
+    public void Launch(GameDetails game, int pad, Profile? player = null, SyncedSave? state = null)
     {
         var token = _shutdown.Token;
         var pads = Gamepads.Snapshot(pad);
-        _ = Task.Run(() => LaunchAsync(game, pads, player, token), token);
+        _ = Task.Run(() => LaunchAsync(game, pads, player, state, token), token);
     }
 
     private async Task DebugLaunchAsync(DebugOptions options, List<Gamepad> pads, CancellationToken cancellationToken)
@@ -276,7 +278,7 @@ public partial class LaunchController : Node
                 return;
             }
 
-            await LaunchAsync(game, pads, null, cancellationToken).ConfigureAwait(false);
+            await LaunchAsync(game, pads, null, null, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -288,7 +290,7 @@ public partial class LaunchController : Node
         }
     }
 
-    private async Task LaunchAsync(GameDetails game, List<Gamepad> pads, Profile? player, CancellationToken cancellationToken)
+    private async Task LaunchAsync(GameDetails game, List<Gamepad> pads, Profile? player, SyncedSave? state, CancellationToken cancellationToken)
     {
         try
         {
@@ -299,7 +301,7 @@ public partial class LaunchController : Node
             }
 
             var service = Service();
-            var outcome = await service.LaunchAsync(game, null, pads, player, cancellationToken).ConfigureAwait(false);
+            var outcome = await service.LaunchAsync(game, null, pads, player, state, cancellationToken).ConfigureAwait(false);
             if (outcome.Status == LaunchStatus.Exited)
             {
                 LogPush(service.LastPush);

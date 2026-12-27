@@ -52,7 +52,7 @@ public sealed partial class Navigator : Node
 
     private static readonly Hint[] GamesHints =
     [
-        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate),
+        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate), new("States", Prompt.Secondary),
         new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
     ];
 
@@ -64,7 +64,7 @@ public sealed partial class Navigator : Node
 
     private static readonly Hint[] UserGamesHints =
     [
-        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate),
+        new("Play", Prompt.Accept), new("Back", Prompt.Back), new("Game", Prompt.Alternate), new("States", Prompt.Secondary),
         new("Favourite", Prompt.Favourite), new("Zoom", Prompt.Inspect), new("Page", Prompt.Pages), new("Letter", Prompt.Letters),
     ];
     private const double TitlesDelay = 0.4;
@@ -196,6 +196,9 @@ public sealed partial class Navigator : Node
 
     /// <summary>X on a game: its screen should open (M7; its Game, Details and options tabs, spike). The game's id.</summary>
     public event Action<long>? GameOptionsRequested;
+
+    /// <summary>Y on a game: its savestates should open (<see cref="Launching.StatePicker"/>). The game's id.</summary>
+    public event Action<long>? StatesRequested;
 
     /// <summary>
     /// Y on a system, Favourites, Recently played or All games: its details screen should open (its description, every field, and
@@ -368,7 +371,8 @@ public sealed partial class Navigator : Node
             }
             else
             {
-                Launcher.Launch(game, _launchPad, _launchPlayer);
+                Launcher.Launch(game, _launchPad, _launchPlayer, _launchState);
+                _launchState = null;
             }
         }
     }
@@ -451,8 +455,8 @@ public sealed partial class Navigator : Node
                 }
 
                 break;
-            case NavCommand.Secondary when _screen == Screen.Games:
-                // Y on a game: its place for a save-state picker, to come. Its details moved to its screen (X), spike.
+            case NavCommand.Secondary when _screen == Screen.Games && _games is not null && _gamesGrid.FocusIndex >= 0 && _gamesGrid.FocusIndex < _games.Count:
+                StatesRequested?.Invoke(_games.Row(_gamesGrid.FocusIndex).GameId);
                 break;
             case NavCommand.Favourite when _screen == Screen.Games:
                 ToggleFavourite();

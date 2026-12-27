@@ -261,6 +261,12 @@ public sealed partial class InfoOverlay : CanvasLayer
     /// <summary>Main thread: the controls' hints, bottom right (nothing happens when they're the ones shown).</summary>
     public void SetHints(Hint[] hints) => _hints.Show(hints);
 
+    /// <summary>Main thread: the hints step aside for a panel along the bottom, which has its own.</summary>
+    public bool HintsVisible
+    {
+        set => _hints.Visible = value;
+    }
+
     /// <summary>A message in the middle of the screen, or null to hide it.</summary>
     public void SetStatus(string? status)
     {

@@ -34,7 +34,9 @@ public sealed partial class RommSaveSync
         }
 
         var here = await Task.Run(() => StatesHere(rules.Emulator, target.Folder, target.Game.RomPath, target.Learned, target.Ps2Serial), cancellationToken).ConfigureAwait(false);
-        if ((session.Mode == Mode.Pass && here.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
+        var sends = session.Mode is Mode.AfterGame or Mode.Pass;
+        var owed = sends ? DeletionsOwed(target, rules.Emulator, here, records) : [];
+        if ((session.Mode == Mode.Pass && here.Count == 0 && owed.Count == 0) || await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is not { } fileId)
         {
             return;
         }
@@ -44,7 +46,9 @@ public sealed partial class RommSaveSync
         var bank = BankOf(channel?.Current, rules.Bank);
         var uploads = new List<(SyncedSave State, string Md5)>();
         var same = new List<(SyncedSave State, RommSnapshotState Server)>();
-        foreach (var state in StateSlots(target, rules.Emulator, here, bank))
+        var deleted = owed.Where(s => bank.GetValueOrDefault(SyncedStates.RommSlotOf(s))?.ContentHash == records[s.Slot].ServerMd5).ToList();
+        var loading = sends ? null : LoadingOf(target.Game.Key);
+        foreach (var state in StateSlots(target, rules.Emulator, here, bank).Where(s => s.Slot != loading && !deleted.Exists(d => d.Slot == s.Slot)))
         {
             bank.TryGetValue(SyncedStates.RommSlotOf(state), out var server);
             var step = await StateStepAsync(target, session, state, server, records.GetValueOrDefault(state.Slot), outcome, cancellationToken).ConfigureAwait(false);
@@ -58,13 +62,14 @@ public sealed partial class RommSaveSync
             }
         }
 
+        await SettleGoneAsync(target, owed.Except(deleted), channel?.Current, records).ConfigureAwait(false);
         if (uploads.Count > 0 && channel is { IsHardcore: true })
         {
             Note(outcome, HardcoreStates(target));
         }
-        else if (uploads.Count > 0)
+        else if (uploads.Count + deleted.Count > 0)
         {
-            await PushStatesAsync(target, session, fileId, channel, rules, bank, uploads, outcome, cancellationToken).ConfigureAwait(false);
+            await PushStatesAsync(target, session, fileId, channel, rules, bank, uploads, deleted, outcome, cancellationToken).ConfigureAwait(false);
         }
 
         await BringThumbnailsAsync(target, session, same, cancellationToken).ConfigureAwait(false);
@@ -339,14 +344,25 @@ public sealed partial class RommSaveSync
     }
 
     /// <summary>
-    /// One push of the core's whole bank, the states going up in it: the server's states they replace kept here first.
-    /// A stale push (another device pushed since the channel was read) is left for the next sync.
+    /// One push of the core's whole bank, the states going up in it and the <paramref name="deleted"/> left out of it, which
+    /// deletes them: the server's states either way kept here first. A stale push (another device pushed since the channel was read) is left for the next sync.
     /// </summary>
     private async Task PushStatesAsync(
         Target target, Session session, int fileId, RommChannel? channel, (string Emulator, string Bank) rules, IReadOnlyDictionary<string, RommSnapshotState> bank,
-        IReadOnlyList<(SyncedSave State, string Md5)> uploads, Outcome outcome, CancellationToken cancellationToken)
+        IReadOnlyList<(SyncedSave State, string Md5)> uploads, IReadOnlyList<SyncedSave> deleted, Outcome outcome, CancellationToken cancellationToken)
     {
         var slots = bank.Where(s => s.Value.ContentHash is not null).ToDictionary(s => s.Key, s => s.Value.ContentHash!, StringComparer.Ordinal);
+        foreach (var state in deleted)
+        {
+            var slot = SyncedStates.RommSlotOf(state);
+            if (!await KeepServerStateAsync(target, session, state, bank[slot], outcome, cancellationToken).ConfigureAwait(false))
+            {
+                return;
+            }
+
+            slots.Remove(slot);
+        }
+
         var files = new List<RommStateFile>();
         foreach (var (state, md5) in uploads)
         {
@@ -356,7 +372,7 @@ public sealed partial class RommSaveSync
                 return;
             }
 
-            var (bytes, thumbnail) = await Task.Run(() => (SaveFiles.Read(target.Folder, state), ReadThumbnail(target.Folder, state)), cancellationToken).ConfigureAwait(false);
+            var (bytes, thumbnail) = await Task.Run(() => (SaveFiles.Read(target.Folder, state), SyncedStates.ReadThumbnail(target.Folder, state)), cancellationToken).ConfigureAwait(false);
             if (bytes is null)
             {
                 return;
@@ -376,9 +392,15 @@ public sealed partial class RommSaveSync
 
         if (result.Snapshot is not { } snapshot)
         {
-            outcome.Failed += uploads.Count;
+            outcome.Failed += uploads.Count + deleted.Count;
             outcome.Problems.Add($"RomM refused {target.Game.Title}'s states: another device sent its own meanwhile. The next sync tries again.");
             return;
+        }
+
+        foreach (var state in deleted)
+        {
+            await RecordDeletionAsync(target.Profile, target.Game.Key, state, target.RomId, null).ConfigureAwait(false);
+            _log.Write(LogLevel.Info, $"Saves: {state.Name} of {target.Game.Title} deleted from RomM ({target.Profile.Id}).");
         }
 
         var sent = BankOf(snapshot, rules.Bank);
@@ -415,19 +437,4 @@ public sealed partial class RommSaveSync
         return true;
     }
 
-    /// <summary>A state's thumbnail, when it has one small enough to send: beside it (RetroArch's, PPSSPP's), or in it (PCSX2's <c>Screenshot.png</c>, R6).</summary>
-    private static byte[]? ReadThumbnail(string folder, SyncedSave state)
-    {
-        if (!SyncedStates.HasThumbnailBeside(state))
-        {
-            using var file = File.OpenRead(Path.Combine(folder, state.Paths[0]));
-            return ZipContents.Read(file, "Screenshot.png", MaxScreenshotBytes);
-        }
-
-        var path = SyncedStates.Thumbnail(folder, state);
-        return File.Exists(path) && new FileInfo(path).Length <= SyncedStates.MaxBytes ? File.ReadAllBytes(path) : null;
-    }
-
-    /// <summary>The largest screenshot read out of a PCSX2 state: its 640 × 480 PNG is at most about 1.2 MB.</summary>
-    private const int MaxScreenshotBytes = 8 * 1024 * 1024;
 }

@@ -214,6 +214,23 @@ public static partial class SyncedStates
         return path.EndsWith(".ppst", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".jpg") : path + ".png";
     }
 
+    /// <summary>A state's thumbnail, when it has one small enough to send or show: beside it (RetroArch's, PPSSPP's), or in it (PCSX2's <c>Screenshot.png</c>, R6).</summary>
+    public static byte[]? ReadThumbnail(string folder, SyncedSave state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (!HasThumbnailBeside(state))
+        {
+            using var file = File.OpenRead(Path.Combine(folder, state.Paths[0]));
+            return ZipContents.Read(file, "Screenshot.png", MaxScreenshotBytes);
+        }
+
+        var path = Thumbnail(folder, state);
+        return File.Exists(path) && new FileInfo(path).Length <= MaxBytes ? File.ReadAllBytes(path) : null;
+    }
+
+    /// <summary>The largest screenshot read out of a PCSX2 state: its 640 × 480 PNG is at most about 1.2 MB.</summary>
+    private const int MaxScreenshotBytes = 8 * 1024 * 1024;
+
     /// <summary>RomM's slot of one of the game's files, or null when it isn't one of its states.</summary>
     private static string? RommSlot(string stem, string name)
     {

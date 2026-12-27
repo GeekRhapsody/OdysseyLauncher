@@ -484,7 +484,7 @@ public sealed class PcSaveSyncTests : IAsyncLifetime
                 Directory.CreateDirectory(Live);
                 play(Live);
             };
-            return await Launcher.LaunchAsync(await GameAsync(system), null, null, player, Ct);
+            return await Launcher.LaunchAsync(await GameAsync(system), null, null, player, null, Ct);
         }
 
         public void Dispose()

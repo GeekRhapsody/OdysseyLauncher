@@ -100,7 +100,7 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
     private Profile Anna => _launcher.Config.Settings.Profiles.List.Single(p => p.Id == "anna");
 
     private async Task<LaunchOutcome> LaunchAsAnna(GameKey? key = null, CancellationToken? cancellationToken = null, LaunchService? launcher = null) =>
-        await (launcher ?? _launcher).LaunchAsync((await _library.GetGameAsync(key ?? _key, Ct))!, null, null, Anna, cancellationToken ?? Ct);
+        await (launcher ?? _launcher).LaunchAsync((await _library.GetGameAsync(key ?? _key, Ct))!, null, null, Anna, null, cancellationToken ?? Ct);
 
     /// <summary>The game's play statistics in <paramref name="profile"/>'s history, read as the lists read them: with it current.</summary>
     private async Task<PlayStats?> StatsOf(string profile, GameKey? key = null)
@@ -374,7 +374,7 @@ public sealed class LaunchAsProfileTests : IAsyncLifetime
         var profiles = config.Settings.Profiles;
         Use(config with { Settings = config.Settings with { Profiles = profiles with { List = [.. profiles.List.Where(p => p.Id != "anna")] } } });
 
-        var outcome = await _launcher.LaunchAsync((await _library.GetGameAsync(_key, Ct))!, null, null, anna, Ct);
+        var outcome = await _launcher.LaunchAsync((await _library.GetGameAsync(_key, Ct))!, null, null, anna, null, Ct);
 
         Assert.Equal(LaunchFailure.Config, outcome.Failure);
         Assert.Contains("Anna isn't a profile any more", outcome.Reason, StringComparison.Ordinal);

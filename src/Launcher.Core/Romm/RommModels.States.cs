@@ -102,7 +102,7 @@ public sealed record RommSnapshotConflict
 /// <param name="ChannelId">The channel, or null to make the <see cref="RommChannel.DefaultLabel"/> one.</param>
 /// <param name="ExpectedCurrentId">The snapshot the push expects to be the current; null for an empty channel.</param>
 /// <param name="Core">The core whose bank it is; null for a save's copy of an emulator with no core.</param>
-/// <param name="Bank">Every slot of <paramref name="Core"/>, with its state's MD5; none to carry the channel's states.</param>
+/// <param name="Bank">Every slot of <paramref name="Core"/>, with its state's MD5: none deletes them all, but in a save's copy, which carries the channel's.</param>
 /// <param name="Files">The states RomM lacks: slot, file name, bytes, and RetroArch's thumbnail when there is one.</param>
 public sealed record RommSnapshotPush(
     int RomFileId, string? ChannelId, int? ExpectedCurrentId, string Emulator, string? Core, IReadOnlyDictionary<string, string> Bank,

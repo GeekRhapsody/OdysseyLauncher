@@ -19,6 +19,9 @@ public sealed partial class UiLayer : CanvasLayer
     /// <summary>Rows a page up or down moves the focus in a list of rows.</summary>
     public const int PageRows = 6;
 
+    /// <summary>How much of the dimming is left under a panel that keeps the grid in view (<see cref="UiPanel.KeepsGrid"/>).</summary>
+    private const float LightDim = 0.4f;
+
     private readonly List<UiPanel> _stack = [];
     private readonly NavInput _input = new();
     private readonly ColorRect _dim;
@@ -80,6 +83,7 @@ public sealed partial class UiLayer : CanvasLayer
         _backdrop.Visible = UiPanel.ScreenChrome is not null;
         _dim.Visible = !_backdrop.Visible;
         _stack.Add(panel);
+        _dim.SelfModulate = new Color(1, 1, 1, _stack[0].KeepsGrid ? LightDim : 1);
         AddChild(panel);
         if (!Visible)
         {
