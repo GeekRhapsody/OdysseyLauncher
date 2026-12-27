@@ -703,6 +703,7 @@ internal static class LaunchPullBench
                 var (status, type, body) = path switch
                 {
                     "/api/sync/negotiate" => (200, "application/json", Encoding.UTF8.GetBytes(Negotiation())),
+                    "/api/saves" => (200, "application/json", "[]"u8.ToArray()),
                     "/api/saves/9/content" => (200, "application/octet-stream", Mode switch
                     {
                         Answer.NewerPcZip => PcZips[Version % 2],

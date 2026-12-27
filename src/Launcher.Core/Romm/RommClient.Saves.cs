@@ -122,6 +122,14 @@ public sealed partial class RommClient
         return reply is null ? null : Parse(reply, RommJsonContext.Default.RommNegotiation, "negotiating");
     }
 
+    /// <summary>Every version of the user's saves of a ROM, or of all of them (<c>GET /api/saves</c>), whoever wrote them; it doesn't say their cores.</summary>
+    public async Task<IReadOnlyList<RommSave>> GetSavesAsync(int? romId, CancellationToken cancellationToken)
+    {
+        var path = romId is { } id ? string.Create(CultureInfo.InvariantCulture, $"api/saves?rom_id={id}") : "api/saves";
+        var reply = await SendAsync(HttpMethod.Get, path, null, "listing saves", cancellationToken).ConfigureAwait(false) ?? throw Gone("listing saves");
+        return Parse(reply, RommJsonContext.Default.ListRommSave, "listing saves");
+    }
+
     /// <summary>
     /// Uploads a save into its slot (<c>POST /api/saves</c>), which adds a version to the slot's channel; RomM keeps
     /// the ones before. Null when the slot has a newer save than the device last synced and <paramref name="overwrite"/>

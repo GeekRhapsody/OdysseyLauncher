@@ -105,7 +105,7 @@ public sealed partial class RommSaveSync
             }
         }
 
-        var session = new Session(client, deviceId, negotiation.SessionId, Mode.Pass, _clock.GetUtcNow().ToUnixTimeMilliseconds());
+        var session = new Session(client, deviceId, negotiation.SessionId, Mode.Pass, _clock.GetUtcNow().ToUnixTimeMilliseconds(), new(() => client.GetSavesAsync(null, cancellationToken)));
         var outcome = new Outcome();
         var done = 0;
         foreach (var target in targets.Values)

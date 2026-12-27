@@ -107,6 +107,8 @@ Avalon is an Android launcher. Not its source: its own uploads, read with `GET` 
 
 - **States** (27 December, 0.9.0-beta.33): in the `default` channel, the bank its core's libretro name, `emulator` `retroarch-<core>`. The launcher and Batocera pair states by bank and slot and never read their `emulator`, so they sync. After a change of core it sent the old core's file in the new core's bank, as the launcher did (docs/ARCHITECTURE.md A5, "A state's core").
 - **States before that** (26 December): plain `POST /api/states`, in no channel, which neither reads.
+- **Saves** (26 and 27 December): `POST /api/saves` with `emulator` `retroarch-mgba`, as RomM documents (the name is free-form). The list of saves doesn't say a save's core, so whether Avalon sends one isn't known. A negotiation offers only the `emulators` a client lists, and the launcher listed no `retroarch-<core>`; RomM's web player lists a ROM's saves whatever their name.
+- **What the launcher did** (27 December, The Minish Cap): told of no save on RomM, it sent its older one after the game, with `overwrite=true`, and made it the channel's first snapshot, over Avalon's newer one, with nobody asked. Fixed the same day (docs/ARCHITECTURE.md A5, "Saves RomM doesn't offer"). The owner's test that day: saves went both ways between Avalon and the launcher, and so did states.
 
 ## Lessons, merged
 

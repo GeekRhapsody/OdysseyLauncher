@@ -24,6 +24,7 @@ internal sealed class FakeRommSaves
         handler
             .OnAsync("POST", At("/api/devices"), (r, ct) => AnswerAsync(() => Register(r), ct))
             .OnAsync("POST", At("/api/sync/negotiate"), (r, ct) => AnswerAsync(() => Negotiate(r), ct))
+            .OnAsync("GET", At("/api/saves"), (r, ct) => AnswerAsync(() => List(r), ct))
             .OnAsync("POST", At("/api/saves"), (r, ct) => AnswerAsync(() => Upload(r), ct))
             .OnAsync("GET", u => u.AbsolutePath.StartsWith("/api/saves/", StringComparison.Ordinal) && u.AbsolutePath.EndsWith("/content", StringComparison.Ordinal),
                 (r, ct) => AnswerAsync(() => Download(r), ct))
@@ -51,6 +52,9 @@ internal sealed class FakeRommSaves
 
     /// <summary>The saves each device holds as it last sent or fetched them, which RomM leaves out when they aren't listed.</summary>
     private readonly HashSet<(string Device, int Save)> _held = [];
+
+    /// <summary>The device that uploaded each save.</summary>
+    private readonly Dictionary<int, string> _origins = [];
 
     /// <summary>A file name RomM refuses (422), as it does a save it can't store.</summary>
     public string? Refuses { get; set; }
@@ -143,7 +147,7 @@ internal sealed class FakeRommSaves
         {
             var mine = client.FirstOrDefault(c => c.Rom == save.RomId && c.Slot == save.Slot);
             var operation = Operation(mine.Name is null ? "download" : mine.Hash == save.Md5 ? "no_op" : "upload", save.RomId, save.Id, save.FileName, save.Slot, save.Emulator, save.Md5);
-            operation["server_updated_at"] = SyncedSaves.TimeOfTag(save.FileName)?.ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
+            operation["server_updated_at"] = TimeOf(save);
             operations.Add(operation);
         }
 
@@ -161,6 +165,17 @@ internal sealed class FakeRommSaves
         ["reason"] = "fake", ["server_content_hash"] = hash,
     };
 
+    /// <summary>Every version, whoever wrote it, without its core, as RomM lists them.</summary>
+    private HttpResponseMessage List(RecordedRequest request) =>
+        FakeHttpHandler.Json(JsonSerializer.Serialize(Saves.Where(s => s.User == User(request) && (request.Query("rom_id") is not { } rom || rom == $"{s.RomId}")).Select(s => new
+        {
+            id = s.Id, rom_id = s.RomId, file_name = s.FileName, slot = s.Slot, emulator = s.Emulator, content_hash = s.Md5, updated_at = TimeOf(s), origin_device_id = _origins.GetValueOrDefault(s.Id),
+        })));
+
+    /// <summary>When a save was stored, as RomM says it: its tag's time.</summary>
+    public static string? TimeOf(Stored save) =>
+        SyncedSaves.TimeOfTag(save.FileName)?.ToString("yyyy-MM-ddTHH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture);
+
     private HttpResponseMessage Upload(RecordedRequest request)
     {
         var bytes = FilePart(request.BodyBytes!);
@@ -174,6 +189,7 @@ internal sealed class FakeRommSaves
         var stored = Put(User(request), int.Parse(request.Query("rom_id")!, System.Globalization.CultureInfo.InvariantCulture), request.Query("slot")!,
             name, bytes, request.Query("emulator")!, zipped, request.Query("core"));
         _held.Add((request.Query("device_id")!, stored.Id));
+        _origins[stored.Id] = request.Query("device_id")!;
         var slot = (stored.User, stored.RomId, stored.Slot);
         if (Heads.TryGetValue(slot, out var head) && !head.IsHardcore && MayLoad(head.Save, stored))
         {

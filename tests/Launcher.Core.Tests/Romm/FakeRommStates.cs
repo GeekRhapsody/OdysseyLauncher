@@ -259,6 +259,7 @@ internal sealed partial class FakeRommStates
     {
         var current = states?.Current is { } snapshot ? Json(snapshot) : new JsonObject { ["states"] = new JsonObject() };
         current["id"] = SnapshotOf(head);
+        current["created_at"] = FakeRommSaves.TimeOf(head.Save);
         current["save"] = new JsonObject { ["id"] = head.Save.Id, ["file_name"] = head.Save.FileName, ["content_hash"] = head.Save.Md5, ["emulator"] = head.Save.Emulator, ["core"] = head.Save.Core };
         current["device"] = head.Device is null ? null : new JsonObject { ["id"] = "device-" + head.Device, ["name"] = head.Device };
         return new JsonObject

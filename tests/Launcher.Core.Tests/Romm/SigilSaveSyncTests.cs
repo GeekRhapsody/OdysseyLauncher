@@ -339,6 +339,90 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
             new(_server.Put(Ana, RomOf(system), "autosave", name, bytes, "libretro", zipped: name.EndsWith(".zip", StringComparison.Ordinal), core: core));
 
     /// <summary>One computer: its data folder, library and sync, with Ana linked and every system's game on RomM.</summary>
+    /// <summary>Another client's upload of the GBA game's save, which RomM files as a version and never as the channel's current.</summary>
+    private FakeRommSaves.Stored Elsewhere(string emulator, byte[] bytes) => _server.Put(Ana, 2, "autosave", "Game.srm", bytes, emulator);
+
+    private static readonly byte[] Old = MadeUpSaves.Fill(0x8000, 1);
+    private static readonly byte[] Newer = MadeUpSaves.Fill(0x8000, 2);
+
+    /// <summary>The owner's report of 2026-12-27: Avalon's newer save wasn't offered, and the older one here went over it.</summary>
+    [Theory]
+    [InlineData("retroarch-mgba")]
+    [InlineData("libretro")]
+    [InlineData("a launcher we don't know")]
+    public async Task A_save_RomM_doesn_t_offer_is_asked_about_before_an_older_one_here_goes_over_it(string emulator)
+    {
+        Elsewhere(emulator, Newer);
+        _a.Write("gba", "Game.srm", Old);
+
+        var pull = await _a.LaunchAsync("gba");
+        var pass = await _a.Sync.PassAsync(null, Ct);
+        await _a.ResolveAsync("gba", SaveSide.Server);
+
+        Assert.Single(pull.Conflicts);
+        Assert.Equal(0, pass.Uploaded);
+        Assert.Equal(Newer, _a.Read("gba", "Game.srm"));
+    }
+
+    [Fact]
+    public async Task Another_client_s_save_comes_down_and_so_does_its_next_one_that_RomM_keeps_out_of_the_channel()
+    {
+        Elsewhere("retroarch-mgba", Old);
+        await _a.LaunchAsync("gba");
+        Assert.Equal(Old, _a.Read("gba", "Game.srm"));
+
+        var mine = MadeUpSaves.Fill(0x8000, 3);
+        _a.Write("gba", "Game.srm", mine);
+        await _a.PlayedAsync("gba");
+        Assert.Equal(mine, Head("gba")!.Save.Bytes);
+        Elsewhere("retroarch-mgba", Newer);
+        var pull = await _a.LaunchAsync("gba");
+        var again = await _a.LaunchAsync("gba");
+
+        Assert.Equal((1, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal((0, 0), (again.Downloaded, again.Conflicts.Count));
+        Assert.Equal(Newer, _a.Read("gba", "Game.srm"));
+    }
+
+    [Theory]
+    [InlineData("retroarch-snes9x")]
+    [InlineData("dolphin")]
+    [InlineData("libretro")]
+    [InlineData("a launcher we don't know")]
+    public async Task A_save_that_may_not_be_the_game_s_core_s_is_never_brought_unasked(string emulator)
+    {
+        Elsewhere(emulator, Newer);
+
+        var pull = await _a.LaunchAsync("gba");
+
+        Assert.Equal((0, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.False(File.Exists(_a.PathOf("gba", "Game.srm")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_version_older_than_the_channel_s_current_or_left_out_by_a_hardcore_one_isn_t_used(bool hardcore)
+    {
+        if (!hardcore)
+        {
+            Elsewhere("retroarch-mgba", Newer);
+        }
+
+        // Another core's current, which RomM doesn't offer the game.
+        _server.Heads[(Ana, 2, "autosave")] = new(_server.Put(Ana, 2, "autosave", "Game.srm", MadeUpSaves.Fill(0x8000, 4), "snes9x", core: "snes9x"), hardcore);
+        if (hardcore)
+        {
+            Elsewhere("retroarch-mgba", Newer);
+        }
+
+        _a.Write("gba", "Game.srm", Old);
+        var pull = await _a.LaunchAsync("gba");
+
+        Assert.Equal((0, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal(Old, _a.Read("gba", "Game.srm"));
+    }
+
     private sealed class Computer : IDisposable
     {
         private readonly string _root;
@@ -393,6 +477,8 @@ public sealed class SigilSaveSyncTests : IAsyncLifetime
         /// <summary>The push after it.</summary>
         public async Task<SaveSyncReport> PlayedAsync(string system) =>
             await Sync.AfterGameAsync(await GameAsync(system), Ana, DateTimeOffset.UtcNow.AddHours(-1), TimeSpan.Zero, Ct);
+
+        public async Task<SaveSyncReport> ResolveAsync(string system, SaveSide keep) => await Sync.ResolveAsync(await GameAsync(system), Ana, keep, Ct);
 
         public async Task<GameSaveStatus> StatusAsync(string system) => await Sync.StatusAsync(await GameAsync(system), Ana, Ct);
 

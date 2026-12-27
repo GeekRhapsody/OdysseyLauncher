@@ -325,6 +325,7 @@ public sealed record RommFirmware
 [JsonSerializable(typeof(List<RommPlayRecord>))]
 [JsonSerializable(typeof(RommDeleteSavesRequest))]
 [JsonSerializable(typeof(List<RommChannel>))]
+[JsonSerializable(typeof(List<RommSave>))]
 [JsonSerializable(typeof(RommSnapshotInfo))]
 [JsonSerializable(typeof(RommSnapshotConflict))]
 internal sealed partial class RommJsonContext : JsonSerializerContext;

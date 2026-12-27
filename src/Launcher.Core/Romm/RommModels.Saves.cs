@@ -101,6 +101,9 @@ public sealed record RommSave
 
     public long FileSizeBytes { get; init; }
 
+    /// <summary>The device that uploaded it; null when its client didn't say.</summary>
+    public string? OriginDeviceId { get; init; }
+
     public string? UpdatedAt { get; init; }
 }
 

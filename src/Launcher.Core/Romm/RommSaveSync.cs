@@ -328,7 +328,7 @@ public sealed partial class RommSaveSync : IDisposable
         string[] emulators = target.Sigil is not null ? PassEmulators() : target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
         var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
         var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
-        var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds());
+        var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds(), new(() => client.GetSavesAsync(target.RomId, cancellationToken)));
         var outcome = await SyncTargetAsync(target, session, ServerSaves(negotiation, target), cancellationToken).ConfigureAwait(false);
         await CompleteAsync(session, outcome, cancellationToken).ConfigureAwait(false);
         return outcome.Report(reached: true);

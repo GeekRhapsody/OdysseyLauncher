@@ -12,8 +12,8 @@ public sealed partial class RommSaveSync
     /// <summary>The server's current save in a slot, from a negotiation, who wrote it, and when it was stored (null when RomM didn't say).</summary>
     private sealed record ServerSave(int SaveId, string? Md5, string FileName, string? Emulator, DateTimeOffset? UpdatedAt);
 
-    /// <summary>A negotiated session, and when it was negotiated (Unix ms).</summary>
-    private sealed record Session(RommClient Client, string DeviceId, int SessionId, Mode Mode, long NegotiatedAt);
+    /// <summary>A negotiated session, when it was negotiated (Unix ms), and RomM's list of its games' saves, read once, when first needed.</summary>
+    private sealed record Session(RommClient Client, string DeviceId, int SessionId, Mode Mode, long NegotiatedAt, Lazy<Task<IReadOnlyList<RommSave>>> Saves);
 
     /// <summary>What a save's decision comes to in a mode.</summary>
     private enum Step
@@ -121,8 +121,7 @@ public sealed partial class RommSaveSync
         {
             if (operation is { SaveId: { } id, Slot: { } slot, ServerContentHash: not SaveFiles.EmptyMd5 } && operation.RomId == target.RomId && Wrote(operation.Emulator, target))
             {
-                var updated = DateTimeOffset.TryParse(operation.ServerUpdatedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : (DateTimeOffset?)null;
-                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, operation.Emulator, updated);
+                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, operation.Emulator, TimeOf(operation.ServerUpdatedAt));
             }
         }
 
@@ -156,6 +155,7 @@ public sealed partial class RommSaveSync
             }
 
             server = await WithoutOtherCoresAsync(target, session, server, records, cancellationToken).ConfigureAwait(false);
+            server = await WithUnofferedAsync(target, session, server, records, cancellationToken).ConfigureAwait(false);
             target = await TitleFromServerAsync(target, server).ConfigureAwait(false);
             foreach (var save in Slots(target, server))
             {

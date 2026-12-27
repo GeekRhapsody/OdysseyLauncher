@@ -33,6 +33,8 @@ public sealed record RommSnapshotInfo
 {
     public int Id { get; init; }
 
+    public string? CreatedAt { get; init; }
+
     public RommSnapshotSave? Save { get; init; }
 
     public RommSnapshotDevice? Device { get; init; }
