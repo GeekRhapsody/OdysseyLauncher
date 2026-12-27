@@ -23,8 +23,7 @@ as it is at that moment, so the screen switches on, boots and plays inside the v
 
 Two textures: the print (ATLAS square, REGIONS: `face` from the front, `back` from behind, the cartridge's `label` side
 and `plain` side, the tops of A, B, the D-pad, L and R, and swatches) and the video's still (the lens with the screen
-off). A region is (x, y, width, height) in pixels, drawn with a margin of its own edge's pixels round it (PAD). MOULDING
-is where each moulded word is in gba_moulding.png, and where it is on the console.
+off). A region is (x, y, width, height) in pixels, drawn with a margin of its own edge's pixels round it (PAD).
 """
 
 import math
@@ -214,7 +213,7 @@ def plastic(n):
 
 # ---- Colours ---------------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#706AB3", grey="#E0E1E4", dark="#17171C", lens="#2B2D31", window="#141517", lcd_off="#636863",
+COLOURS = dict(case="#676EB4", grey="#E0E1E4", dark="#17171C", lens="#2B2D31", window="#141517", lcd_off="#636863",
                lit="#52FF6A", led_off="#33362F", metal="#A8A9A6", cart="#5F6263", slot="#0E0E12", label_paper="#F3F1EA",
                sticker="#3C3E42", ink="#D4D5D4")
 
@@ -229,12 +228,17 @@ REGIONS = dict(face=(0, 0, 1024, 597), back=(0, 606, 512, 298), label=(522, 606,
 SWATCH_NAMES = ("case", "deep", "grey", "gap", "dark", "lens", "lit", "led_off", "cart", "slot", "black", "metal")
 SWATCHES = {name: (16 + 32 * k, 928) for k, name in enumerate(SWATCH_NAMES)}
 
-# The moulded words and marks in gba_moulding.png: (x, y, width, height) in its pixels, and the (x0, x1, z0, z1) on the face
-# (from behind, for the battery cover's GAME BOY) each covers.
-MOULDING = dict(plates=((0, 0, 252, 308), (-59.0, -41.0, 14.5, 36.5)), power=((256, 0, 149, 65), (48.6, 59.2, 66.0, 70.6)),
-                nintendo=((0, 312, 292, 76), (-10.4, 10.4, 74.9, 80.3)), a=((296, 312, 101, 101), (56.2, 63.4, 46.6, 53.8)),
-                b=((401, 312, 101, 101), (43.0, 50.2, 42.2, 49.4)), dpad=((0, 417, 255, 255), (-62.6, -44.4, 39.5, 57.7)),
-                gameboy=((0, 676, 546, 196), (-19.5, 19.5, 13.5, 27.5)))
+# ---- What is moulded in the plastic, traced over the straight photograph ------------------------------------------------------
+
+# START's and SELECT's pads: the middles of their two ends and their radius; where each word starts (its first letter's
+# bottom left corner), how wide it is and how it slopes.
+PADS = dict(start=(-54.1, 30.85, -43.6, 28.1, 2.67), select=(-54.2, 22.75, -43.6, 19.98, 2.67),
+            words=dict(start=(-54.45, 29.75), select=(-54.6, 21.7)), widths=dict(start=6.5, select=7.0), slant=-14.5)
+POWER_NAME = ((49.95, 67.1), 8.35, 2.5, 0.52)              # where it starts, its width and height, its strokes' width
+NINTENDO = dict(at=(-0.15, 77.65), height=4.5)
+LETTERS = dict(a=(-1.75, -2.85, 2.8, 4.4), b=(-1.95, -2.65, 2.55, 4.4))      # A's and B's: from the button's middle, width, height
+DPAD_ARROW = (4.3, 7.15, 1.65)                             # its base and its tip from the D-pad's middle, half its base
+GAME_BOY = dict(at=(-0.2, 20.8), height=4.5)              # the battery cover's
 
 # ---- The made-up game --------------------------------------------------------------------------------------------------
 
