@@ -5,9 +5,9 @@ Built in Blender from the real console's proportions (supergrafx_layout.py has t
 photographs), in pc_engine.py's style: the wings' base, three pipes on each wing ending in their round caps, a block at
 the back of each wing (POWER's green slider in the left one's well), the spine down the middle with its ribs, its bolts
 and the HuCard's channel behind its strip (the slot running on under the strip, a finger notch at the channel's back),
-and the rear block behind it, the expansion connector in its back; the pad's socket in the base's front. The pad and
-the HuCard are pc_engine.py's own (the pad moved to lie in front of the SuperGrafx, the card turned to go in forwards),
-their print where pc_engine_layout.py puts it; the pad's cable runs to the socket, a DIN plug on its end (plugs.din).
+and the rear block behind it, the expansion connector in its back; the pad's socket in the base's front. The pad is
+pc_engine_pad.py's, in the SuperGrafx's colours, its cable run to the socket, a DIN plug on its end (plugs.din); the HuCard is
+pc_engine.py's, turned to go in forwards.
 The printing is one texture drawn by supergrafx_print.py.
 
 A node tree (card.finish()): the root holding the set; the set holding the HuCard (waiting over the channel, shrunk to
@@ -18,7 +18,7 @@ its face, drops in and slides forwards under the strip; POWER slides on, pushing
 RUN, then the D-pad rocks and II and I are pressed in bursts; then POWER slides off, the tab draws back, and the card
 slides out, rises and goes.
 
-Five materials (case, pad, dark, print, cable) and one texture, within the system model budget. Run from the repo root:
+One material (print) and one texture, within the system model budget. Run from the repo root:
 
     python tools/console-models/supergrafx_print.py artifacts/made-up-games artifacts/supergrafx
     blender -b --factory-startup --python tools/console-models/supergrafx.py -- artifacts/supergrafx godot/themes/console/models/systems/supergrafx.glb
@@ -34,17 +34,18 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pc_engine  # noqa: E402
 import pc_engine_layout as P  # noqa: E402
+import pc_engine_pad as pad  # noqa: E402
+import pc_engine_pad_layout  # noqa: E402
 import plugs  # noqa: E402
 import supergrafx_layout as L  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
-from card import Atlas, coloured, curve, finish, materials, smoothed  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E402
-from props import tube  # noqa: E402
 
 TILT_YAW = -25.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 30.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.55, pad=0.5, dark=0.6, print=0.5, cable=0.6)
+ROUGHNESS = dict(case=0.55, dark=0.6, print=0.5)
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 TOP = ATLAS.uv("top", L.WIDTH, L.DEPTH)
 
@@ -169,29 +170,26 @@ def lock_tab(m):
 def hucard(m):
     """pc_engine.py's HuCard turned half round: its contacts' end forwards (into the slot under the strip), its face up
     (its print, turned half round to suit, reads from the front)."""
-    card = pc_engine.hucard(m)
+    card = pc_engine.hucard(m["print"], ATLAS)
     card.data.transform(Matrix.Rotation(math.pi, 4, "Z"))
     return card
 
 
-def pad_shift():
-    return Matrix.Translation((L.PAD_AT[0] - P.PAD["at"][0], L.PAD_AT[1] - P.PAD["at"][1], 0.0))
-
-
-def cable(m):
-    """The pad's cable from its dome to the socket in the base's front, its DIN plug."""
-    turn = Matrix.Rotation(math.radians(P.PAD["turn"]), 4, "Z")
-    frame = Matrix.Translation((*L.PAD_AT, 0.0)) @ turn
-    dome = P.PAD["dome"]
-    start = frame @ Vector((0.0, dome["y"] + dome["r"] - 4.0, P.PAD["size"][2] + 1.0))
-    out = turn.to_3x3() @ Vector((0.0, 1.0, 0.0))
-    at = Vector((L.SOCKET["x"], 0.0, L.SOCKET["z"]))
-    plug, end, direction = plugs.place(*plugs.din(lambda o: coloured(o, m["print"], ATLAS, "grey"),
-                                                  lambda o: coloured(o, m["print"], ATLAS, "dark")), m["print"],
-                                       at, (0.0, -1.0, 0.0))
-    path = [start, start + out * 10.0 + Vector((0.0, 0.0, -6.0)), Vector((L.PAD_AT[0] + 30.0, -42.0, 2.8)),
-            end + direction * 20.0 + Vector((0.0, 0.0, -7.0)), end + direction * 6.0, end]
-    return plug + [smoothed(tube("cable", curve(path, 6), 2.5, m["cable"], 10), 50.0)]
+def controller(m):
+    """The pad where it lies, its cable and its DIN plug: what stands still, and what moves with where it goes."""
+    frame, mat = pad.stand(L.PAD_AT, L.PAD_TURN), m["print"]
+    tint = lambda obj, mat, tone: coloured(obj, mat, ATLAS, tone)  # noqa: E731
+    x0, x1, y0, y1 = pc_engine_pad_layout.VIEW
+    still, moving = pad.shell(mat, ATLAS.uv("pad", x1 - x0, y1 - y0), tint), {}
+    for part in still:
+        part.data.transform(frame)
+    for name, (part, at) in pad.parts(mat, tint, join).items():
+        part.data.transform(frame.to_3x3().to_4x4())
+        moving[name] = (part, frame @ at)
+    dark = lambda obj: coloured(obj, mat, ATLAS, "plug")  # noqa: E731
+    plug, end, out = plugs.place(*plugs.din(dark, dark), mat, Vector((L.SOCKET["x"], 0.0, L.SOCKET["z"])), (0.0, -1.0, 0.0))
+    path = [(L.PAD_AT[0] + 18.0, -40.0, 2.8), end + out * 20.0 + Vector((-14.0, 0.0, -7.0)), end + out * 6.0, end]
+    return still + plug + [pad.cable(frame, path, mat, tint)], moving
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
@@ -201,7 +199,7 @@ def tap(f, f0, hold=2):
 
 
 PRESSES = dict(run=(72,), ii=(92, 98, 104, 130, 156), i=(112, 118, 124, 144, 150, 164))
-ROCKS = [(80, 90, 0.0, 9.0), (108, 118, 0.0, -9.0), (134, 144, 9.0, 0.0), (158, 168, 0.0, 9.0)]
+ROCKS = [(80, 90, 0.0, 6.0), (108, 118, 0.0, -6.0), (134, 144, 6.0, 0.0), (158, 168, 0.0, 6.0)]
 
 
 def timeline(f):
@@ -226,7 +224,7 @@ def timeline(f):
     lock = smooth(phase(f, 61, 67)) * (1 - smooth(phase(f, 174, 180)))
     poses = {"hucard": card, "power": Pose(x=L.POWER["travel"] * on), "tab": Pose(x=L.TAB["travel"] * lock)}
     for name, frames in PRESSES.items():
-        poses[name] = Pose(z=-1.8 * max(tap(f, f0) for f0 in frames))
+        poses[name] = Pose(z=-1.2 * max(tap(f, f0) for f0 in frames))
     pitch = roll = 0.0
     for f0, f1, pa, ro in ROCKS:
         t = smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f1, f1 + 4)))
@@ -243,19 +241,14 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
     printed = bpy.data.images.load(os.path.join(images, "supergrafx_print.png"))
-    m = materials(dict(case=L.COLOURS["case"], pad=L.COLOURS["pad"], dark=L.COLOURS["dark"], print="#FFFFFF",
-                       cable="#1C1C1F"), ROUGHNESS, dict(print=printed))
+    m = materials(dict(case=L.COLOURS["case"], dark=L.COLOURS["dark"], print="#FFFFFF"), ROUGHNESS, dict(print=printed))
 
-    pad_body = pc_engine.pad(m)
-    for part in pad_body:
-        part.data.transform(pad_shift())
-    whole = smoothed(join([console(m)] + pad_body + cable(m), "supergrafx"), 40.0)
+    still, moving = controller(m)
+    whole = join([smoothed(console(m), 40.0)] + still, "supergrafx")
     slider, slider_at = power_slider(m)
     tab, tab_at = lock_tab(m)
     parts = {"hucard": (smoothed(hucard(m), 40.0), Vector(L.SEAT)), "power": (smoothed(slider, 40.0), slider_at),
-             "tab": (smoothed(tab, 40.0), tab_at)}
-    for name, part, where in pc_engine.pad_parts(m):
-        parts[name] = (smoothed(part, 40.0), pad_shift() @ where)
+             "tab": (smoothed(tab, 40.0), tab_at), **moving}
     finish("supergrafx", whole, parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "SuperGrafx")
 
 

@@ -1,157 +1,227 @@
 """The PC Engine's printing, for the console theme's PC Engine model (tools/console-models/pc_engine.py).
 
-Draws its atlas, its regions as pc_engine_layout.py places them, each in millimetres as the model's planar UVs map it:
-the console seen from above (PC Engine's red logo behind the slot, the grilles on the front corners, AC ADAPTER and AV
-SWITCH outlined, NEC, POWER's OFF and ON, the channel's ribs); its front face (the pad's socket); the HuCard's face
-(the contacts' black end, a made-up game's label, Odyssey); the pad's top (the dark face plate, the red arc round the
-D-pad, SELECT and RUN, II and I in their red frames, NEC PI-PD001); and the swatches small parts take their colour
-from. Run it with the system Python (Pillow):
+Two images, their regions as pc_engine_layout.py places them, each in millimetres as the model's planar UVs map it.
+pc_engine_print.png: the console from above (the PC Engine logo; what is moulded in the plastic, drawn as its edges catch the light:
+NEC, HE System, the words sunk in their panels, the channel's ribs), its front (the two arrows down to POWER and the pad's
+socket), the expansion port, the mains socket, the aerial's socket and switch, and swatches. pc_engine_parts.png: the pad's face
+(pc_engine_pad_print.py), the HuCard's (its contacts, a made-up game's label, Odyssey) and swatches. The logo is Wikimedia Commons'
+PC_engine_logo_red.svg (pc_engine_logo.svg, public domain as a text logo), NEC its lettering of the time (pc_engine_lettering.svg,
+traced from a public domain photograph). Run it with the system Python (Pillow, ImageMagick):
 
     python tools/console-models/pc_engine_print.py <out folder>
-
-It writes pc_engine_print.png there.
 """
 
 import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pc_engine_layout as L  # noqa: E402
+import pc_engine_pad_layout as P  # noqa: E402
+import pc_engine_pad_print  # noqa: E402
+from dreamcast_print import mask, stamp  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 DARK = rgb(L.COLOURS["dark"])
-RED = (226, 82, 64)
-PLATE = rgb(L.COLOURS["plate"])
-EMBOSS = shade(CASE, -0.12)
+GREEN = rgb(L.COLOURS["green"])
+RED = (228, 78, 54)
+LOW, HIGH = shade(CASE, -0.42), shade(CASE, 0.5)            # a moulded edge turned from the light, and one that catches it
+WORD = "arialbi.ttf"
 
 
-def logo(reg, x, y, s):
-    """PC Engine's logo, s across, its middle at (x, y): PC over Engine in red, outlined, in a red oval."""
-    layer = reg.layer()
-    d = ImageDraw.Draw(layer)
-    d.ellipse(reg.box(x - s / 2, y - s * 0.17, x + s / 2, y + s * 0.17), outline=RED + (255,),
-              width=max(1, round(s * 0.012 * reg.sx)))
-    big = ImageFont.truetype(FONTS + "arialbi.ttf", max(1, round(s * 0.2 * reg.sx)))
-    for text, ty, tx in (("PC", y - s * 0.1, x - s * 0.08), ("Engine", y + s * 0.07, x + s * 0.02)):
-        d.text(reg.p(tx, ty), text, font=big, fill=(255, 255, 255, 255), anchor="mm",
-               stroke_width=max(1, round(s * 0.012 * reg.sx)), stroke_fill=RED + (255,))
-    reg.over(layer)
+class Face:
+    """A region with y (or z) up it, in millimetres."""
+
+    def __init__(self, rect, view):
+        self.x0, self.x1, self.y0, self.y1 = view
+        self.reg = Region(rect, self.x1 - self.x0, self.y1 - self.y0, CASE)
+
+    def at(self, x, y):
+        return x - self.x0, self.y1 - y
+
+    def ink(self):
+        ink = Image.new("L", self.reg.img.size, 0)
+        return ink, ImageDraw.Draw(ink)
+
+    def pixels(self, points):
+        return [self.reg.p(*self.at(*p)) for p in points]
+
+    def raise_(self, ink, step=0.2, sunk=False, dark=LOW, light=HIGH):
+        """What ink covers, stood out of the plastic (or sunk in it): its edges away from the back dark, the others light."""
+        px = max(1, round(step * self.reg.sx))
+        back, front = (light, dark) if not sunk else (dark, light)
+        base = self.reg.img.copy()
+        for dy, tone in ((-px, back), (px, front)):
+            moved = Image.new("L", ink.size, 0)
+            moved.paste(ink, (0, dy))
+            self.reg.img.paste(tone + (255,), (0, 0), moved.filter(ImageFilter.GaussianBlur(px * 0.45)))
+        self.reg.img.paste(base, (0, 0), ink)
+
+    def words(self, draw, text, size, at, turn=0, squeeze=1.0):
+        """A word's ink about a point, turned by quarter turns."""
+        font = ImageFont.truetype(FONTS + WORD, round(size * self.reg.sx))
+        x0, y0, x1, y1 = font.getbbox(text)
+        word = Image.new("L", (x1 - x0, y1 - y0), 0)
+        ImageDraw.Draw(word).text((-x0, -y0), text, font=font, fill=255)
+        word = word.resize((round(word.width * squeeze), word.height), Image.LANCZOS).rotate(turn, expand=True)
+        x, y = self.reg.p(*self.at(*at))
+        draw.bitmap((round(x - word.width / 2), round(y - word.height / 2)), word, fill=255)
 
 
-def grille(reg, x0, y0, x1, y1, n):
-    for k in range(n):
-        y = y0 + (y1 - y0) * (k + 0.5) / n
-        reg.line([(x0, y), (x1, y)], EMBOSS, 0.9)
+def panel(face, points, step=0.32):
+    """A panel sunk a little into the plastic."""
+    ink, draw = face.ink()
+    draw.polygon(face.pixels(points), fill=255)
+    face.raise_(ink, step, sunk=True, dark=shade(CASE, -0.46))
+
+
+def arch(x, r, y):
+    """A half round top about x, y its height, anticlockwise from its right."""
+    return [(x + r * math.cos(math.radians(a)), y - r + r * math.sin(math.radians(a))) for a in range(0, 181, 15)]
+
+
+def corner_panel(side):
+    """AC ADAPTER's and ANT SWITCH's: a strip in over the deck's edge, and down beside the word, its foot round."""
+    foot = [(-49.1 + 2.9 * math.cos(math.radians(a)), 70.0 + 2.9 * math.sin(math.radians(a))) for a in range(-180, 1, 15)]
+    turn = [(-48.7 + 2.5 * math.cos(math.radians(a)), 93.5 + 2.5 * math.sin(math.radians(a))) for a in range(0, 91, 15)]
+    return [(-side * x, y) for x, y in [(-66.0, 90.0), (-52.0, 90.0)] + foot + turn + [(-66.0, 96.0)]]
 
 
 def top():
-    reg = Region(L.REGIONS["top"], L.WIDTH, L.DEPTH, CASE)
-
-    def at(x, y):
-        return x + L.WIDTH / 2, L.DEPTH - y
-    logo(reg, *at(4.0, 92.0), 52.0)
-    for x0, x1 in ((-60.0, -36.0), (36.0, 60.0)):           # the grilles on the front corners
-        (a, b), (c, e) = at(x0, 42.0), at(x1, 28.0)
-        grille(reg, a, b, c, e, 5)
-    for x0, x1, word in ((-62.0, -38.0, "AC ADAPTER"), (38.0, 62.0, "AV SWITCH")):
-        (a, b), (c, e) = at(x0, 124.0), at(x1, 98.0)
-        reg.rect_(a, b, c, e, None, r=3.0, outline=EMBOSS, width=0.5)
-        reg.text(word, "arialbd.ttf", 2.6, (a + c) / 2, (b + e) / 2, EMBOSS)
-    reg.text("NEC", "timesbd.ttf", 4.4, *at(-56.0, 132.0), EMBOSS)
-    reg.text("POWER", "arialbd.ttf", 2.4, *at(-52.0, 18.0), EMBOSS)
-    reg.text("OFF   ON", "arialbd.ttf", 2.0, *at(-52.0, 13.0), EMBOSS)
-    for k in range(6):                                       # the channel's ribs, running back
-        x = -22.0 + 8.8 * k
-        reg.line([at(x, 20.0), at(x, 52.0)], shade(CASE, -0.07), 0.5)
-    return reg
+    f = Face(L.REGIONS["top"], L.TOP_VIEW)
+    for side, word, turn in ((-1, "AC ADAPTER", -90), (1, "ANT SWITCH", 90)):
+        panel(f, corner_panel(side))
+        ink, draw = f.ink()
+        f.words(draw, word, 3.5, (side * 49.2, 81.0), turn, 1.02)
+        f.raise_(ink)
+    panel(f, [(-46.5, 1.0), (-46.5, 2.6), (-42.2, 2.6), (-42.2, 11.5), (-46.4, 11.5)] + arch(-49.2, 2.8, 15.8) + [(-52.0, 11.5), (-56.4, 11.5), (-56.4, 2.6),
+              (-51.9, 2.6), (-51.9, 1.0)])
+    panel(f, [(51.9, 1.0)] + arch(49.0, 2.9, 15.3) + [(46.1, 1.0)])
+    ink, draw = f.ink()
+    f.words(draw, "POWER", 3.6, (-49.2, 9.1), -90)
+    f.words(draw, "OFF", 3.1, (-54.2, 7.0), -90)
+    f.words(draw, "ON", 3.1, (-44.4, 7.0), -90)
+    f.words(draw, "PAD", 3.5, (49.1, 7.8), 90)
+    f.words(draw, "CH", 2.6, (64.6, 70.6), 90)
+    nec = mask("pc_engine_lettering.svg", round(4.1 * f.reg.sy))
+    x, y = f.reg.p(*f.at(-51.9, 119.4))
+    draw.bitmap((round(x - nec.width / 2), round(y - nec.height / 2)), nec, fill=255)
+    for a, b, c, d in pc_engine_pad_print.HE:
+        draw.rectangle(f.reg.box(*f.at(47.8 + a * 0.98, 43.8 + d * 0.8), *f.at(47.8 + b * 0.98, 43.8 + c * 0.8)), fill=255)
+    f.words(draw, "system", 2.0, (48.4, 41.6), 0, 1.35)
+    f.raise_(ink)
+    ink, draw = f.ink()
+    for k in range(-5, 6):                                   # the channel's ribs, and the arrow the card goes by
+        draw.rectangle(f.reg.box(*f.at(5.0 * k - 0.35, 54.0), *f.at(5.0 * k + 0.35, 20.8 if abs(k) > 3 else 33.8)), fill=255)
+    for side in (-1, 1):
+        draw.line(f.pixels([(0.0, 51.4), (side * 3.2, 48.2)]), fill=255, width=round(0.6 * f.reg.sx))
+    f.raise_(ink, 0.16, light=shade(CASE, 0.2), dark=shade(CASE, -0.14))
+    for x0, x1, y0, y1 in ((62.6, 70.0, 66.0, 66.3), (62.6, 70.0, 75.8, 76.1)):          # the aerial switch's panel on the ledge
+        f.reg.rect_(*f.at(x0, y1), *f.at(x1, y0), LOW)
+    logo = mask("pc_engine_logo.svg", 700)
+    stamp(f.reg, logo, *f.at(*L.LOGO["at"]), L.LOGO["size"][1], RED)
+    return f.reg
 
 
 def front():
-    reg = Region(L.REGIONS["front"], L.WIDTH, L.HEIGHT, CASE)
+    """The front over the seam: the panels' arrows down to POWER and the pad's socket."""
+    f = Face(L.REGIONS["front"], L.FRONT_VIEW)
+    for x in (-49.2, 49.0):
+        panel(f, [(x + 2.9, 41.0), (x - 2.9, 41.0), (x - 2.9, 26.6), (x, 23.9), (x + 2.9, 26.6)], 0.24)
+    return f.reg
 
-    def at(x, z):
-        return x + L.WIDTH / 2, L.HEIGHT - z
-    px, pz, r = L.PORT["x"], L.PORT["z"], L.PORT["r"]
-    reg.circle(*at(px, pz), r + 1.8, shade(CASE, 0.05), outline=shade(CASE, -0.2), width=0.4)
-    reg.circle(*at(px, pz), r, DARK)
-    for k in range(8):
-        a = 2 * math.pi * k / 8
-        reg.circle(*at(px + 3.0 * math.cos(a), pz + 3.0 * math.sin(a)), 0.5, (150, 130, 80))
-    reg.text("PAD", "arialbd.ttf", 2.2, *at(px, pz + r + 4.0), EMBOSS)
-    return reg
 
+def back():
+    """In the expansion port: two rows of pins, the board's edge under them."""
+    e = L.EXPANSION
+    f = Face(L.REGIONS["back"], (-e["x"], e["x"], *e["z"]))
+    f.reg.rect_(0.0, 0.0, 2 * e["x"], 40.0, (20, 20, 22))
+    for z in (18.6, 16.4):
+        for k in range(23):
+            x = -30.5 + 2.77 * k
+            f.reg.line([f.at(x, z), f.at(x + 0.5, z - 1.4)], (112, 104, 84), 0.4)
+    for x0, x1 in ((-33.0, -3.5), (3.5, 33.0)):
+        f.reg.rect_(*f.at(x0, 12.0), *f.at(x1, 11.3), (92, 94, 98))
+    f.reg.rect_(*f.at(-34.0, 10.6), *f.at(34.0, 9.6), (74, 56, 38))
+    f.reg.rect_(*f.at(-36.6, 8.6), *f.at(36.6, 6.0), shade(CASE, -0.45))
+    return f.reg
+
+
+def jack():
+    (y0, y1), (z0, z1) = L.JACK["y"], L.JACK["z"]
+    f = Face(L.REGIONS["jack"], (y0, y1, z0, z1))
+    f.reg.rect_(0.0, 0.0, 40.0, 40.0, (34, 34, 36))
+    f.reg.rect_(0.8, 1.2, y1 - y0 - 0.8, 2.4, (54, 54, 58))
+    f.reg.circle(*f.at((y0 + y1) / 2, 15.0), 3.5, (8, 8, 9), outline=(58, 58, 62), width=0.3)
+    f.reg.circle(*f.at((y0 + y1) / 2, 15.0), 1.0, (120, 112, 92))
+    return f.reg
+
+
+def rf():
+    """The aerial's socket's hollow, and the channel switch's slot beside it."""
+    r, (a, b, c, d) = L.RF, L.RF["switch"]
+    f = Face(L.REGIONS["rf"], (70.0, 102.0, 4.0, 29.6))
+    f.reg.circle(*f.at(r["y"], r["z"]), r["r"][1], shade(CASE, -0.2))
+    f.reg.circle(*f.at(r["y"], r["z"]), r["r"][0], (24, 24, 26))
+    f.reg.rect_(*f.at(a, d), *f.at(b, c), (40, 40, 42), r=0.4)
+    f.reg.rect_(*f.at(a + 0.8, d - 0.4), *f.at(a + 5.0, c), (150, 150, 148))
+    for y in (a + 1.6, b - 2.4, b - 1.0):
+        f.reg.rect_(*f.at(y - 0.3, 20.4), *f.at(y + 0.3, 17.2), LOW)
+    return f.reg
 
 
 def card():
+    """The HuCard's face, its contacts' end up: the board's window with its contacts, the label, the foot."""
     w, length = L.CARD["size"]
-    reg = Region(L.REGIONS["card"], w, length, (246, 246, 244))
-    reg.rect_(0.0, 0.0, w, 28.0, DARK, r=1.2)
-    for k in range(38):                                      # the contacts, along the end that goes in
-        x = 3.0 + k * (w - 6.0) / 38
-        reg.rect_(x, 1.4, x + 0.8, 6.0, (196, 160, 70))
-    art = space((520, 400))
-    d = ImageDraw.Draw(art)
-    ship(d, 160, 230, 2.8, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(3.0, 31.0, w - 3.0, length - 14.0)
-    reg.img.paste(art.convert("RGB").resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.text("ODYSSEY", "ariblk.ttf", 7.2, w / 2, 38.0, (255, 214, 70))
-    reg.rect_(3.0, length - 13.0, w - 3.0, length - 3.0, (206, 34, 40))
-    reg.text("HuCARD", "arialbi.ttf", 4.6, w / 2, length - 8.0, (255, 255, 255))
+    white = (232, 231, 227)
+    reg = Region(L.PARTS["card"], w, length, white)
+    reg.rect_(1.2, 2.0, w - 1.2, 28.4, (22, 22, 24), r=1.6)
+    for k in range(38):
+        x = 3.1 + k * (w - 6.2) / 38 + (0.5 if k > 18 else 0.0)
+        reg.rect_(x, 2.4, x + 0.75, 6.2, (186, 146, 78))
+    x0, x1, y0, y1 = 1.6, w - 1.6, 30.6, length - 7.4
+    art = space((512, 460))
+    ship(ImageDraw.Draw(art), 175, 262, 3.0, "#FFFFFF", "#FFB23C")
+    a, b, c, d = reg.box(x0, y0, x1, y1 - 3.4)
+    reg.img.paste(art.convert("RGB").resize((round(c - a), round(d - b)), Image.LANCZOS), (round(a), round(b)))
+    reg.text("ODYSSEY", "ariblk.ttf", 9.0, w / 2 + 0.4, 38.4, (120, 26, 30))
+    reg.text("ODYSSEY", "ariblk.ttf", 9.0, w / 2, 37.8, (255, 214, 70))
+    reg.rect_(x0, y1 - 3.6, x1, y1, (204, 36, 40))
+    reg.text("HuCARD", WORD, 3.2, x1 - 1.2, y1 - 1.75, (255, 255, 255), anchor="rm")
+    for k in range(3):                                       # the grip moulded in its foot
+        reg.line([(w / 2 - 6.0, length - 4.6 + 1.2 * k), (w / 2 + 6.0, length - 4.6 + 1.2 * k)], shade(white, -0.12), 0.4)
     return reg
 
 
-def pad():
-    pw, pd, _ = L.PAD["size"]
-    reg = Region(L.REGIONS["pad"], pw, pd, rgb(L.COLOURS["pad"]))
-    p = L.PAD
-
-    def at(x, y):
-        return x + pw / 2, pd / 2 - y
-    x0, x1, y0, y1 = p["plate"]
-    reg.rect_(*at(x0, y1), *at(x1, y0), PLATE, r=4.0)
-    reg.circle(*at(0.0, p["dome"]["y"]), p["dome"]["r"] + 1.5, rgb(L.COLOURS["pad"]))   # the dome cuts into it
-    dx, dy, span, _ = p["dpad"]
-    layer = reg.layer()
-    ImageDraw.Draw(layer).arc(reg.box(*at(dx - 21.0, dy + 21.0), *at(dx + 21.0, dy - 21.0)), 196, 410,
-                              fill=RED + (255,), width=max(1, round(1.2 * reg.sx)))
-    reg.over(layer)
-    reg.circle(*at(dx, dy), span / 2 + 2.5, shade(PLATE, -0.25))
-    pw_, ph_ = p["pill"]
-    for (x, y), word in ((p["select"], "SELECT"), (p["run"], "RUN")):
-        reg.rect_(*at(x - pw_ / 2 - 1.2, y + ph_ / 2 + 1.2), *at(x + pw_ / 2 + 1.2, y - ph_ / 2 - 1.2), (238, 238, 236),
-                  r=ph_ / 2 + 1.2)
-        reg.text(word, "arialbd.ttf", 3.2, *at(x, y - 7.0), RED)
-    (xa, ya), (xb, _) = p["ii"], p["i"]
-    reg.rect_(*at(xa - 10.5, ya + 10.5), *at(xb + 10.5, ya - 10.5), RED, r=10.5)      # the red frame round both
-    for (x, y), word in ((p["ii"], "II"), (p["i"], "I")):
-        reg.circle(*at(x, y), p["button_r"] + 0.9, shade(PLATE, -0.3))
-        reg.rect_(*at(x - 3.0, y + 19.0), *at(x + 3.0, y + 12.5), RED)
-        reg.poly([at(x - 3.6, y + 19.0), at(x + 3.6, y + 19.0), at(x, y + 22.0)], RED)
-        reg.text(word, "timesbd.ttf", 4.0, *at(x, y + 15.8), (238, 238, 236))
-    reg.text("NEC", "timesbd.ttf", 4.6, *at(-50.0, 13.0), RED)
-    reg.text("PI-PD001", "arialbi.ttf", 3.0, *at(-36.0, 13.0), (238, 238, 236), anchor="lm")
-    return reg
+def swatches(image, places, tones):
+    d = ImageDraw.Draw(image)
+    for name, (x, y) in places.items():
+        d.rectangle([x - 16, y - 16, x + 15, y + 15], fill=tones[name])
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), front(), card(), pad()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("green", rgb(L.COLOURS["green"])), ("grey", (112, 114, 118)), ("dark", DARK),
-                         ("red", RED), ("white", (240, 240, 238))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "pc_engine_print.png")
-    image.save(path, optimize=True)
-    print(path)
+    pad = {k: rgb(v) for k, v in P.COLOURS.items()}
+    sheets = dict(
+        pc_engine_print=([top(), front(), back(), jack(), rf()], L.SWATCHES,
+                         dict(case=CASE, groove=shade(CASE, -0.62), slot=shade(CASE, -0.2), dark=DARK, green=GREEN, green_deep=shade(GREEN, -0.15),
+                              inside=(10, 10, 11), metal=(150, 148, 142), pin=(70, 52, 44), under=shade(CASE, -0.1))),
+        pc_engine_parts=([pc_engine_pad_print.face(L.PARTS["pad"]), card()], L.PART_SWATCHES,
+                         dict(shell=pad["shell"], hem=pad["hem"], well=pad["well"], button=pad["button"], cross=pad["cross"], dimple=shade(pad["cross"], -0.22),
+                              pill=pad["pill"], cable=pad["cable"], plug=(27, 27, 29), card=(232, 231, 227), metal=(150, 148, 142))))
+    for name, (regions, places, tones) in sheets.items():
+        image = Image.new("RGB", (L.ATLAS, L.ATLAS), tones[next(iter(places))])
+        for reg in regions:
+            reg.paste(image)
+        swatches(image, places, tones)
+        path = os.path.join(out, name + ".png")
+        image.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

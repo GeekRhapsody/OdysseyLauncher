@@ -1,8 +1,8 @@
 """The SuperGrafx card's measurements, shared by supergrafx_print.py (which draws its printing) and supergrafx.py (which
 builds it). Plain Python: Blender's Python imports it too.
 
-NEC's PC Engine SuperGrafx (PI-TG4, 1989), its HuCard and its PI-PD6 pad: the PC Engine's pad (pc_engine.py builds it)
-in the SuperGrafx's dark grey and light blue. No maker's figure was found; it is about 295 x 215 x 65 mm, measured from
+NEC's PC Engine SuperGrafx (PI-TG4, 1989), its HuCard and its PI-PD6 pad: the PC Engine's pad's shell
+(pc_engine_pad.py builds it) in the SuperGrafx's dark grey and light blue, with turbo switches. No maker's figure was found; it is about 295 x 215 x 65 mm, measured from
 photographs with a HuCard (54 mm wide) in them, its box (311 x 266 x 128) bounding it. Millimetres: x from the console's
 middle (left to right), y back from its front, z up from the table. Measured from photographs (Evan-Amos's of the
 console, its back and its pad on Wikimedia Commons; others from above with a card in).
@@ -16,8 +16,8 @@ slider (switched on, it slides the green tab over the card's corner, locking it)
 front of the right wing the S EXP door and the pad's socket.
 
 One texture (ATLAS square, REGIONS): `top` (the console from above, planar-mapped onto every face facing up), `front`
-(the base's front at the right), and, where pc_engine_layout.py has them (pc_engine.py's pad and HuCard map them so),
-`card` (the HuCard's face: a made-up game) and `pad` (the pad's top), and its swatches. A region is (x, y, width,
+(the base's front at the right), `card` (the HuCard's face: a made-up game), `pad` (the pad's face, as pc_engine_pad_layout.VIEW has
+it) and its swatches. A region is (x, y, width,
 height) in pixels.
 """
 
@@ -44,12 +44,15 @@ SOCKET = dict(x=120.0, z=12.0, r=5.0)
 
 CARD = dict(slide=30.0, drop=56.0)                                  # how far it slides home, how far over it appears
 SEAT = (0.0, SLOT["y"][0] + P.CARD["size"][1] / 2 - 2.0, CHANNEL["floor"] + P.CARD["thickness"] / 2 + 0.05)
-PAD_AT = (58.0, -92.0)                                              # the pad's middle (pc_engine.py's, moved), in front
+PAD_AT, PAD_TURN = (58.0, -92.0), 8.0                               # the pad's middle, in front, and how far it is turned
 
-COLOURS = dict(case="#4E5357", dark="#1E2023", pad="#5A5C5F", blue="#6ABCDF", green="#60AB81", print="#FFFFFF")
+COLOURS = dict(case="#4E5357", dark="#1E2023", blue="#6ABCDF", green="#60AB81")
+PAD_COLOURS = dict(shell="#5A5C5F", plate="#454648", ink=COLOURS["blue"], label="#DCDEE2", ring="#5F6164", button="#74767A", cross="#74767A", pill="#4C4D50",
+                   well="#1A1B1D", cable="#1C1C1F", hem="#2C2D30")
 
-REGIONS = dict(top=(0, 0, 512, 373), front=(520, 0, 504, 120), card=P.REGIONS["card"], pad=P.REGIONS["pad"])
-SWATCHES = dict(P.SWATCHES, case=(904, 168), rib=(936, 168), screw=(968, 168), blue=(1000, 168))
+REGIONS = dict(top=(0, 0, 512, 373), front=(520, 0, 504, 120), card=(520, 148, 200, 312), pad=(0, 520, 1010, 464))
+SWATCHES = {name: (744 + 32 * (k % 9), 168 + 32 * (k // 9)) for k, name in enumerate((
+    "green", "dark", "case", "rib", "screw", "blue", "card", "plug", "shell", "hem", "well", "button", "cross", "dimple", "pill", "cable"))}
 
 FPS = 30
 LENGTH = 240                 # 8 s

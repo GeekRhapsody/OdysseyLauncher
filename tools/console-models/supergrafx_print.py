@@ -4,9 +4,8 @@ One image, laid out as supergrafx_layout.REGIONS says, each region in millimetre
 console from above (SUPER GRAFX up the spine's strip in light blue, PC Engine under it, the bolts' sockets, NEC and
 POWER's OFF and ON on the left block, HE on the right one, AC ADAPTER on the rear block, the channel's floor, its
 finger notch, the lock tab's slot), the base's front (the S EXP door, the pad's socket), the HuCard's face (a made-up
-game from tools/made-up-games: its box art, HuCARD and SUPER GRAFX on the band) and the pad's top (the dark face plate,
-the light blue fan round the D-pad, the turbo switches, SELECT and RUN, II and I on their blue tags, NEC PI-PD6), where
-pc_engine_layout.py has the card's and the pad's; and swatches. Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system
+game from tools/made-up-games: its box art, HuCARD and SUPER GRAFX on the band), the pad's face (pc_engine_pad_print.py's PI-PD6,
+in the SuperGrafx's colours) and swatches. Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system
 Python (Pillow):
 
     python tools/console-models/supergrafx_print.py artifacts/made-up-games <out folder>
@@ -20,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pc_engine_layout as P  # noqa: E402
+import pc_engine_pad_print  # noqa: E402
 import screens_print as S  # noqa: E402
 import supergrafx_layout as L  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
@@ -28,7 +28,6 @@ from windows_pc_print import FONTS, Region  # noqa: E402
 CASE = rgb(L.COLOURS["case"])
 DARK = rgb(L.COLOURS["dark"])
 BLUE = rgb(L.COLOURS["blue"])
-PAD = rgb(L.COLOURS["pad"])
 GAME = ("Concrete Knuckles (Europe)", "snes")       # a made-up beat-'em-up, on its HuCard
 
 
@@ -129,52 +128,14 @@ def card(made_up):
     return reg
 
 
-def pad():
-    """The pad's top (pc_engine_layout's PAD): the SuperGrafx's dark grey and light blue."""
-    pw, pd, _ = P.PAD["size"]
-    reg = Region(L.REGIONS["pad"], pw, pd, PAD)
-    p = P.PAD
-
-    def at(x, y):
-        return x + pw / 2, pd / 2 - y
-    x0, x1, y0, y1 = p["plate"]
-    plate = shade(PAD, -0.25)
-    reg.rect_(*at(x0, y1), *at(x1, y0), plate, r=4.0)
-    reg.circle(*at(0.0, p["dome"]["y"]), p["dome"]["r"] + 1.5, PAD)
-    dx, dy, span, _ = p["dpad"]
-    for k in range(5):                                        # the fan of light blue round the D-pad's right
-        a0 = math.radians(-60 + k * 26)
-        a1 = a0 + math.radians(20)
-        pts = [at(dx + r * math.cos(a), dy + r * math.sin(a)) for r, a in ((17.0, a0), (22.0, a0), (22.0, a1),
-                                                                            (17.0, a1))]
-        reg.poly(pts, BLUE)
-    reg.circle(*at(dx, dy), span / 2 + 2.5, shade(plate, -0.25))
-    pw_, ph_ = p["pill"]
-    for (x, y), word in ((p["select"], "SELECT"), (p["run"], "RUN")):
-        reg.rect_(*at(x - pw_ / 2 - 1.2, y + ph_ / 2 + 1.2), *at(x + pw_ / 2 + 1.2, y - ph_ / 2 - 1.2), shade(plate, -0.3),
-                  r=ph_ / 2 + 1.2)
-        reg.text(word, "arialbd.ttf", 3.0, *at(x, y - 7.0), (220, 222, 226))
-    for (x, y), word in ((p["ii"], "II"), (p["i"], "I")):
-        reg.circle(*at(x, y), p["button_r"] + 0.9, shade(plate, -0.3))
-        reg.rect_(*at(x - 4.5, y + 19.5), *at(x + 4.5, y + 12.5), BLUE, r=1.2)
-        reg.text(word, "timesbd.ttf", 4.6, *at(x, y + 16.0), (250, 250, 250))
-    for k, x in enumerate((30.0, 46.0)):                      # the turbo switches, their blue dots
-        reg.rect_(*at(x - 2.0, 24.0), *at(x + 2.0, 12.0), shade(plate, -0.35), r=1.0)
-        for j in range(3):
-            reg.circle(*at(x + 4.5, 22.0 - j * 4.0), 0.9, BLUE)
-    reg.text("NEC", "timesbd.ttf", 4.6, *at(-50.0, 13.0), (230, 232, 236))
-    reg.text("PI-PD6", "arialbi.ttf", 3.0, *at(-38.0, 13.0), (230, 232, 236), anchor="lm")
-    return reg
-
-
 def main(made_up, out):
     os.makedirs(out, exist_ok=True)
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), front(), card(made_up), pad()):
+    for reg in (top(), front(), card(made_up), pc_engine_pad_print.face(L.REGIONS["pad"], "pd6", L.PAD_COLOURS, "PI-PD6")):
         reg.paste(image)
     d = ImageDraw.Draw(image)
-    colours = dict(green=rgb(L.COLOURS["green"]), grey=(62, 64, 68), dark=DARK, red=(226, 82, 64), white=(70, 72, 76),
-                   case=CASE, rib=shade(CASE, -0.3), screw=shade(CASE, -0.2), blue=BLUE)
+    colours = dict(green=rgb(L.COLOURS["green"]), dark=DARK, case=CASE, rib=shade(CASE, -0.3), screw=shade(CASE, -0.2), blue=BLUE,
+                   card=(238, 238, 236), plug=(24, 24, 27), dimple=shade(rgb(L.PAD_COLOURS["cross"]), -0.22), **{k: rgb(v) for k, v in L.PAD_COLOURS.items()})
     for name, (x, y) in L.SWATCHES.items():
         d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
     path = os.path.join(out, "supergrafx_print.png")
