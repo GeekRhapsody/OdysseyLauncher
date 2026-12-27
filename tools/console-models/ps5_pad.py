@@ -172,7 +172,7 @@ def lit(objects, turn):
         mesh = obj.data
         layer = mesh.color_attributes["Shade"]
         for loop, normal in zip(mesh.loops, mesh.corner_normals):
-            v = layer.data[loop.index].color[0] * L.plastic(turn @ Vector(normal.vector))
+            v = layer.data[loop.index].color[0] * L.plastic(turn @ Vector(normal.vector), L.PAD_LIES["lit"])
             layer.data[loop.index].color = (v, v, v, 1.0)
 
 

@@ -128,7 +128,8 @@ PAD = dict(
     speaker=(-11.0, 3.1, 2.5, 0.72), touch=((31.4, 25.0), (26.4, -0.6), -5.8), touch_r=4.6, gap=1.5)
 # Where the black middle meets the white sides, from the touchpad's foot down each grip.
 SEAM = [(29.6, -2.6), (31.4, -7.4), (37.8, -16.5), (44.9, -28.8), (51.3, -44.5), (56.6, -62.0), (60.2, -76.0), (61.6, -90.0)]
-PAD_LIES = dict(at=(126.5, 152.0), face=62.0, back=20.0, roll=0.0)      # its middle; which way it faces, round from the front; how far it leans back
+PAD_LIES = dict(at=(126.5, 152.0), face=62.0, back=20.0, roll=0.0, lit=300.0)       # its middle; which way it faces, round from the front; how far it leans back; the height
+                                                # whose light it has: nearer the lamps, it is as light as the panel's upper half
 PAD_VIEW = (-82.0, 82.0, -90.0, 26.0)
 
 
@@ -162,28 +163,24 @@ def touch_rows(grow=0.0):
 
 
 # ---- The light in it ------------------------------------------------------------------------------------------------------------
-# White plastic burns out under the launcher's lights, and then the panels' twist is lost: it is a light grey, shaded by the way
-# each part faces (plastic()), as in the photographs. The launcher draws no reflections, so the gloss's are in its printing.
+# White plastic burns out under the launcher's lights, and then the panels' shape is lost: it is a light grey, shaded as iFixit's
+# photograph from the front right measures (plastic()): the right panel's side the lightest, and lighter towards its top and its
+# back; the drive's face a clear step darker; darkest just ahead of the corner between them, and in the hollow above the drive.
+# The launcher draws no reflections, so the gloss's are in its printing.
 YAW, PITCH = -37.0, 3.0                         # degrees: its right side to the viewer, its top tipped up
-LAMPS = (((0.94, 0.22, 0.26), 0.58, 1.7), ((-0.80, 0.30, 0.50), 0.10, 2.0), ((0.05, 0.98, 0.20), 0.30, 1.6))
-AMBIENT = 0.42
+LAMPS = (((0.80, 0.60, 0.0), 0.72, 2.5), ((0.0, -1.0, 0.0), 0.70, 4.0), ((-0.95, -0.05, 0.30), 0.42, 1.5), ((0.0, 0.0, 1.0), 0.50, 1.0))
+AMBIENT, LEVEL = 0.30, 1.06
+FALL = (0.66, 370.0)                            # how much of the light is left at its foot; the height it is all there from
 
 
-def seen(n):
-    """A direction on the card as the viewer sees it: to the right, up, towards the viewer."""
-    a, b = math.radians(YAW), math.radians(PITCH)
-    x, y = n[0] * math.cos(a) - n[1] * math.sin(a), n[0] * math.sin(a) + n[1] * math.cos(a)
-    return x, y * math.sin(b) + n[2] * math.cos(b), n[2] * math.sin(b) - y * math.cos(b)
-
-
-def plastic(n):
-    """How much of its colour a part shows where it faces n, one of the card's own directions."""
-    v = seen(n)
+def plastic(n, z):
+    """How much of its colour white plastic shows where it faces n, one of the card's own directions, at height z."""
     total = AMBIENT
     for lamp, power, sharp in LAMPS:
-        size = math.sqrt(sum(c * c for c in lamp))
-        total += power * max(0.0, sum(p * q for p, q in zip(v, lamp)) / size) ** sharp
-    return min(1.0, total)
+        total += power * max(0.0, sum(p * q for p, q in zip(n, lamp))) ** sharp
+    low, full = FALL
+    t = min(1.0, max(0.0, z / full))
+    return min(1.0, LEVEL * total * (low + (1.0 - low) * t * t * (3 - 2 * t)))
 
 
 def fading(t):
