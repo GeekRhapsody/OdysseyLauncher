@@ -1,23 +1,24 @@
-"""The console theme's PlayStation 4 system model (godot/themes/console/models/systems/ps4.glb): the first PlayStation 4
-and its DualShock 4.
+"""The console theme's PlayStation 4 system model (godot/themes/console/models/systems/ps4.glb): the first PlayStation 4 and its
+DualShock 4, a disc going in.
 
-Built in Blender (ps4_layout.py has the measurements, taken from photographs). The console is its decks, each a slab
-whose side is a parallelogram (the front set back at the top, the back overhanging), the slit between them set in all
-round; the upper deck in its glossy and matte parts with the groove between them, where the light bar shines. The
-DualShock 4 is its traced outline given its depth, its edges rounded, the touchpad, the stick housings, the d-pad and
-the face buttons on it. The printing is one texture (ps4_print.py's), projected from above onto the tops, from in front
-onto the fronts and from behind onto the backs.
+Built in Blender from ps4_layout.py's measurements, whose docstring says what the shapes are and how they were measured. Two decks
+lie in one leaning parallelogram, parted all round by the slit; each is two blocks with the groove between them. The slit's inner
+walls have the disc slot and the USB ports let into them, the backs their vents and sockets. The controller is ps4_pad.py's. The
+printing is two textures, drawn by ps4_print.py.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the disc (waiting in front of its slot, shrunk to nothing), the console's light bar lit (shrunk to nothing while
-it's off), and the controller's sticks, d-pad, cross, circle and lit light bar.
+It's black on a dark grid and stays black: the light on its flat faces is in their printing, on the round controller in its
+vertex colours (ps4_layout.glow), and the slit's and the openings' shade is baked by relief.shade, as the launcher draws no
+reflections and no shadows.
 
-The `focused` clip (8 s, looping): the disc appears in front of the slot and slides in, turning; the light bar comes on
-blue, and the controller's; the game's played on the sticks, the d-pad, cross and circle; then the disc slides back out
-and goes, and the lights go off.
+A node tree (card.finish()): the root (the turn to a three-quarter view, ps4_layout.YAW and PITCH; then the model spec's fit)
+holding the set; the set holding the disc, the console's light bar in blue (three strengths) and in white (two), and the controller's
+sticks, d-pad, four buttons and light bar. The disc and what isn't lit are shrunk to nothing.
 
-Four materials (gloss, matte, pad, disc) and one 1024² texture, within the system model budget. Run from the repo root:
+The `focused` clip (9 s, looping): the disc comes to the slot and slides in, turning; the light bar pulses blue as the console
+starts, then stays white, as Sony's support page on it says, and the controller's lights blue, player 1's; the game is played; the white
+pulses and goes off as the console does, and the disc comes back out.
+
+Five materials (matte, gloss; pad, shine, disc) and two 1024² textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/ps4_print.py artifacts/ps4
     blender -b --factory-startup --python tools/console-models/ps4.py -- artifacts/ps4 godot/themes/console/models/systems/ps4.glb
@@ -27,318 +28,293 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ps4_layout as L  # noqa: E402
+import ps4_pad  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, export, join, material, prism_x, triangles  # noqa: E402
-from msx_layout import inset  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
+from mega_drive import finished  # noqa: E402
+from mega_drive_cartridge import bevel, box, join, prism_x  # noqa: E402
+from nes_kit import CutSheet, quads, well  # noqa: E402
+from relief import inside, lathe, shade, strip  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 30.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(gloss=0.12, matte=0.7, pad=0.45, disc=0.2)
-PAD_W, PAD_D = 162.0, 100.0
-
-
-def atlas_uv(region, w, h):
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
-
-
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
+ROUGHNESS = dict(matte=0.75, gloss=0.16, pad=0.55, shine=0.3, disc=0.25)
+PRINT = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
+PARTS = Atlas(L.ATLAS, L.PARTS, L.PART_SWATCHES)
+Z0, Z1 = L.SLIT
+G0, G1 = L.GROOVE["x"]
+LEAN = math.hypot(1.0, L.SLANT)
+FRONT, BACK = Vector((0.0, -1.0, L.SLANT)) / LEAN, Vector((0.0, 1.0, -L.SLANT)) / LEAN      # the ways they face
 
 
-TOP = atlas_uv(L.REGIONS["top"], L.WIDTH, L.DEPTH)
-FRONT = atlas_uv(L.REGIONS["front"], L.WIDTH, L.HEIGHT)
-BACK = atlas_uv(L.REGIONS["back"], L.WIDTH, L.HEIGHT)
-PAD_TOP = atlas_uv(L.REGIONS["pad"], PAD_W, PAD_D)
+def tint(obj, mat, tone):
+    return coloured(obj, mat, PRINT, tone)
 
 
-def front_y(z):
-    """Where the front is at height z: set back as it rises."""
-    return z * L.SLANT
+def mapped(obj, mat, region, w, h, across, keep):
+    """A region's print over the faces keep accepts; across: a corner to millimetres from the region's left and top."""
+    uv = PRINT.uv(region, w, h)
+    paint(obj, mat, lambda co: uv(*across(co)), lambda c, n, kind: keep(n))
+    return obj
 
 
-def back_y(z):
-    return L.DEPTH - (L.HEIGHT - z) * L.SLANT
+def trimmed(obj, gone):
+    """An object without the large faces whose normals gone accepts."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area() > 60.0 and gone(f.normal)], context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
 
 
-def circle(cx, cy, r, n=24):
-    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+# ---- The decks -------------------------------------------------------------------------------------------------------------
+
+def block(m, x0, x1, upper):
+    """One of the four blocks the decks are: glossy or matte, printed on each side but its back, which back() makes."""
+    z0, z1 = (Z1, L.HEIGHT) if upper else (0.0, Z0)
+    glossy = upper and x0 < G0
+    mat = m["gloss" if glossy else "matte"]
+    profile = [(L.front_y(z0), z0), (L.back_y(z0), z0), (L.back_y(z1), z1), (L.front_y(z1), z1)]
+    part = prism_x("block", profile, x0, x1, mat)
+    bevel(part, L.EDGE, segments=2, angle=30.0)
+    trimmed(part, lambda n: n.y > 0.6)
+    tint(part, mat, "gloss_edge" if glossy else "matte_edge")
+    low, high = z0 * LEAN, z1 * LEAN
+    if upper:
+        mapped(part, mat, "front_gloss" if glossy else "front_matte", x1 - x0, high - low, lambda co: (co.x - x0, high - co.z * LEAN), lambda n: n.dot(FRONT) > 0.98)
+        y0, y1 = L.front_y(z1), L.back_y(z1)
+        mapped(part, mat, "top_gloss" if glossy else "top_matte", x1 - x0, y1 - y0, lambda co: (co.x - x0, y1 - co.y), lambda n: n.z > 0.98)
+    else:
+        paint(part, mat, PRINT.swatch("low"), lambda c, n, kind: n.dot(FRONT) > 0.98)
+        paint(part, mat, PRINT.swatch("ledge"), lambda c, n, kind: n.z > 0.98)
+    paint(part, mat, PRINT.swatch("under"), lambda c, n, kind: n.z < -0.98)
+    for way in (-1, 1):
+        outer = (x0 if way < 0 else x1) * way == L.HALF
+        if not outer:
+            paint(part, mat, PRINT.swatch("wall"), lambda c, n, kind, way=way: n.x * way > 0.98)
+        elif glossy:
+            paint(part, mat, PRINT.swatch("gloss"), lambda c, n, kind, way=way: n.x * way > 0.98)
+        else:
+            mapped(part, mat, "side", 306.0, L.HEIGHT, lambda co: (co.y, L.HEIGHT - co.z), lambda n, way=way: n.x * way > 0.98)
+    return finished(part, 40.0)
 
 
-def upright(name, points, z0, z1, mat):
-    return solid(name, [[(x, y, z) for x, y in points] for z in (z0, z1)], mat)
+def mark(m):
+    """The PlayStation mark's patch on the glossy top, a tenth of a millimetre over it."""
+    (cx, cy), (w, h) = L.MARK["at"], L.MARK_VIEW
+    y1 = min(cy + h / 2, L.back_y(L.HEIGHT) - L.EDGE - 0.1)
+    z = L.HEIGHT + 0.1
+    part = quads("mark", [([(cx - w / 2, cy - h / 2, z), (cx + w / 2, cy - h / 2, z), (cx + w / 2, y1, z), (cx - w / 2, y1, z)], (0, 0, 1))], m["gloss"])
+    return mapped(part, m["gloss"], "mark", w, h, lambda co: (co.x - cx + w / 2, cy + h / 2 - co.y), lambda n: True)
 
 
-# ---- The console -----------------------------------------------------------------------------------------------------
-
-def slab(name, x0, x1, z0, z1, mat, inset_by=0.0):
-    """A deck's piece from x0 to x1 and z0 to z1, its side the console's parallelogram, set in by inset_by."""
-    profile = [(front_y(z0) + inset_by, z0), (back_y(z0) - inset_by, z0), (back_y(z1) - inset_by, z1),
-               (front_y(z1) + inset_by, z1)]
-    return prism_x(name, profile, x0, x1, mat)
-
-
-def printed(obj, mat):
-    """The console's printing on a piece: its top from above, its fronts from in front, its backs from behind."""
-    paint(obj, mat, lambda co: TOP(co.x + L.WIDTH / 2, L.DEPTH - co.y), lambda c, n, name: n.z > 0.9)
-    paint(obj, mat, lambda co: FRONT(co.x + L.WIDTH / 2, L.HEIGHT - co.z), lambda c, n, name: n.y < -0.6)
-    paint(obj, mat, lambda co: BACK(L.WIDTH / 2 - co.x, L.HEIGHT - co.z), lambda c, n, name: n.y > 0.6)
+def spine(m):
+    """What the groove has at its floor: the light bar's channel over the top and down the front, black below."""
+    e = L.GROOVE["deep"]
+    d = e * LEAN                                            # its floor's front and back, set in square to them
+    parts = []
+    for z0, z1, top in ((Z1 + 0.6, L.HEIGHT - e, "bar"), (0.8, Z0 - 1.6, "dark")):
+        profile = [(L.front_y(z0) + d, z0), (L.back_y(z0) - d, z0), (L.back_y(z1) - d, z1), (L.front_y(z1) + d, z1)]
+        part = tint(prism_x("spine", profile, G0 - 0.4, G1 + 0.4, m["gloss"]), m["gloss"], "dark")
+        mapped(part, m["gloss"], "groove", G1 - G0, L.RISE, lambda co: (co.x - G0, L.RISE - co.z * LEAN), lambda n: n.dot(FRONT) > 0.9)
+        paint(part, m["gloss"], PRINT.swatch(top), lambda c, n, kind: n.z > 0.9)
+        parts.append(part)
+    return parts
 
 
-def console(m):
-    """The decks, the slit's core and the groove's floor; printed."""
-    half, split, g = L.WIDTH / 2, -L.WIDTH / 2 + L.GLOSS, L.GROOVE
-    (s0, s1) = L.SLIT["z"]
-    glossy = slab("glossy", -half, split, s1, L.HEIGHT, m["gloss"])
-    matte = slab("matte", split + g, half, s1, L.HEIGHT, m["matte"])
-    lower_left = slab("lower", -half, split, 0.0, s0, m["matte"])
-    lower_right = slab("lower", split + g, half, 0.0, s0, m["matte"])
-    parts = [glossy, matte, lower_left, lower_right]
-    for part in parts:
-        bevel(part, L.EDGE, segments=2, angle=40)
-    core = slab("slit", -half + L.SLIT["depth"], half - L.SLIT["depth"], s0 - 1.0, s1 + 1.0, m["matte"],
-                inset_by=L.SLIT["depth"])
-    groove = slab("groove", split - 0.5, split + g + 0.5, 1.0, L.HEIGHT - 1.4, m["matte"], inset_by=1.4)
-    for part in (core, groove):
-        paint(part, m["matte"], swatch("slit"), lambda c, n, name: True)
-    paint(glossy, m["gloss"], swatch("gloss"), lambda c, n, name: True)
-    printed(glossy, m["gloss"])
-    for part in (matte, lower_left, lower_right):
-        paint(part, m["matte"], swatch("matte"), lambda c, n, name: True)
-        printed(part, m["matte"])
-    # The slit's front, where the disc slot and the USB ports are printed.
-    paint(core, m["matte"], lambda co: FRONT(co.x + L.WIDTH / 2, L.HEIGHT - co.z), lambda c, n, name: n.y < -0.6)
-    return join(parts + [core, groove], "ps4")
+# ---- The slit --------------------------------------------------------------------------------------------------------------
+
+def slit(m):
+    """The slit's inner walls, and the lower deck's top round them, close enough to hold their shade."""
+    ring = [(-x, y) for x, y in reversed(L.CORE)] + L.CORE      # anticlockwise from above but for its front
+    x1, y = L.CORE[0]
+    z0, z1 = Z0 - 0.2, Z1 + 0.2
+    parts = []
+
+    sheet = CutSheet()
+    outline = [(-x1, z0), (x1, z0), (x1, z1), (-x1, z1)]
+    S = L.DISC_SLOT
+    holes = [[(S["x"][0], S["z"][0]), (S["x"][1], S["z"][0]), (S["x"][1], S["z"][1]), (S["x"][0], S["z"][1])]]
+    holes += [[(a, L.USB["z"][0]), (b, L.USB["z"][0]), (b, L.USB["z"][1]), (a, L.USB["z"][1])] for a, b in L.USB["x"]]
+    sheet.cut([(outline, True)] + [(hole, True) for hole in holes], lambda x, z: 0.0)
+    wall = sheet.build("slit", lambda x, z: not any(inside(hole, x, z) for hole in holes), m["matte"], lambda x, z, h: (x, y, z))
+    parts.append(mapped(wall, m["matte"], "slit_front", 2 * x1, Z1 - Z0, lambda co: (co.x + x1, Z1 - co.z), lambda n: True))
+    into = lambda u, v, h: (u, y - h, v)  # noqa: E731
+    parts += well(holes[0], into, S["deep"], m["matte"], "dark", "dark", tint=tint)
+    for hole, (a, b) in zip(holes[1:], L.USB["x"]):
+        parts += well(hole, into, L.USB["deep"], m["matte"], "metal", "dark", tint=tint)
+        low, high = L.USB["z"]
+        parts.append(tint(box("tongue", a + 1.2, b - 1.2, y + 1.0, y + L.USB["deep"], high - 2.6, high - 0.8, m["matte"]), m["matte"], "tongue"))
+
+    for way in (-1, 1):
+        side = L.CORE if way > 0 else [(-x, v) for x, v in reversed(L.CORE)]
+        walls = strip("slit", [[(px, py, z) for px, py in side] for z in (z0, z1)], m["matte"])
+        tint(walls, m["matte"], "wall")
+        y0, y1 = L.CORE[2][1], L.CORE[3][1]
+        mapped(walls, m["matte"], "slit_side", y1 - y0, Z1 - Z0, lambda co: (co.y - y0, Z1 - co.z), lambda n: abs(n.x) > 0.99)
+        parts.append(walls)
+    xb, yb = L.CORE[-1]
+    parts.append(tint(quads("slit", [([(-xb, yb, z0), (xb, yb, z0), (xb, yb, z1), (-xb, yb, z1)], (0, 1, 0))], m["matte"]), m["matte"], "vent"))
+
+    e = L.EDGE + 0.15
+    near, far = L.front_y(Z0) + e, L.back_y(Z0) - e
+    core = [(-x, v) for x, v in reversed(L.CORE)] + L.CORE
+    for x0, x2 in ((-L.HALF + e, G0 - e), (G1 + e, L.HALF - e)):
+        plan = [(x0, near), (x2, near), (x2, far), (x0, far)]
+        ledge = CutSheet()
+        ledge.cut([(plan, True), (core, True), ([(x0, near + 3.6), (x2, near + 3.6)], False), ([(x0, far - 2.6), (x2, far - 2.6)], False)], lambda x, v: 0.0)
+        top = ledge.build("ledge", lambda x, v, p=plan: inside(p, x, v) and not inside(core, x, v), m["matte"], lambda x, v, h: (x, v, Z0 + 0.06))
+        parts.append(tint(top, m["matte"], "ledge"))
+    return parts
 
 
-def light_bar(m):
-    """The light bar lit: along the groove's floor from the front to the back, and down the upper deck's front."""
-    x = -L.WIDTH / 2 + L.GLOSS + L.GROOVE / 2
-    w = L.GROOVE / 2 - 0.3
-    z = L.HEIGHT - 1.2
-    y0, y1 = front_y(z) + 1.4, back_y(z) - 1.4
-    top = solid("light_bar", [[(x - w, y0, zz), (x + w, y0, zz), (x + w, y1, zz), (x - w, y1, zz)]
-                              for zz in (z - 0.4, z)], m["matte"])
-    z0, z1 = L.SLIT["z"][1] + 1.0, z
-    down = solid("light_front", [[(x + dx, front_y(zz) + 1.4 + dy, zz) for dx, dy in ((-w, 0.0), (w, 0.0), (w, 0.4),
-                                                                                      (-w, 0.4))] for zz in (z0, z1)],
-                 m["matte"])
-    lit = join([top, down], "light_bar")
-    paint(lit, m["matte"], swatch("blue"), lambda c, n, name: True)
-    return lit, Vector((0.0, 0.0, 0.0))
+# ---- The back --------------------------------------------------------------------------------------------------------------
+
+def back(m):
+    """The backs of the four blocks, seen from behind: their openings let into them."""
+    C, parts = L.CELL, []
+    at = lambda u, b, h: tuple(Vector((-u, L.back_y(L.on_slope(b)), L.on_slope(b))) + BACK * h)  # noqa: E731
+    e = L.EDGE * 0.9
+    for cells, foot, z0, z1 in ((L.UPPER, C["upper"], Z1, L.HEIGHT), (L.LOWER, C["lower"], 0.0, Z0)):
+        for x0, x1 in ((-L.HALF, -G1), (-G0, L.HALF)):
+            low, high = z0 * LEAN + e, z1 * LEAN - e
+            plan = [(x0 + e, low), (x1 - e, low), (x1 - e, high), (x0 + e, high)]
+            mine = [c for c in cells if x0 < c[0] < x1]
+            holes = [[(u, v) for u, v in rounded(x + w / 2, foot + C["high"] / 2, w, C["high"], C["r"], 2)] for x, w, _ in mine]
+            sheet = CutSheet()
+            sheet.cut([(plan, True)] + [(hole, True) for hole in holes], lambda u, b: 0.0)
+            mat = m["gloss" if z0 > 0 and x0 > 0 else "matte"]
+            wall = sheet.build("back", lambda u, b, p=plan, hs=holes: inside(p, u, b) and not any(inside(h, u, b) for h in hs), mat, lambda u, b, h: at(u, b, 0.0))
+            printed = lambda part, mat=mat: mapped(part, mat, "back", 2 * L.HALF, L.RISE, lambda co: (L.HALF - co.x, L.RISE - co.z * LEAN), lambda n: True)  # noqa: E731
+            parts.append(printed(wall))
+            for hole, (_, _, kind) in zip(holes, mine):
+                deep = 1.0 if kind == "seal" else C["deep"]
+                sides, floor = well(hole, at, deep, mat, "wall", "wall", tint=tint)
+                uv = PRINT.uv("back", 2 * L.HALF, L.RISE)
+                middle = at(0.0, 0.0, -deep)
+                paint(floor, mat, lambda co, mid=middle: uv(L.HALF - co.x, L.RISE - (co - Vector(mid)).dot(Vector((0.0, L.SLANT, 1.0)) / LEAN)), lambda c, n, k: True)
+                parts += [sides, floor]
+    return parts
+
+
+def feet(m):
+    F, r = L.FEET, L.FEET["r"]
+    return [tint(solid("foot", [[(x + r * math.cos(a), y + r * math.sin(a), z) for a in [2 * math.pi * k / 16 for k in range(16)]] for z in (-F["high"], 0.1)], m["matte"]), m["matte"], "rubber")
+            for x, y in F["at"]]
+
+
+# ---- What moves ------------------------------------------------------------------------------------------------------------
+
+def bar(m, tone):
+    """The light bar lit: along the groove's floor from front to back and down the upper front, its light on the groove's walls."""
+    e, low = L.GROOVE["deep"], L.on_slope(L.BAR[0])
+    d, z = (e - 0.12) * LEAN, L.HEIGHT - e + 0.12
+    way = [(L.front_y(low) + d, low), (L.front_y(z) + d, z), (L.back_y(z) - d, z)]
+    up = [Vector((0.0, *(p))) for p in ((-1.0, L.SLANT), (-0.6, 1.0), (0.0, 1.0))]
+    rows = [[(x, y, h) for y, h in way] for x in (G0 + 0.05, G1 - 0.05)]
+    parts = [strip("bar", rows[::-1], m["gloss"])]
+    for x, order in ((G0 + 0.06, 1), (G1 - 0.06, -1)):
+        foot = [(x, y, h) for y, h in way]
+        brow = [tuple(Vector(p) + u.normalized() * 1.3) for p, u in zip(foot, up)]
+        parts.append(strip("bar", [foot, brow][::order], m["gloss"]))
+    return tint(join(parts, "bar"), m["gloss"], tone)
 
 
 def disc(m):
-    """The disc, its middle at its origin, its label up."""
     r, t = L.DISC["diameter"] / 2, L.DISC["thickness"]
-    part = upright("disc", circle(0.0, 0.0, r, 48), -t / 2, t / 2, m["disc"])
-    label = atlas_uv(L.REGIONS["disc"], 2 * r, 2 * r)
-    paint(part, m["disc"], swatch("white"), lambda c, n, name: True)
-    paint(part, m["disc"], lambda co: label(co.x + r, r - co.y), lambda c, n, name: n.z > 0.9)
-    return part
+    part = lathe("disc", [(0.01, -t / 2), (r, -t / 2), (r, t / 2), (0.0, t / 2)], m["disc"], 56)
+    coloured(part, m["disc"], PARTS, "metal")
+    label = PARTS.uv("disc", 2 * r, 2 * r)
+    paint(part, m["disc"], lambda co: label(co.x + r, r - co.y), lambda c, n, kind: n.z > 0.9)
+    return smoothed(part, 30.0)
 
 
-# ---- The DualShock 4 -------------------------------------------------------------------------------------------------
+# ---- The focused clip ------------------------------------------------------------------------------------------------------
 
-def pad_uv(co):
-    return PAD_TOP(co.x + PAD_W / 2, PAD_D - co.y)
+IN, ON, WHITE_AT, OFF, DARK, OUT = (8, 46), 50, 98, 212, 232, (222, 262)      # the disc; blue, white, pulsing white, off; the disc
+BAR = ("blue_low", "blue", "blue_high", "white_low", "white")                # the light bar's colours, each a part
+HITS = dict(cross=(112, 134, 156, 184), circle=(122, 166, 198), square=(146,), triangle=(176,))
 
-
-def arrow(cx, cy, angle, length, width):
-    c, s = math.cos(angle), math.sin(angle)
-    inner, outer, half = 3.0, 3.0 + length, width / 2
-    local = [(inner, 0.0), (inner + half, -half), (outer, -half), (outer, half), (inner + half, half)]
-    return [(cx + c * u - s * v, cy + s * u + c * v) for u, v in local]
-
-
-def controller(m):
-    """The DualShock 4 in its own frame (its grips' ends at y = 0, the table at z = 0): its body, the touchpad, the
-    stick housings, the face buttons but cross and circle, SHARE, OPTIONS, the PS button and the light bar unlit; the
-    moving parts apart, each its foot's middle at its origin."""
-    h = L.PAD["height"]
-    # Round from the middle of its lower edge; the top edge's middle point left out, in line with its neighbours.
-    outline = L.PAD_RIGHT[:-1] + [(-x, y) for x, y in reversed(L.PAD_RIGHT[1:-1])]
-    body = solid("controller", [[(x, y, z) for x, y in inset(outline, k)] for k, z in
-                                ((3.0, 0.0), (0.0, 5.0), (0.0, h - 6.0), (2.2, h - 1.2), (3.6, h))], m["pad"])
-    paint(body, m["pad"], swatch("pad"), lambda c, n, name: True)
-    paint(body, m["pad"], pad_uv, lambda c, n, name: n.z > 0.95)
-    (tx0, tx1), (ty0, ty1), tr = L.TOUCHPAD["x"], L.TOUCHPAD["y"], L.TOUCHPAD["r"]
-    touch = upright("touchpad", rounded((tx0 + tx1) / 2, (ty0 + ty1) / 2, tx1 - tx0, ty1 - ty0, tr, 3), h - 1.0,
-                    h + L.TOUCHPAD["height"], m["pad"])
-    bevel(touch, 0.6, segments=1)
-    parts = [body, touch]
-    for name in ("left", "right"):
-        hx, hy = L.STICKS[name]
-        housing = upright("housing", circle(hx, hy, L.STICKS["housing"], 36), h - 4.0, h + 0.6, m["pad"])
-        bevel(housing, 1.2, segments=2)
-        parts.append(housing)
-    for name in ("triangle", "square"):
-        b = upright(name, circle(*L.FACE[name], L.FACE["r"], 24), h - 1.0, h + L.FACE["height"], m["pad"])
-        bevel(b, 1.0, segments=2)
-        parts.append(b)
-    sw, sh = L.SMALL["size"]
-    for name in ("share", "options"):
-        x, y = L.SMALL[name]
-        pill = upright(name, rounded(x, y, sw, sh, sw / 2 - 0.05, 4), h - 1.0, h + 1.2, m["pad"])
-        parts.append(pill)
-    ps = upright("ps", circle(*L.SMALL["ps"], L.SMALL["ps_r"], 24), h - 1.0, h + 1.0, m["pad"])
-    bevel(ps, 0.6, segments=1)
-    parts.append(ps)
-    (lx0, lx1), (lz0, lz1) = L.LIGHT_BAR["x"], L.LIGHT_BAR["z"]
-    top_y = L.PAD_RIGHT[-1][1]
-    unlit = solid("light_unlit", [[(x, top_y - 0.6, z) for x, z in ((lx0, lz0), (lx1, lz0), (lx1, lz1), (lx0, lz1))],
-                                  [(x, top_y + 0.5, z) for x, z in ((lx0, lz0), (lx1, lz0), (lx1, lz1), (lx0, lz1))]],
-                  m["pad"])
-    paint(unlit, m["pad"], swatch("grey"), lambda c, n, name: True)
-    parts.append(unlit)
-    for part in parts[1:-1]:
-        paint(part, m["pad"], swatch("pad"), lambda c, n, name: True)
-        paint(part, m["pad"], pad_uv, lambda c, n, name: n.z > 0.95)
-    shell = join(parts, "controller")
-
-    moving = {}
-    for name in ("left", "right"):
-        (r1, (z0, z1)) = L.STICKS["cap"], L.STICKS["height"]
-        shaft = upright("shaft", circle(0.0, 0.0, 4.0, 16), -2.0, z0, m["pad"])
-        cap = solid("cap", [[(x, y, z) for x, y in circle(0.0, 0.0, r1 * k, 28)] for k, z in
-                            ((0.85, z0 - 0.5), (1.0, z0 + 0.8), (1.0, z1 - 1.4), (0.92, z1))], m["pad"])
-        stick = join([shaft, cap], name + "_stick")
-        paint(stick, m["pad"], swatch("dark"), lambda c, n, _name: True)
-        moving[name + "_stick"] = (stick, Vector((*L.STICKS[name], h)))
-    dx, dy = L.DPAD["at"]
-    arrows = []
-    for k in range(4):
-        a = math.radians(90 * k)
-        key_ = upright("arrow", arrow(0.0, 0.0, a, L.DPAD["span"] / 2 - 3.0, L.DPAD["arm"]), -1.0, L.DPAD["height"],
-                       m["pad"])
-        bevel(key_, 0.6, segments=1)
-        arrows.append(key_)
-    dpad = join(arrows, "dpad")
-    paint(dpad, m["pad"], swatch("dark"), lambda c, n, _name: True)
-    moving["dpad"] = (dpad, Vector((dx, dy, h)))
-    for name in ("cross", "circle"):
-        b = upright(name, circle(0.0, 0.0, L.FACE["r"], 24), -1.0, L.FACE["height"], m["pad"])
-        bevel(b, 1.0, segments=2)
-        x, y = L.FACE[name]
-        paint(b, m["pad"], swatch("pad"), lambda c, n, _name: True)
-        paint(b, m["pad"], lambda co, x=x, y=y: pad_uv(Vector((co.x + x, co.y + y, co.z))),
-              lambda c, n, _name: n.z > 0.95)
-        moving[name] = (b, Vector((x, y, h)))
-    lit = solid("light_lit", [[(x, -0.3, z) for x, z in ((lx0, lz0), (lx1, lz0), (lx1, lz1), (lx0, lz1))],
-                              [(x, 0.8, z) for x, z in ((lx0, lz0), (lx1, lz0), (lx1, lz1), (lx0, lz1))]], m["pad"])
-    paint(lit, m["pad"], swatch("blue"), lambda c, n, _name: True)
-    moving["pad_light"] = (lit, Vector((0.0, top_y, 0.0)))
-    return shell, moving
-
-
-def pad_frame():
-    (x, y), turn = L.PAD["at"], L.PAD["turn"]
-    return Matrix.Translation((x, y, 0.0)) @ Matrix.Rotation(math.radians(turn), 4, "Z")
-
-
-# ---- The focused clip ------------------------------------------------------------------------------------------------
 
 def tap(f, f0, hold=2):
     return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
 
 
-def timeline(f):
-    out = L.DISC["out"]
-    if f < 6 or f >= 216:
-        disc_ = Pose(scale=HIDDEN)
-    elif f < 14:
-        disc_ = Pose(y=-out, scale=max(HIDDEN, back_out(phase(f, 6, 13))))
-    elif f < 24:
-        disc_ = Pose(y=-out, z=1.5 * math.sin(2 * math.pi * phase(f, 14, 24)))
-    elif f < 44:
-        t = smooth(phase(f, 24, 44))
-        disc_ = Pose(y=-out * (1 - t), spin=200.0 * t)
-    elif f < 186:
-        disc_ = Pose(spin=200.0)
-    elif f < 206:
-        t = smooth(phase(f, 186, 206))
-        disc_ = Pose(y=-out * t, spin=200.0 - 200.0 * t)
-    else:
-        disc_ = Pose(y=-out, z=8.0 * ease_out(phase(f, 206, 216)), scale=max(HIDDEN, 1 - ease_in(phase(f, 208, 216))))
-    on = 46 <= f < 206
-    pad_on = 52 <= f < 210
-    t = phase(f, 60, 180)
-    k = math.sin(math.pi * t)
-    tilt = L.STICKS["tilt"]
-    return {"disc": disc_, "light_bar": Pose() if on else Pose(scale=HIDDEN),
-            "pad_light": Pose() if pad_on else Pose(scale=HIDDEN),
-            "left_stick": Pose(pitch=tilt * k * math.sin(2 * math.pi * 3.0 * t),
-                               roll=tilt * k * math.cos(2 * math.pi * 2.0 * t)),
-            "right_stick": Pose(pitch=tilt * 0.7 * k * math.cos(2 * math.pi * 2.5 * t),
-                                roll=tilt * 0.7 * k * math.sin(2 * math.pi * 1.5 * t)),
-            "dpad": Pose(pitch=-7.0 * tap(f, 150, 6), roll=7.0 * tap(f, 120, 4)),
-            "cross": Pose(z=-L.FACE["press"] * max(tap(f, f0) for f0 in (70, 92, 114, 136, 166))),
-            "circle": Pose(z=-L.FACE["press"] * max(tap(f, f0) for f0 in (82, 104, 128, 158)))}
+def disc_at(f):
+    """How far out of its seat the disc is, how far it has turned, and its size."""
+    (a, b), (c, d) = IN, OUT
+    if f < a or f >= d:                                     # in its seat, so the card's fit doesn't count where it waits
+        return 0.0, 0.0, HIDDEN
+    going, coming = smooth(phase(f, a + 14, b)), smooth(phase(f, c, d - 14))
+    size = back_out(phase(f, a, a + 8)) if f < 150 else 1 - ease_in(phase(f, d - 9, d))
+    return L.DISC["out"] * (1 - going + coming), 220.0 * (going - coming), max(HIDDEN, min(1.0, size))
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+def bar_at(f):
+    """Which of the light bar's colours shows: blue rising and falling as the console starts, white while it runs, white rising
+    and falling as it goes off."""
+    if ON <= f < WHITE_AT:
+        level = 0.5 - 0.5 * math.cos(2 * math.pi * (f - ON) / 24.0)
+        return "blue_low" if level < 0.34 else "blue" if level < 0.72 else "blue_high"
+    if WHITE_AT <= f < OFF:
+        return "white"
+    if OFF <= f < DARK:
+        level = 0.5 + 0.5 * math.cos(2 * math.pi * (f - OFF) / 13.3)
+        return "white" if level > 0.6 else "white_low" if level > 0.2 else None
+    return None
+
+
+def timeline(f, normal):
+    """Every part's pose. normal: the way out of the controller's face, which its buttons sink along."""
+    out, turn, size = disc_at(f)
+    t = phase(f, 104, 210)
+    k = min(1.0, 5.0 * t, 5.0 * (1 - t)) if 0 < t < 1 else 0.0
+    tilt = L.PAD["tilt"]
+    wave = lambda turns, amount, shift=0.0: amount * k * math.sin(2 * math.pi * turns * t + shift)  # noqa: E731
+    poses = {"disc": Pose(y=-out, spin=turn, scale=size), "pad_light": Pose() if WHITE_AT <= f < OFF else Pose(scale=HIDDEN),
+             "left": Pose(pitch=wave(3.0, tilt), roll=wave(2.0, tilt, 1.4)), "right": Pose(pitch=wave(2.0, tilt * 0.8, 1.0), roll=wave(3.0, tilt * 0.8)),
+             "dpad": Pose(pitch=wave(2.0, 2.5), roll=wave(3.0, 2.5, 0.8))}
+    for name in BAR:
+        poses["bar_" + name] = Pose() if bar_at(f) == name else Pose(scale=HIDDEN)
+    for name, hits in HITS.items():
+        poses[name] = Pose(*(normal * -L.PAD["press"] * max(tap(f, f0) for f0 in hits)))
+    return poses
+
+
+# ---- Main ------------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
+    yaw, pitch = (float(a) for a in args[2:4]) if len(args) > 3 else (L.YAW, L.PITCH)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    atlas = bpy.data.images.load(os.path.join(images, "ps4_print.png"))
-    m = {name: material(name, L.COLOURS["print"], r, atlas) for name, r in ROUGHNESS.items()}
+    bpy.context.scene.render.fps = L.FPS
+    prints = {name: bpy.data.images.load(os.path.join(images, f"ps4_{name}.png")) for name in ("print", "parts")}
+    m = materials(L.COLOURS, ROUGHNESS, dict(matte=prints["print"], gloss=prints["print"], pad=prints["parts"], shine=prints["parts"], disc=prints["parts"]))
 
-    body = console(m)
-    for p in body.data.polygons:
-        p.use_smooth = p.area < 40.0            # the bevels round; the decks' big faces flat
-    pad, pad_nodes = controller(m)
-    for p in pad.data.polygons:
-        p.use_smooth = True
-    to_world = pad_frame()
-    pad.data.transform(to_world)
-    whole = join([body, pad], "ps4")
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
-
-    root = bpy.data.objects.new("ps4_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    parts = {"light_bar": light_bar(m)}
-    (d0, d1) = L.DISC_SLOT["x"]
-    zs = sum(L.SLIT["z"]) / 2
-    parts["disc"] = (disc(m), Vector(((d0 + d1) / 2, front_y(zs) + L.DISC["diameter"] / 2 + 12.0, zs)))
-    turn = Matrix.Rotation(math.radians(L.PAD["turn"]), 4, "Z")
-    for name, (part, where) in pad_nodes.items():
-        part.data.transform(turn)
-        parts[name] = (part, to_world @ where)
-    nodes = {}
-    for name, (part, where) in parts.items():
-        for p in part.data.polygons:
-            p.use_smooth = True
-        part.data.set_sharp_from_angle(angle=math.radians(35))
-        part.parent = whole
-        part.location = where
-        nodes[name] = part
-
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole] + list(nodes.values())
-    print(f"PS4: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    blocks = [block(m, -L.HALF, G0, True), block(m, G1, L.HALF, True), block(m, -L.HALF, G0, False), block(m, G1, L.HALF, False)]
+    plain = blocks + [mark(m)] + spine(m) + feet(m)
+    hollow = slit(m) + back(m)
+    shade(hollow, blocks + hollow, reach=12.0, strength=0.8, rays=64)
+    shade(plain, plain, strength=0.0)
+    zs = sum(L.DISC_SLOT["z"]) / 2
+    seat = Vector((sum(L.DISC_SLOT["x"]) / 2, L.CORE_FRONT + L.DISC["diameter"] / 2 + 2.0, zs))
+    parts = dict(disc=(disc(m), seat))
+    for tone in BAR:
+        parts["bar_" + tone] = (bar(m, tone), Vector((0.0, 0.0, 0.0)))
+    shade([part for part, _ in parts.values()], blocks, strength=0.0)
+    pad, held, normal = ps4_pad.build(m)
+    parts.update(held)
+    whole = join(plain + hollow + [pad], "ps4")
+    for name, (part, _) in parts.items():
+        part.name = part.data.name = name
+    finish("ps4", whole, parts, lambda f: timeline(f, normal), L.LENGTH, yaw, pitch, out, "PlayStation 4", shaded=True)
 
 
 if __name__ == "__main__":

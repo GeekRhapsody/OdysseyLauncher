@@ -91,16 +91,6 @@ def rectangle(cx, cv, w, h, r, inset=0.0, segments=6):
     return rounded_polygon(corners, [r] * 4, inset, segments)
 
 
-def ellipse(cx, cv, rx, rv, degrees=0.0, segments=40):
-    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
-    points = []
-    for k in range(segments):
-        a = 2 * math.pi * k / segments
-        x, v = rx * math.cos(a), rv * math.sin(a)
-        points.append((cx + x * c - v * s, cv + x * s + v * c))
-    return points
-
-
 # ---- The Game Gear ---------------------------------------------------------------------------------------------------
 
 import bmesh  # noqa: E402

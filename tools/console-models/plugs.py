@@ -18,7 +18,8 @@ block, stepped down to its ribbed relief), `ps2` (the DualShock 2's wide flat bl
 block, its corners round, the cable out of a hollow in its end), `jaguar` (the Jaguar controller's long block, ridged across its top, and its stepped relief), `dsub` (the 9-pin D plug of Atari's joysticks and the Archimedes's mouse:
 its housing a D in section, tapering to the cable), `cx40` (Atari's own joystick's slimmer one: a flat tongue that swells and draws
 in to the cord), `neogeo` (the Neo Geo controllers' wide flat block, four fins behind it and a ribbed
-relief), `din` (the round DIN plug of cassette leads), `modular` (the
+relief), `din` (the round DIN plug of cassette leads), `duo` (the PC Engine Duo's and the SuperGrafx's pads' square block over a mini-DIN, six ridges across its
+top, and its ribbed relief), `modular` (the
 Macintosh keyboard's clear modular plug and its boot), `grommet` (a strain relief where a cable leaves a controller or
 a hard-wired cable a console).
 """
@@ -249,6 +250,16 @@ def din(body, cable, r=7.6):
                           (26.0 * k, circle(5.4 * k))], None)
     relief, end = ribbed("relief", 26.0 * k - 1.0, [(5.0, max(3.0, 4.0 * k)), (5.0, 3.0), (0.0, 2.6)], None)
     return [(body, nose), (body, grip), (cable, relief)], end
+
+
+def duo(body, cable):
+    """The PC Engine Duo's pad's plug: a mini-DIN in a long square block, ridged across its top, drawn in to a ribbed relief."""
+    nose = along("nose", [(-6.0, circle(5.2)), (1.6, circle(5.2))], None)
+    shell = along("plug", [(1.2, rect(11.8, 12.6, 1.4)), (2.4, rect(13.0, 13.8, 1.6)), (42.6, rect(13.0, 13.8, 1.6)), (43.6, rect(11.6, 12.4, 1.4))], None)
+    ridges = [along("ridge", [(y, [(x, z + 7.0) for x, z in rect(8.4, 0.7, 0.2, 1)]) for y in (at, at + 1.1)], None) for at in range(15, 37, 4)]
+    ribs = [(1.6, 5.0), (0.7, 5.0), (0.7, 4.2), (1.6, 4.7), (0.7, 4.7), (0.7, 3.9), (1.6, 4.3), (0.7, 4.3), (0.7, 3.5), (2.4, 3.9), (0.6, 3.6), (0.0, 2.5)]
+    relief, end = ribbed("relief", 43.0, ribs, None)
+    return [(body, nose), (body, shell), *((body, ridge) for ridge in ridges), (cable, relief)], end
 
 
 def modular(body, cable):

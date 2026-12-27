@@ -1,28 +1,30 @@
-"""The console theme's Wii U system model (godot/themes/console/models/systems/wiiu.glb): the Wii U in black, lying down,
-and its GamePad standing in its cradle in front of it, the Wii U Menu on its screen.
+"""The console theme's Wii U system model (godot/themes/console/models/systems/wiiu.glb): the black Wii U standing in its feet,
+its front to the viewer's left, and its GamePad in its play stand in front of its side; a disc going in, and the game played on the
+GamePad.
 
-Built in Blender from the real machines' proportions (wiiu_layout.py has the measurements). The console is its
-rounded section extruded from front to back, the disc slot and the grilles cut into it, the matte panel along its top,
-EJECT, POWER and SYNC standing on its front. The GamePad is its rounded outline extruded to its thickness, its edges
-rounded, the d-pad, the buttons and the sticks standing on its face, the screen a glass over its bezel. The cradle is
-a black base, a lip holding the GamePad's foot and a rest behind it. The printing is one texture drawn by
-wiiu_print.py: the GamePad's face and the console's front (planar-mapped onto their faces and the buttons' tops), the
-GamePad's screens, the disc's label, and swatches.
+Built in Blender from wiiu_layout.py's measurements, whose docstring says what the shapes are and how they were measured. The console is
+its measured section, lofted from front to back, its edges rounded, the seams cut round it; the slot, EJECT and SYNC are let into its
+front. It is built as it lies, then turned up on its right side (STAND). The GamePad is wiiu_pad.py's. The printing is two textures,
+drawn by wiiu_print.py. The GamePad's screen is the `video` material: while the card is focused, the launcher plays the theme's video
+for it there (godot/themes/console/videos/wiiu.mp4, drawn by wiiu_video.py), starting it again each time the clip loops (A6 Card
+videos); otherwise it shows its own texture, the Wii U Menu.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right side towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the disc (waiting in the console, shrunk to nothing), EJECT, and the GamePad; the GamePad holding its sticks, A
-and B, and three screens over its glass (the menu with the disc's tile chosen, Odyssey's title, a moment of its play),
-shrunk to nothing.
+It's glossy black on a dark grid and stays black: the light on its flat faces is in their printing, on its round ones in their vertex
+colours (wiiu_layout.BANDS and glow), as the launcher draws no reflections.
 
-The `focused` clip (8 s, looping) plays a disc: the disc slides into the console and its tile comes up on the menu; A
-starts it, the title comes up, A again and the game is played on the sticks, A and B. Then EJECT, the disc slides out
-and goes, and the menu is back.
+A node tree (card.finish()): the root (the turn to a three-quarter view, wiiu_layout.YAW and PITCH; then the model spec's fit)
+holding the set; the set holding the disc, EJECT, the disc's light, and the GamePad's sticks, d-pad, A, B and HOME. The disc and its
+light are shrunk to nothing.
 
-Five materials (case, key, cradle, glass, print) and one texture, within the system model budget. Run from the repo
-root:
+The `focused` clip (10 s, looping): the disc slides in and its light comes on; the d-pad brings the menu's cursor to its tile and A
+starts it; the game is played on the left stick, A and B, then closed with HOME and A; EJECT, and the disc comes back out. The power
+light is blue throughout, as the console is on.
 
-    python tools/console-models/wiiu_print.py artifacts/wiiu
+Seven materials (gloss, matte, disc; gloss_pad, keys, print, video) and three textures, within the system model budget. Run from the
+repo root:
+
+    python tools/console-models/wiiu_print.py artifacts/made-up-games artifacts/wiiu
+    python tools/console-models/wiiu_video.py artifacts/made-up-games godot/themes/console/videos/wiiu.mp4
     blender -b --factory-startup --python tools/console-models/wiiu.py -- artifacts/wiiu godot/themes/console/models/systems/wiiu.glb
 """
 
@@ -30,285 +32,261 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wiiu_layout as L  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, new_object, prism_x, triangles  # noqa: E402
+import wiiu_pad  # noqa: E402
+from amiga import paint, solid  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
+from mega_drive_cartridge import join  # noqa: E402
+from nes_kit import CutSheet, quads, well  # noqa: E402
+from relief import inside, lathe  # noqa: E402
+from saturn import inset  # noqa: E402
+from wiiu_pad import circle, every, lay_light, loft, plain  # noqa: E402
 
-TILT_YAW = -20.0     # degrees about the vertical: the right side comes towards the viewer
-TILT_PITCH = 16.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.22, key=0.4, cradle=0.6, glass=0.1, print=0.35)
-
-(CW, CD, CH), (CX, CY) = L.CONSOLE["size"], L.CONSOLE["at"]
-PW, PH = L.PAD["size"]
-LEAN = math.radians(L.PAD["lean"])
-# The GamePad's frame: its middle at the origin, u across (x), w back from its face (y), v up (z); its foot's front
-# edge on PAD["at"], leaning back.
-PAD_FRAME = (Matrix.Translation(L.PAD["at"]) @ Matrix.Rotation(-LEAN, 4, "X")
-             @ Matrix.Translation((0.0, 0.0, PH / 2)))
-
-
-# ---- UVs -------------------------------------------------------------------------------------------------------------
-
-def atlas_uv(region, w, h):
-    """A face drawn w x h into region: (a, b) millimetres across it (a to the right, b down from its top) to UVs."""
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+ROUGHNESS = dict(gloss=0.2, matte=0.72, gloss_pad=0.18, keys=0.42, print=0.6, disc=0.25, video=0.5)
+PRINT, PARTS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES), Atlas(L.ATLAS, L.PARTS, L.PART_SWATCHES)
+STAND = Matrix(((0.0, 0.0, 1.0), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)))     # up on its right side: L.standing's turn
+SIDE = [(L.HALF - d, z) for d, z in L.SECTION]                       # its right side, from its top down
+RING = [(-x, z) for x, z in SIDE] + SIDE[::-1]                       # its section, anticlockwise from in front, from its top left
 
 
-PAD_FACE = atlas_uv(L.REGIONS["pad"], PW, PH)
+def tint(obj, mat, tone):
+    return coloured(obj, mat, PRINT, tone)
 
 
-def pad_uv(co):
-    """The GamePad's face seen from in front, in its own frame."""
-    return PAD_FACE(co.x + PW / 2, PH / 2 - co.z)
+# ---- The shell -------------------------------------------------------------------------------------------------------------------------
+
+def section(d, y):
+    return [(x, y, z) for x, z in (inset(RING, d) if d else RING)]
 
 
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
-
-
-def cylinder(name, r, z0, z1, mat, segments=24):
-    """A cylinder about the y axis (pointing out of a face towards -y), from y = z0 to z1."""
-    ring = [(r * math.cos(2 * math.pi * k / segments), r * math.sin(2 * math.pi * k / segments)) for k in
-            range(segments)]
-    return solid(name, [[(x, y, z) for x, z in ring] for y in (z0, z1)], mat)
-
-
-# ---- The console -----------------------------------------------------------------------------------------------------
-
-def console(m):
-    """The console: its section extruded front to back, the slot and the grilles cut into it, the matte panel on its
-    top, its front printed; EJECT apart (the clip presses it)."""
-    section = rounded(CX + CW / 2, CH / 2, CW, CH, L.CONSOLE["corner"], 6)
-    shell = solid("wiiu", [[(x, y, z) for x, z in section] for y in (CY, CY + CD)], m["case"])
-    bevel(shell, 1.6, segments=2)
-    (sx0, sx1), (sz0, sz1) = L.SLOT["x"], L.SLOT["z"]
-    boolean(shell, box("slot", CX + sx0, CX + sx1, CY - 5.0, CY + 70.0, sz0, sz1, m["key"]))
-    cols, rows = L.GRILLE_GRID
-    for g in L.GRILLES:
-        (y0, y1), (z0, z1) = g["y"], g["z"]
-        dy, dz = (y1 - y0) / cols, (z1 - z0) / rows
-        boolean(shell, join([box("grille", CX + CW - 1.5, CX + CW + 5.0, CY + y0 + i * dy + 1.0, CY + y0 + (i + 1) * dy - 1.0,
-                                 z0 + j * dz + 1.0, z0 + (j + 1) * dz - 1.0, m["key"])
-                             for i in range(cols) for j in range(rows)], "grilles"))
-    face = atlas_uv(L.REGIONS["front"], CW, CH)
-    paint(shell, m["print"], lambda co: face(co.x - CX, CH - co.z),
-          lambda c, n, name: n.y < -0.9 and c.y < CY + 0.5 and name == "case")
-    c = L.CONSOLE["corner"]
-    panel = box("panel", CX + c + 1.0, CX + CW - c - 1.0, CY + L.CAP, CY + CD - L.CAP, CH - 0.5, CH + 0.25, m["print"])
-    paint(panel, m["print"], swatch("matte"), lambda c_, n, name: True)
-    parts = [shell, panel]
-    r = L.FRONT_BUTTONS["r"]
-    px, pz = L.FRONT_BUTTONS["power"]
-    power = cylinder("power", r, CY - 1.2, CY + 1.0, m["key"])
-    power.data.transform(Matrix.Translation((CX + px, 0.0, pz)))
-    sx, sz = L.SYNC
-    sync = cylinder("sync", 2.0, CY - 0.8, CY + 1.0, m["key"], 16)
-    sync.data.transform(Matrix.Translation((CX + sx, 0.0, sz)))
-    for part in (power, sync):
-        bevel(part, 0.4, segments=1)
-        parts.append(part)
-    ex, ez = L.FRONT_BUTTONS["eject"]
-    eject = cylinder("eject", r, CY - 1.2, CY + 1.0, m["key"])
-    bevel(eject, 0.4, segments=1)
-    eject.data.transform(Matrix.Translation((CX + ex, 0.0, ez)))
-    return parts, eject
-
-
-def cradle(m):
-    """The cradle: its base, the lip holding the GamePad's foot, the rest behind it along the GamePad's back."""
-    (w, d), h = L.CRADLE["size"], L.CRADLE["base"]
-    px, _, pz = L.PAD["at"]
-    t = L.PAD["thickness"]
-    base = box("cradle", px - w / 2, px + w / 2, -22.0, d - 22.0, 0.0, h, m["cradle"])
-    bevel(base, 2.0, segments=2)
-    lip = box("lip", px - w / 2 + 10.0, px + w / 2 - 10.0, -9.0, -1.0, 0.0, pz + 4.0, m["cradle"])
-    bevel(lip, 1.5, segments=2)
-    c, s = math.cos(LEAN), math.sin(LEAN)
-    foot = (t * c + 0.5, pz - t * s)                         # the GamePad's back at its foot, and up it to v = 40
-    top = (foot[0] + 40.0 * s, foot[1] + 40.0 * c)
-    rest = prism_x("rest", [(foot[0], h - 1.0), (d - 22.0, h - 1.0), (d - 22.0, top[1] - 16.0), (top[0] + 2.0, top[1]),
-                            top], px - w / 2 + 18.0, px + w / 2 - 18.0, m["cradle"])
-    bevel(rest, 1.5, segments=2)
-    return [base, lip, rest]
-
-
-def disc(m):
-    """The disc, its middle at its origin, lying flat: a ring, its label on its top."""
-    ro, ri, t = L.DISC["diameter"] / 2, L.DISC["hole"] / 2, L.DISC["thickness"]
-    n = 64
-    bm = bmesh.new()
-    rings = [[bm.verts.new((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z)) for k in range(n)]
-             for r, z in ((ro, -t / 2), (ro, t / 2), (ri, t / 2), (ri, -t / 2))]
-    for a, b in zip(rings, rings[1:] + rings[:1]):
-        for k in range(n):
-            j = (k + 1) % n
-            bm.faces.new([a[k], a[j], b[j], b[k]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    part = new_object("disc", bm, m["print"])
-    d = L.DISC["diameter"]
-    top = atlas_uv(L.REGIONS["disc"], d, d)
-    paint(part, m["print"], lambda co: top(co.x + d / 2, d / 2 - co.y), lambda c, n_, name: n_.z > 0.9)
-    paint(part, m["print"], swatch("silver"), lambda c, n_, name: n_.z <= 0.9)
+def stretch(m, name, rows):
+    """A stretch of the shell through rows of its section: its flat top printed, its right side printed under its light."""
+    part = tint(loft(name, rows, m["gloss"]), m["gloss"], "gloss")
+    x0, x1 = L.TOP
+    top, right, count = PRINT.uv("top", L.DEPTH, x1 - x0), PRINT.uv("right", L.DEPTH, L.HEIGHT), len(SIDE)
+    index = lambda p: p.index % len(RING)  # noqa: E731
+    flat, under = {p.index for p in part.data.polygons if index(p) == 2 * count - 1}, {p.index for p in part.data.polygons if index(p) == count - 1}
+    paint(part, m["gloss"], lambda co: right(co.y, L.HEIGHT - co.z), lambda c, n, kind: c.x > 74.0 and abs(n.z) < 0.9)
+    paint(part, m["gloss"], lambda co: top(co.y, co.x - x0), lambda c, n, kind: abs(c.x) < 20.0 and n.z > 0.5)
+    paint(part, m["gloss"], PRINT.swatch("under"), lambda c, n, kind: abs(c.x) < 20.0 and n.z < -0.5)
+    smoothed(part, 60.0)
+    lay_light(part, lambda n, co: L.along(L.BANDS, math.degrees(math.atan2(n.z, -n.x))))
+    colours = part.data.color_attributes["Shade"].data
+    for p in part.data.polygons:
+        if p.index in flat | under:
+            for loop in p.loop_indices:
+                colours[loop].color = (1.0,) * 4
     return part
 
 
-# ---- The GamePad -----------------------------------------------------------------------------------------------------
-
-def gamepad(m):
-    """The GamePad in its own frame: its body, the d-pad and the buttons on its face, the screen's glass; the sticks,
-    A and B apart (the clip plays them), each its foot's middle at its origin."""
-    outline = rounded(0.0, 0.0, PW, PH, L.PAD["corner"], 8)
-    body = solid("gamepad", [[(x, w, z) for x, z in outline] for w in (0.0, L.PAD["thickness"])], m["case"])
-    bevel(body, 6.0, segments=3)
-    paint(body, m["print"], pad_uv, lambda c, n, name: n.y < -0.9 and c.y < 0.5)
-    parts = [body]
-    (du, dv), size, arm, dh = L.DPAD["at"], L.DPAD["size"], L.DPAD["arm"], L.DPAD["height"]
-    cross = join([box("dpad", du - size / 2, du + size / 2, -dh, 1.0, dv - arm / 2, dv + arm / 2, m["key"]),
-                  box("dpad_v", du - arm / 2, du + arm / 2, -dh, 1.0, dv - size / 2, dv + size / 2, m["key"])], "dpad")
-    parts.append(cross)
-    (au, av), sp, r = L.ABXY["at"], L.ABXY["spacing"], L.ABXY["r"]
-    s = L.SMALL
-    small = [(au, av + sp, r), (au - sp, av, r)] + [(s[k][0], s[k][1], s["r"]) for k in ("start", "select", "tv", "power")]
-    small.append((s["home"][0], s["home"][1], s["home_r"]))
-    for k, (u, v, rr) in enumerate(small):
-        part = cylinder(f"key_{k}", rr, -L.ABXY["height"] if rr == r else -s["height"], 1.0, m["key"])
-        bevel(part, 0.6, segments=1)
-        part.data.transform(Matrix.Translation((u, 0.0, v)))
-        parts.append(part)
-    for part in parts[1:]:
-        paint(part, m["print"], pad_uv, lambda c, n, name: n.y < -0.9)
-    (sw, sh), (su, sv) = L.SCREEN["size"], L.SCREEN["at"]
-    glass = curved("glass", sw, sh, 0.0, atlas_uv(L.REGIONS["menu"], 1.0, 1.0), m["glass"], nu=1, nv=1)
-    glass.data.transform(Matrix.Translation((su, -0.2, sv)))
-    parts.append(glass)
-    shell = join(parts, "gamepad")
-
-    moving = {}
-    for name, (u, v) in (("a", (au + sp, av)), ("b", (au, av - sp))):
-        part = cylinder(name, r, -L.ABXY["height"], 1.0, m["key"])
-        bevel(part, 0.6, segments=1)
-        part.data.transform(Matrix.Translation((u, 0.0, v)))
-        paint(part, m["print"], pad_uv, lambda c, n, _name: n.y < -0.9)
-        part.data.transform(Matrix.Translation((-u, 0.0, -v)))
-        moving[name] = (part, Vector((u, 0.0, v)))
-    st = L.STICKS
-    for name in ("left", "right"):
-        u, v = st[name]
-        stem = cylinder("stem", 3.2, -st["height"] + 2.0, 2.0, m["key"], 16)
-        cap = cylinder("cap", st["r"], -st["height"], -st["height"] + 3.4, m["key"], 28)
-        bevel(cap, 1.2, segments=2)
-        part = join([stem, cap], name + "_stick")
-        moving[name + "_stick"] = (part, Vector((u, 0.0, v)))
-    screens = {}
-    for k, name in enumerate(("menu_disc", "title", "game")):
-        screens[name] = (curved(name, sw, sh, 0.0, atlas_uv(L.REGIONS[name], 1.0, 1.0), m["glass"], nu=1, nv=1),
-                         Vector((su, -0.4 - 0.2 * k, sv)))
-    return shell, moving, screens
+def shell(m):
+    """Its shell, front to back: its rounded edges, the seam behind its front, the seam along its top."""
+    e, s, w = L.EDGE, L.SEAM["front"], L.SEAM["wide"] / 2
+    turned = [math.radians(a) for a in (0, 30, 60, 90)]
+    front = [section(e * (1 - math.sin(a)), e * (1 - math.cos(a))) for a in turned]
+    back = [section(e * (1 - math.sin(a)), L.DEPTH - e * (1 - math.cos(a))) for a in reversed(turned)]
+    parts = [stretch(m, "ring", front + [section(0.0, s - w)]), stretch(m, "body", [section(0.0, s + w)] + back)]
+    seam = loft("seam", [section(0.0, s - w), section(0.35, s - w), section(0.35, s + w), section(0.0, s + w)], m["matte"])
+    x, z = L.SEAM["left"], L.HEIGHT + 0.03
+    line = quads("seam", [([(x - w, s, z), (x + w, s, z), (x + w, L.DEPTH - 0.6, z), (x - w, L.DEPTH - 0.6, z)], (0, 0, 1))], m["matte"])
+    parts += [plain(tint(o, m["matte"], "seam")) for o in (seam, line)]
+    back_ring = [(x, z) for x, _, z in section(e, 0.0)]
+    end = quads("back", [([(x, L.DEPTH, z) for x, z in back_ring], (0, 1, 0))], m["gloss"])
+    uv = PRINT.uv("back", 2 * L.HALF, L.HEIGHT)
+    paint(end, m["gloss"], lambda co: uv(L.HALF - co.x, L.HEIGHT - co.z), every)
+    return parts + [plain(end), badge(m)]
 
 
-# ---- The focused clip ------------------------------------------------------------------------------------------------
+def badge(m):
+    (x, y), (w, h) = L.BADGE["at"], (v + 1.4 for v in L.BADGE["size"])
+    z = L.HEIGHT + 0.05
+    part = quads("badge", [([(x - w / 2, y - h / 2, z), (x + w / 2, y - h / 2, z), (x + w / 2, y + h / 2, z), (x - w / 2, y + h / 2, z)], (0, 0, 1))], m["gloss"])
+    uv = PRINT.uv("badge", w, h)
+    paint(part, m["gloss"], lambda co: uv(co.x - x + w / 2, y + h / 2 - co.y), every)
+    return plain(part)
 
-OUT = 130.0          # how far in front of its seat the disc waits: wholly out of the console
+
+def feet(m):
+    """The rubber pads under it as it lies, and the two on its right side."""
+    (w, d), high = L.PADS["size"], L.PADS["high"]
+    parts = [solid("foot", [[(x - w / 2, y - d / 2, z), (x + w / 2, y - d / 2, z), (x + w / 2, y + d / 2, z), (x - w / 2, y + d / 2, z)] for z in (-high, 0.1)], m["matte"]) for x, y in L.PADS["at"]]
+    S = L.SIDE_FEET
+    (long, tall), out = S["size"], S["out"]
+    for y in S["y"]:
+        dome = lathe("foot", [(1.0, -1.5), (1.0, 0.45), (0.86, 0.85), (0.0, 1.0)], m["matte"], 24)
+        dome.data.transform(Matrix.Translation((L.HALF - 0.4, y, S["z"])) @ Matrix.Rotation(math.radians(90), 4, "Y") @ Matrix.Diagonal((tall / 2, long / 2, out, 1.0)))
+        parts.append(smoothed(dome, 50.0))
+    return [plain(tint(part, m["matte"], "rubber")) for part in parts]
 
 
-def appear(f, f0, f1):
-    return HIDDEN + (1 - HIDDEN) * back_out(phase(f, f0, f1)) if f >= f0 else HIDDEN
+def stands(m):
+    """The two feet it stands in, where they are on the card: a saddle for its rounded side, a prong up each face, sweeping out."""
+    F, parts = L.FEET, []
+    saddle = [(z - L.HEIGHT / 2, F["base"] + d - 0.15) for d, z in L.SECTION]               # its side, a hair into it so no gap shows
+    reach, out = L.HEIGHT / 2 + 0.15, L.HEIGHT / 2 + 3.0
+    sweep = [(out + (F["wide"] - out) * (1 - math.cos(t)), F["edge"] + (F["prong"] - F["edge"]) * (1 - math.sin(t))) for t in [math.radians(9 * k) for k in range(11)]]
+    half = [(reach, F["prong"]), *sweep, (F["wide"], 0.0)]
+    outline = [(-x, z) for x, z in reversed(half)] + saddle[::-1] + half
+    for y in F["y"]:
+        part = solid("stand", [[(x, y + v, z) for x, z in outline] for v in (-F["deep"] / 2, F["deep"] / 2)], m["matte"])
+        parts.append(wiiu_pad.lit(smoothed(tint(part, m["matte"], "feet"), 35.0), 2.2, Matrix.Identity(3)))
+    return parts
 
+
+# ---- The front -------------------------------------------------------------------------------------------------------------------------
+
+def pill(at, size, grow=0.0, n=8):
+    (x, z), (w, h) = at, size
+    r = h / 2
+    arcs = [(x + way * (w / 2 - r) + (r + grow) * math.cos(math.radians(a)), z + (r + grow) * math.sin(math.radians(a))) for way, start in ((1, -90), (-1, 90)) for a in [start + 180 * k / n for k in range(n + 1)]]
+    return arcs
+
+
+def slot():
+    """The slot's outline: round at its ends, taller in its middle."""
+    (x0, x1), z, a, b = L.SLOT["x"], L.SLOT["z"], L.SLOT["ends"], L.SLOT["middle"]
+    middle = (x0 + x1) / 2
+    ends = [(x + way * a * math.cos(t), z + a * math.sin(t)) for x, way, turn in ((x1 - a, 1, 0), (x0 + a, -1, 1)) for t in [math.radians((-90 + 30 * k) if not turn else (90 - 30 * k)) for k in range(7)]]
+    return ends[:7] + [(middle, z + b)] + ends[7:] + [(middle, z - b)]
+
+
+def front(m):
+    """Its front, printed, with the slot, EJECT's well and SYNC let into it."""
+    outline = [(x, z) for x, _, z in section(L.EDGE, 0.0)]
+    (sx, sz), r = L.SYNC["at"], L.SYNC["r"]
+    holes = [slot(), pill(L.EJECT["at"], L.EJECT["size"], 0.45), circle(sx, sz, r, 24)]
+    sheet = CutSheet()
+    sheet.cut([(outline, True)] + [(hole, True) for hole in holes], lambda x, z: 0.0)
+    face = sheet.build("front", lambda x, z: inside(outline, x, z) and not any(inside(hole, x, z) for hole in holes), m["gloss"], lambda x, z, h: (x, 0.0, z))
+    uv = PRINT.uv("front", 2 * L.HALF, L.HEIGHT)
+    paint(face, m["gloss"], lambda co: uv(co.x + L.HALF, L.HEIGHT - co.z), every)
+    into = lambda u, v, h: (u, -h, v)  # noqa: E731
+    parts = [face] + well(holes[0], into, L.SLOT["deep"], m["matte"], "slot", "dark", tint=tint) + well(holes[1], into, 1.6, m["matte"], "seam", "seam", tint=tint)
+    parts += [flute(m, holes[2]), ruby(m)]
+    power = quads("light", [([(x, -0.04, z) for x, z in circle(*L.LIGHTS["power"], L.LIGHTS["r"], 14)], (0, -1, 0))], m["matte"])
+    return [plain(part) for part in parts + [tint(power, m["matte"], "blue")]]
+
+
+def flute(m, rim):
+    """SYNC's hollow, narrowing to its button."""
+    (x, z), b = L.SYNC["at"], L.SYNC["button"] + 0.25
+    inner = circle(x, z, b, len(rim))
+    return tint(smoothed(wiiu_pad.flipped(loft("sync", [[(u, 0.0, v) for u, v in rim], [(u, 1.2, v) for u, v in inner], [(u, 2.0, v) for u, v in inner]], m["gloss"])), 40.0), m["gloss"], "bowl")
+
+
+def ruby(m):
+    (x, z), b = L.SYNC["at"], L.SYNC["button"]
+    part = lathe("ruby", [(b, -2.0), (b, 0.0), (b * 0.75, 0.6), (0.0, 0.9)], m["gloss"], 20)
+    part.data.transform(Matrix.Translation((x, 1.0, z)) @ Matrix.Rotation(math.radians(90), 4, "X"))
+    return smoothed(tint(part, m["gloss"], "sync"), 50.0)
+
+
+def eject(m):
+    """EJECT about its middle: its pill, its mark printed."""
+    plan = [(x, z) for x, z in pill((0.0, 0.0), L.EJECT["size"])]
+    part = tint(solid("eject", [[(x, 1.4, z) for x, z in plan], [(x, 0.0, z) for x, z in plan], [(x, -0.3, z) for x, z in inset(plan, 0.35)]], m["gloss"]), m["gloss"], "eject")
+    marks = [[(-1.5, 0.0), (1.5, 0.0), (0.0, 1.5)], [(-1.5, -1.0), (1.5, -1.0), (1.5, -0.45), (-1.5, -0.45)]]
+    ink = tint(quads("mark", [([(x, -0.34, z) for x, z in mark], (0, -1, 0)) for mark in marks], m["gloss"]), m["gloss"], "gloss")
+    return join([plain(smoothed(part, 30.0)), plain(ink)], "eject")
+
+
+# ---- What moves ------------------------------------------------------------------------------------------------------------------------
+
+def disc(m):
+    r, t = L.DISC["diameter"] / 2, L.DISC["thickness"]
+    part = coloured(lathe("disc", [(0.01, -t / 2), (r, -t / 2), (r, t / 2), (0.0, t / 2)], m["disc"], 56), m["disc"], PARTS, "metal")
+    label = PARTS.uv("disc", 2 * r, 2 * r)
+    paint(part, m["disc"], lambda co: label(co.x + r, r - co.y), lambda c, n, kind: n.z > 0.9)
+    return plain(smoothed(part, 30.0))
+
+
+def disc_light(m):
+    part = quads("disc_light", [([(x, 0.0, z) for x, z in circle(0.0, 0.0, L.LIGHTS["r"], 14)], (0, -1, 0))], m["matte"])
+    return plain(tint(part, m["matte"], "white"))
+
+
+# ---- The focused clip ------------------------------------------------------------------------------------------------------------------
 
 def tap(f, f0, hold=2):
-    """A press at f0: down in three frames, held, back up in four."""
-    return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
+    return smooth(phase(f, f0 - 2, f0 + 1)) * (1 - smooth(phase(f, f0 + 1 + hold, f0 + 5 + hold)))
 
 
-def timeline(f):
-    if f < 8 or f >= 222:
-        dsk = Pose(scale=HIDDEN)
-    elif f < 20:
-        dsk = Pose(y=-OUT, scale=appear(f, 8, 16))
-    elif f < 196:
-        dsk = Pose(y=-OUT * (1 - smooth(phase(f, 20, 34))))
-    elif f < 208:
-        dsk = Pose(y=-46.0 * back_out(phase(f, 196, 202)))
-    else:
-        lift = ease_in(phase(f, 212, 222))
-        dsk = Pose(y=-46.0 - 80.0 * smooth(phase(f, 206, 216)), z=24.0 * lift, scale=max(HIDDEN, 1 - lift))
-    shown = ("menu_disc" if 36 <= f < 68 or 188 <= f < 196 else "title" if 68 <= f < 98 else
-             "game" if 98 <= f < 188 else None)
-    poses = {"disc": dsk, "eject": Pose(y=1.0 * tap(f, 190))}
-    for name in ("menu_disc", "title", "game"):
-        poses[name] = Pose() if shown == name else Pose(scale=HIDDEN)
-    poses["a"] = Pose(y=1.8 * max(tap(f, f0) for f0 in (60, 92, 122, 164)))
-    poses["b"] = Pose(y=1.8 * max(tap(f, f0) for f0 in (140, 176)))
-    t = phase(f, 104, 184)
-    k = math.sin(math.pi * t)
-    poses["left_stick"] = Pose(spin=18.0 * k * math.sin(2 * math.pi * 2.0 * t),
-                               pitch=18.0 * k * math.cos(2 * math.pi * 2.0 * t))
-    poses["right_stick"] = Pose(spin=-12.0 * k * math.sin(2 * math.pi * 3.0 * t))
-    return poses
+def disc_at(f):
+    """How far out of its seat the disc is, how far it has turned, and its size."""
+    (a, b), (c, d) = L.DISC_IN, L.DISC_OUT
+    if f < a or f >= d:                                     # in its seat, so the card's fit doesn't count where it waits
+        return 0.0, 0.0, HIDDEN
+    going, coming = smooth(phase(f, a + 10, b)), smooth(phase(f, c, d - 12))
+    size = back_out(phase(f, a, a + 8)) if f < 150 else 1 - ease_in(phase(f, d - 8, d))
+    return L.DISC["out"] * (1 - going + coming), 200.0 * (going - coming), max(HIDDEN, min(1.0, size))
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+def timeline(f, normal, across):
+    """Every part's pose. normal: the way out of the GamePad's face, which its buttons sink along; across: the way across it."""
+    out, turn, size = disc_at(f)
+    press = lambda amount, *hits: normal * -amount * max(tap(f, f0) for f0 in hits)  # noqa: E731
+    held = max(smooth(phase(f, a - 2, a + 1)) * (1 - smooth(phase(f, b, b + 4))) for a, b in L.GAS)
+    a = min(-L.KEY["press"] * held, -L.KEY["press"] * max(tap(f, f0) for f0 in (L.START, L.BEGIN, L.CLOSE)))
+    rock = 6.0 * (max(tap(f, f0) for f0 in L.RIGHT_KEYS) - max(tap(f, f0) for f0 in L.LEFT_KEYS))
+    return {"disc": Turn((1.0, 0.0, 0.0), turn, y=-out, scale=size), "disc_light": Pose() if L.READ <= f < L.GONE else Pose(scale=HIDDEN), "eject": Pose(y=0.8 * tap(f, L.EJECT_AT)),
+            "a": Pose(*(normal * a)), "b": Pose(*press(L.KEY["press"], *L.HOPS)), "home": Pose(*press(0.5, L.HOME)), "left": leaning(across, normal, L.STICK["tilt"] * L.steer(f)),
+            "right": Pose(), "dpad": leaning(across, normal, rock)}
+
+
+def leaning(across, normal, degrees):
+    """A turn that leans a part standing on the GamePad's face across it: about the way up its face."""
+    up = normal.cross(across)
+    return Turn(up, degrees)
+
+
+class Turn(Pose):
+    """A pose whose turn is about a line of any direction."""
+
+    def __init__(self, axis, degrees, **rest):
+        super().__init__(**rest)
+        self.axis, self.degrees = axis, degrees
+
+    def rotation(self):
+        return Matrix.Rotation(math.radians(self.degrees), 3, self.axis).to_quaternion()
+
+
+# ---- Main ------------------------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    printed = bpy.data.images.load(os.path.join(images, "wiiu_print.png"))
-    colours = dict(L.COLOURS, print="#FFFFFF")
-    m = {n: material(n, colours[n], r, printed if n in ("print", "glass") else None) for n, r in ROUGHNESS.items()}
+    bpy.context.scene.render.fps = L.FPS
+    load = lambda name: bpy.data.images.load(os.path.join(images, f"wiiu_{name}.png"))  # noqa: E731
+    prints, parts_print, still = load("print"), load("parts"), load("still")
+    m = materials(dict.fromkeys(ROUGHNESS, "#FFFFFF"), ROUGHNESS,
+                  dict(gloss=prints, print=prints, matte=parts_print, gloss_pad=parts_print, keys=parts_print, disc=parts_print, video=still))
+    set_mat = dict(m, matte=m["print"])                     # the console's own matt parts take their colours from its texture
 
-    parts, eject = console(m)
-    whole = join(parts + cradle(m), "wiiu")
-    platter = disc(m)
-    shell, moving, screens = gamepad(m)
-    for obj in [whole, eject, platter, shell] + [p for p, _ in moving.values()]:
-        for p in obj.data.polygons:
-            p.use_smooth = True
-        obj.data.set_sharp_from_angle(angle=math.radians(35))
-
-    # The node tree: the root (the view and the fit) holds the set; the set holds the moving parts at their places.
-    root = bpy.data.objects.new("wiiu_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    (sx0, sx1), (sz0, sz1) = L.SLOT["x"], L.SLOT["z"]
-    seat = Vector((CX + (sx0 + sx1) / 2, CY + L.DISC["diameter"] / 2 + 4.0, (sz0 + sz1) / 2))
-    platter.parent = whole
-    platter.location = seat
-    eject.parent = whole
-    shell.parent = whole
-    shell.matrix_parent_inverse = Matrix.Identity(4)
-    shell.matrix_basis = PAD_FRAME
-    for name, (part, where) in list(moving.items()) + list(screens.items()):
-        part.parent = shell
-        part.location = where
-    nodes = {"disc": platter, "eject": eject, **{n: p for n, (p, _) in moving.items()},
-             **{n: p for n, (p, _) in screens.items()}}
-
-    # The three-quarter view, then the spec's fit of the set at rest, as the root's transform.
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices] + [tilt @ PAD_FRAME @ v.co for v in shell.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole, eject, platter, shell] + [p for p, _ in moving.values()] + [p for p, _ in screens.values()]
-    print(f"Wii U: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    fixed = shell(set_mat) + feet(set_mat) + front(set_mat)
+    turn = Matrix.Translation(L.standing(0.0, 0.0, 0.0)) @ STAND.to_4x4()
+    for part in fixed:
+        part.data.transform(turn)
+    (x0, x1), z = L.SLOT["x"], L.SLOT["z"]
+    seat = Vector(((x0 + x1) / 2, L.DISC["diameter"] / 2 + 6.0, z))
+    ex, ez = L.EJECT["at"]
+    dx, dz = L.LIGHTS["disc"]
+    parts = dict(disc=(disc(m), seat), eject=(eject(set_mat), Vector((ex, 0.0, ez))), disc_light=(disc_light(set_mat), Vector((dx, -0.04, dz))))
+    for name, (part, where) in parts.items():
+        part.data.transform(STAND.to_4x4())
+        parts[name] = (part, Vector(L.standing(*where)))
+    pad, held, normal = wiiu_pad.build(m)
+    parts.update(held)
+    across = wiiu_pad.PLACE.to_3x3() @ Vector((1.0, 0.0, 0.0))
+    whole = join(fixed + stands(set_mat) + [pad], "wiiu")
+    for name, (part, _) in parts.items():
+        part.name = part.data.name = name
+    finish("wiiu", whole, parts, lambda f: timeline(f, normal, across), L.LENGTH, L.YAW, L.PITCH, out, "Wii U", shaded=True)
 
 
 if __name__ == "__main__":

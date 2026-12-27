@@ -2,17 +2,21 @@
 game_boy_layout.py's measurements.
 
 Writes into a folder, for each of `gb` and `gbc`:
-- <kind>_print.png: the shell's printing, each region seen square on (game_boy_layout's PRINT_REGIONS): the face (its
-  legends, the wells round the controls, the speaker; not the lens, which is the screen), the back (the cartridge's
-  bay, the DMG's label panel, ribs and battery cover, or the Color's batteries' bulge), the ends, the top and the
-  bottom; the D-pad's top (and the Color's B and A with their letters); and the plain colours' swatches.
+- <kind>_print.png: the case's printing, each region seen square on (game_boy_layout's print_regions): the face (its
+  legends and what is moulded in it; not the lens, which is the screen), the back, the ends, the top and the bottom; the
+  D-pad's top (and the Color's B and A with their letters); and the plain colours' swatches.
+  What is really deep (the wells, the grooves, the ribs) is game_boy_shell.py's.
 - <kind>_cart.png: the cartridge's two sides: its label (a made-up game from tools/made-up-games's library: its key
   art and its logo) and its other side.
 - <kind>_screen.png: the lens switched off, at its video's size: the texture of the card's `video` material, and the
   first and last frame of its video.
 
+The lettering is the real one: the Game Boy's (and POWER) from game_boy_lettering.svg, traced from Evan-Amos's public
+domain photographs; GAME BOY COLOR and Nintendo in its racetrack from Commons' public domain drawings
+(game_boy_color_logo.svg, nintendo_logo.svg). The small moulded words are strokes drawn over the same photographs (STROKES).
+
 The lens's drawing and the composing of a frame of its video (the LCD's picture at two video pixels a dot, the light,
-the lens's sheen) are shared with game_boy_video.py, which draws the cards' videos with them. Run it with the system
+the window's shade, the lens's sheen) are shared with game_boy_video.py, which draws the cards' videos with them. Run it with the system
 Python (Pillow):
 
     python tools/console-models/game_boy_print.py artifacts/made-up-games artifacts/gameboys
@@ -20,14 +24,18 @@ Python (Pillow):
 FONTS, SCALE, Face and rgb are psp_print.py's and wonderswan_print.py's too, so they stay as they are.
 """
 
+import io
 import math
 import os
+import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_boy_layout as L  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 SCALE = 16  # pixels per millimetre while drawing; each region is resampled to its size in the atlas
 FONTS = "C:/Windows/Fonts/"
@@ -172,26 +180,11 @@ def fitted(face, s, font, cap_mm, x0, x1, z, fill, shear=0.0):
     face.text(s, font, cap_mm, (x0 + x1) / 2, z, fill, anchor="centre", shear=shear, stretch=stretch)
 
 
-def spaced(face, s, font, cap_mm, x0, x1, z, fill):
-    """Text whose letters are spread out evenly across x0..x1 (wide tracking), its middle at z."""
-    widths = [text_width(ch, font, cap_mm) if ch != " " else cap_mm * 0.45 for ch in s]
-    gap = (x1 - x0 - sum(widths)) / max(1, len(s) - 1)
-    x = x0
-    for ch, w in zip(s, widths):
-        if ch != " ":
-            face.text(ch, font, cap_mm, x, z, fill)
-        x += w + gap
-
-
 def embossed(face, draw, colour, depth=0.12, light=1.1, dark=0.8, body=0.96):
     """A moulded shape: draw(dx, dz, fill) three times, its lit edge, its shadowed edge, then the shape."""
     draw(-depth, depth, rgb(colour, light))
     draw(depth, -depth, rgb(colour, dark))
     draw(0.0, 0.0, rgb(colour, body))
-
-
-def embossed_text(face, s, font, cap_mm, x, z, colour, anchor="centre", **kw):
-    embossed(face, lambda dx, dz, fill: face.text(s, font, cap_mm, x + dx, z + dz, fill, anchor=anchor, **kw), colour)
 
 
 def stadium_points(x, z, length, width, degrees=0.0, n=12):
@@ -211,23 +204,6 @@ def outline(face, points, width, fill):
         face.line(a[0], a[1], b[0], b[1], width, fill)
 
 
-def cross_points(x, z, arm, half, r=0.0):
-    pts = [(arm, -half), (arm, half), (half, half), (half, arm), (-half, arm), (-half, half), (-arm, half),
-           (-arm, -half), (-half, -half), (-half, -arm), (half, -arm), (half, -half)]
-    return [(x + px, z + pz) for px, pz in pts]
-
-
-def grown(points, centre, amount):
-    """Points pushed out from centre by amount (for a well round a convex-ish part)."""
-    cx, cz = centre
-    out = []
-    for x, z in points:
-        dx, dz = x - cx, z - cz
-        d = math.hypot(dx, dz) or 1.0
-        out.append((x + dx / d * amount, z + dz / d * amount))
-    return out
-
-
 def triangle(face, x, z, size, degrees, fill):
     """A small arrowhead pointing degrees anticlockwise from the right."""
     c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
@@ -244,13 +220,6 @@ def ribs(face, x0, x1, z0, z1, step, colour, light=1.08, dark=0.84, width=0.45):
         z -= step
 
 
-def screw(face, x, z, colour):
-    face.circle(x, z, 1.9, rgb(colour, 0.55))
-    face.circle(x, z, 1.35, rgb("#8F8B86"))
-    face.line(x - 0.8, z, x + 0.8, z, 0.3, rgb("#5A5652"))
-    face.line(x, z - 0.8, x, z + 0.8, 0.3, rgb("#5A5652"))
-
-
 def region_image(face, size):
     return face.img.resize(size, Image.LANCZOS)
 
@@ -263,72 +232,103 @@ def paste_padded(atlas, image, box):
     atlas.paste(region, (x, y))
 
 
+def words(face, name, fill, dx=0.0, dz=0.0, bold=0):
+    """Some of the consoles' own lettering (game_boy_layout.lettering), in its place on the face; bold: how many pixels
+    of the drawing thicker, for one too thin for its texture."""
+    mask = Image.new("L", face.img.size, 0)
+    for part in L.lettering(name):
+        drawn = Image.new("L", face.img.size, 0)
+        ImageDraw.Draw(drawn).polygon([face.p(x + dx, z + dz) for x, z in part], fill=255)
+        mask = ImageChops.difference(mask, drawn)                          # a letter's holes are outlines inside its own
+    if bold:
+        mask = mask.filter(ImageFilter.MaxFilter(2 * bold + 1))
+    face.img.paste(Image.new("RGBA", face.img.size, fill), (0, 0), mask)
+
+
+def bend(cx, cz, rx, rz, a0, a1, n=10):
+    return [(cx + rx * math.cos(math.radians(a0 + (a1 - a0) * k / n)), cz + rz * math.sin(math.radians(a0 + (a1 - a0) * k / n)))
+            for k in range(n + 1)]
+
+
+# The moulded words' letters, drawn over the photographs: thin geometric capitals 1 high, each its width and its strokes.
+STROKES = {
+    "O": (1.0, [bend(0.5, 0.5, 0.5, 0.5, 0, 360, 24)]), "F": (0.48, [[(0.48, 1), (0, 1), (0, 0)], [(0, 0.52), (0.44, 0.52)]]),
+    "N": (0.72, [[(0, 0), (0, 1), (0.72, 0), (0.72, 1)]]), "H": (0.66, [[(0, 0), (0, 1)], [(0.66, 0), (0.66, 1)], [(0, 0.52), (0.66, 0.52)]]),
+    "P": (0.52, [[(0, 0), (0, 1), (0.25, 1)] + bend(0.25, 0.73, 0.27, 0.27, 90, -90) + [(0, 0.46)]]),
+    "R": (0.56, [[(0, 0), (0, 1), (0.25, 1)] + bend(0.25, 0.73, 0.27, 0.27, 90, -90) + [(0, 0.46)], [(0.25, 0.46), (0.56, 0)]]),
+    "E": (0.5, [[(0.5, 1), (0, 1), (0, 0), (0.5, 0)], [(0, 0.52), (0.46, 0.52)]]), "L": (0.44, [[(0, 1), (0, 0), (0.44, 0)]]),
+    "S": (0.52, [bend(0.26, 0.75, 0.24, 0.25, 30, 270) + bend(0.26, 0.25, 0.26, 0.25, 90, -150)]), "T": (0.56, [[(0, 1), (0.56, 1)], [(0.28, 1), (0.28, 0)]]),
+    "C": (0.85, [bend(0.5, 0.5, 0.5, 0.5, 45, 315, 18)]), "A": (0.78, [[(0, 0), (0.39, 1), (0.78, 0)], [(0.14, 0.34), (0.64, 0.34)]]),
+    "M": (0.9, [[(0, 0), (0.12, 1), (0.45, 0.2), (0.78, 1), (0.9, 0)]]), "V": (0.74, [[(0, 1), (0.37, 0), (0.74, 1)]]),
+    "X": (0.66, [[(0, 0), (0.66, 1)], [(0, 1), (0.66, 0)]]), "W": (1.05, [[(0, 1), (0.27, 0), (0.52, 0.9), (0.78, 0), (1.05, 1)]]),
+    ".": (0.12, [[(0.06, 0.02), (0.06, 0.04)]]), "\u2022": (0.3, [[(0.14, 0.5), (0.16, 0.5)]]), " ": (0.4, []),
+}
+
+
+def moulded(face, word, x, z, wide, cap, colour, degrees=0.0, weight=0.16):
+    """A word moulded in the plastic, its middle at (x, z), wide across: its letters' lit edge, then their shadowed one."""
+    ink = sum(STROKES[ch][0] for ch in word) * cap
+    gap = (wide - ink) / max(1, len(word) - 1)
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    for (dx, dz), fill in (((0.09, -0.09), rgb(colour, 0.8)), ((-0.07, 0.07), rgb(colour, 1.13)), ((0.0, 0.0), rgb(colour, 1.02))):
+        u = -wide / 2
+        for ch in word:
+            width, lines = STROKES[ch]
+            for line in lines:
+                at = [(u + a * cap, (b - 0.5) * cap) for a, b in line]
+                pts = [(x + a * c - b * s + dx, z + a * s + b * c + dz) for a, b in at]
+                for p, q in zip(pts, pts[1:]):
+                    face.line(*p, *q, weight, fill)
+            u += width * cap + gap
+
+
+def sunk(face, x, z, length, width, colour):
+    """A racetrack let a little into the plastic: its top edge in shade, its foot catching the light."""
+    for (dx, dz), k in (((-0.1, 0.12), 0.84), ((0.1, -0.12), 1.12)):
+        face.polygon(stadium_points(x + dx, z + dz, length, width), rgb(colour, k))
+    face.polygon(stadium_points(x, z, length, width), rgb(colour, 0.985))
+
+
 # ---- The Game Boy (DMG-01) -------------------------------------------------------------------------------------------
 
 def face_gb(m):
     c = m["colours"]
-    case = c["case"]
-    w, h = m["width"], m["height"]
+    case, navy = c["case"], rgb(c["navy"])
+    w, h, g = m["width"], m["height"], m["groove"]
     face = Face((-w / 2, w / 2, 0.0, h), rgb(case))
 
-    # The strip along the top: its groove, its seam at the right, OFF-ON in its moulded racetrack.
-    face.line(-w / 2, 140.1, 38.0, 140.1, 0.3, rgb(case, 0.72))
-    face.line(-w / 2, 139.75, 38.0, 139.75, 0.25, rgb(case, 1.08))
-    face.line(38.0, 140.1, 38.0, h, 0.3, rgb(case, 0.72))
-    embossed(face, lambda dx, dz, fill: outline(face, stadium_points(-25.3 + dx, 144.4 + dz, 17.2, 3.3), 0.22, fill),
-             case)
-    embossed_text(face, "OFF\u2022ON", "GOTHIC.TTF", 1.6, -25.3, 144.4, case)
-    for x, deg in ((-32.6, 180), (-18.0, 0)):
-        embossed(face, lambda dx, dz, fill, x=x, deg=deg: triangle(face, x + dx, 144.4 + dz, 1.4, deg, fill), case)
+    # The groove under the top strip and the strip's cuts; OFF and ON in their racetrack, and the notches up to the switch.
+    face.line(-w / 2, g["z"], w / 2, g["z"], 0.6, rgb(case, 0.84))
+    for x in (-g["cuts"], g["cuts"]):
+        face.line(x, g["z"], x, h, 0.6, rgb(case, 0.84))
+    x, z, length, width = m["racetracks"]["power"]
+    for k in range(3):
+        for dx, tone in ((0.0, 0.8), (0.55, 1.1)):
+            face.line(x - 5.6 + 2.3 * k + dx, z + 1.7, x - 4.8 + 2.3 * k + dx, h, 0.5, rgb(case, tone))
+    sunk(face, x, z, length, width, case)
+    moulded(face, "OFF\u2022ON", x, z, 10.2, 1.75, case)
+    for dx, deg in ((-6.6, 180), (6.6, 0)):
+        embossed(face, lambda ex, ez, fill, dx=dx, deg=deg: triangle(face, x + dx + ex, z + ez, 1.7, deg, fill), case, depth=0.1, body=1.02)
 
-    # Under the lens: the gap round it, dark.
-    face.polygon(L.lens_outline("gb", grow=m["lens"]["gap"] + 0.4), rgb(c["gap"]))
+    # Nintendo GAME BOY(TM), and the names of the buttons, in navy.
+    for name in ("nintendo", "gameboy", "tm", "a", "b", "select", "start"):
+        words(face, name, navy)
 
-    # Nintendo GAME BOY(TM), in navy.
-    navy = rgb(c["navy"])
-    face.text("Nintendo", "arialbd.ttf", 3.0, -37.9, 72.5, navy)
-    fitted(face, "GAME BOY", "GOTHICBI.TTF", 4.8, -16.5, 11.3, 73.4, navy)
-    face.text("TM", "arialbd.ttf", 1.0, 11.9, 71.6, navy)
+    # The moulded arrows round the D-pad.
+    x, z = m["dpad"]["at"]
+    for deg, (ax, az) in ((90, (0, 12.9)), (270, (0, -12.9)), (180, (-12.9, 0)), (0, (12.9, 0))):
+        embossed(face, lambda dx, dz, fill, deg=deg, ax=ax, az=az: triangle(face, x + ax + dx, z + az + dz, 1.5, deg, fill), case, depth=0.1,
+                 body=1.02)
 
-    # The D-pad's hole and the moulded arrows round it.
-    d = m["dpad"]
-    x, z = d["at"]
-    face.polygon(cross_points(x, z, d["arm"] / 2 + 0.5, d["width"] / 2 + 0.5), rgb(c["dpad"], 1.2))
-    for deg, (ax, az) in ((90, (0, 12.7)), (270, (0, -12.7)), (180, (-13.0, 0)), (0, (13.0, 0))):
-        embossed(face, lambda dx, dz, fill, deg=deg, ax=ax, az=az: triangle(face, x + ax + dx, z + az + dz, 1.5, deg,
-                                                                           fill), case, depth=0.1)
-
-    # B and A: their holes, and their letters, slanting as the buttons do.
-    b = m["buttons"]
-    for name in ("b", "a"):
-        bx, bz = b[name]
-        face.circle(bx, bz, b["r"] + 0.75, rgb(case, 0.82))
-        face.circle(bx, bz, b["r"] + 0.35, rgb(c["ab"], 0.45))
-    face.text("B", "ariblk.ttf", 2.2, 23.3, 35.4, navy, anchor="centre", shear=0.2, degrees=24.0, stretch=1.25)
-    face.text("A", "ariblk.ttf", 2.2, 38.0, 42.4, navy, anchor="centre", shear=0.2, degrees=24.0, stretch=1.25)
-
-    # SELECT and START: their wells and their names.
-    p = m["pills"]
-    length, width = p["size"]
-    for name, (tx, tz) in (("select", (-10.1, 20.5)), ("start", (5.3, 20.8))):
-        px, pz = p[name]
-        face.pill(px, pz, length + 1.6, width + 1.6, p["slant"], rgb(case, 0.8))
-        face.pill(px, pz, length + 0.5, width + 0.5, p["slant"], rgb(case, 0.55))
-        face.text(name.upper(), "ariblk.ttf", 1.5, tx, tz, navy, anchor="centre", shear=0.2, degrees=p["slant"],
-                  stretch=1.3)
-
-    # The speaker's slots (cut into the face: their walls and floors are this dark).
-    s = m["speaker"]
-    for k in range(s["count"]):
-        sx, sz = s["first"][0] + s["step"][0] * k, s["first"][1] + s["step"][1] * k
-        face.pill(sx, sz, s["length"] + 0.7, s["width"] + 0.7, s["slant"], rgb(case, 0.7))
-        face.pill(sx, sz, s["length"], s["width"], s["slant"], rgb(c["slot"]))
-
-    # PHONES, moulded, and the notches under it.
-    embossed(face, lambda dx, dz, fill: outline(face, stadium_points(-4.3 + dx, 4.0 + dz, 14.0, 3.2), 0.2, fill), case)
-    embossed_text(face, "\u2229PHONES", "GOTHICB.TTF", 1.5, -4.3, 4.0, case)
-    for x in (-5.6, -4.3, -3.0):
-        face.line(x, 0.6, x, 2.0, 0.35, rgb(case, 0.7))
+    # PHONES in its racetrack, and the notches down to the socket.
+    x, z, length, width = m["racetracks"]["phones"]
+    for k in range(3):
+        for dx, tone in ((0.0, 0.8), (0.55, 1.1)):
+            face.line(x + 0.6 + 2.0 * k + dx, z - 1.8, x + 1.4 + 2.0 * k + dx, 0.0, 0.5, rgb(case, tone))
+    sunk(face, x, z, length, width, case)
+    moulded(face, "PHONES", x + 1.7, z, 9.0, 1.55, case)
+    for p, q in zip(bend(x - 5.0, z, 0.8, 0.8, -30, 210), bend(x - 5.0, z, 0.8, 0.8, -30, 210)[1:]):
+        face.line(*p, *q, 0.22, rgb(case, 0.86))
     return face
 
 
@@ -336,42 +336,34 @@ def back_gb(m):
     """The back, seen from behind: drawn at bx = -x."""
     c = m["colours"]
     case = c["case"]
-    w, h, d = m["width"], m["height"], m["depth"]
+    w, h = m["width"], m["height"]
     face = Face((-w / 2, w / 2, 0.0, h), rgb(case))
 
-    # The cartridge's bay: its floor, two rails, the lock's window by the switch.
+    # The cartridge's bay: two rails on its floor, the lock's window by the switch.
     (x0, x1), z0 = m["bay"]["x"], m["bay"]["z0"]
-    face.rounded(-x1, -x0, z0, h + 1.0, 0.6, rgb(case, 0.86))
-    for x in (-16.0, 16.0):
-        face.rounded(x - 1.0, x + 1.0, z0 + 1.0, h - 1.0, 0.4, rgb(case, 0.93))
-    face.rounded(26.0, 29.0, 142.5, 145.5, 0.2, rgb(c["port"]))
+    face.rounded(x0, x1, z0, h + 1.0, 0.6, rgb(case, 0.9))
+    for x in (-15.0, 13.0):
+        face.line(x, z0 + 1.0, x, h - 1.0, 0.4, rgb(case, 0.82))
+    face.rounded(20.0, 29.6, 143.6, 145.4, 0.2, rgb(c["port"]))
 
-    # The label panel: its edge, the serial number's sticker, the moulded plate of particulars; its screws.
-    px0, px1, pz0, pz1 = m["panel"]["rect"]
-    face.rounded(-px1, -px0, pz0, pz1, 1.5, rgb(case, 0.88))
-    face.rounded(-px1 + 0.35, -px0 - 0.35, pz0 + 0.35, pz1 - 0.35, 1.2, rgb(case, 1.0))
-    face.rounded(-13.0, 13.0, 103.4, 107.4, 0.3, rgb(c["sticker"]))
-    face.text("G05014781", "consola.ttf", 2.1, 0.0, 105.4, rgb("#2B2A80"), anchor="centre", stretch=1.1)
-    face.rounded(-22.0, 22.0, 82.0, 98.5, 0.5, rgb(case, 0.94))
-    lines = ["MODEL NO.  DMG-01", "\u00A91989 Nintendo", "RATING : DC6V  0.7W", "BATTERY : SUM-3(AA,R6)\u00D74",
-             "PAT. PEND.   MADE IN JAPAN"]
-    for k, line in enumerate(lines):
-        embossed_text(face, line, "GOTHICB.TTF", 1.15, -20.6, 96.4 - k * 3.15, case, anchor="left")
-    for x in (-37.5, 37.5):
-        for z in (131.0, 80.0):
-            screw(face, x, z, case)
+    # The serial number's sticker and the moulded particulars on the label panel (its small print is bars); the screws.
+    face.rounded(-13.6, 12.4, 104.0, 109.2, 0.2, rgb(c["sticker"]))
+    face.text("G05014781", "consola.ttf", 2.7, -0.6, 106.6, rgb("#2B2A80"), anchor="centre", stretch=1.1)
+    face.rounded(-22.6, 21.6, 80.8, 100.4, 0.3, rgb(case, 0.94))
+    for k, (a, b) in enumerate(((-21.6, 6.0), (-21.6, 0.0), (-21.6, 6.0), (-21.6, 11.0), (-21.6, 11.0), (-21.6, 20.6), (-21.6, 20.6))):
+        z = 98.4 - k * 2.65
+        face.line(a, z - 0.3, b, z - 0.3, 0.8, rgb(case, 0.82))
+        face.line(a, z, b, z, 0.8, rgb(case, 1.03))
+    for x in (-39.0, 39.0):
+        for z in (132.6, 81.4):
+            face.circle(x, z, 2.3, rgb(case, 0.5))
+            face.circle(x + 0.3, z - 0.3, 1.5, rgb("#6E6B67"))
 
-    # The ribbed band across the back and the battery cover in it, with its latch.
-    ribs(face, -w / 2 + 2.0, w / 2 - 2.0, 23.0, 75.5, 3.3, case)
+    # The battery cover's seam across the ribs, and its latch.
     cx0, cx1, cz0, cz1 = m["cover"]["rect"]
-    tx0, tx1, tz0, tz1 = m["cover"]["tab"]
-    face.rounded(-cx1 - 0.4, -cx0 + 0.4, cz0 - 0.4, cz1 + 0.4, 1.4, rgb(case, 0.62))
-    face.rounded(-tx1 - 0.4, -tx0 + 0.4, tz0, tz1 + 0.4, 1.0, rgb(case, 0.62))
-    face.rounded(-cx1, -cx0, cz0, cz1, 1.2, rgb(case, 1.0))
-    face.rounded(-tx1, -tx0, tz0, tz1, 0.8, rgb(case, 1.0))
-    ribs(face, -cx1 + 1.5, -cx0 - 1.5, 30.0, cz1 - 1.0, 3.4, case)
-    face.rounded(-tx1 + 3.0, -tx0 - 3.0, tz1 - 4.5, tz1 - 2.5, 0.4, rgb(case, 0.8))
-    face.rounded(-5.0, 5.0, 64.6, 66.2, 0.3, rgb(c["port"]))
+    outline(face, [(cx0, cz0), (cx1, cz0), (cx1, cz1), (cx0, cz1)], 0.55, rgb(case, 0.42))
+    face.rounded(-5.6, 5.6, cz1 - 0.4, cz1 + 2.6, 0.3, rgb(c["port"]))
+    face.rounded(-2.6, 2.6, cz1 + 1.0, cz1 + 3.4, 0.3, rgb(case, 1.0))
     return face
 
 
@@ -379,34 +371,35 @@ def side_gb(m, side):
     """An end, seen from that side: drawn at (y, z) on the right (the face at the left), (d - y, z) on the left."""
     c = m["colours"]
     case = c["case"]
-    h, d = m["height"], m["depth"]
+    h, d, g = m["height"], m["depth"], m["groove"]
     face = Face((0.0, d, 0.0, h), rgb(case))
-    at = (lambda y: y) if side > 0 else (lambda y: d - y)
-    seam = at(18.5)
-    face.line(seam, 0.0, seam, h, 0.35, rgb(case, 0.7))
-    lo, hi = sorted((at(19.5), at(d - 1.5)))
-    for k in range(16):                                    # the grip's ribs on the back half
-        z = 12.0 + k * 3.9
-        face.line(lo, z, hi, z, 0.5, rgb(case, 0.84))
-        face.line(lo, z + 0.5, hi, z + 0.5, 0.4, rgb(case, 1.08))
+    seam = m["seam"]
+
+    def box(y0, y1, z0, z1, r, fill):
+        a, b = (y0, y1) if side > 0 else (d - y1, d - y0)
+        face.rounded(a, b, z0, z1, r, fill)
+
+    def word(s, y, z, wide, cap):
+        moulded(face, s, y if side > 0 else d - y, z, wide, cap, case, degrees=90.0 * side)
+    box(0.0, seam, g["z"] - 0.25, g["z"] + 0.25, 0.1, rgb(case, 0.74))
+    box(seam - 0.25, seam + 0.25, 0.0, h, 0.1, rgb(case, 0.6))
     wheel = next(wh for wh in m["wheels"] if wh["side"] == side)
-    chord = 2 * math.sqrt(wheel["r"] ** 2 - (wheel["r"] - wheel["out"]) ** 2)
-    y0, y1 = sorted((at(wheel["y"][0] - 0.6), at(wheel["y"][1] + 0.6)))
-    face.rounded(y0, y1, wheel["z"] - chord / 2 - 0.6, wheel["z"] + chord / 2 + 0.6, 0.5, rgb(c["port"]))
+    y0, y1 = wheel["y"]
     if side > 0:
-        face.text("VOL", "GOTHICB.TTF", 1.3, at(5.5), wheel["z"] + 8.5, rgb(case, 0.62), anchor="centre", degrees=90)
-        triangle(face, at(5.5), wheel["z"] + 13.0, 1.5, 90, rgb(case, 0.62))
-        y0, y1 = sorted((at(9.0), at(13.0)))
-        face.rounded(y0, y1, 112.0, 125.0, 0.6, rgb(c["port"]))
-        face.rounded(y0 + 0.8, y1 - 0.8, 113.5, 123.5, 0.3, rgb("#B8B6B0"))
-        face.text("EXT. CONNECTOR", "GOTHICB.TTF", 1.1, at(5.2), 118.5, rgb(case, 0.62), anchor="centre", degrees=90)
+        box(seam, 22.4, 91.0, 106.4, 0.8, rgb(case, 0.93))
+        box(y0 - 0.4, y1 + 0.3, wheel["z"] - 5.8, wheel["z"] + 5.8, 0.3, rgb(c["port"]))
+        word("VOL", seam - 2.4, wheel["z"] - 1.6, 4.4, 1.5)
+        box(seam - 0.6, seam + 6.4, 112.8, 125.8, 0.8, rgb(case, 0.55))
+        box(seam, seam + 5.8, 113.4, 125.2, 0.8, rgb(c["port"]))
+        box(seam + 1.9, seam + 3.4, 115.4, 123.2, 0.2, rgb("#8C8A86"))
+        word("EXT.CONNECTOR", seam - 2.4, 119.0, 17.5, 1.5)
     else:
-        face.text("CONTRAST", "GOTHICB.TTF", 1.25, at(5.5), wheel["z"] - 10.5, rgb(case, 0.62), anchor="centre",
-                  degrees=-90)
-        face.circle(at(11.0), 122.0, 2.6, rgb(case, 0.75))
-        face.circle(at(11.0), 122.0, 1.8, rgb(c["port"]))
-        face.circle(at(11.0), 122.0, 0.6, rgb("#9A968E"))
-        face.text("DC6V", "GOTHICB.TTF", 1.1, at(5.0), 122.0, rgb(case, 0.62), anchor="centre", degrees=-90)
+        box(4.2, seam, 93.4, 111.8, 1.2, rgb(case, 0.9))
+        box(y0 - 0.5, y1 + 0.5, wheel["z"] - 5.8, wheel["z"] + 5.8, 0.3, rgb(c["port"]))
+        word("CONTRAST", 6.2, wheel["z"], 12.0, 1.5)
+        face.circle(d - (seam + 4.2), 122.6, 2.7, rgb(case, 0.7))
+        face.circle(d - (seam + 4.2), 122.6, 2.0, rgb(c["port"]))
+        box(seam + 0.8, seam + 4.8, 91.0, 114.6, 0.6, rgb(case, 0.95))
     return face
 
 
@@ -414,12 +407,16 @@ def top_gb(m):
     """The top, seen from above: x across, y up the image (the face at the bottom)."""
     c = m["colours"]
     case = c["case"]
-    w, d = m["width"], m["depth"]
+    w, d, s = m["width"], m["depth"], m["switch"]
     face = Face((-w / 2, w / 2, 0.0, d), rgb(case))
-    sw = m["switch"]
-    face.rounded(sw["x"] - sw["size"][0] / 2 - 0.4, sw["x"] + sw["travel"] + sw["size"][0] / 2 + 0.4, sw["y"][0] + 1.0,
-                 sw["y"][1] - 1.0, 0.8, rgb(c["port"]))
-    face.line(-w / 2, 8.0, w / 2, 8.0, 0.3, rgb(case, 0.8))   # the strip's back edge
+    face.line(-w / 2, d - (d - m["seam"]), w / 2, m["seam"], 0.5, rgb(case, 0.62))
+    for x in (-m["groove"]["cuts"], m["groove"]["cuts"]):
+        face.line(x, 0.0, x, m["seam"], 0.5, rgb(case, 0.74))
+    for k in range(3):
+        for dx, tone in ((0.0, 0.8), (0.55, 1.1)):
+            face.line(-30.5 + 2.3 * k + dx, 0.0, -30.0 + 2.3 * k + dx, m["seam"], 0.5, rgb(case, tone))
+    face.rounded(s["x"] - s["size"][0] / 2 - 0.5, s["x"] + s["travel"] + s["size"][0] / 2 + 0.5, s["y"][0] - 0.4, s["y"][1] + 0.4, 1.0,
+                 rgb(c["port"]))
     return face
 
 
@@ -429,80 +426,81 @@ def bottom_gb(m):
     case = c["case"]
     w, d = m["width"], m["depth"]
     face = Face((-w / 2, w / 2, 0.0, d), rgb(case))
-    face.line(-w / 2, d - 18.5, w / 2, d - 18.5, 0.35, rgb(case, 0.7))
-    face.circle(-4.3, d - 9.0, 2.4, rgb(case, 0.72))
-    face.circle(-4.3, d - 9.0, 1.7, rgb(c["port"]))
+    face.line(-w / 2, d - m["seam"], w / 2, d - m["seam"], 0.5, rgb(case, 0.62))
+    face.circle(-1.2, d - 9.6, 3.0, rgb(case, 0.8))
+    face.circle(-1.2, d - 9.6, 2.3, rgb(c["port"]))
     return face
 
 
-def dpad_top(m, colour):
-    """The D-pad's top, seen from the front: its arms' grooves and arrows, the dimple in its middle."""
+def dpad_top(m, colour, gb):
+    """The D-pad's top, seen from the front: its middle's dimple, and on each arm the DMG's grips or the Color's arrow."""
     d = m["dpad"]
     a = d["arm"] / 2
     face = Face((-a, a, -a, a), rgb(colour))
     for deg in (0, 90, 180, 270):
         c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        for k in range(3):
-            r = a * 0.42 + k * 1.1
-            x0, z0 = r * c - d["width"] * 0.28 * s, r * s + d["width"] * 0.28 * c
-            x1, z1 = r * c + d["width"] * 0.28 * s, r * s - d["width"] * 0.28 * c
-            face.line(x0, z0, x1, z1, 0.25, rgb(colour, 2.0))
-        triangle(face, a * 0.78 * c, a * 0.78 * s, 1.3, deg, rgb(colour, 2.4))
-    face.circle(0.0, 0.0, d["width"] * 0.3, rgb(colour, 0.6))
-    face.circle(-0.3, 0.3, d["width"] * 0.24, rgb(colour, 1.5))
+        if gb:
+            for k in range(4):
+                r, half = a * 0.46 + k * 1.35, d["width"] * 0.3
+                for off, tone in ((0.0, 0.62), (0.28, 1.5)):
+                    face.line((r + off) * c - half * s, (r + off) * s + half * c, (r + off) * c + half * s, (r + off) * s - half * c, 0.26, rgb(colour, tone))
+        else:
+            for off, tone in ((0.16, 1.9), (0.0, 0.7)):
+                triangle(face, a * 0.7 * c + off, a * 0.7 * s - off, 3.0, deg, rgb(colour, tone))
+            triangle(face, a * 0.7 * c, a * 0.7 * s, 2.3, deg, rgb(colour, 0.95))
+    r = d["dimple"]
+    for k in range(12):                                    # hollowed: dark towards the light, lighter away from it
+        q = k / 11
+        face.circle(0.16 * q * r, -0.2 * q * r, r * (1 - 0.8 * q), rgb(colour, 0.42 + 1.25 * q))
     return face
 
 
 # ---- The Game Boy Color ----------------------------------------------------------------------------------------------
+
+def nintendo_mark(face, x, z, tall, colour):
+    """Nintendo in its racetrack, moulded in the plastic."""
+    from n64_print import coverage                          # here, as others' scripts import this one's kit
+    ink = coverage("nintendo_logo.svg", "G", 900)
+    ink = ink.resize((round(ink.width * tall * SCALE / ink.height), round(tall * SCALE)), Image.LANCZOS)
+    left, top = face.p(x - ink.width / SCALE / 2, z + tall / 2)
+    for (dx, dz), k in (((0.11, -0.11), 0.78), ((-0.08, 0.08), 1.14), ((0.0, 0.0), 1.02)):
+        face.img.paste(Image.new("RGBA", ink.size, rgb(colour, k)), (round(left + dx * SCALE), round(top - dz * SCALE)), ink)
+
 
 def face_gbc(m):
     c = m["colours"]
     case = c["case"]
     w, h = m["width"], m["height"]
     face = Face((-w / 2, w / 2, 0.0, h), rgb(case))
+    # The face's flat middle, its edge a line where the plastic starts to fall away.
+    f = m["face"]
+    (side, middle), across, r = f["foot"], f["across"], f["r"]
+    foot = [(across * (1 - k / 8), middle + (side - middle) * (1 - k / 8) ** 2) for k in range(17)]
+    flat = [(across, h), (-across, h)] + bend(-across + r, side + r, r, r, 180, 262) + foot[::-1][2:-2] + bend(across - r, side + r, r, r, 278, 360)
+    face.img.paste(rgb(case, 0.965), (0, 0) + face.img.size)
+    face.polygon(flat, rgb(case, 1.02))
+    moulded(face, "COMM.", -14.8, 130.4, 8.9, 1.7, case)
+    embossed(face, lambda dx, dz, fill: triangle(face, -22.3 + dx, 130.3 + dz, 2.0, 90, fill), case, depth=0.1, body=1.02)
+    nintendo_mark(face, -0.4, 59.3, 4.7, case)
+    for name, x, wide in (("SELECT", -6.5, 9.9), ("START", 5.5, 8.6)):
+        moulded(face, name, x, 17.6, wide, 2.1, case, weight=0.2)
 
-    face.polygon(L.lens_outline("gbc", grow=m["lens"]["gap"] + 0.4), rgb(c["gap"]))
-    embossed_text(face, "\u25B2 COMM.", "GOTHIC.TTF", 1.6, -16.6, 130.0, case)
-
-    # Nintendo in its racetrack.
-    embossed(face, lambda dx, dz, fill: outline(face, stadium_points(-0.1 + dx, 61.1 + dz, 21.7, 3.9), 0.25, fill),
-             case)
-    embossed_text(face, "Nintendo", "arialbd.ttf", 2.1, -0.1, 61.1, case)
-
-    # The holes round the D-pad, B and A, SELECT and START, and their names.
-    d = m["dpad"]
-    x, z = d["at"]
-    face.polygon(cross_points(x, z, d["arm"] / 2 + 0.5, d["width"] / 2 + 0.5), rgb(case, 0.5))
-    b = m["buttons"]
-    for name in ("b", "a"):
-        bx, bz = b[name]
-        face.circle(bx, bz, b["r"] + 0.6, rgb(case, 0.75))
-        face.circle(bx, bz, b["r"] + 0.3, rgb(case, 0.45))
-    p = m["pills"]
-    length, width = p["size"]
-    for name in ("select", "start"):
-        px, pz = p[name]
-        face.pill(px, pz, length + 1.4, width + 1.4, 0.0, rgb(case, 0.8))
-        face.pill(px, pz, length + 0.5, width + 0.5, 0.0, rgb(case, 0.5))
-    for name, x0, x1 in (("SELECT", -11.2, -1.0), ("START", 1.0, 9.5)):
-        embossed(face, lambda dx, dz, fill, name=name, x0=x0, x1=x1: fitted(face, name, "ARIALN.TTF", 2.4, x0 + dx,
-                                                                              x1 + dx, 19.2 + dz, fill), case)
-
-    # The speaker: open holes and closed dimples in turn, in a circle.
+    # The speaker: open holes and closed dimples in turn, on a lattice leaning a little.
     s = m["speaker"]
     sx, sz = s["at"]
+    lean = math.radians(10.0)
     for row in range(-5, 6):
         for col in range(-5, 6):
-            hx = sx + (col + (0.5 if row % 2 else 0.0)) * s["pitch"]
-            hz = sz + row * s["pitch"] * 0.87
-            if (hx - sx) ** 2 + (hz - sz) ** 2 > s["r"] ** 2:
+            hx = sx + (col * math.cos(lean) - row * math.sin(lean)) * s["pitch"]
+            hz = sz + (col * math.sin(lean) + row * math.cos(lean)) * s["pitch"]
+            if math.hypot(hx - sx, hz - sz) > s["r"]:
                 continue
             if (row + col) % 2 == 0:
-                face.circle(hx, hz, s["hole"] + 0.15, rgb(case, 0.8))
+                face.circle(hx + 0.08, hz - 0.08, s["hole"] + 0.14, rgb(case, 1.1))
                 face.circle(hx, hz, s["hole"], rgb(c["slot"]))
             else:
-                face.circle(hx + 0.08, hz - 0.08, s["hole"], rgb(case, 1.06))
-                face.circle(hx, hz, s["hole"] * 0.9, rgb(case, 0.9))
+                face.circle(hx + 0.12, hz - 0.12, s["hole"], rgb(case, 0.8))
+                face.circle(hx - 0.06, hz + 0.06, s["hole"], rgb(case, 1.08))
     return face
 
 
@@ -512,41 +510,48 @@ def back_gbc(m):
     w, h = m["width"], m["height"]
     face = Face((-w / 2, w / 2, 0.0, h), rgb(case))
     (x0, x1), z0 = m["bay"]["x"], m["bay"]["z0"]
-    face.rounded(-x1, -x0, z0, h + 1.0, 0.6, rgb(case, 0.82))
-    for x in (-15.0, 15.0):
-        face.rounded(x - 1.0, x + 1.0, z0 + 1.0, h - 1.0, 0.4, rgb(case, 0.9))
-    for x in (-33.3, 33.3):
-        for z in (121.3, 80.4):
-            screw(face, x, z, case)
+    face.rounded(x0, x1, z0, h + 1.0, 0.6, rgb(case, 0.86))
+    for x in (-34.4, 34.4):
+        for z in (118.6, 78.0):
+            face.circle(x, z, 2.2, rgb(case, 0.5))
+            face.circle(x, z, 1.4, rgb("#8E7A4C"))
+    face.rounded(-13.0, 13.0, 99.0, 105.0, 0.4, rgb(case, 0.93))               # the label's place
 
-    # The batteries' bulge: its cover, GAME BOY moulded on it, its latch at the bottom.
+    # The battery cover's seam on the bulge, GAME BOY moulded on a plate on it, its latch at the foot.
     bx0, bx1, bz0, bz1 = m["bulge"]["rect"]
-    face.rounded(-bx1 + 2.0, -bx0 - 2.0, bz0 + 3.0, bz1 - 2.0, 3.0, rgb(case, 0.66))
-    face.rounded(-bx1 + 2.4, -bx0 - 2.4, bz0 + 3.4, bz1 - 2.4, 2.6, rgb(case, 1.0))
-    embossed(face, lambda dx, dz, fill: face.rounded(-17.0 + dx, 17.0 + dx, 33.0 + dz, 41.0 + dz, 1.0, fill), case)
-    embossed_text(face, "GAME BOY", "GOTHICBI.TTF", 3.4, 0.0, 37.0, case)
-    face.rounded(-6.0, 6.0, bz0 + 1.0, bz0 + 7.0, 1.0, rgb(case, 0.7))
-    face.rounded(-5.4, 5.4, bz0 + 1.6, bz0 + 6.4, 0.8, rgb(case, 0.96))
+    face.rounded(bx0 + 2.6, bx1 - 2.6, bz0 + 7.0, bz1 - 3.0, 4.0, rgb(case, 0.62))
+    face.rounded(bx0 + 3.1, bx1 - 3.1, bz0 + 7.5, bz1 - 3.5, 3.6, rgb(case, 1.0))
+    embossed(face, lambda dx, dz, fill: face.rounded(-18.0 + dx, 18.0 + dx, 34.0 + dz, 45.0 + dz, 0.5, fill), case)
+    logo = color_logo(round(3.4 * SCALE), "GAME BOY")
+    left, top = face.p(-logo.width / SCALE / 2, 39.5 + 1.7)
+    for (dx, dz), k in (((0.12, -0.12), 0.78), ((-0.08, 0.08), 1.14), ((0.0, 0.0), 1.0)):
+        face.img.paste(Image.new("RGBA", logo.size, rgb(case, k)), (round(left + dx * SCALE), round(top - dz * SCALE)), logo.getchannel("A"))
+    face.rounded(-6.6, 6.6, bz0 + 3.4, bz0 + 9.4, 1.0, rgb(case, 0.66))
+    face.rounded(-6.0, 6.0, bz0 + 4.0, bz0 + 8.8, 0.8, rgb(case, 0.97))
     return face
 
 
 def side_gbc(m, side):
     c = m["colours"]
     case = c["case"]
-    h, d = m["height"], m["depth"]
+    h, d, seam = m["height"], m["depth"], m["seam"]
     face = Face((0.0, d, 0.0, h), rgb(case))
-    at = (lambda y: y) if side > 0 else (lambda y: d - y)
-    face.line(at(13.0), 0.0, at(13.0), h, 0.35, rgb(case, 0.72))
-    if side < 0:
+
+    def box(y0, y1, z0, z1, r, fill):
+        a, b = (y0, y1) if side > 0 else (d - y1, d - y0)
+        face.rounded(a, b, z0, z1, r, fill)
+    box(seam - 0.22, seam + 0.22, 0.0, h, 0.1, rgb(case, 0.62))
+    if side > 0:
+        z0, z1 = m["switch"]["slot"]
+        box(6.6, 13.2, z0 - 1.0, z1 + 1.0, 0.6, rgb(case, 0.86))
+        box(m["switch"]["y"][0] - 0.3, m["switch"]["y"][1] + 0.3, z0, z1, 0.4, rgb(c["port"]))
+        moulded(face, "OFF", 5.2, z0 + 2.4, 3.6, 1.3, case, degrees=90.0)
+        moulded(face, "ON", 5.2, z1 - 2.4, 2.8, 1.3, case, degrees=90.0)
+    else:
         wheel = m["wheels"][0]
-        chord = 2 * math.sqrt(wheel["r"] ** 2 - (wheel["r"] - wheel["out"]) ** 2)
-        y0, y1 = sorted((at(wheel["y"][0] - 0.6), at(wheel["y"][1] + 0.6)))
-        face.rounded(y0, y1, wheel["z"] - chord / 2 - 0.6, wheel["z"] + chord / 2 + 0.6, 0.5, rgb(c["port"]))
-        face.text("VOL", "GOTHICB.TTF", 1.2, at(5.0), wheel["z"], rgb(case, 0.62), anchor="centre", degrees=-90)
-        y0, y1 = sorted((at(9.2), at(12.6)))
-        face.rounded(y0, y1, 88.0, 97.5, 0.5, rgb(c["port"]))
-        face.rounded(y0 + 0.7, y1 - 0.7, 89.2, 96.3, 0.3, rgb("#B0AEA8"))
-        face.text("EXT.", "GOTHICB.TTF", 1.1, at(5.0), 92.7, rgb(case, 0.62), anchor="centre", degrees=-90)
+        box(6.6, 13.2, wheel["z"] - 5.6, wheel["z"] + 5.6, 0.6, rgb(case, 0.86))
+        box(wheel["y"][0] - 0.4, wheel["y"][1] + 0.4, wheel["z"] - 4.6, wheel["z"] + 4.6, 0.3, rgb(c["port"]))
+        moulded(face, "VOL", d - 5.2, wheel["z"], 4.0, 1.3, case, degrees=-90.0)
     return face
 
 
@@ -555,11 +560,10 @@ def top_gbc(m):
     case = c["case"]
     w, d = m["width"], m["depth"]
     face = Face((-w / 2, w / 2, 0.0, d), rgb(case))
-    sw = m["switch"]
-    face.rounded(sw["x"] - sw["size"][0] / 2 - 0.4, sw["x"] + sw["travel"] + sw["size"][0] / 2 + 0.4, sw["y"][0] + 1.0,
-                 sw["y"][1] - 1.0, 0.8, rgb(c["port"]))
-    face.rounded(-17.0, -9.0, 1.6, 6.0, 0.8, rgb("#2A0E10"))      # the infrared port's window
-    face.rounded(-16.4, -9.6, 2.2, 5.4, 0.5, rgb("#4A1418"))
+    face.line(-w / 2, m["seam"], w / 2, m["seam"], 0.45, rgb(case, 0.62))
+    (x0, x1), (y0, y1) = m["window_ir"]["x"], m["window_ir"]["y"]
+    face.rounded(x0, x1, y0, y1, 0.8, rgb("#1C0C0E"))      # the infrared port's window
+    face.rounded(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, 0.5, rgb("#34141A"))
     return face
 
 
@@ -568,32 +572,40 @@ def bottom_gbc(m):
     case = c["case"]
     w, d = m["width"], m["depth"]
     face = Face((-w / 2, w / 2, 0.0, d), rgb(case))
-    face.line(-w / 2, d - 13.0, w / 2, d - 13.0, 0.35, rgb(case, 0.72))
-    face.circle(-6.0, d - 12.0, 2.4, rgb(case, 0.72))
-    face.circle(-6.0, d - 12.0, 1.7, rgb(c["port"]))
-    face.circle(14.0, d - 12.0, 2.6, rgb(case, 0.72))
-    face.circle(14.0, d - 12.0, 1.9, rgb(c["port"]))
-    face.circle(14.0, d - 12.0, 0.6, rgb("#9A968E"))
+    face.line(-w / 2, d - m["seam"], w / 2, d - m["seam"], 0.45, rgb(case, 0.62))
+    face.circle(-6.0, d - m["seam"], 2.4, rgb(case, 0.72))
+    face.circle(-6.0, d - m["seam"], 1.7, rgb(c["port"]))
+    face.rounded(6.0, 13.0, d - m["seam"] - 2.6, d - m["seam"] + 2.6, 0.8, rgb(c["port"]))
     return face
 
 
+# B's and A's letters, pressed in: tall and narrow, drawn over Evan-Amos's photograph, 1 high.
+PRESSED = {"a": [[(-0.26, -0.5), (-0.06, 0.5), (0.08, 0.5), (0.28, -0.5)], [(-0.19, -0.2), (0.21, -0.2)]],
+           "b": [[(-0.24, 0.5), (0.02, 0.5)] + bend(0.02, 0.28, 0.2, 0.22, 90, -90) + [(-0.24, 0.06)],
+                 [(0.02, 0.06)] + bend(0.04, -0.22, 0.22, 0.28, 90, -90) + [(-0.24, -0.5), (-0.24, 0.5)]]}
+
+
 def letter_top(m, letter, colour):
-    """A button's top with its letter moulded in, seen from the front."""
+    """A button's top with its letter pressed into it, seen from the front."""
     r = m["buttons"]["r"]
     face = Face((-r, r, -r, r), rgb(colour))
-    face.text(letter, "GOTHICB.TTF", r * 0.95, 0.12, -0.12, rgb(colour, 0.5), anchor="centre")
-    face.text(letter, "GOTHICB.TTF", r * 0.95, 0.0, 0.0, rgb(colour, 1.6), anchor="centre")
+    tall = 5.0
+    for (dx, dz), width, tone in (((0.14, -0.14), 0.62, 2.1), ((-0.05, 0.05), 0.62, 0.35), ((0.0, 0.0), 0.44, 0.75)):
+        for line in PRESSED[letter]:
+            for p, q in zip(line, line[1:]):
+                face.line(p[0] * tall + dx - 0.3, p[1] * tall + dz, q[0] * tall + dx - 0.3, q[1] * tall + dz, width, rgb(colour, tone))
     return face
 
 
 # ---- The print atlases -----------------------------------------------------------------------------------------------
 
 SWATCH_COLOURS = {
-    "gb": dict(case="case", lens="lens", frame="frame", gap="gap", dark="dpad", ab="ab", rubber="rubber", slot="slot",
-               wheel="wheel", port="port", cart="cart"),
-    "gbc": dict(case="case", lens="lens", frame="frame", gap="gap", dark="dark", ab="dark", rubber="dark", slot="slot",
-                wheel="wheel", port="port", cart="cart"),
+    "gb": dict(case="case", lens="lens", wall="wall", gap="gap", dark="dpad", ab="ab", rubber="rubber", slot="slot", wheel="wheel", port="port",
+               deep="case", cart="cart", cart_edge="cart", metal="port"),
+    "gbc": dict(case="case", lens="lens", wall="wall", gap="gap", dark="dark", ab="dark", rubber="dark", slot="slot", wheel="wheel", port="port",
+                deep="case", cart="cart", cart_edge="cart", metal="port"),
 }
+DEEP = 0.17          # a well's walls and floor against the case's colour
 
 
 def print_atlas(kind):
@@ -609,17 +621,16 @@ def print_atlas(kind):
         "left": (side_gb if gb else side_gbc)(m, -1),
         "top": top_gb(m) if gb else top_gbc(m),
         "bottom": bottom_gb(m) if gb else bottom_gbc(m),
-        "dpad": dpad_top(m, c["dpad"] if gb else c["dark"]),
+        "dpad": dpad_top(m, c["dpad"] if gb else c["dark"], gb),
     }
     if not gb:
-        faces["btn_a"] = letter_top(m, "A", c["dark"])
-        faces["btn_b"] = letter_top(m, "B", c["dark"])
+        faces["btn_a"] = letter_top(m, "a", c["dark"])
+        faces["btn_b"] = letter_top(m, "b", c["dark"])
     for name, face in faces.items():
         paste_padded(atlas, face.img.convert("RGB"), regions[name])
     draw = ImageDraw.Draw(atlas)
-    names = dict(SWATCH_COLOURS[kind], cart_edge="cart", metal="port")
     for name, (x, y) in L.SWATCHES.items():
-        colour = rgb(c[names[name]])[:3]
+        colour = rgb(c[SWATCH_COLOURS[kind][name]], DEEP if name == "deep" else 1.0)[:3]
         if name == "cart_edge":
             colour = rgb(c["cart"], 0.85)[:3]
         if name == "metal":
@@ -721,8 +732,8 @@ def cart_atlas(kind, game):
 # ---- The lens: the screen's own drawing, shared with game_boy_video.py ------------------------------------------------
 
 # The DMG's LCD: its four shades, lightest first, and how it looks switched off.
-DMG_SHADES = ["#B2BC76", "#86934F", "#56653A", "#2F3B24"]
-DMG_OFF = "#949C62"
+DMG_SHADES = ["#A6B268", "#7F8D4B", "#526138", "#2D3923"]
+DMG_OFF = "#97A25E"
 
 
 def lcd_box(kind):
@@ -733,6 +744,26 @@ def lcd_box(kind):
     px, py, pw, ph = m["lcd_px"]
     sx, sz = vw / (x1 - x0), vh / (z1 - z0)
     return (px, py, pw, ph), (x0 + px / sx, x0 + (px + pw) / sx, z1 - (py + ph) / sz, z1 - py / sz)
+
+
+# The Color's logo as it is on its lens, by the colours of the drawing it's from (Commons, "Game Boy Color logo
+# horizontal.svg", public domain).
+LENS_INKS = {(46, 49, 146): "logo", (184, 10, 65): (222, 52, 82), (78, 75, 168): (134, 82, 190), (110, 177, 34): (128, 200, 48),
+             (218, 172, 6): (238, 208, 40), (0, 147, 138): (62, 142, 208)}
+
+
+def color_logo(height, only=None):
+    """GAME BOY COLOR (or only its GAME BOY), height pixels high, cropped, in the lens's inks."""
+    with open(os.path.join(HERE, "game_boy_color_logo.svg"), encoding="utf-8") as f:
+        drawn = f.read().replace("fill:rgb(35,31,32)", "fill:none")          # no TM on the console
+    grey = rgb(L.MODELS["gbc"]["colours"]["logo"])[:3]
+    for ink, colour in LENS_INKS.items():
+        colour = grey if colour == "logo" else "none" if only else colour
+        drawn = drawn.replace("fill:rgb(%d,%d,%d)" % ink, "fill:none" if colour == "none" else "fill:rgb(%d,%d,%d)" % tuple(colour))
+    png = subprocess.run(["magick", "-background", "none", "-density", "900", "svg:-", "-trim", "+repage", "png:-"], input=drawn.encode(),
+                         check=True, capture_output=True).stdout
+    logo = Image.open(io.BytesIO(png)).convert("RGBA")
+    return logo.resize((round(logo.width * height / logo.height), height), Image.LANCZOS)
 
 
 def lens_face(kind):
@@ -746,33 +777,30 @@ def lens_face(kind):
     wx0, wx1, wz0, wz1 = m["window"]
     lx, lz = m["led"]["at"]
     if kind == "gb":
-        face.rounded(wx0, wx1, wz0, wz1, 0.6, rgb(c["frame"]))
-        face.rounded(-8.0, 8.0, wz0 - 0.8, wz0 + 1.0, 0.3, rgb(c["frame"]))
-        face.rounded(lx0, lx1, lz0, lz1, 0.15, rgb(DMG_OFF))
+        face.rounded(wx0, wx1, wz0, wz1, 0.5, rgb(DMG_OFF))
         # DOT MATRIX WITH STEREO SOUND between the stripes, magenta over navy.
-        for z, colour in ((133.4, c["magenta"]), (131.6, c["stripe_navy"])):
-            for a, b in ((-34.6, -15.0), (26.8, 35.0)):
+        for z, colour in ((132.8, c["magenta"]), (131.35, c["stripe_navy"])):
+            for a, b in ((-34.75, -14.75), (25.65, 34.25)):
                 face.line(a, z, b, z, 0.5, rgb(colour))
-        spaced(face, "DOT MATRIX WITH STEREO SOUND", "GOTHIC.TTF", 1.75, -12.8, 25.0, 132.5, rgb("#D6D6DE"))
-        face.circle(lx, lz, m["led"]["r"] + 0.55, rgb(c["lens"], 0.62))
+        words(face, "dotmatrix", rgb("#DCDCE2"))
+        words(face, "battery", rgb("#D2D2DA"))
+        face.circle(lx, lz, m["led"]["r"] + 0.3, rgb(c["lens"], 0.8))
         face.circle(lx, lz, m["led"]["r"], rgb(c["led_off"]))
-        face.circle(lx - 0.35, lz + 0.35, 0.35, (255, 255, 255, 70))
-        face.text("BATTERY", "GOTHIC.TTF", 1.05, lx, lz - 4.3, rgb("#A4A4AE"), anchor="centre")
-    else:
-        face.rounded(wx0 - 0.5, wx1 + 0.5, wz0 - 0.5, wz1 + 0.5, 0.5, rgb(c["frame"]))
-        face.rounded(lx0, lx1, lz0, lz1, 0.1, rgb(c["lcd_off"]))
-        face.circle(lx, lz, m["led"]["r"], rgb(c["led_off"]))
-        for k in range(3):
-            cx, cy = face.p(lx + 1.0 + k * 1.15, lz)
-            r = (1.2 + 0.35 * k) * SCALE
-            face.draw.arc([cx - r, cy - r, cx + r, cy + r], -42, 42, fill=rgb("#8A8C96"), width=max(1, int(0.3 * SCALE)))
-        face.text("POWER", "GOTHIC.TTF", 1.2, lx + 2.8, lz - 2.6, rgb("#8A8C96"), anchor="centre")
-        # GAME BOY COLOR: GAME BOY in grey across -19.3..4.3, then COLOR's letters in their colours across 5.4..19.0.
-        fitted(face, "GAME BOY", "GOTHICBI.TTF", 3.6, -19.3, 4.3, 75.3, rgb(c["logo"]))
-        stretch = 13.6 / (text_width("COLOR", "comicbd.ttf", 3.9) - 0.4)
-        x = 5.4
-        for letter, colour in zip("COLOR", ("#E8213A", "#7A3FD8", "#2DB84A", "#F4C21C", "#2F6CE0")):
-            x += face.text(letter, "comicbd.ttf", 3.9, x, 75.6, rgb(colour), stretch=stretch) - 0.1
+        face.circle(lx + 0.3, lz - 0.35, 0.4, mixed(c["led_off"], "#FFFFFF", 0.16))
+        return face
+    face.rounded(wx0, wx1, wz0, wz1, 0.5, rgb(c["frame"]))
+    face.rounded(lx0, lx1, lz0, lz1, 0.1, rgb(c["lcd_off"]))
+    face.circle(lx, lz, m["led"]["r"], rgb(c["led_off"]))
+    ink = rgb("#93A5B2")
+    for k in range(3):                                     # the light's three crescents
+        cx = lx + 2.55 + 1.9 * k
+        arc = bend(cx - 1.1, lz, 1.25, 1.35, -58, 58)
+        inner = bend(cx - 1.75, lz, 1.55, 1.5, 48, -48)
+        face.polygon(arc + inner, ink)
+    words(face, "power", ink, dx=-0.95, dz=-0.3, bold=1)
+    logo = color_logo(round(4.5 * SCALE))
+    logo = logo.resize((round(38.6 * SCALE), logo.height), Image.LANCZOS)
+    face.img.alpha_composite(logo, tuple(round(v) for v in face.p(-19.5, 73.8 + 2.25)))
     return face
 
 
@@ -807,14 +835,33 @@ def sheen(kind):
     return layer.filter(ImageFilter.GaussianBlur(w * 0.05))
 
 
+def window_shade(kind):
+    """The shade the window's edges throw on the LCD sunk behind it, most from the top and the left (an L layer at the
+    video's size)."""
+    m = L.MODELS[kind]
+    x0, x1, z0, z1 = m["lens"]["rect"]
+    w, h = m["video"]
+    sx, sz = w / (x1 - x0), h / (z1 - z0)
+    wx0, wx1, wz0, wz1 = m["window"]
+    box = [(wx0 - x0) * sx, (z1 - wz1) * sz, (wx1 - x0) * sx, (z1 - wz0) * sz]
+    inside, open_ = Image.new("L", (w, h), 0), Image.new("L", (w, h), 255)
+    ImageDraw.Draw(inside).rectangle(box, fill=255)
+    ImageDraw.Draw(open_).rectangle([box[0] + 3.5, box[1] + 5.5, box[2] - 0.5, box[3] - 0.5], fill=0)
+    soft = open_.filter(ImageFilter.GaussianBlur(4.0)).point(lambda v: round(v * 0.62))
+    return ImageChops.multiply(soft, inside)
+
+
 class Lens:
-    """A card's lens, ready to compose frames of its video: the lens off, the light's layer, the sheen."""
+    """A card's lens, ready to compose frames of its video: the lens off, the light's layer, the window's shade, the
+    sheen."""
 
     def __init__(self, kind):
         self.kind = kind
         self.base = lens_base(kind)
         self.glow = led_glow(kind)
         self.sheen = sheen(kind)
+        self.shade = window_shade(kind)
+        self.black = Image.new("RGB", self.base.size, (14, 16, 10))
         self.white = Image.new("RGB", self.base.size, (255, 255, 255))
         (self.px, self.py, self.pw, self.ph), _ = lcd_box(kind)
 
@@ -824,6 +871,7 @@ class Lens:
         if lcd is not None:
             big = lcd.resize((self.pw, self.ph), Image.NEAREST).filter(ImageFilter.GaussianBlur(0.45))
             out.paste(big, (self.px, self.py))
+        out = Image.composite(self.black, out, self.shade)
         if led > 0:
             glow = self.glow.copy()
             glow.putalpha(glow.getchannel("A").point(lambda a: round(a * min(1.0, led))))

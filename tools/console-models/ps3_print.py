@@ -1,350 +1,322 @@
-"""The PlayStation 3 set's printing, for the console theme's PlayStation 3 model (tools/console-models/ps3.py).
+"""The PlayStation 3 card's printing (ps3_print.png, ps3_parts.png), for the console theme's model (ps3.py, ps3_pad.py).
 
-Draws its atlas, its regions as ps3_layout.py places them, each in millimetres as the model's planar UVs map it: the
-top seen from above (PLAYSTATION 3, its letters built from strokes in the logo's squared, slanted manner, reading from
-the back to the front); the front (the flap with its three lights, the drive's chrome face with the slot and the
-PlayStation mark, the black lip with the eject and power marks, the power light and SONY); the base's front (its
-grille); the right end (the two bands of vents following the top's arc and the row of format marks between them), the
-left end (the hard disk's door, the vent slots) and the back (the ports); the chrome strip's sheen; the Blu-ray's two
-sides (a made-up game, Odyssey); and the swatches small parts take their colour from. Run it with the system Python
-(Pillow):
+Two images, laid out as ps3_layout.REGIONS and PARTS say, each face in millimetres as the model's planar UVs map it. `print`:
+the console's two ends (the right one's vents and format marks, the left one's hard disk cover), its back with its sockets, the
+lid's light, the patch of it PLAYSTATION 3 is on, the grille along the base's front edge, and swatches. `parts`: the drive's
+chrome face with the PlayStation mark, the black shelf with the eject and power marks and SONY, the SIXAXIS's face and buttons,
+the disc's label (a made-up game, Odyssey), and swatches. PLAYSTATION 3 is ps3_lettering.svg, SONY and the PlayStation mark
+ps2_lettering.svg, DVD and Compact Disc their own files (all from Wikimedia Commons, public domain as text logos); the other
+format marks are only words. Run it with the system Python (Pillow, ImageMagick):
 
     python tools/console-models/ps3_print.py <out folder>
-
-It writes ps3_print.png there.
 """
 
 import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ps3_layout as L  # noqa: E402
+from n64_print import coverage  # noqa: E402
+from ps2_layout import arm  # noqa: E402
+from ps2_print import cross_plate, drawn  # noqa: E402
+from ps4_print import SYMBOLS, filled, mark, swell, view  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import shade  # noqa: E402
-from windows_pc_print import FONTS, Region, mix  # noqa: E402
+from windows_pc_print import Region, mix  # noqa: E402
+from xbox_print import stamped, swatches  # noqa: E402
 
-CASE = L.CASE
-MATTE = (52, 52, 58)
-VENT = (66, 66, 72)           # the right end's panel between its vents, catching the light
-LOGO_GREY = (168, 170, 176)
-MARK = (205, 205, 210)
-TOP_Z = 100.0                 # the ends' and the back's regions run from here down to the table
-
-
-# ---- Lettering -------------------------------------------------------------------------------------------------------
-
-# PLAYSTATION 3's letters as strokes, in the logo's manner: squared, wide, slanted, rounded at the joints. A letter is
-# (width, strokes) in units of its height, x to the right and y down.
-GLYPHS = {
-    "P": (1.35, [[(0, 1), (0, 0), (1.35, 0), (1.35, 0.56), (0, 0.56)]]),
-    "L": (1.2, [[(0, 0), (0, 1), (1.2, 1)]]),
-    "A": (1.4, [[(0, 1), (0.36, 0), (1.4, 0), (1.4, 1)], [(0.22, 0.6), (1.4, 0.6)]]),
-    "Y": (1.35, [[(0, 0), (0, 0.46), (1.35, 0.46)], [(1.35, 0), (1.35, 1), (0.1, 1)]]),
-    "S": (1.4, [[(1.4, 0), (0, 0), (0, 0.5), (1.4, 0.5), (1.4, 1), (0, 1)]]),
-    "T": (1.4, [[(0, 0), (1.4, 0)], [(0.7, 0), (0.7, 1)]]),
-    "I": (0.0, [[(0, 0), (0, 1)]]),
-    "O": (1.4, [[(0, 0), (1.4, 0), (1.4, 1), (0, 1), (0, 0)]]),
-    "N": (1.4, [[(0, 1), (0, 0), (1.4, 0), (1.4, 1)]]),
-    "3": (1.4, [[(0, 0), (1.4, 0), (1.4, 1), (0, 1)], [(0.28, 0.5), (1.4, 0.5)]]),
-}
-STROKE = 0.2                  # the pen, in letter heights
-SLANT = 0.24                  # how far a letter's top leans right, in letter heights
+LID, SHEEN = (9, 9, 11), (66, 69, 78)
+BODY, BACK, HOLE = (42, 43, 46), (40, 41, 44), (7, 7, 8)
+CHROME = (190, 193, 200)
+TONES = dict(lid=LID, lid_edge=(58, 60, 66), flap=(15, 15, 18), body=(40, 41, 45), body_edge=(66, 68, 73), under=(24, 24, 26), base=(27, 27, 30), gap=(5, 5, 6),
+             rubber=(20, 20, 21), dark=(4, 4, 5), groove=(13, 13, 15))
+PAD_BODY, PAD_DISC = (80, 82, 88), (70, 72, 78)
+PART_TONES = dict(chrome=CHROME, chrome_edge=(202, 205, 211), recess=(120, 122, 127), slot=(12, 12, 13), slot_edge=(60, 61, 64), shelf=(12, 12, 14), unlit=(118, 121, 128),
+                  red=(255, 44, 30), green=(56, 255, 120), blue=(60, 130, 255), body=PAD_BODY, shine=(52, 54, 60), key=(116, 120, 131), cap=(108, 112, 122), boot=(50, 52, 57),
+                  dark=(8, 8, 9), white=(236, 238, 242), metal=(112, 114, 120), port=(150, 34, 28))
+MARK = dict(yellow=(240, 186, 40), green=(44, 160, 130), blue=(64, 130, 200), red=(206, 40, 44))
 
 
-def lettering(text, height, length, colour, gap=0.55, space=1.15):
-    """text in the logo's letters, height pixels tall, stretched along to length pixels: an RGBA strip."""
-    pen = STROKE * height
-    advance = []
-    for ch in text:
-        advance.append(space if ch == " " else GLYPHS[ch][0])
-    units = sum(advance) + gap * (len(text) - 1) + SLANT + STROKE
-    scale_x = length / (units * height)
-    img = Image.new("RGBA", (round(length + 2 * pen), round(height + 2 * pen)), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    x = pen / 2 + pen / 2
-    for ch, w in zip(text, advance):
-        if ch != " ":
-            for stroke in GLYPHS[ch][1]:
-                pts = [(x + (px + SLANT * (1 - py)) * height * scale_x, pen + py * height * (1 - STROKE))
-                       for px, py in stroke]
-                d.line(pts, fill=colour, width=round(pen), joint="curve")
-                for p in (pts[0], pts[-1]):
-                    d.ellipse([p[0] - pen / 2, p[1] - pen / 2, p[0] + pen / 2, p[1] + pen / 2], fill=colour)
-        x += (w + gap) * height * scale_x
-    return img
+# ---- The ends --------------------------------------------------------------------------------------------------------------
+
+def outline(d):
+    """The lens's outline from the side, d in from its edge: (y, z), from its front edge round over the top."""
+    top = [(y, z - d) for y, z in L.arc_points(L.TOP, 1.2 + d, L.LID[1] - d, 40)]
+    low = [(y, z + d) for y, z in L.arc_points(L.LOW, L.REAR[0][0] - d, L.NOSE[2][0] + d, 40)]
+    return top + [(L.REAR[1][0] - d, L.REAR[1][1]), *low, (d, L.NOSE[1][1])]
 
 
-def turned_text(text, font, size_px, colour, angle):
-    """text set in a font and turned by angle degrees (anticlockwise), on a transparent ground."""
-    f = ImageFont.truetype(FONTS + font, size_px)
-    box = f.getbbox(text)
-    img = Image.new("RGBA", (box[2] - box[0] + 8, box[3] - box[1] + 8), (0, 0, 0, 0))
-    ImageDraw.Draw(img).text((4 - box[0], 4 - box[1]), text, font=f, fill=colour)
-    return img.rotate(angle, expand=True, resample=Image.BICUBIC)
+def end(region, colour, flipped):
+    """An end's print and where a point (y, z) of it is: from the right the front is at the left, from the left at the right."""
+    y0, y1, z0, z1 = L.END_VIEW
+    reg = filled(region, y1 - y0, z1 - z0, lambda i, j: shade(colour, 0.10 - 0.24 * j))
+    return reg, lambda y, z: (y1 - y if flipped else y - y0, z1 - z)
 
 
-def place(reg, img, cx, cy):
-    """Pastes img with its middle at (cx, cy) millimetres in reg."""
-    x, y = reg.p(cx, cy)
-    reg.img.alpha_composite(img, (round(x - img.width / 2), round(y - img.height / 2)))
-
-
-# ---- The console -----------------------------------------------------------------------------------------------------
-
-def top():
-    """The top from above, the front at the bottom: the case, and PLAYSTATION 3 reading from the back (the top) to
-    the front, its letters' tops towards the right end."""
-    w, d = L.WIDTH, L.DEPTH
-    reg = Region(L.REGIONS["top"], w, d, CASE + (255,))
-    lg = L.LOGO
-    y0, y1 = lg["y"]
-    strip = lettering("PLAYSTATION 3", lg["height"] * reg.sy, (y1 - y0) * reg.sy, LOGO_GREY + (255,))
-    strip = strip.rotate(-90, expand=True, resample=Image.BICUBIC)
-    place(reg, strip, lg["x"] + w / 2, d - (y0 + y1) / 2)
-    return reg
-
-
-def ps_mark(reg, cx, cy, h):
-    """The PlayStation mark, h tall, its middle at (cx, cy): the red P standing over the S lying in yellow, green and
-    blue, as the drive's face has it."""
-    w = h * 0.95
-    left, base = cx - w / 2, cy + h / 2
-    for k, colour in enumerate(((246, 190, 30), (40, 168, 92), (48, 104, 206))):     # the S's three bands, lying
-        y = base - h * 0.34 + k * h * 0.11
-        reg.poly([(left + k * w * 0.1, y), (left + w * 0.82 + k * w * 0.06, y - h * 0.08),
-                  (left + w + k * w * 0.02, y - h * 0.02), (left + w * 0.2 + k * w * 0.1, y + h * 0.1)], colour)
-    red = (222, 36, 40)
-    reg.poly([(cx - w * 0.16, cy - h / 2), (cx - w * 0.02, cy - h / 2), (cx - w * 0.02, base - h * 0.08),
-              (cx - w * 0.16, base - h * 0.02)], red)                                     # the P's stem
-    reg.poly([(cx - w * 0.02, cy - h / 2), (cx + w * 0.22, cy - h * 0.42), (cx + w * 0.3, cy - h * 0.22),
-              (cx + w * 0.22, cy - h * 0.02), (cx - w * 0.02, cy + h * 0.06), (cx - w * 0.02, cy - h * 0.06),
-              (cx + w * 0.12, cy - h * 0.12), (cx + w * 0.14, cy - h * 0.28), (cx - w * 0.02, cy - h * 0.34)], red)
-
-
-def chrome(reg, x0, x1, z0, z1, at):
-    """The drive's chrome face between z0 and z1: bright where it faces the light, darker towards its foot, as the
-    photographs show it."""
-    stops = [(0.0, (244, 245, 248)), (0.2, (255, 255, 255)), (0.5, (232, 234, 238)), (0.66, (170, 172, 180)),
-             (0.82, (110, 112, 120)), (1.0, (150, 152, 160))]
-    for k in range(48):
-        t0, t1 = k / 48, (k + 1) / 48
-        t = (t0 + t1) / 2
-        for (a, ca), (b, cb) in zip(stops, stops[1:]):
-            if a <= t <= b:
-                colour = mix(ca, cb, (t - a) / (b - a))
-                break
-        reg.rect_(*at(x0, z1 - (z1 - z0) * t0), *at(x1, z1 - (z1 - z0) * t1), colour)
-
-
-def front():
-    """The front, (x, z) as the viewer sees it: the flap, the band over it, the drive's chrome face, the lip."""
-    w = L.WIDTH
-    z_lo, z_hi = L.FRONT_REGION
-    reg = Region(L.REGIONS["front"], w, z_hi - z_lo, CASE + (255,))
-
-    def at(x, z):
-        return x + w / 2, z_hi - z
-
-    (fx0, fx1), ft = L.FLAP["x"], L.FLAP["top"]
-    reg.rect_(*at(fx0, ft), *at(fx1, L.UNDER), shade(CASE, 0.04))                       # the flap's face
-    reg.line([at(fx0, L.UNDER + 0.6), at(fx1, L.UNDER + 0.6)], (6, 6, 7), 0.5)
-    dx, dz = L.FLAP["dots"]
-    for k in range(3):
-        reg.circle(*at(dx + (k - 1) * 2.6, dz), 0.45, (70, 72, 78))
-    (dx0, dx1), (dz0, dz1) = L.DRIVE["x"], L.DRIVE["z"]
-    chrome(reg, dx0, dx1, dz0, dz1, at)
-    reg.poly([at(dx1 - 4.0, dz1), at(dx1, dz1), at(dx1, dz0), at(dx1 - 1.5, dz0)], (90, 92, 100))   # its end's bevel
-    reg.line([at(dx0, dz1), at(dx1, dz1)], (30, 30, 34), 0.5)
-    (sx0, sx1), (sz0, sz1) = L.SLOT["x"], L.SLOT["z"]
-    reg.rect_(*at(sx0 - 1.2, sz1 + 1.0), *at(sx1 + 1.2, sz0 - 1.0), (120, 122, 128), r=1.4)  # the slot's chrome lip
-    reg.rect_(*at(sx0, sz1), *at(sx1, sz0), (10, 10, 12), r=1.0)
-    ps_mark(reg, *at(*L.PS_MARK["at"]), L.PS_MARK["height"])
-    # The lip: its sloping top (from L.LIP's top down to its nose) carries the marks; its face, the light and SONY.
-    ex, ez = L.EJECT
-    reg.poly([at(ex - 2.0, ez - 0.2), at(ex + 2.0, ez - 0.2), at(ex, ez + 1.9)], MARK)
-    reg.rect_(*at(ex - 2.0, ez - 0.8), *at(ex + 2.0, ez - 1.4), MARK)
-    px, pz = L.POWER
-    reg.text("I/", "arial.ttf", 3.0, *at(px - 2.4, pz), MARK)
-    reg.circle(*at(px + 1.6, pz), 1.3, outline=MARK, width=0.45)
-    reg.rect_(*at(px + 1.35, pz + 1.9), *at(px + 1.85, pz + 0.2), CASE)
-    reg.rect_(*at(px + 1.38, pz + 1.7), *at(px + 1.82, pz + 0.1), MARK)
-    sony = turned_text("SONY", "timesbd.ttf", round(2.8 * reg.sy), MARK + (255,), -90)
-    place(reg, sony, *at(*L.SONY))
-    lx, lz = L.LIGHT["at"]
-    lw, lh = L.LIGHT["size"]
-    for k in (-1, 1):                                                                      # the light's two bars: off
-        reg.rect_(*at(lx + k * 0.9 - 0.35, lz + lh / 2), *at(lx + k * 0.9 + 0.35, lz - lh / 2), (96, 30, 26))
-    reg.line([at(L.LIP["x"][0], L.LIP["nose"]), at(L.LIP["x"][1], L.LIP["nose"])], (40, 40, 44), 0.4)
-    return reg
-
-
-def base():
-    """The base's front, set back under the flap and the lip: its grille of square holes."""
-    w = L.WIDTH
-    reg = Region(L.REGIONS["base"], w, L.UNDER, MATTE + (255,))
-
-    def at(x, z):
-        return x + w / 2, L.UNDER - z
-    for j in range(7):
-        z = 3.0 + j * 3.1
-        x_end = L.right_x(z + 2.0) - 5.0
-        x = -w / 2 + 6.0
-        while x + 2.0 < x_end:
-            reg.rect_(*at(x, z + 2.0), *at(x + 2.0, z), (5, 5, 6))
-            x += 3.1
-    return reg
-
-
-def grille(reg, at, y0, y1, z_hi, z_lo, pitch=2.7, hole=1.6):
-    """A band of square vent holes between z_lo(y) and z_hi(y), from y0 to y1."""
-    y = y0
-    while y < y1:
-        z = z_lo(y) + 0.5
-        while z + hole < z_hi(y) - 0.5:
-            reg.rect_(*at(y, z + hole), *at(y + hole, z), (6, 6, 7))
-            z += pitch
-        y += pitch
+def seam(reg, at):
+    (y0, z0), (y1, z1) = L.SEAM
+    reg.line([at(y0, z0), at(y1, z1)], (6, 6, 7), 0.8)
+    reg.line([at(y0, z0 - 0.7), at(y1, z1 - 0.7)], shade(BODY, 0.25), 0.4)
 
 
 def right():
-    """The right end, seen from the right (the front at the left): the top's wrap following its arc, the two bands of
-    vents and the row of format marks between them."""
-    reg = Region(L.REGIONS["right"], 280.0, TOP_Z, VENT + (255,))
-
-    def at(y, z):
-        return y, TOP_Z - z
-    cover = [at(y, L.top_z(y) - L.SHOULDER - 1.2) for y in range(0, 281, 4)]
-    reg.poly([at(0, TOP_Z)] + cover + [at(280, TOP_Z)], CASE)                       # the top's glossy wrap
-    reg.line(cover, (120, 122, 128), 0.6)                                            # its edge, catching the light
-    t = L.top_z
-    grille(reg, at, 14.0, 260.0, lambda y: t(y) - 14.0, lambda y: max(4.0, t(y) - 32.0))
-    grille(reg, at, 18.0, 256.0, lambda y: t(y) - 39.0, lambda y: max(5.0, t(y) - 60.0))
-    row = [at(y, t(y) - 35.5) for y in range(12, 265, 4)]
-    reg.line(row, (44, 44, 50), 5.0)
-    marks = ["Blu-ray Disc", "DVD", "CD", "SACD", "dts", "DOLBY", "Bluetooth", "HDMI"]
-    for k, text in enumerate(marks):
-        y = 40.0 + k * 26.0
-        img = turned_text(text, "arialbd.ttf", round(2.3 * reg.sy), (120, 122, 128, 255),
-                          math.degrees(math.atan2(t(y + 2) - t(y - 2), 4.0)))
-        place(reg, img, *at(y, t(y) - 35.5))
+    reg, at = end(L.REGIONS["right"], BODY, False)
+    frame = [at(*p) for p in outline(1.7)]
+    reg.line(frame + frame[:1], shade(BODY, -0.55), 0.5)
+    seam(reg, at)
+    H = L.HOLES
+    for y0, y1, z0 in H["rows"]:
+        for k in range(int((y1 - y0) / H["pitch"] + 1.5)):
+            y = y0 + H["pitch"] * k
+            z, s = z0 + H["rise"] * (y - 55.0), H["size"] / 2
+            reg.rect_(*at(y - s, z + s), *at(y + s, z - s), HOLE, 0.3)
+    ink = shade(BODY, 0.42)
+    on = lambda y: at(y, 51.6 + H["rise"] * (y - 85.0))  # noqa: E731
+    for svg, y, size in (("dvd_logo.svg", 99.0, (7.0, 3.6)), ("compact_disc_logo.svg", 123.0, (6.4, 4.2))):
+        stamped(reg, coverage(svg, None, 300), on(y), size, ink)
+    for word, y, size in (("Blu-ray", 86.0, 3.2), ("SA-CD", 111.0, 2.6), ("DOLBY", 134.0, 2.7), ("DOLBY", 147.0, 2.7), ("dts", 160.0, 4.0), ("Bluetooth", 176.0, 2.8), ("HDMI", 192.0, 4.2)):
+        reg.text(word, "arialbd.ttf", size, *on(y), ink)
     return reg
 
 
 def left():
-    """The left end, seen from the left (the back at the left): the top's wrap, the seam's two lines, the hard disk's
-    door and the vent slots along the foot."""
-    reg = Region(L.REGIONS["left"], 280.0, TOP_Z, MATTE + (255,))
-
-    def at(y, z):
-        return L.DEPTH - y, TOP_Z - z
-    cover = [at(y, L.top_z(y) - 15.0) for y in range(0, 281, 4)]
-    reg.poly([at(0, TOP_Z)] + cover + [at(280, TOP_Z)], CASE)
-    reg.line(cover, (6, 6, 7), 0.7)
-    reg.line([at(y, L.top_z(y) - 19.0) for y in range(10, 270, 4)], (8, 8, 9), 0.5)
-    reg.rect_(*at(196.0, 36.0), *at(76.0, 14.0), (30, 30, 33), r=1.5, outline=(10, 10, 11), width=0.5)
-    reg.rect_(*at(98.0, 30.0), *at(84.0, 24.0), (60, 62, 68), r=0.6)                   # the door's sticker
-    for k in range(9):
-        y = 36.0 + k * 24.0
-        reg.rect_(*at(y + 9.0, 8.0), *at(y, 5.5), (5, 5, 6), r=0.6)
+    reg, at = end(L.REGIONS["left"], BODY, True)
+    line, lift = shade(BODY, -0.6), shade(BODY, 0.2)
+    top = [at(y, z - 1.7) for y, z in L.arc_points(L.TOP, 3.0, L.LID[1] - 1.5, 40)]
+    low = [at(y, z + 1.0) for y, z in L.arc_points(L.LOW, L.NOSE[2][0], L.BASE["back"], 40)]
+    reg.line(top, line, 0.6)
+    reg.line(low, line, 0.6)
+    reg.line([(x, y + 1.9) for x, y in low], line, 0.4)
+    (y0, z0), (y1, z1) = L.SEAM
+    reg.line([at(0.0, z0 - 1.6), at(y1, z1)], (6, 6, 7), 0.8)
+    reg.rect_(*at(205.0, 35.5), *at(89.0, 11.0), None, 1.4, line, 0.6)
+    for k in range(3):                                      # what it says on the hard disk's cover, too small to read
+        reg.rect_(*at(177.0, 29.6 - 3.4 * k), *at(108.0 + 6.0 * k, 28.2 - 3.4 * k), lift)
+    reg.rect_(*at(150.0, 88.0), *at(118.0, 72.0), None, 0.8, shade(BODY, 0.12), 0.4)
+    for k in range(8):
+        y = 91.5 + 14.6 * k
+        reg.rect_(*at(y + 11.4, 4.6), *at(y, 2.4), HOLE, 0.5)
     return reg
+
+
+# ---- The back ---------------------------------------------------------------------------------------------------------------
+
+def louvres(reg, at, xs, zs, skip=()):
+    for i, x in enumerate(xs):
+        for j, z in enumerate(zs):
+            if (i, j) not in skip:
+                reg.rect_(*at(x, z + 1.5), *at(x + 12.6, z - 1.5), HOLE, 0.4)
 
 
 def back():
-    """The back, seen from behind (the right end at the left): the top's lip and the base's ports."""
-    w = L.WIDTH
-    reg = Region(L.REGIONS["back"], w, 62.0, MATTE + (255,))
-
-    def at(x, z):
-        return w / 2 - x, 62.0 - z
-    reg.rect_(*at(w / 2, 62.0), *at(-w / 2, 46.0), CASE)
-    reg.line([at(w / 2, 46.0), at(-w / 2, 46.0)], (6, 6, 7), 0.6)
-    for x0 in range(110, 30, -6):                                         # the fan's outlet
-        reg.rect_(*at(x0, 34.0), *at(x0 - 3.5, 8.0), (6, 6, 7))
-    reg.rect_(*at(100.0, 40.0), *at(40.0, 35.0), (196, 198, 202))         # the serial label
-    for x0, w0, h0 in ((18.0, 9.0, 3.0), (2.0, 8.0, 7.0), (-12.0, 5.0, 5.0), (-26.0, 10.0, 3.5)):
-        reg.rect_(*at(x0, 30.0), *at(x0 - w0, 30.0 - h0), (8, 8, 9))      # HDMI, LAN, optical, AV multi out
-    for x0 in range(-4, -60, -6):
-        reg.rect_(*at(x0, 20.0), *at(x0 - 3.5, 8.0), (6, 6, 7))
-    reg.rect_(*at(-118.0, 36.0), *at(-136.0, 12.0), (14, 14, 16), outline=(40, 40, 44), width=0.5)
-    reg.rect_(*at(-122.0, 34.0), *at(-132.0, 28.0), (36, 36, 40))         # MAIN POWER
-    reg.rect_(*at(-121.0, 24.0), *at(-133.0, 15.0), (4, 4, 5))            # AC IN
+    """The back as seen from behind: a is how far right of the middle that way."""
+    a0, a1, z0, z1 = L.BACK_VIEW
+    reg, at = view(L.REGIONS["back"], a0, a1, z0, z1, lambda i, j: shade(BACK, 0.06 - 0.12 * j))
+    line, ink = shade(BACK, -0.6), (128, 130, 136)
+    seam_z = L.REAR[2][1]
+    reg.rect_(*at(a0, z1), *at(a1, seam_z + 0.4), (24, 24, 27))
+    reg.line([at(a0, seam_z), at(a1, seam_z)], (6, 6, 7), 0.8)
+    reg.line([at(a0, 53.4), at(a1, 53.4)], line, 0.4)
+    # The base's cover plate, its lower corner stepped where the base is.
+    reg.line([at(-113.0, 44.0), at(-111.0, 13.6), at(-79.6, 13.6), at(-77.4, 6.6), at(152.0, 6.6), at(154.0, 47.0)], line, 0.6)
+    louvres(reg, at, [-86.6 + 14.3 * k for k in range(6)], [29.4, 24.6, 20.0, 15.2, 10.6], skip=((0, 3), (0, 4)))
+    louvres(reg, at, [13.8 + 14.3 * k for k in range(6)], [24.6, 19.8, 15.2, 10.4])
+    reg.rect_(*at(-61.6, 40.6), *at(-1.4, 33.0), (222, 223, 226), 0.8)
+    for word, a in (("SERIAL:", -52.0), ("CECHA01", -12.0)):
+        reg.text(word, "arial.ttf", 2.6, *at(a, 35.6), (110, 111, 115))
+    for word, a, z in (("HDMI OUT", 25.6, 46.4), ("LAN", 46.0, 46.4), ("DIGITAL OUT", 68.0, 46.4), ("AV MULTI OUT", 90.0, 46.4), ("(OPTICAL)", 69.0, 29.0),
+                       ("AC IN", 114.6, 16.2), ("MAIN POWER", 137.0, 47.6)):
+        reg.text(word, "arial.ttf", 2.7, *at(a, z), ink)
+    sockets(reg, at)
     return reg
 
 
-def strip():
-    """The chrome strip round the top's front edge, across its curve: from the top (the region's top) round to the
-    front face (its foot)."""
-    reg = Region(L.REGIONS["strip"], 1.0, 1.0, CASE + (255,))
-    stops = [(0.0, (120, 122, 128)), (0.14, (208, 210, 216)), (0.3, (250, 251, 254)), (0.46, (238, 240, 244)),
-             (0.6, (118, 120, 128)), (0.78, (196, 198, 204)), (1.0, (150, 152, 160))]
-    for k in range(64):
-        t = (k + 0.5) / 64
-        for (a, ca), (b, cb) in zip(stops, stops[1:]):
-            if a <= t <= b:
-                reg.rect_(0, k / 64, 1, (k + 1) / 64, mix(ca, cb, (t - a) / (b - a)))
-                break
+def sockets(reg, at):
+    metal, line = (150, 152, 157), (12, 12, 13)
+    shape = [(18.6, 42.6), (34.4, 42.6), (34.4, 38.6), (31.8, 36.4), (21.2, 36.4), (18.6, 38.6)]
+    reg.poly([at(*p) for p in shape], metal)
+    reg.poly([at(26.5 + (a - 26.5) * 0.88, 39.6 + (z - 39.6) * 0.7) for a, z in shape], HOLE)
+    for a0, a1, z0, z1 in ((39.6, 58.6, 30.4, 43.4), (63.0, 74.4, 32.0, 42.2), (78.4, 101.8, 33.0, 42.2), (125.2, 149.0, 28.4, 44.0)):
+        reg.rect_(*at(a0, z1), *at(a1, z0), None, 0.8, line, 0.6)
+    reg.rect_(*at(43.4, 41.2), *at(55.8, 34.0), HOLE)
+    reg.rect_(*at(46.4, 34.2), *at(52.8, 31.4), HOLE)
+    reg.rect_(*at(65.0, 41.4), *at(72.6, 34.0), (26, 26, 28), 1.0, line, 0.4)
+    reg.rect_(*at(81.0, 40.6), *at(99.6, 35.0), HOLE, 0.4, metal, 0.4)
+    reg.rect_(*at(84.0, 39.4), *at(97.4, 38.0), (92, 93, 97))
+    reg.rect_(*at(128.4, 41.6), *at(146.4, 30.0), (30, 30, 33), 0.6, line, 0.8)
+    reg.rect_(*at(131.6, 35.4), *at(132.4, 32.0), (226, 228, 232))
+    reg.circle(*at(141.8, 35.6), 1.7, None, (226, 228, 232), 0.5)
+    reg.poly([at(*p) for p in ((124.6, 24.6), (149.4, 24.6), (149.4, 12.4), (145.2, 8.2), (128.8, 8.2), (124.6, 12.4))], HOLE)
+    for a, z in ((132.6, 22.6), (146.4, 22.6), (138.4, 16.4)):
+        reg.rect_(*at(a - 0.9, z + 2.0), *at(a + 0.9, z - 2.0), metal)
+
+
+# ---- The lid and the grille ----------------------------------------------------------------------------------------------------
+
+def lid_light(x, y):
+    """The glossy lid's own colour at a point of it: a window's soft reflection down its far half, strongest at the top as it
+    stands, and a fainter one along the strip."""
+    edge = 176.0 + 0.10 * x
+    window = swell((y - edge) / 16.0) * (1.0 - 0.45 * swell((y - 215.0) / 60.0)) * (0.62 + 0.38 * swell((x + L.HALF) / (2 * L.HALF)))
+    near = 0.30 * swell((78.0 - y) / 30.0)
+    return mix(LID, SHEEN, min(1.0, 0.72 * window + near))
+
+
+def lid():
+    y0, y1 = L.LID
+    return filled(L.REGIONS["top"], 2 * L.HALF, y1 - y0, lambda i, j: lid_light(-L.HALF + 2 * L.HALF * i, y1 - (y1 - y0) * j))
+
+
+def word():
+    """PLAYSTATION 3's patch, read from the back of the lid to its front, its ground the lid's own light there."""
+    x0, x1, y0, y1 = L.WORD_VIEW
+    reg = filled(L.REGIONS["word"], y1 - y0, x1 - x0, lambda i, j: lid_light(x1 - (x1 - x0) * j, y1 - (y1 - y0) * i))
+    x, y = L.WORD["at"]
+    stamped(reg, coverage("ps3_lettering.svg", None, 260), (y1 - y, x1 - x), L.WORD["size"], (186, 188, 194))
     return reg
 
 
-# ---- The disc --------------------------------------------------------------------------------------------------------
+def grille():
+    """The base's leaning front edge: two rows of square holes, chrome round its foot and its ends."""
+    G, B = L.GRILLE, L.BASE
+    w, h = B["right"] - B["left"], math.hypot(B["front"] - B["lean"][0], B["lean"][1])
+    reg, at = view(L.REGIONS["grille"], 0.0, w, 0.0, h, lambda i, j: (31, 31, 34))
+    for k in range(int(w / G["pitch"])):
+        for b in G["rows"]:
+            a = 1.6 + G["pitch"] * k
+            reg.rect_(*at(a, b + G["high"]), *at(a + G["wide"], b), (4, 4, 5), 0.3)
+    reg.rect_(*at(0.0, 0.9), *at(w, 0.0), CHROME)
+    for a in (0.0, w - 0.9):
+        reg.rect_(*at(a, h), *at(a + 0.9, 0.0), CHROME)
+    return reg
 
-def disc_side():
-    """The Blu-ray's data side: silver with a violet sheen, the clear hub."""
+
+# ---- The drive ----------------------------------------------------------------------------------------------------------------
+
+def drive():
+    """The drive's chrome face, brightest up by the strip; the mark on it stands upright when the console does."""
+    reg, at = view(L.PARTS["drive"], L.FLAP["right"], L.HALF, 0.0, L.SLOPE, lambda i, j: mix((206, 209, 215), (150, 153, 161), swell(j * 1.2 - 0.15)))
+    reg.line([at(L.FLAP["right"], 2.7), at(L.HALF, 2.7)], (122, 125, 132), 0.35)
+    x, b = L.MARK["at"]
+    w, h = L.MARK["size"]
+    wide = max(px for name in MARK for px in [drawn([name], 100).width])
+    for name, colour in MARK.items():
+        ink = Image.new("L", (wide * 6, 600), 0)
+        ink.paste(drawn([name]), (0, 0))
+        turned = ink.rotate(-90, expand=True)
+        stamped(reg, turned, (at(x, b)[0] - 0.35, at(x, b)[1] + 0.35), (w, h), (96, 98, 104), 0.4)
+        stamped(reg, turned, at(x, b), (w, h), colour)
+    return reg
+
+
+def shelf():
+    """The black shelf in front of the drive, its chrome face reflected along the back of it."""
+    y0, y1 = L.NOSE[0][0], L.FOOT[0]
+    reg, at = view(L.PARTS["shelf"], L.FLAP["right"], L.HALF, y0, y1, lambda i, j: mix((11, 11, 13), (74, 77, 84), swell(1.0 - 2.1 * j) * 0.9))
+    ink = (224, 226, 231)
+    x, y = L.EJECT
+    peak = [(x, y + 3.6), (x + 3.0, y + 0.2), (x - 3.0, y + 0.2)]
+    reg.line([at(*p) for p in peak + peak[:2]], ink, 0.55)
+    reg.rect_(*at(x - 3.0, y - 0.8), *at(x + 3.0, y - 2.7), None, 0.0, ink, 0.5)
+    x, y = L.POWER
+    reg.line([at(x - 8.9, y + 2.8), at(x - 8.9, y - 2.8)], ink, 0.6)
+    reg.line([at(x - 4.4, y + 2.8), at(x - 6.6, y - 2.8)], ink, 0.6)
+    cx, cy = at(x, y - 0.3)
+    reg.draw.arc(reg.box(cx - 2.6, cy - 2.6, cx + 2.6, cy + 2.6), -60, 240, fill=ink, width=reg.width(0.6))
+    reg.line([at(x, y + 3.4), at(x, y + 0.2)], ink, 0.6)
+    along, tall = L.SONY["size"]
+    stamped(reg, drawn(["sony"]).rotate(-90, expand=True), at(*L.SONY["at"]), (tall, along), (150, 153, 160))
+    return reg
+
+
+# ---- The SIXAXIS and the disc ---------------------------------------------------------------------------------------------------
+
+def pad_face():
+    """The SIXAXIS from above. Its light is the model's (ps3_layout.glow), so this is its plastic's own colour."""
+    x0, x1, y0, y1 = L.PAD_VIEW
+    P = L.PAD
+    reg = Region(L.PARTS["face"], x1 - x0, y1 - y0, PAD_BODY)
+    at = lambda x, y: (x - x0, y1 - y)  # noqa: E731
+    line, edge, ink = shade(PAD_DISC, -0.5), shade(PAD_DISC, 0.22), (206, 208, 214)
+    for side in (-1, 1):
+        x = side * P["disc"]
+        reg.circle(*at(x, 0.0), P["disc_r"], PAD_DISC)
+        for dx, tone in ((0.35, edge), (0.0, line)):
+            reg.line([at(u + dx, v - dx) for u, v in cross_plate(x, 20.4, 7.4)], tone, 0.5)
+        for c, s in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            if side > 0:
+                reg.circle(*at(x + P["button"] * c, P["button"] * s), P["button_r"] + 0.8, (10, 10, 11))
+            else:
+                reg.poly([at(x + u * s + v * c, -u * c + v * s) for u, v in arm(0.8)], (10, 10, 11))
+                reg.line([at(x + u * s + v * c, -u * c + v * s) for u, v in ((-1.9, 15.6), (0.0, 17.6), (1.9, 15.6))], line, 0.4)
+        reg.circle(*at(side * P["stick"][0], P["stick"][1]), P["bowl_r"] + 0.4, (12, 12, 13))
+    x, y, w = P["sony"]
+    stamped(reg, drawn(["sony"]), at(x, y), (w, w / 5.69), (176, 179, 186))
+    for name in ("select", "start"):
+        x, y, w, h = P[name]
+        reg.text(name.upper(), "arialbd.ttf", 2.9, *at(x, P["words"]), ink)
+        shape = [(x - w / 2 - 0.8, y - h / 2 - 0.8), (x + w / 2 + 1.2, y), (x - w / 2 - 0.8, y + h / 2 + 0.8)] if name == "start" else \
+            [(x - w / 2 - 0.7, y - h / 2 - 0.7), (x + w / 2 + 0.7, y - h / 2 - 0.7), (x + w / 2 + 0.7, y + h / 2 + 0.7), (x - w / 2 - 0.7, y + h / 2 + 0.7)]
+        reg.poly([at(*p) for p in shape], (10, 10, 11))
+    reg.circle(*at(*P["ps"]), P["ps_r"] + 0.7, (16, 16, 18))
+    return reg
+
+
+def button(name):
+    r = L.PAD["button_r"]
+    reg = Region(L.PARTS[name], 2 * r, 2 * r, PART_TONES["shine"])
+    ink, w, at = SYMBOLS[name], 0.72, lambda u, v: (r + u, r - v)
+    if name == "circle":
+        reg.circle(*at(0, 0), 3.5, None, ink, w)
+        return reg
+    lines = dict(triangle=[[(0.0, 3.6), (3.5, -2.3), (-3.5, -2.3), (0.0, 3.6), (3.5, -2.3)]], cross=[[(-3.0, -3.0), (3.0, 3.0)], [(-3.0, 3.0), (3.0, -3.0)]],
+                 square=[[(-2.9, -2.9), (2.9, -2.9), (2.9, 2.9), (-2.9, 2.9), (-2.9, -2.9), (2.9, -2.9)]])[name]
+    for points in lines:
+        reg.draw.line([reg.p(*at(*p)) for p in points], fill=ink, width=reg.width(w), joint="curve")
+    return reg
+
+
+def ps_button():
+    r = L.PAD["ps_r"]
+    reg = Region(L.PARTS["ps"], 2 * r, 2 * r, (66, 68, 74))
+    stamped(reg, mark(), (r, r), (7.4, 5.8), (240, 241, 245))
+    return reg
+
+
+def disc():
+    """The Blu-ray's label, the art over it all but its hub, PLAYSTATION 3 in a band down its left side."""
     dm = L.DISC["diameter"]
-    reg = Region(L.REGIONS["disc"], dm, dm, (180, 182, 190, 255))
     c = dm / 2
-    for k in range(30, 0, -1):
-        r = 58.0 * k / 30
-        reg.circle(c, c, r, mix((150, 146, 176), (214, 216, 224), (k % 6) / 6))
-    reg.circle(c, c, 22.0, (196, 198, 204))
-    reg.circle(c, c, 16.5, (150, 156, 164))
-    reg.circle(c, c, 7.5, (40, 40, 44))
-    return reg
-
-
-def label():
-    """The Blu-ray's label: a made-up game, Odyssey."""
-    dm = L.DISC["diameter"]
-    reg = Region(L.REGIONS["label"], dm, dm, (20, 20, 24, 255))
-    c = dm / 2
+    reg = Region(L.PARTS["disc"], dm, dm, (20, 20, 24))
     art = space((600, 600)).convert("RGB")
-    ship(ImageDraw.Draw(art), 180, 330, 4.0, "#FFFFFF", "#FFB23C")
-    mask = Image.new("L", reg.img.size, 0)
-    md = ImageDraw.Draw(mask)
-    md.ellipse(reg.box(c - 58.0, c - 58.0, c + 58.0, c + 58.0), fill=255)
-    md.ellipse(reg.box(c - 21.0, c - 21.0, c + 21.0, c + 21.0), fill=0)
-    x0, y0, x1, y1 = reg.box(c - 58.0, c - 58.0, c + 58.0, c + 58.0)
-    layer = Image.new("RGBA", reg.img.size, (0, 0, 0, 0))
-    layer.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.img.paste(layer, (0, 0), mask)
-    reg.rect_(c - 58.0, c - 58.0, c + 58.0, c - 46.0, (18, 18, 20))                     # the black band
-    reg.text("ODYSSEY", "ariblk.ttf", 9.0, c, c - 34.0, (255, 214, 70))
-    reg.text("BD", "arialbd.ttf", 4.0, c + 38.0, c - 30.0, (230, 230, 236))
+    ship(ImageDraw.Draw(art), 200, 330, 4.0, "#FFFFFF", "#FFB23C")
+    whole = Image.new("L", reg.img.size, 0)
+    ImageDraw.Draw(whole).ellipse(reg.box(2.0, 2.0, dm - 2.0, dm - 2.0), fill=255)
+    reg.img.paste(art.resize(reg.img.size, Image.LANCZOS).convert("RGBA"), (0, 0), whole)
+    band = Image.new("L", reg.img.size, 0)
+    ImageDraw.Draw(band).rectangle(reg.box(0.0, 0.0, 22.0, dm), fill=255)
+    reg.img.paste((16, 16, 19, 255), (0, 0), ImageChops.darker(band, whole))
+    stamped(reg, coverage("ps3_lettering.svg", None, 200).rotate(90, expand=True), (13.0, c), (2.4, 62.0), (232, 234, 238))
     reg.circle(c, c, 21.0, (176, 180, 186), outline=(150, 150, 156), width=0.4)
+    reg.text("ODYSSEY", "ariblk.ttf", 10.0, c + 6.0, c - 36.0, (255, 214, 70))
     reg.circle(c, c, 7.5, (40, 40, 44))
     return reg
-
-
-def swatches(image, places, colours):
-    d = ImageDraw.Draw(image)
-    for name, (x, y) in places.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), front(), base(), right(), left(), back(), strip(), disc_side(), label()):
-        reg.paste(image)
-    swatches(image, L.SWATCHES, dict(case=CASE, matte=MATTE, under=(10, 10, 11), chrome=(214, 216, 222), slot=(8, 8, 9),
-                                     green=(80, 240, 120), red=(200, 40, 30), wedge=(44, 44, 50), dim=(64, 64, 70),
-                                     silver=(200, 202, 208)))
-    path = os.path.join(out, "ps3_print.png")
-    image.save(path, optimize=True)
-    print(path)
+    for name, regions, places, tones in (("print", [right(), back(), left(), lid(), word(), grille()], L.SWATCHES, TONES),
+                                         ("parts", [drive(), shelf(), pad_face(), ps_button(), disc()] + [button(b) for b in SYMBOLS], L.PART_SWATCHES, PART_TONES)):
+        image = Image.new("RGB", (L.ATLAS, L.ATLAS), (12, 12, 13))
+        for reg in regions:
+            reg.paste(image)
+        swatches(image, places, tones)
+        path = os.path.join(out, f"ps3_{name}.png")
+        image.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

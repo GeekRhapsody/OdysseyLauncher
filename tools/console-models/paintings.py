@@ -57,6 +57,16 @@ GULCH_GAME = ("a fictional 2020s high-definition remake of an arcade light-gun w
 HD_GULCH = "From " + GULCH_GAME + ": "
 HD_GULCH_GRID = (" in a 2x2 grid of four equal square panels, each whole with a margin round it, facing the viewer, "
                  "stylised modern 3D rendering in warm sunset light." + ON_GREEN)
+HD_KARTS = ("fictional 2012 high-definition kart racing game set among giant toys, as bright and glossy as modern "
+            "cartoon-styled 3D games")
+POCKET_2007 = ("fictional 2007 2D platform game for a pocket console with two screens, in the bright painted, softly shaded "
+               "sprite art of the time, cheerful and clean")
+POCKET_2011 = ("fictional 2011 snowboarding game for a pocket console, in the bright, smooth, simple 3D rendering of the "
+               "time, sunny and clean")
+CANOPY_GAME = ("fictional 2010s high-definition side-scrolling platform game set high in a rainforest, hand-painted like a modern "
+               "animated film: clean shapes, lush emerald greens, warm golden sunlight")
+ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
+              "lines between the panels, so they can be cut out.")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -252,6 +262,80 @@ PAINTINGS = {
     "from behind, steering into a left bend, its body turned so that a little of its right-hand side shows. Bottom left: "
     "a rounded blue 1980s coupe seen exactly from behind and slightly above. Bottom right: one tall palm tree with a slim "
     "curved trunk and a full crown of fronds, a tuft of grass at its foot." + ON_GREEN,
+    # The Wii U card's game, Whirligig Karts in high definition (wiiu_screens.py): what lies past its track, and its sprites.
+    "wiiu_karts_horizon": "The far background of a " + HD_KARTS + ", as one very wide panorama seen straight on from the "
+    "height of a tiny kart: a giant bright toy shop, with towers and arches of colourful building blocks, a red and white "
+    "helter-skelter, a big wheel of toy gears, shelves of wooden toys and big round windows with warm daylight behind them, "
+    "balloons high up. The skyline fills the lower half and stands on a perfectly straight horizontal line along the bottom "
+    "edge of the picture; the upper half is a pale blue painted ceiling with soft white clouds. No ground, no road, no "
+    "karts, no characters. Wide landscape, 3:2.",
+    "wiiu_karts_cat": "Four sprites from a " + HD_KARTS + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, glossy modern cartoon 3D rendering in soft daylight. All are the same tiny orange go-kart with fat "
+    "black tyres and two chrome exhaust pipes, driven by the same round orange tabby cat in a blue racing helmet with its "
+    "ears poking out. Top left: seen exactly from behind and slightly above, driving straight ahead. Top right: from "
+    "behind, steering into a left bend, kart and cat turned and leaning to the left. Bottom left: from behind, steering "
+    "into a right bend, kart and cat turned and leaning to the right. Bottom right: from behind, straight ahead, the cat "
+    "throwing one paw up in the air for joy." + ON_GREEN,
+    "wiiu_karts_props": "Four sprites from a " + HD_KARTS + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, glossy modern cartoon 3D rendering in soft daylight, none of them green. Top left: a tiny purple "
+    "go-kart driven by a lanky purple frog with yellow goggles, seen exactly from behind and slightly above. Top right: a "
+    "tiny silver and red go-kart driven by a little round robot with a propeller on its hat, seen exactly from behind and "
+    "slightly above. Bottom left: a floating item: a spinning toy windmill of four bright petals in red, yellow, blue and "
+    "pink inside a clear shining bubble. Bottom right: a tall roadside tower of five big colourful toy building blocks "
+    "with a bunch of balloons tied to its top." + ON_GREEN,
+    # The Nintendo DS card's game, Budling on two screens (ds_lite_screens.py): the sky behind both, and its sprites.
+    "nds_budling_sky": "The far background of a " + POCKET_2007 + ", for two screens one above the other: a bright blue sky "
+    "with soft white clouds, paler towards the bottom, with small grassy floating islands and thin waterfalls hazy in the far "
+    "distance, two of them in the upper half and two in the lower half, near the left and right edges. The middle is open "
+    "sky. Nothing near, no characters. Tall portrait, 2:3.",
+    "nds_budling_hero": "Four sprites from a " + POCKET_2007 + ", in a 2x2 grid of four equal square panels, each whole with "
+    "a margin round it. All are the same character: a little round green sprout creature with big friendly eyes, a two-leaf "
+    "sprout on its head, stubby arms and orange shoes. Top left: running to the right, seen side-on, one shoe forward. Top "
+    "right: running to the right, seen side-on, the other shoe forward. Bottom left: leaping up to the right, arms up. Bottom "
+    "right: facing the viewer, cheering, holding a golden seed over its head." + ON_MAGENTA,
+    "nds_budling_props": "Four sprites from a " + POCKET_2007 + ", in a 2x2 grid of four equal square panels, each whole with "
+    "a margin round it, seen exactly side-on. Top left: a wide floating island, its flat grassy top level and straight, brown "
+    "rock tapering underneath. Top right: one big open flower with orange-red petals and a yellow middle, facing the viewer, "
+    "with no stem. Bottom left: one shining golden seed, a pointed teardrop. Bottom right: one broad green heart-shaped leaf "
+    "on a very short stalk." + ON_MAGENTA,
+    # The Nintendo 3DS card's game, Powder Peak on two screens (n3ds_screens.py): what lies past its slope, its sprites, its map.
+    "n3ds_peak_horizon": "The far background of a " + POCKET_2011 + ", as one very wide panorama seen straight on from high up a "
+    "mountain: a range of jagged snowy peaks in the sun with blue shadows, a deep blue sky above them, paler towards the "
+    "peaks, and a thin band of far, dark pine forest along the bottom edge, which is perfectly straight and horizontal. The "
+    "peaks fill the lower half. No slope near, no characters. Wide landscape, 3:2.",
+    "n3ds_peak_rider": "Four sprites from a " + POCKET_2011 + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it. All are the same snowboarder, seen from behind and slightly above, riding away from the viewer: an "
+    "orange jacket, dark olive trousers, a grey woolly hat, black gloves, a black and orange snowboard. Top left: "
+    "riding straight down, knees bent, arms out a little. Top right: carving hard to the left, body leaning to the left, one "
+    "hand near the snow, the board on its edge. Bottom left: carving hard to the right, body leaning to the right, the board "
+    "on its edge. Bottom right: high in a jump, knees tucked up, one hand holding the board's edge, the other arm up." + ON_MAGENTA,
+    "n3ds_peak_props": "Four sprites from a " + POCKET_2011 + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, seen exactly side-on. Top left: a tall narrow pine tree heavy with snow. Top right: a slalom gate's "
+    "flag: two thin upright poles close together with a red cloth panel between them. Bottom left: the same gate with a "
+    "blue cloth panel. Bottom right: a wide, low ramp of packed snow seen from straight in front, its smooth face "
+    "towards the viewer, two orange stripes painted across its lip." + ON_MAGENTA,
+    "n3ds_peak_map": "A ski resort's piste map without any lettering, hand painted in the classic way for a " + POCKET_2011 +
+    ": one whole snowy mountain seen from the front and slightly above, its rocky summit near the top edge, wide open white "
+    "slopes winding down through dark pine woods to a tiny village of wooden chalets at the bottom edge, a pale blue sky "
+    "round the summit. No lines, arrows, symbols or people. Landscape 4:3.",
+    # The Switch card's game, Canopy Runners remade in HD: its forest and sprites (switch_screens.py).
+    "switch_canopy_forest": "The far background of a " + CANOPY_GAME + ", as one very wide panorama seen straight on from high in the "
+    "treetops: huge misty tree trunks and hanging vines in pale green haze, broad golden shafts of sunlight slanting down from the "
+    "upper left, soft leaf masses along the top edge, the forest floor lost in bright mist far below. Soft and pale all over, with no "
+    "strong contrast, so that sprites stand out in front of it. No branches or platforms near, no characters, no machines. Wide "
+    "landscape, 3:2.",
+    "switch_canopy_tala": "Four sprites from a " + CANOPY_GAME + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it. All are the same character, an original young explorer aged about ten, seen exactly side-on and facing right: a "
+    "bright yellow rain poncho with its hood down, brown hair in two short plaits, blue shorts over leggings, yellow rubber boots. "
+    "Top left: running to the right, one boot far forward, arms pumping. Top right: running to the right, the other boot forward, "
+    "knees passing. Bottom left: leaping up and to the right, one arm stretched up, poncho flying. Bottom right: hanging from both "
+    "hands held together straight above the head, as from a rope (no rope drawn), legs swinging forward to the right." + ON_MAGENTA,
+    "switch_canopy_props": "Four sprites from a " + CANOPY_GAME + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, seen exactly side-on. Top left: a thick, long, level tree branch used as a platform, its top flat and covered in "
+    "bright green moss, short vines hanging under it, both ends cut off round. Top right: one shining bronze bell hanging from a short "
+    "loop of vine. Bottom left: a small rusty flying machine facing left, with a propeller on top, one round lamp for an eye and a "
+    "round saw blade in front. Bottom right: one giant round green leaf like a springy trampoline, seen side-on, on a short curled "
+    "stalk." + ON_MAGENTA,
 }
 
 
