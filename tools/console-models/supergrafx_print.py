@@ -115,13 +115,45 @@ def right():
     return f.reg
 
 
-def door():
-    f = Face("door")
+def panel():
+    """The panel in the right wing's front: the S EXP door, the gap round it, the notch a finger opens it by."""
+    f = Face("panel")
+    (x0, x1), (z0, z1), g = L.DOOR["x"], L.DOOR["z"], L.DOOR["gap"]
+    f.bar(x0, x1, z0, z1, shade(CASE, -0.7), r=0.8)
+    f.bar(x0 + g, x1 - g, z0 + g, z1 - g, CASE, r=0.4)
     ink, _ = f.ink()
     f.word(ink, "S EXP", 3.0, (91.0, 23.4), 9.6)
     f.moulded(ink)
-    x0, x1, z0, z1 = L.VIEWS["door"]
-    f.bar(86.0, 96.0, z0, z0 + 1.7, shade(CASE, -0.8))      # the notch a finger opens it by
+    f.bar(86.0, 96.0, z0 + g, z0 + g + 1.7, shade(CASE, -0.7))
+    return f.reg
+
+
+def vents():
+    """In a vent's hollow: its three slots, the slats between them."""
+    f = Face("vents")
+    f.bar(f.x0, f.x1, f.y0, f.y1, shade(CASE, -0.12))
+    for y0, y1 in L.VENTS["y"]:
+        f.bar(f.x0, f.x1, y0, y1, shade(CASE, -0.5))
+    return f.reg
+
+
+def cap():
+    """A pipe's cap from above: the groove round its middle, the two dimples."""
+    f = Face("cap")
+    middle, r = (-f.x0, f.y1), L.CAPS["disc"]
+    f.reg.circle(*middle, r + 0.32, shade(CASE, -0.66))
+    f.reg.circle(*middle, r - 0.12, CASE)
+    for s in (-1, 1):
+        at = (middle[0], middle[1] + s * L.CAPS["dimple"])
+        f.reg.circle(*at, 1.45, shade(CASE, -0.34))
+        f.reg.circle(at[0], at[1] + 0.3, 1.3, shade(CASE, -0.14))
+    return f.reg
+
+
+def seam():
+    """The gap between the halves, across a band of the walls."""
+    f = Face("seam")
+    f.bar(f.x0, f.x1, L.SEAM - 0.45, L.SEAM + 0.45, shade(CASE, -0.72))
     return f.reg
 
 
@@ -212,9 +244,9 @@ def main(made_up, out):
     os.makedirs(out, exist_ok=True)
     pad = {k: rgb(v) for k, v in L.PAD_COLOURS.items()}
     sheets = dict(
-        supergrafx_print=([strip(), left(), right(), door(), ledge(), adapter(), floor(), back(), jack()], L.SWATCHES,
-                          dict(case=CASE, groove=shade(CASE, -0.45), well=shade(CASE, -0.4), dark=rgb(L.COLOURS["dark"]), slot=shade(CASE, -0.3), green=GREEN,
-                               green_deep=shade(GREEN, -0.12), dimple=shade(CASE, -0.16), under=shade(CASE, -0.3), metal=(150, 148, 142), inside=(10, 10, 11))),
+        supergrafx_print=([strip(), left(), right(), panel(), vents(), cap(), seam(), ledge(), adapter(), floor(), back(), jack()], L.SWATCHES,
+                          dict(case=CASE, well=shade(CASE, -0.3), dark=rgb(L.COLOURS["dark"]), slot=shade(CASE, -0.2), edge=shade(CASE, 0.27), lip=shade(CASE, 0.06), green=GREEN,
+                               green_deep=shade(GREEN, -0.12), under=shade(CASE, -0.3), metal=(150, 148, 142), inside=(10, 10, 11))),
         supergrafx_parts=([pc_engine_pad_print.face(L.PARTS["pad"], "pd6", L.PAD_COLOURS, "PI-PD6"), card(made_up)], L.PART_SWATCHES,
                           dict(shell=pad["shell"], hem=pad["hem"], well=pad["well"], button=pad["button"], cross=pad["cross"], dimple=shade(pad["cross"], -0.22),
                                pill=pad["pill"], cable=pad["cable"], plug=(34, 34, 37), card=(232, 231, 227), metal=(150, 148, 142))))

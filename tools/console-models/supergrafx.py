@@ -48,8 +48,8 @@ from relief import lathe, shade  # noqa: E402
 
 ROUGHNESS = dict(case=0.55, parts=0.55)
 ATLASES = dict(case=Atlas(L.ATLAS, L.REGIONS, L.SWATCHES), parts=Atlas(L.ATLAS, L.PARTS, L.PART_SWATCHES))
-PLASTIC = {"case", "under", "dimple", "shell", "hem", "slot"}   # the tones light and shade are baked into in full
-THIN = ("rib", "strip", "plate", "rod", "pipe", "rivet")
+PLASTIC = {"case", "edge", "lip", "under", "shell", "hem", "slot"}   # the tones light and shade are baked into in full
+THIN = ("rib", "strip", "plate", "rod", "pipe", "rivet", "bolt", "pad_gap")     # a pixel wide in the grid, where anything dark in them breaks up into dots
 ON = 0.06                                                  # how far what lies on a face stands out of it
 LEAN = Matrix.Rotation(math.atan(L.SLOPE), 4, "X")         # what stands square to the deck
 
@@ -109,48 +109,67 @@ def shell(name, half, y0, y1, r, rows, m, tone="case"):
         behind = side if z < 37.7 else side * 2.4            # the wings' floor stops short of the blocks' hollow backs
         rings.append([(x, y, z) for x, y in plan(half - side, y0 + front, y1 - behind, max(0.8, r - side * 0.4))])
     body = tint(solid(name, rings, m["case"]), m["case"], tone)
-    for z in L.SEAM:                                         # what shows of its top or bottom in the gap between the halves
-        paint(body, m["case"], ATLASES["case"].swatch("groove"), lambda c, n, name, at=z: abs(n.z) > 0.9 and abs(c.z - at) < 0.01)
-    return body
+    return seamed(body, m) if tone == "case" else body
+
+
+def seamed(obj, m):
+    """Draws the gap between the halves on a wall: the seam's print, on a band of its own."""
+    diced(obj, (), (), (L.SEAM - L.BAND, L.SEAM + L.BAND))
+    uv = ATLASES["case"].uv("seam", 10.0, 2 * L.BAND)
+    paint(obj, m["case"], lambda co: uv(5.0, L.SEAM + L.BAND - co.z), lambda c, n, name: abs(n.z) < 0.5 and abs(c.z - L.SEAM) < L.BAND)
+    return obj
+
+
+def lifted(obj, m):
+    """Lighter tones for the sides of what is raised a pixel or less: the launcher's lights leave the left darkest, then the front."""
+    paint(obj, m["case"], ATLASES["case"].swatch("edge"), lambda c, n, name: n.x < -0.5)
+    paint(obj, m["case"], ATLASES["case"].swatch("lip"), lambda c, n, name: n.y < -0.5)
+    return obj
+
+
+def trimmed(obj):
+    """Takes off what runs on under the seam, inside the half below."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0.0, 0.0, L.SEAM), plane_no=(0.0, 0.0, 1.0), dist=1e-4, clear_inner=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
 
 
 # ---- The wings ---------------------------------------------------------------------------------------------------------------
 
 def wings(m):
-    """Both wings, one body across the console: the foot, the halves, the gap between them, the floor's bevel."""
+    """Both wings, one body across the console: the foot, the halves, the floor's bevel, the vents."""
     w = L.WING
     both = lambda rows: [(z, d, d) for z, d in rows]  # noqa: E731
     foot = shell("foot", w["half"], *w["y"], w["r"], both(L.UNDER), m, "under")
     low = shell("low", w["half"], *w["y"], w["r"], both(L.WING_LOW), m)
-    gap = shell("gap", w["half"], *w["y"], w["r"], both([(L.SEAM[0] - 0.3, 0.8), (L.SEAM[1] + 0.3, 0.8)]), m, "groove")
     top = shell("top", w["half"], *w["y"], w["r"], L.WING_TOP, m)
     p = L.PANEL
-    for part in (low, gap, top):
+    for part in (low, top):
         cut(part, box("panel", *p["x"], w["y"][0] - 3.0, w["y"][0] + 8.0, *p["z"], m["cut"]), "case", m["case"], m["cut"])
     cut(top, box("middle", -50.0, 50.0, 30.0, 200.0, 24.0, 60.0, m["cut"]), "case", m["case"], m["cut"])      # clear of the HuCard's channel
+    a, b, y0, y1 = L.VIEWS["vents"]
+    bed = L.INSIDE - L.VENTS["deep"]
+    uv = ATLASES["case"].uv("vents", b - a, y1 - y0)
     for side in (-1, 1):
-        for y0, y1 in L.VENTS["y"]:
-            x0, x1 = sorted(side * x for x in L.VENTS["x"])
-            cut(top, box("vent", x0, x1, y0, y1, L.INSIDE - L.VENTS["deep"], L.INSIDE + 3.0, m["cut"]), "slot", m["case"], m["cut"])
+        cut(top, box("vent", *sorted((side * a, side * b)), y0, y1, bed, L.INSIDE + 3.0, m["cut"]), "slot", m["case"], m["cut"])
+    paint(top, m["case"], lambda co: uv(abs(co.x) - a, y1 - co.y), lambda c, n, name: n.z > 0.9 and abs(c.z - bed) < 0.01 and a < abs(c.x) < b)
     xs = [s * x for s in (-1, 1) for x in (66.0, 82.0, 99.0, 115.0, 134.0)]
     ys = sorted([y + s * d for y in L.PIPES["y"] for s in (-1, 1) for d in (L.PIPES["half"] + 0.6, L.PIPES["half"] + 5.0)] + [130.0, 21.0, 32.0])
     diced(top, xs, ys, (28.0,))
     diced(low, xs, ys[::4])
-    return [foot, smoothed(low, 50.0), gap, smoothed(top, 32.0)] + front(m)
+    return [foot, smoothed(low, 50.0), smoothed(top, 32.0)] + front(m)
 
 
 def front(m):
     """What is in the right wing's front: the S EXP door, the ledge's words, the pad's socket."""
-    d, y, p = L.DOOR, L.WING["y"][0], L.PANEL
-    g = d["gap"]
+    y, p = L.WING["y"][0], L.PANEL
     face = tint(box("panel", *p["x"], y + p["deep"], y + 9.0, *p["z"], m["case"]), m["case"], "case")     # all one piece, no gap across it
-    cut(face, box("door", *d["x"], y - 3.0, y + 3.6, *d["z"], m["cut"]), "groove", m["case"], m["cut"])
-    leaf = box("leaf", d["x"][0] + g, d["x"][1] - g, y + p["deep"] + 0.1, y + 3.4, d["z"][0] + g, d["z"][1] - g, m["case"])
-    bevel(leaf, 0.4, segments=1)
-    tint(leaf, m["case"], "case")
-    x0, _, z0, z1 = L.VIEWS["door"]
-    uv = ATLASES["case"].uv("door", d["x"][1] - x0, z1 - z0)
-    paint(leaf, m["case"], lambda co: uv(co.x - x0, z1 - co.z), lambda c, n, name: n.y < -0.99)
+    x0, x1, z0, z1 = L.VIEWS["panel"]
+    uv = ATLASES["case"].uv("panel", x1 - x0, z1 - z0)
+    paint(face, m["case"], lambda co: uv(co.x - x0, z1 - co.z), lambda c, n, name: n.y < -0.99)
     s = L.SOCKET
     a, b, c = s["r"]
     port = solid("port", [[(s["x"] + (b + 0.1) * math.cos(math.radians(k)), at, s["z"] + (b + 0.1) * math.sin(math.radians(k))) for k in range(0, 360, 15)] for at in (y - 3.0, y + 4.0)], m["cut"])
@@ -163,7 +182,7 @@ def front(m):
     ring.data.transform(Matrix.Translation((s["x"], y + p["deep"] - 0.1, s["z"])) @ Matrix.Rotation(math.radians(90), 4, "X"))
     x0, _, y0, _ = L.VIEWS["ledge"]
     ledge = printed("ledge", m["case"], (x0, y0, 37.72), (1, 0, 0), Vector((0.0, 1.0, 0.09)).normalized())
-    return [face, smoothed(leaf, 40.0), smoothed(ring, 40.0), ledge]
+    return [face, smoothed(ring, 40.0), ledge]
 
 
 def pipes(m):
@@ -179,15 +198,13 @@ def pipes(m):
             diced(pipe, [side * x for x in (66.0, 74.0, 90.0, 106.0, 114.0)])
             parts.append(tint(smoothed(pipe, 38.0), m["case"], "case"))
             r, d, t = c["r"], c["disc"], c["top"]
-            cap = lathe("cap", [(r, 37.4), (r, t - 1.5), (r - 0.35, t - 0.8), (r - 1.1, t - 0.35), (d + 0.55, t), (d + 0.45, t - 0.9), (d, t - 0.9),
-                                (d - 0.1, t), (d * 0.55, t + 0.3), (0.0, t + 0.4)], m["case"], 26)
+            cap = lathe("cap", [(r, 37.4), (r, t - 1.5), (r - 0.35, t - 0.8), (r - 1.1, t - 0.35), (d + 0.3, t), (d * 0.55, t + 0.3), (0.0, t + 0.4)], m["case"], 26)
             tint(cap, m["case"], "case")
-            paint(cap, m["case"], ATLASES["case"].swatch("groove"), lambda q, n, name: d - 0.2 < math.hypot(q.x, q.y) < d + 0.5 and q.z > t - 1.2)
-            dots = [quads("dimple", [([(1.4 * math.cos(math.radians(a)), s * c["dimple"] + 1.4 * math.sin(math.radians(a)), t + 0.05) for a in range(0, 360, 36)], (0, 0, 1))], m["case"])
-                    for s in (-1, 1)]
-            for part, tone in [(cap, None)] + [(dot, "dimple") for dot in dots]:
-                part.data.transform(Matrix.Translation((side * c["x"], y, 0.0)))
-                parts.append(tint(part, m["case"], tone) if tone else smoothed(part, 50.0))
+            x0, x1, y0, y1 = L.VIEWS["cap"]
+            uv = ATLASES["case"].uv("cap", x1 - x0, y1 - y0)
+            paint(cap, m["case"], lambda co: uv(co.x - x0, y1 - co.y), lambda q, n, name: math.hypot(q.x, q.y) < r - 1.1)
+            cap.data.transform(Matrix.Translation((side * c["x"], y, 0.0)))
+            parts.append(smoothed(cap, 50.0))
     return parts
 
 
@@ -234,6 +251,7 @@ def blocks(m):
             if abs(v.co.x) > 100.0:
                 v.co.x -= side * (b["lean"] * max(0.0, v.co.z - 38.0) / 30.0 - ON)
         bevel(body, 1.3, segments=2, angle=50)
+        seamed(tint(body, m["case"], "case"), m)
         link = prism_x("link", L.LINK["profile"], *sorted((side * L.LINK["x"][0], side * L.LINK["x"][1])), m["case"])
         plate = notched(side, m)
         if side < 0:
@@ -244,7 +262,7 @@ def blocks(m):
             paint(body, m["case"], ATLASES["case"].swatch("well"), lambda c, n, name: x0 - 0.1 < c.x < x1 + 0.1 and y0 - 0.1 < c.y < y1 + 0.1 and n.z < 0.5 and c.z > 55.0)
             paint(plate, m["case"], ATLASES["case"].swatch("well"), lambda c, n, name: x0 - 0.1 < c.x < x1 + 0.1 and y0 - 0.1 < c.y < y1 + 0.1 and n.z < 0.5)
         diced(body, [side * x for x in (82.0, 95.0, 108.0, 121.0, 134.0)], (), (50.0, 56.0))
-        parts += [tint_rest(smoothed(body, 32.0), m), tint(smoothed(link, 32.0), m["case"], "case"), plate]
+        parts += [smoothed(trimmed(body), 32.0), tint(smoothed(link, 32.0), m["case"], "case"), plate]
         for x in L.RIVETS["x"]:
             for y in L.RIVETS["y"]:
                 r = L.RIVETS["r"]
@@ -252,19 +270,6 @@ def blocks(m):
                 rivet.data.transform(Matrix.Translation(on_block(side * x, y)))
                 parts.append(tint(smoothed(rivet, 60.0), m["case"], "case"))
     return parts
-
-
-def tint_rest(obj, m):
-    """The case's tone for whatever has none yet."""
-    layer = obj.data.uv_layers.active.data if obj.data.uv_layers else None
-    if layer is None:
-        return tint(obj, m["case"], "case")
-    paint_at = ATLASES["case"].swatch("case")
-    for p in obj.data.polygons:
-        if tone_at(obj.data, p) is None:
-            for i in p.loop_indices:
-                layer[i].uv = paint_at(None)
-    return obj
 
 
 def notched(side, m):
@@ -281,7 +286,7 @@ def notched(side, m):
     line = [(side * x, y) for x, y in line]
     middle = (sum(x for x, _ in line) / len(line), sum(y for _, y in line) / len(line))
     rings = [[on_block(x + (middle[0] - x) * d / 40, y + (middle[1] - y) * d / 16, h) for x, y in line] for h, d in ((-0.6, 0.0), (L.PLATE["up"] - 0.2, 0.0), (L.PLATE["up"], 0.2))]
-    plate = tint(solid("plate", rings, m["case"]), m["case"], "case")
+    plate = lifted(tint(solid("plate", rings, m["case"]), m["case"], "case"), m)
     name = "left" if side < 0 else "right"
     a0, a1, b0, b1 = L.VIEWS[name]
     uv = ATLASES["case"].uv(name, a1 - a0, b1 - b0)
@@ -338,9 +343,9 @@ def spine(m):
     s = L.SPINE
     body = prism_x("spine", s["profile"], -s["half"], s["half"], m["case"])
     for v in body.data.vertices:
-        v.co.x -= math.copysign(s["lean"] * min(1.0, max(0.0, (v.co.z - L.SEAM[1]) / 22.0)), v.co.x)
+        v.co.x -= math.copysign(s["lean"] * min(1.0, max(0.0, (v.co.z - L.SEAM) / 22.0)), v.co.x)
     bevel(body, s["r"], segments=3, angle=50)
-    tint(body, m["case"], "case")
+    seamed(tint(body, m["case"], "case"), m)
     cut(body, channel_cutter(m), "case", m["case"], m["cut"])
     cut(body, scoop_cutter(m), "case", m["case"], m["cut"])
     b, c = L.BOLTS, L.CHANNEL
@@ -355,10 +360,9 @@ def spine(m):
     diced(body, [k * x for k in (-1, 1) for x in (10.0, 23.0, b["x"] - r, b["x"] + r)],
           [9.5, 15.0, 70.0, 92.0, 108.0, 154.5, 162.0] + [y + k * r for y in b["y"] for k in (-1, 1)], (32.0,))
     diced(body, (), (218.0, 234.0))
-    low = shell("spine_low", s["half"], 0.0, 120.0, 2.4, [(s["low"], 0.9, 0.9), (s["low"] + 0.9, 0.0, 0.0), (L.SEAM[0], 0.0, 0.0)], m)
-    gap = shell("spine_gap", s["half"], 0.0, 120.0, 2.4, [(L.SEAM[0] - 0.3, 0.8, 0.8), (L.SEAM[1] + 0.3, 0.8, 0.8)], m, "groove")
+    low = shell("spine_low", s["half"], 0.0, 120.0, 2.4, [(s["low"], 0.9, 0.9), (s["low"] + 0.9, 0.0, 0.0), (L.SEAM, 0.0, 0.0)], m)
     diced(low, (-40.0, -20.0, 0.0, 20.0, 40.0))
-    return [smoothed(body, 32.0), smoothed(low, 40.0), gap]
+    return [smoothed(trimmed(body), 32.0), smoothed(low, 40.0)]
 
 
 def channel_floor(body, m):
@@ -383,6 +387,7 @@ def standing(m):
         tint(bar, m["case"], "case")
         for at in wells:
             cut(bar, square("well", ring(b["well"], 28), -6.0, 9.0, at, m["cut"]), "case", m["case"], m["cut"])
+        lifted(bar, m)
         return diced(bar, (), every(y0, y1, 24.0)[1:-1])
     for side in (-1, 1):
         for x in r["x"]:
@@ -408,15 +413,14 @@ def step(m):
     s, e, j = L.STEP, L.EXPANSION, L.JACK
     both = lambda rows: [(z, d, d) for z, d in rows]  # noqa: E731
     low = shell("step_low", s["half"], *s["y"], 4.0, both(s["rows"]), m)
-    gap = shell("step_gap", s["half"], *s["y"], 4.0, both([(L.SEAM[0] - 0.3, 0.8), (L.SEAM[1] + 0.3, 0.8)]), m, "groove")
     top = shell("step_top", s["half"], *s["y"], 4.0, both(s["top"]), m)
     y = s["y"][1]
-    for part in (low, gap, top):
+    for part in (low, top):
         cut(part, box("connector", -e["x"], e["x"], y - e["deep"], y + 4.0, *e["z"], m["cut"]), "dark", m["case"], m["cut"])
         cut(part, box("jack", -s["half"] - 4.0, -s["half"] + j["deep"], *j["y"], *j["z"], m["cut"]), "dark", m["case"], m["cut"])
     diced(top, (-60.0, -30.0, 0.0, 30.0, 60.0), (190.0, 215.0, 245.4))
     diced(low, (-60.0, -30.0, 0.0, 30.0, 60.0), (190.0, 215.0))
-    parts = [smoothed(low, 45.0), gap, smoothed(top, 45.0)]
+    parts = [smoothed(low, 45.0), smoothed(top, 45.0)]
     parts.append(printed("back", m["case"], (e["x"], y - e["deep"] + ON, e["z"][0]), (-1, 0, 0), (0, 0, 1)))
     parts.append(printed("jack", m["case"], (-s["half"] + j["deep"] - ON, j["y"][1], j["z"][0]), (0, -1, 0), (0, 0, 1)))
     f = L.FINS
@@ -424,7 +428,7 @@ def step(m):
         fin = prism_x("fin", [(244.8, 37.8), (246.4, 38.5), (248.5, 38.0), (249.3, 36.8), (249.4, 28.8), (247.0, 28.8)], x - f["width"] / 2, x + f["width"] / 2, m["case"])
         parts.append(tint(fin, m["case"], "case"))
     x0, x1, y0, y1 = L.VIEWS["adapter"]
-    (ya, za), (yb, zb) = L.SPINE["profile"][9:11]            # the tail's stretch the words are on
+    (ya, za), (yb, zb) = L.SPINE["profile"][10:12]            # the tail's stretch the words are on
     corners = [Vector((x, y, za + (y - ya) * (zb - za) / (yb - ya) + 0.1)) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
     words = quads("adapter", [(corners, (0, 0, 1))], m["case"])
     uv = ATLASES["case"].uv("adapter", x1 - x0, y1 - y0)
@@ -496,11 +500,13 @@ def lit(objects):
         for p in mesh.polygons:
             tone = tone_at(mesh, p)
             full = tone is None or tone in PLASTIC
+            soft = obj.name.startswith(THIN) or tone == "well" or abs(p.normal.x) > 0.9 and (
+                abs(p.center.x) > L.RODS["x"][0] or p.center.y > L.CARD["back"] + 26.0)      # and the walls between the rods, the tail's low sides
             for i in p.loop_indices:
                 v = L.plastic(normals[i])
                 v = layer.data[i].color[0] * (v if full else 0.6 + 0.4 * v)
-                if obj.name.startswith(THIN):                # their sides are a pixel wide in the grid: too dark, they break up
-                    v = 0.55 + 0.45 * v
+                if soft:
+                    v = 0.85 + 0.15 * v
                 layer.data[i].color = (v, v, v, 1.0)
 
 
