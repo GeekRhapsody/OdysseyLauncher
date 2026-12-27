@@ -323,10 +323,11 @@ def ps_button():
     return reg
 
 
-def disc():
+def disc(region, logo, size):
+    """A disc's label, Odyssey, its console's logo in the blue band."""
     dm = L.DISC["diameter"]
     c = dm / 2
-    reg = Region(L.PARTS["disc"], dm, dm, (20, 20, 24))
+    reg = Region(region, dm, dm, (20, 20, 24))
     art = space((600, 600)).convert("RGB")
     ship(ImageDraw.Draw(art), 200, 330, 4.0, "#FFFFFF", "#FFB23C")
     mask = Image.new("L", reg.img.size, 0)
@@ -341,7 +342,7 @@ def disc():
     band = Image.new("L", reg.img.size, 0)                  # the blue band down its left side
     ImageDraw.Draw(band).rectangle(reg.box(0.0, 0.0, 22.0, dm), fill=255)
     reg.img.paste((14, 64, 160, 255), (0, 0), ImageChops.darker(band, mask))
-    stamped(reg, coverage("ps4_logo.svg", None, 300), (12.6, c), (14.0, 3.0), (240, 240, 244))
+    stamped(reg, coverage(logo, None, 300), (12.6, c), size, (240, 240, 244))
     reg.circle(c, c, 21.0, (176, 180, 186), outline=(150, 150, 156), width=0.4)
     reg.text("ODYSSEY", "ariblk.ttf", 10.0, c + 6.0, c - 36.0, (255, 214, 70))
     reg.circle(c, c, 7.5, (40, 40, 44))
@@ -352,7 +353,7 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     plain = [filled(L.REGIONS["top_matte"], 1.0, 1.0, matte_light), filled(L.REGIONS["top_gloss"], 1.0, 1.0, gloss_light)]
     for name, regions, places, tones in (("print", plain + [top_mark(), *fronts(), groove(), slit_front(), slit_side(), side(), back()], L.SWATCHES, TONES),
-                                         ("parts", [pad_face(), ps_button(), disc()] + [button(b) for b in SYMBOLS], L.PART_SWATCHES, PART_TONES)):
+                                         ("parts", [pad_face(), ps_button(), disc(L.PARTS["disc"], "ps4_logo.svg", (14.0, 3.0))] + [button(b) for b in SYMBOLS], L.PART_SWATCHES, PART_TONES)):
         image = Image.new("RGB", (L.ATLAS, L.ATLAS), (12, 12, 13))
         for reg in regions:
             reg.paste(image)

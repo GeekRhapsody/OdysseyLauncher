@@ -22,8 +22,6 @@ X0, X1, Y0, Y1 = L.PAD_VIEW
 FACE = ATLAS.uv("face", X1 - X0, Y1 - Y0)
 # Round it from above, anticlockwise: (x, y, z, how wide its rounding is).
 RIM = smooth_outline([p for p in reversed(L.RIM)] + [(-x, y, z, wide) for x, y, z, wide in L.RIM[1:-1]], per=2)
-OUTLINE = [(x, y) for x, y, _, _ in RIM]
-EDGES = list(zip(OUTLINE, OUTLINE[1:] + OUTLINE[:1]))
 
 
 def everywhere(c, n, kind):
@@ -38,61 +36,70 @@ def circle(x, y, r, n=32):
     return [(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
 
 
-def surface(middle, grip):
-    """The height of a half: its own across the middle and down the grips, rounded to the rim."""
-    def height(x, y):
-        total = low = wide = 0.0
-        for a, b, z, w in RIM:
-            k = 1.0 / ((a - x) ** 2 + (b - y) ** 2 + 0.5) ** 2
-            total, low, wide = total + k, low + k * z, wide + k * w
-        low, wide = low / total, wide / total
-        d = distance(EDGES, x, y) if inside(OUTLINE, x, y) else 0.0
-        flat = L.blend(middle, grip, x, y)
-        return flat if d >= wide else low + (flat - low) * math.sqrt(max(0.0, 1 - (1 - d / wide) ** 2))
-    return height
+class Mould:
+    """A controller's two halves: smooth across the middle and down the grips, rounded to its rim. rim: round it from above,
+    anticlockwise, (x, y, z, how wide its rounding is); blend(middle, grip, x, y): a half's height inside it."""
+
+    def __init__(self, rim, blend):
+        self.rim, self.blend = rim, blend
+        self.outline = [(x, y) for x, y, _, _ in rim]
+        self.edges = list(zip(self.outline, self.outline[1:] + self.outline[:1]))
+
+    def surface(self, middle, grip):
+        """The height of a half: its own across the middle and down the grips, rounded to the rim."""
+        def height(x, y):
+            total = low = wide = 0.0
+            for a, b, z, w in self.rim:
+                k = 1.0 / ((a - x) ** 2 + (b - y) ** 2 + 0.5) ** 2
+                total, low, wide = total + k, low + k * z, wide + k * w
+            low, wide = low / total, wide / total
+            d = distance(self.edges, x, y) if inside(self.outline, x, y) else 0.0
+            flat = self.blend(middle, grip, x, y)
+            return flat if d >= wide else low + (flat - low) * math.sqrt(max(0.0, 1 - (1 - d / wide) ** 2))
+        return height
+
+    def half(self, mat, name, height, holes, lines, step, rows, flip):
+        """One of its halves: a moulded sheet from the rim, with closer rows where it turns down to it."""
+        def keep(x, y):
+            return inside(self.outline, x, y) and not any(inside(hole, x, y) for hole in holes)
+        sheet = Sheet()
+        sheet.line(self.outline, [z for _, _, z, _ in self.rim], closed=True)
+        for ring in holes + lines:
+            sheet.line(ring, height, closed=True)
+        for d in rows:
+            edges = sheet.segments()
+            for x, y in inset(self.outline, d):
+                if keep(x, y) and distance(self.edges, x, y) > 0.9 * d and distance(edges, x, y) > 0.5 and all(math.dist((x, y), p) > 0.45 * d + 0.4 for p in sheet.points):
+                    sheet.points.append(Vector((x, y)))
+                    sheet.heights.append(height(x, y))
+        sheet.fill(lambda x, y: keep(x, y) and distance(self.edges, x, y) > rows[-1] * 1.15, height, step)
+        part = sheet.build(name, keep, mat, flip=flip)
+        mesh, e, way = part.data, 0.6, -1.0 if flip else 1.0    # its curve's own normals: its triangles' would break up the light
+        normals = []
+        for x, y, z in (v.co for v in mesh.vertices):
+            dx, dy = (height(x + e, y) - height(x - e, y)) / (2 * e), (height(x, y + e) - height(x, y - e)) / (2 * e)
+            normals.append(Vector((-dx * way, -dy * way, way)).normalized())
+        for k, (x, y, _, _) in enumerate(self.rim):             # along the rim both halves face straight out
+            a, b = self.outline[k - 1], self.outline[(k + 1) % len(self.rim)]
+            out = Vector((b[1] - a[1], a[0] - b[0], 0.0)).normalized()
+            nearest = min(range(len(mesh.vertices)), key=lambda i: (mesh.vertices[i].co.x - x) ** 2 + (mesh.vertices[i].co.y - y) ** 2)
+            normals[nearest] = out
+        for p in mesh.polygons:
+            p.use_smooth = True
+        mesh.normals_split_custom_set([normals[loop.vertex_index] for loop in mesh.loops])
+        return part
 
 
-TOP, UNDER = surface(L.MIDDLE, L.GRIP), surface(L.UNDER_MIDDLE, L.UNDER_GRIP)
-
-
-def half(m, name, height, holes, lines, step, rows, flip):
-    """One of its halves: a moulded sheet from the rim, with closer rows where it turns down to it."""
-    def keep(x, y):
-        return inside(OUTLINE, x, y) and not any(inside(hole, x, y) for hole in holes)
-    sheet = Sheet()
-    sheet.line(OUTLINE, [z for _, _, z, _ in RIM], closed=True)
-    for ring in holes + lines:
-        sheet.line(ring, height, closed=True)
-    for d in rows:
-        edges = sheet.segments()
-        for x, y in inset(OUTLINE, d):
-            if keep(x, y) and distance(EDGES, x, y) > 0.9 * d and distance(edges, x, y) > 0.5 and all(math.dist((x, y), p) > 0.45 * d + 0.4 for p in sheet.points):
-                sheet.points.append(Vector((x, y)))
-                sheet.heights.append(height(x, y))
-    sheet.fill(lambda x, y: keep(x, y) and distance(EDGES, x, y) > rows[-1] * 1.15, height, step)
-    part = sheet.build(name, keep, m["pad"], flip=flip)
-    mesh, e, way = part.data, 0.6, -1.0 if flip else 1.0    # its curve's own normals: its triangles' would break up the light
-    normals = []
-    for x, y, z in (v.co for v in mesh.vertices):
-        dx, dy = (height(x + e, y) - height(x - e, y)) / (2 * e), (height(x, y + e) - height(x, y - e)) / (2 * e)
-        normals.append(Vector((-dx * way, -dy * way, way)).normalized())
-    for k, (x, y, _, _) in enumerate(RIM):                  # along the rim both halves face straight out
-        a, b = OUTLINE[k - 1], OUTLINE[(k + 1) % len(RIM)]
-        out = Vector((b[1] - a[1], a[0] - b[0], 0.0)).normalized()
-        nearest = min(range(len(mesh.vertices)), key=lambda i: (mesh.vertices[i].co.x - x) ** 2 + (mesh.vertices[i].co.y - y) ** 2)
-        normals[nearest] = out
-    for p in mesh.polygons:
-        p.use_smooth = True
-    mesh.normals_split_custom_set([normals[loop.vertex_index] for loop in mesh.loops])
-    return part
+MOULD = Mould(RIM, L.blend)
+TOP, UNDER = MOULD.surface(L.MIDDLE, L.GRIP), MOULD.surface(L.UNDER_MIDDLE, L.UNDER_GRIP)
 
 
 def shell(m):
     pods = [circle(way * P["stick"][0], P["stick"][1], 12.0, 24) for way in (-1, 1)]      # under the pods, for their bowls
     discs = [[p for p in circle(way * P["disc"], 0.0, P["disc_r"] + 0.3, 40)] for way in (-1, 1)]
-    top = half(m, "face", TOP, pods, discs, 7.0, (0.5, 1.6, 3.4, 6.0, 9.6, 14.0), False)
+    top = MOULD.half(m["pad"], "face", TOP, pods, discs, 7.0, (0.5, 1.6, 3.4, 6.0, 9.6, 14.0), False)
     paint(top, m["pad"], lambda co: FACE(co.x - X0, Y1 - co.y), everywhere)
-    under = half(m, "under", UNDER, [], [], 11.0, (0.8, 2.8, 6.4, 12.0), True)
+    under = MOULD.half(m["pad"], "under", UNDER, [], [], 11.0, (0.8, 2.8, 6.4, 12.0), True)
     return [top, tinted(under, m, "body")]
 
 
