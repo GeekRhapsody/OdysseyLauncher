@@ -2,12 +2,18 @@
 has the measurements and where each part is in the atlas.
 
 Writes two images into a folder:
-- gba_print.png: the face seen square on (the indigo plastic; the embossed Nintendo, the START and SELECT plates and
-  POWER; the wells round the D-pad, A, B, START and SELECT; the light's window; the speaker's slots), the back seen
-  from behind (the cartridge bay's panel, the sticker, the battery cover with its GAME BOY, the screws), the
-  cartridge's two sides (a made-up game, Kaleidrop, on its label), the tops of A, B and the D-pad, and swatches.
+- gba_print.png: the face seen square on (the indigo plastic, the dark line round the lens, the speaker's slots, the
+  moulded words), the back
+  seen from behind (the cartridge bay's panel, the sticker, the battery cover, the screws), the cartridge's two sides (a
+  made-up game, Kaleidrop, on its label), the tops of A, B, the D-pad, L and R, and swatches.
 - gba_screen.png: the lens with the screen switched off: the texture of the model's `video` material, shown while its
   video doesn't play, and the video's first and last frames.
+
+The lettering is the real one. GAME BOY ADVANCE is gba_logo.svg (Commons, "Game Boy Advance logo.svg", public domain), and the
+cartridge's Nintendo nintendo_logo.svg. What is
+moulded in the plastic (Nintendo, POWER, START, SELECT, A, B, the D-pad's arrows and the battery cover's GAME BOY) is
+gba_moulding.png: how light or dark each falls against the plastic round it in the BnF's photographs of an indigo one
+(Charles Cros collection, on Commons, public domain), laid over the case's colour by moulded().
 
 The screen's drawing is shared with gba_video.py, which draws the card's video with it: the lens (lens()), its LCD
 (lcd(): a reflective screen with no light of its own, so its black is a dark olive grey and its white a pale grey),
@@ -20,8 +26,10 @@ Run it with the system Python (Pillow, numpy):
     python tools/console-models/gba_print.py artifacts/made-up-games artifacts/gba
 """
 
+import io
 import math
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -29,7 +37,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gba_layout as L  # noqa: E402
+from n64_print import coverage  # noqa: E402
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = "C:/Windows/Fonts/"
 SS = 4                  # supersampling while drawing the atlas's regions
 
@@ -160,12 +170,6 @@ def stadium(x, z, length, width, degrees=0.0, n=10):
     return [(x + px * c - pz * s, z + px * s + pz * c) for px, pz in pts]
 
 
-def cross(x, z, arm, half):
-    return [(x + arm, z - half), (x + arm, z + half), (x + half, z + half), (x + half, z + arm), (x - half, z + arm),
-            (x - half, z + half), (x - arm, z + half), (x - arm, z - half), (x - half, z - half), (x - half, z - arm),
-            (x + half, z - arm), (x + half, z - half)]
-
-
 def rounded_rect(x0, z0, x1, z1, r, n=6):
     pts = []
     for cx, cz, a0 in ((x1 - r, z0 + r, -90), (x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180)):
@@ -174,55 +178,65 @@ def rounded_rect(x0, z0, x1, z1, r, n=6):
     return pts
 
 
+# ---- The real lettering --------------------------------------------------------------------------------------------------
+
+def moulded(cv, name, at=None, strength=1.0):
+    """A moulded word or mark over the canvas: gba_moulding.png's light and dark on what is there. at: the (x0, x1, z0, z1)
+    it covers, if not its own place on the face."""
+    (x, y, w, h), box = L.MOULDING[name]
+    x0, x1, z0, z1 = at or box
+    (left, top), (right, bottom) = cv.p(x0, z1), cv.p(x1, z0)
+    left, top, right, bottom = (round(v) for v in (left, top, right, bottom))
+    relief = Image.open(os.path.join(HERE, "gba_moulding.png")).convert("L").crop((x, y, x + w, y + h))
+    relief = np.asarray(relief.resize((right - left, bottom - top), Image.BICUBIC), np.float32)
+    light = 1.0 + (relief - 128.0) / 254.0 * strength
+    patch = np.asarray(cv.img.convert("RGB"), np.float32)[max(0, top):bottom, max(0, left):right]
+    light = light[max(0, -top):, max(0, -left):][:patch.shape[0], :patch.shape[1], None]
+    cv.img.paste(Image.fromarray(np.clip(patch * light, 0, 255).astype(np.uint8)), (max(0, left), max(0, top)))
+
+
+def logo(width, ink, edge):
+    """GAME BOY ADVANCE width pixels wide: its letters in ink, in their black edge."""
+    png = subprocess.run(["magick", "-background", "none", "-density", "600", os.path.join(HERE, "gba_logo.svg"), "-resize",
+                          f"{width}x", "png:-"], check=True, capture_output=True).stdout
+    drawn = Image.open(io.BytesIO(png)).convert("RGBA")
+    letters = drawn.getchannel("R").point(lambda v: max(0, min(255, round((v - 31) * 255 / 224))))
+    out = Image.composite(Image.new("RGB", drawn.size, ink), Image.new("RGB", drawn.size, edge), letters).convert("RGBA")
+    out.putalpha(drawn.getchannel("A"))
+    return out
+
+
 # ---- The face ---------------------------------------------------------------------------------------------------------
 
 def face(atlas):
     cv = Canvas(L.REGIONS["face"], L.FACE_BOX, C["case"])
-    well = mix(C["case"], (8, 6, 30), 0.72)
-
-    # The wells round the controls: a dark gap round each, a little wider than it.
-    x, z = L.DPAD["at"]
-    cv.poly(cross(x, z, L.DPAD["arm"] + 0.7, L.DPAD["half"] + 0.7), well + (255,))
-    for key in ("a", "b"):
-        bx, bz = L.BUTTONS[key]
-        cv.ellipse(bx, bz, L.BUTTONS["r"] + 0.6, L.BUTTONS["r"] + 0.6, fill=well + (255,))
-    for key in ("start", "select"):
-        sx, sz = L.SMALL[key]
-        cv.ellipse(sx, sz, L.SMALL["r"] + 0.5, L.SMALL["r"] + 0.5, fill=well + (255,))
-
-    # START and SELECT's plates: slanting pills, their names moulded in them.
-    w, h = L.PLATES["size"]
-    for key, name in (("start", "START"), ("select", "SELECT")):
-        px, pz = L.PLATES[key]
-        pill = stadium(px, pz, w, h, L.PLATES["slant"])
-        cv.embossed(lambda s, d, col, pill=pill: s.poly(pill, col, d), C["case"], light=0.18, shade=0.3, offset=0.16)
-        cv.poly(stadium(px, pz, w - 0.6, h - 0.6, L.PLATES["slant"]), mix(C["case"], (0, 0, 0), 0.06) + (255,))
-        cv.embossed(lambda s, d, col, px=px, pz=pz, name=name: s.text(d, name, "FRAHVIT.TTF", 2.5, px + 0.4, pz - 0.15,
-                                                                       col, turn=L.PLATES["slant"]),
-                    mix(C["case"], (255, 255, 255), 0.1), light=0.25, shade=0.35, offset=0.1)
-
-    # Nintendo, moulded in its racetrack.
-    nx, nz = L.NINTENDO["at"]
-    nw, nh = L.NINTENDO["size"]
-    track = stadium(nx, nz, nw, nh, 0.0, 16)
-    inner = stadium(nx, nz, nw - 0.8, nh - 0.8, 0.0, 16)
-    cv.embossed(lambda s, d, col: s.poly(track, col, d), C["case"], light=0.2, shade=0.3, offset=0.14)
-    cv.poly(inner, C["case"] + (255,))
-    cv.embossed(lambda s, d, col: s.text(d, "Nintendo", "ariblk.ttf", 3.1, nx, nz - 0.1, col, stretch=0.92),
-                C["case"], light=0.22, shade=0.32, offset=0.12)
-
-    # The POWER light's window, and its name.
-    lx, lz = L.LED["at"]
-    cv.ellipse(lx, lz, L.LED["r"] + 0.35, L.LED["r"] + 0.35, fill=well + (255,))
-    cv.ellipse(lx, lz, L.LED["r"], L.LED["r"], fill=C["led_off"] + (255,))
-    cv.embossed(lambda s, d, col: s.text(d, "POWER", "FRAHV.TTF", 2.1, lx + 2.3, lz - 0.05, col, anchor="lm",
-                                         stretch=0.95), C["case"], light=0.2, shade=0.35, offset=0.1)
-
-    # The speaker's slots, slanting.
-    sw, sh = L.SPEAKER["size"]
+    # The light over it, falling off from its top left: nothing else shows that a flat face has a size.
+    h, w = cv.img.size[1], cv.img.size[0]
+    fall = np.linspace(0.0, 1.0, w)[None, :] * 0.55 + np.linspace(0.0, 1.0, h)[:, None] * 0.45
+    shade = np.array(C["case"], np.float32)[None, None, :] * (1.05 - 0.17 * fall)[..., None]
+    cv.img.paste(Image.fromarray(np.clip(shade, 0, 255).astype(np.uint8)), (0, 0))
+    # Its rounded edge catches the lamp along the top and the left, and turns from it along the foot.
+    line, edge = L.outline(), cv.layer()
+    pen = ImageDraw.Draw(edge)
+    for (ax, az), (bx, bz) in zip(line, line[1:] + line[:1]):
+        length = math.hypot(bx - ax, bz - az)
+        nx, nz = (bz - az) / length, (ax - bx) / length
+        lit = 0.89 * nz - 0.45 * nx
+        deep, wide, tone = (2.4, 1.1, (255, 255, 255)) if lit > 0 else (1.0, 2.2, (0, 0, 0))
+        cv.line([(ax - nx * deep, az - nz * deep), (bx - nx * deep, bz - nz * deep)], tone + (round(66 * abs(lit)),), wide, pen)
+    cv.over(edge.filter(ImageFilter.GaussianBlur(0.35 * cv.sx)))
+    # The dark line round the lens, its lower edge catching the light.
+    x, z = 0.0, sum(L.LENS_BOX[2:]) / 2
+    for grow, colour in ((L.LENS_GAP + 0.35, mix(C["case"], (255, 255, 255), 0.16)), (L.LENS_GAP, mix(C["case"], (6, 5, 22), 0.82))):
+        k, q = 1 + grow / 38.4, 1 + grow / 32.6
+        cv.poly([((px - x) * k + x, (pz - z) * q + z) for px, pz in L.lens_outline()], colour + (255,))
+    for name, strength in (("plates", 1.9), ("power", 1.7), ("nintendo", 1.15)):
+        moulded(cv, name, strength=strength)
+    # The speaker's slots, each one's lower edge catching the light.
+    length, wide = L.SPEAKER["size"]
     for x, z in L.SPEAKER["at"]:
-        cv.poly(stadium(x + 0.12, z - 0.12, sw, sh + 0.25, L.SPEAKER["slant"]), mix(C["case"], (255, 255, 255), 0.18) + (255,))
-        cv.poly(stadium(x, z, sw, sh, L.SPEAKER["slant"]), (14, 12, 30, 255))
+        cv.poly(stadium(x, z - 0.12, length + 0.5, wide + 0.5, L.SPEAKER["slant"]), mix(C["case"], (255, 255, 255), 0.13) + (255,))
+        cv.poly(stadium(x, z + 0.05, length, wide, L.SPEAKER["slant"]), (13, 12, 26, 255))
     cv.paste(atlas)
 
 
@@ -233,38 +247,37 @@ def back(atlas):
     cv = Canvas(L.REGIONS["back"], L.FACE_BOX, C["case"])
     groove = mix(C["case"], (0, 0, 0), 0.45)
     # The cartridge bay's panel over the slot.
-    cv.poly(rounded_rect(-27.5, 60.5, 27.5, 73.8, 1.2), mix(C["case"], (0, 0, 0), 0.08) + (255,))
-    cv.line(rounded_rect(-27.5, 60.5, 27.5, 73.8, 1.2) + [rounded_rect(-27.5, 60.5, 27.5, 73.8, 1.2)[0]], groove + (255,), 0.25)
+    cv.poly(rounded_rect(-25.6, 57.4, 25.6, 72.7, 0.6), mix(C["case"], (0, 0, 0), 0.04) + (255,))
+    cv.line(rounded_rect(-25.6, 57.4, 25.6, 72.7, 0.6) + [rounded_rect(-25.6, 57.4, 25.6, 72.7, 0.6)[0]], groove + (255,), 0.25)
     # The battery cover, its latch, and GAME BOY moulded in it.
-    cover = rounded_rect(-31.3, 1.5, 31.3, 45.2, 2.5)
+    cover = rounded_rect(-31.8, 0.5, 31.8, 40.1, 1.2)
     cv.line(cover + [cover[0]], groove + (255,), 0.35)
-    cv.poly(rounded_rect(-7.0, 40.5, 7.0, 45.2, 0.8), mix(C["case"], (0, 0, 0), 0.12) + (255,))
-    cv.poly(rounded_rect(-4.5, 43.0, 4.5, 44.4, 0.4), groove + (255,))
-    cv.poly(rounded_rect(-20.0, 13.5, 20.0, 25.0, 1.5), mix(C["case"], (0, 0, 0), 0.05) + (255,))
-    cv.embossed(lambda s, d, col: s.text(d, "GAME BOY", "FRAHVIT.TTF", 6.2, 0.0, 19.2, col, stretch=1.05),
-                C["case"], light=0.2, shade=0.35, offset=0.18)
-    # The sticker.
-    cv.poly(rounded_rect(-37.0, 46.0, 37.0, 59.6, 0.6), C["sticker"] + (255,))
-    ink = (214, 216, 220)
-    cv.text("GAME BOY", "FRAHVIT.TTF", 2.1, -35.5, 57.6, ink, anchor="lm")
-    cv.text("ADVANCE", "ariblk.ttf", 1.6, -24.2, 57.6, ink, anchor="lm", stretch=1.5)
-    cv.text("MODEL NO. AGB-001", "arialbd.ttf", 1.55, -10.0, 57.6, ink, anchor="lm")
-    cv.poly(rounded_rect(14.5, 55.8, 36.0, 59.2, 0.3), (232, 232, 234, 255))
-    cv.text("AC10326571", "ariblk.ttf", 2.2, 25.2, 57.5, (40, 40, 44), stretch=0.9)
-    for k, line in enumerate(("© 2001 Nintendo  Patents issued and pending.", "RATING: 3V = 0.6W  BATTERY: LR6 (AA) 1.5V x 2",
-                              "MADE IN CHINA")):
-        cv.text(line, "arial.ttf", 1.15, -35.5, 54.6 - 1.9 * k, ink, anchor="lm")
-    cv.text("CE", "arialbd.ttf", 2.6, 19.0, 51.0, ink)
-    cv.ellipse(27.5, 51.0, 3.0, 2.0, outline=ink + (255,), width=0.25)
-    cv.text("AGB-EUR", "arialbd.ttf", 1.2, 35.5, 47.4, ink, anchor="r")
+    # The sticker, its foot cut round the latch.
+    cv.poly([(-34.6, 56.3), (34.6, 56.3), (34.6, 53.0), (31.6, 41.9), (-31.6, 41.9), (-34.6, 53.0)], C["sticker"] + (255,))
+    cv.poly(rounded_rect(-6.8, 34.6, 6.8, 44.6, 0.6), mix(C["case"], (0, 0, 0), 0.30) + (255,))
+    cv.poly(rounded_rect(-4.6, 35.4, 4.6, 38.6, 0.4), mix(C["case"], (255, 255, 255), 0.06) + (255,))
+    cv.poly(rounded_rect(-5.6, 34.6, 5.6, 35.3, 0.2), (12, 10, 26, 255))
+    moulded(cv, "gameboy")
+    ink = (206, 208, 212)
+    mark = logo(round(24.0 * cv.sx), ink, (14, 14, 16))
+    cv.img.alpha_composite(mark, tuple(round(v) for v in cv.p(-33.6, 55.8)))
+    cv.text("MODEL NO. AGB-001", "arialbd.ttf", 1.5, -8.6, 54.4, ink, anchor="lm")
+    cv.poly(rounded_rect(8.0, 52.8, 33.6, 55.8, 0.2), (214, 215, 216, 255))
+    cv.text("AGB 0000000", "ariblk.ttf", 2.2, 20.8, 54.3, (40, 40, 44))
+    for k, line in enumerate(("(C) 2000 Nintendo  Patents issued and Pending. See booklet.", "RATING : 3V  0.6W   BATTERY : LR6 (AA) 1.5V x 2",
+                              "ADAPTER INPUT : 3.3V  350mA")):
+        cv.text(line, "arial.ttf", 1.2, -33.0, 51.4 - 1.7 * k, ink, anchor="lm")
+    cv.text("CE", "arialbd.ttf", 2.9, 13.5, 48.6, ink)
+    cv.ellipse(21.5, 48.6, 3.2, 1.7, outline=ink + (255,), width=0.25)
     # The screws: brass at the corners, dark holes between.
-    for x, z, brass in ((37.0, 78.6, True), (-37.0, 78.6, True), (49.0, 67.7, False), (-49.0, 67.7, False),
-                        (66.0, 23.0, True), (-66.0, 23.0, True)):
+    for x, z, brass in ((35.0, 77.4, True), (-35.0, 77.4, True), (45.9, 62.5, False), (-45.9, 62.5, False),
+                        (63.0, 19.3, True), (-63.0, 19.3, True)):
         cv.ellipse(x, z, 1.7, 1.7, fill=(20, 18, 40, 255))
         if brass:
             cv.ellipse(x, z, 1.25, 1.25, fill=(176, 146, 72, 255))
             cv.line([(x - 0.8, z), (x + 0.8, z)], (92, 72, 30, 255), 0.25)
             cv.line([(x, z - 0.8), (x, z + 0.8)], (92, 72, 30, 255), 0.25)
+    cv.poly(rounded_rect(63.8, 24.6, 67.0, 28.8, 0.5), (20, 18, 40, 255))      # the strap's eye, in its left end
     cv.paste(atlas)
 
 
@@ -289,19 +302,20 @@ def label(atlas, made_up):
     top, the label, the arrow under it."""
     cv = Canvas(L.REGIONS["label"], cart_box(), C["cart"])
     w, h = L.CART["width"], L.CART["height"]
-    # The band at the top: a raised arc, GAME BOY ADVANCE moulded along it.
-    arc = [(-w / 2 + 3.0, 27.6)] + [(x, 27.6 + 2.6 * (1 - (x / (w / 2 - 3.0)) ** 2)) for x in np.linspace(-w / 2 + 3, w / 2 - 3, 25)] \
-        + [(w / 2 - 3.0, 27.6), (w / 2 - 3.0, 33.4), (-w / 2 + 3.0, 33.4)]
-    cv.embossed(lambda s, d, col: s.poly(arc, col, d), C["cart"], light=0.15, shade=0.3, offset=0.15)
-    cv.embossed(lambda s, d, col: s.text(d, "GAME BOY ADVANCE", "FRAHVIT.TTF", 2.0, 0.0, 31.6, col, stretch=1.1),
-                C["cart"], light=0.18, shade=0.3, offset=0.08)
-    # The arrow, pointing in.
-    cv.embossed(lambda s, d, col: s.poly([(-3.0, 2.4), (3.0, 2.4), (0.0, 0.8)], col, d), C["cart"], light=0.2, shade=0.3)
+    # The finger's crescent over the label, in shadow under its rim, GAME BOY ADVANCE moulded in it, and the arrow under it.
+    def arc(rise, foot=28.4, half=17.5):
+        return [(x, foot + rise * (1 - (x / half) ** 2)) for x in np.linspace(-half, half, 41)]
+    for rise, tone in ((4.7, 0.10), (4.4, 0.5), (3.9, 0.36), (3.4, 0.2), (2.8, 0.06)):
+        cv.poly(arc(rise), mix(C["cart"], (0, 0, 0), tone) + (255,))
+    mark = logo(round(20.0 * cv.sx), mix(C["cart"], (255, 255, 255), 0.16), mix(C["cart"], (0, 0, 0), 0.22))
+    left, top = cv.p(-10.0, 29.4)
+    cv.img.alpha_composite(mark, (round(left), round(top)))
+    cv.embossed(lambda s, d, col: s.poly([(-4.4, 3.5), (4.4, 3.5), (0.0, 1.0)], col, d), C["cart"], light=0.2, shade=0.3)
     # The label: paper, the art, its top strip with GAME BOY ADVANCE.
     x0, x1, z0, z1 = L.LABEL["rect"]
     cv.poly(rounded_rect(x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5, L.LABEL["r"] + 0.4), mix(C["cart"], (0, 0, 0), 0.3) + (255,))
     cv.poly(rounded_rect(x0, z0, x1, z1, L.LABEL["r"]), C["label_paper"] + (255,))
-    art, logo = label_art(made_up)
+    art, title = label_art(made_up)
     ax0, ax1, az0, az1 = x0 + 0.7, x1 - 0.7, z0 + 0.7, z1 - 3.4
     (px0, py0), (px1, py1) = cv.p(ax0, az1), cv.p(ax1, az0)
     aw, ah = round(px1 - px0), round(py1 - py0)
@@ -310,13 +324,13 @@ def label(atlas, made_up):
     left, top = (pic.width - aw) // 2, int((pic.height - ah) * 0.62)
     pic = pic.crop((left, top, left + aw, top + ah)).convert("RGBA")
     lw = round(aw * 0.84)
-    lg = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
+    lg = title.resize((lw, round(title.height * lw / title.width)), Image.LANCZOS)
     pic.alpha_composite(lg, ((aw - lw) // 2, round(ah * 0.07)))
     mask = Image.new("L", (aw, ah), 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, aw - 1, ah - 1], radius=round(1.2 * cv.sx), fill=255)
     cv.img.paste(pic, (round(px0), round(py0)), mask)
-    cv.text("GAME BOY", "FRAHVIT.TTF", 2.0, x0 + 1.2, z1 - 1.55, (38, 44, 120), anchor="lm")
-    cv.text("ADVANCE", "ariblk.ttf", 1.4, x0 + 11.6, z1 - 1.55, (38, 44, 120), anchor="lm", stretch=1.5)
+    mark = logo(round(18.0 * cv.sx), (255, 255, 255), (38, 44, 120))
+    cv.img.alpha_composite(mark, tuple(round(v) for v in cv.p(x0 + 0.9, z1 - 0.6)))
     cv.text("Velvet Comet", "arialbi.ttf", 1.5, x1 - 1.2, z1 - 1.55, (80, 80, 92), anchor="rm")
     cv.paste(atlas)
 
@@ -327,38 +341,52 @@ def plain(atlas):
     w, h = L.CART["width"], L.CART["height"]
     cv.embossed(lambda s, d, col: s.poly(rounded_rect(-w / 2 + 4.0, 3.5, w / 2 - 4.0, 27.5, 2.0), col, d),
                 mix(C["cart"], (0, 0, 0), 0.06), light=0.15, shade=0.25, offset=-0.15)
-    cv.embossed(lambda s, d, col: s.text(d, "Nintendo", "ariblk.ttf", 2.6, 0.0, 31.0, col), C["cart"], light=0.18, shade=0.3)
+    ink = coverage("nintendo_logo.svg", "G", 900)
+    ink = ink.resize((round(ink.width * 3.2 * cv.sz / ink.height), round(3.2 * cv.sz)), Image.LANCZOS)
+    left, top = cv.p(-ink.width / cv.sx / 2, 32.6)
+    for off, tone in ((0.14, 0.3), (0.0, 0.0)):
+        cv.img.paste(Image.new("RGBA", ink.size, mix(C["cart"], (0, 0, 0), tone) if tone else mix(C["cart"], (255, 255, 255), 0.12)),
+                     (round(left + off * cv.sx), round(top + off * cv.sz)), ink)
     cv.paste(atlas)
 
 
 # ---- The buttons' tops ------------------------------------------------------------------------------------------------
 
-def button_top(atlas, key, letter):
-    r = L.BUTTONS["r"]
+def button_top(atlas, key):
+    """A's or B's top: its letter, as the light picks it out."""
+    r, (x, z) = L.BUTTONS["r"], L.BUTTONS[key]
+    x0, x1, z0, z1 = L.MOULDING[key][1]
     cv = Canvas(L.REGIONS["btn_" + key], (-r, r, -r, r), C["grey"])
-    cv.embossed(lambda s, d, col: s.text(d, letter, "FRAHV.TTF", 4.6, 0.1, -0.1, col), C["grey"], light=0.35, shade=0.22,
-                offset=0.14)
+    moulded(cv, key, (x0 - x, x1 - x, z0 - z, z1 - z))
     cv.paste(atlas)
 
 
 def dpad_top(atlas):
-    a = L.DPAD["arm"]
+    a, (x, z) = L.DPAD["arm"], L.DPAD["at"]
+    x0, x1, z0, z1 = L.MOULDING["dpad"][1]
     cv = Canvas(L.REGIONS["dpad"], (-a, a, -a, a), C["grey"])
-    tip = a - 2.2
-    for turn in range(4):
-        c, s = math.cos(math.pi / 2 * turn), math.sin(math.pi / 2 * turn)
-        tri = [(tip + 0.9, 0.0), (tip - 0.5, 1.1), (tip - 0.5, -1.1)]
-        pts = [(x * c - z * s, x * s + z * c) for x, z in tri]
-        cv.embossed(lambda sh, d, col, pts=pts: sh.poly(pts, col, d), C["grey"], light=0.3, shade=0.18, offset=-0.1)
-    cv.embossed(lambda sh, d, col: sh.ellipse(0.0, 0.0, 1.8, 1.8, fill=col, draw=d), C["grey"], light=0.3, shade=0.2,
-                offset=-0.12)
+    moulded(cv, "dpad", (x0 - x, x1 - x, z0 - z, z1 - z), 1.2)
+    cv.paste(atlas)
+
+
+def shoulder_top(atlas, key):
+    """The L or R button from above, its back edge up: its letter moulded in it."""
+    x0, x1, y0, y1 = L.SHOULDER_BOX
+    cv = Canvas(L.REGIONS["btn_" + key], (x0, x1, y0, y1) if key == "r" else (-x1, -x0, y0, y1), C["grey"])
+    x, y, w, h = 50.6 if key == "r" else -52.8, 8.2, 2.3, 4.8
+    strokes = [[(x, y + h), (x, y), (x + w, y)]] if key == "l" else [
+        [(x, y), (x, y + h), (x + w * 0.7, y + h), (x + w, y + h * 0.85), (x + w, y + h * 0.62), (x + w * 0.7, y + h * 0.48),
+         (x, y + h * 0.48)], [(x + w * 0.55, y + h * 0.48), (x + w, y)]]
+    for off, tone in ((0.22, (255, 255, 255)), (0.0, mix(C["grey"], (0, 0, 0), 0.2))):
+        for line in strokes:
+            cv.line([(px + off, py - off) for px, py in line], tone + (255,), 0.75)
     cv.paste(atlas)
 
 
 def swatches(atlas):
     d = ImageDraw.Draw(atlas)
     for name, (x, y) in L.SWATCHES.items():
-        colour = (0, 0, 0) if name == "black" else C[name]
+        colour = {"black": (0, 0, 0), "deep": mix(C["case"], (0, 0, 0), 0.55), "gap": mix(C["case"], (0, 0, 0), 0.8)}.get(name) or C[name]
         d.rectangle([x - 12, y - 12, x + 12, y + 12], fill=colour)
 
 
@@ -368,8 +396,10 @@ def print_atlas(made_up, out):
     back(atlas)
     label(atlas, made_up)
     plain(atlas)
-    button_top(atlas, "a", "A")
-    button_top(atlas, "b", "B")
+    for key in ("a", "b"):
+        button_top(atlas, key)
+    for key in ("l", "r"):
+        shoulder_top(atlas, key)
     dpad_top(atlas)
     swatches(atlas)
     atlas.save(out, optimize=True)
@@ -389,29 +419,14 @@ def lens():
     cx, cz = L.SCREEN_CENTRE
     (x0, y0), (x1, y1) = L.lens_px(cx - ww / 2, cz + wh / 2), L.lens_px(cx + ww / 2, cz - wh / 2)
     d.rounded_rectangle([x0 * s, y0 * s, x1 * s, y1 * s], radius=wr * L.PX_MM * s, fill=C["window"])
-    # GAME BOY ADVANCE: GAME BOY heavy and slanting, ADVANCE wide and outlined, the pair centred under the window.
-    ink = (214, 214, 220)
-    tz = 15.4
-    big = font("FRAHVIT.TTF", 4.1 * L.PX_MM * s)
-    gw = d.textlength("GAME BOY", font=big)
-    adv = Image.new("L", (round(30 * L.PX_MM * s), round(6 * L.PX_MM * s)), 0)
-    ImageDraw.Draw(adv).text((adv.width * 0.02, adv.height / 2), "ADVANCE", font=font("ariblk.ttf", 2.75 * L.PX_MM * s),
-                             fill=255, anchor="lm")
-    adv = adv.crop(adv.getbbox())
-    adv = adv.resize((round(adv.width * 1.38), adv.height), Image.LANCZOS)
-    gap = 1.0 * L.PX_MM * s
-    total = gw + gap + adv.width
-    gx, gy = L.lens_px(0.0, tz)
-    left = gx * s - total / 2
-    d.text((left, gy * s), "GAME BOY", font=big, fill=ink, anchor="lm", stroke_width=round(0.22 * L.PX_MM * s),
-           stroke_fill=(20, 20, 24))
-    edge = adv.filter(ImageFilter.MaxFilter(5))
-    ring = ImageChops.subtract(edge, adv.filter(ImageFilter.MinFilter(5)))
-    ax = round(left + gw + gap)
-    ay = round(gy * s - adv.height / 2 + 0.2 * L.PX_MM * s)
-    img.paste(Image.new("RGB", edge.size, (20, 20, 24)), (ax, ay), edge)
-    img.paste(Image.new("RGB", adv.size, mix(C["lens"], ink, 0.25)), (ax, ay), adv)
-    img.paste(Image.new("RGB", ring.size, ink), (ax, ay), ring)
+    # The window's walls: it is sunk, so its top and left are in shadow.
+    rim = 0.45 * L.PX_MM * s
+    d.line([(x0 * s + rim, y1 * s - rim), (x0 * s + rim, y0 * s + rim), (x1 * s - rim, y0 * s + rim)], fill=(6, 6, 7), width=round(rim))
+    d.line([(x1 * s - rim * 0.4, y0 * s + rim), (x1 * s - rim * 0.4, y1 * s - rim * 0.4), (x0 * s + rim, y1 * s - rim * 0.4)],
+           fill=(62, 64, 68), width=round(rim * 0.5))
+    mark = logo(round(L.LOGO["width"] * L.PX_MM * s), C["ink"], (13, 13, 15))
+    gx, gy = L.lens_px(*L.LOGO["at"])
+    img.paste(mark, (round(gx * s - mark.width / 2), round(gy * s - mark.height / 2)), mark)
     img = img.resize((w, h), Image.LANCZOS)
     # A faint sheen across its upper left.
     sheen = Image.new("L", (w, h), 0)

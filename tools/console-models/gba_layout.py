@@ -2,47 +2,47 @@
 gba_video.py (which draws the screen through the clip) and gba.py (which builds it). Plain Python: Blender's Python
 imports it too.
 
-Nintendo's indigo Game Boy Advance, AGB-001 (2001): 144.5 x 82 x 24.5 mm (Nintendo's figures), its 2.9-inch screen
-240 x 160 pixels. The rest is measured from photographs of an indigo one in the BnF's Charles Cros collection on
-Wikimedia Commons (straight on from the front at 19.9 px a millimetre, the back, each end, the top and bottom edges),
-Evan-Amos's photographs of the purple one and of a cartridge, and the side and top elevations on dimensions.com (the
-main body 14.5 mm deep, the back's middle 24.5). Millimetres in handheld.py's frame: x from its middle (left to right),
-z up from its bottom edge's lowest point, y back from its face.
+Nintendo's indigo Game Boy Advance, AGB-001 (2001): 144.5 x 82 x 24.5 mm (Nintendo's figures, over the white ends), its
+2.9-inch screen 240 x 160 pixels. The rest is measured from the BnF's photographs of an indigo one (Charles Cros
+collection, Wikimedia Commons, public domain): the face from the straight one, set square by the cameras of three more
+(three-quarter, from above, from below), solved from the face itself to 2.3 to 2.6 pixels of 3840 (about 0.12 mm); the
+depths from the ones from above and below, redrawn square on at each edge's height; the back's middle from
+dimensions.com's elevations. Millimetres in handheld.py's frame: x from its middle (left to right), z up from its bottom
+edge's lowest point, y back from its face.
 
-The face (outline()) is traced from the front photograph: its top edge flat over the middle, falling to the shoulders;
-its ends leaning in a little towards the top, each a rounded nose; its bottom edge bowing down to the middle. The main
-body is that outline 14.5 mm deep, its front and back edges rounded. Behind it, the back's middle swells out to 24.5 mm
-(bulge()): flat across the battery cover and the cartridge's bay, curving away into the grips. The cartridge slides
-down into the bay from the slot along the top of that swell, its label to the back, and sits flush with it.
+The face is flat, its edge rounded all round (EDGE). Behind the seam the back swells (back_depth()): 24.5 mm deep across
+the middle, falling away to the ends; at the top it drops to the case's 14.4 mm along a ridge that is the mouth of the
+cartridge's bay in the middle and runs out over the grips; at the bottom the battery's box stands out of it. The white
+ends are two bands each: the bumper round the end (BUMPER), a tongue at its foot, and the L or R button over the top corner (SHOULDER), its
+back edge swelling out for a finger, its inner end a leaf's tip.
 
-The lens is the dark plastic over the screen, a cushion shape (LENS: its outline), standing a little off the face; the
-screen's 240 x 160 pixels (61.2 x 40.8 mm) sit in its window, GAME BOY ADVANCE is printed under them. The whole lens is
-the card's `video` material: each frame of the video (VIDEO_PX, the lens's box at VIDEO_SCALE pixels a screen pixel) is
-the lens with its printing and the screen as it is at that moment, so the screen switches on, boots and plays inside
-the video. The light grey D-pad, A and B, START and SELECT stand out of the face; the grey caps round the ends carry
-the L and R buttons at the top corners; the power switch slides along the bottom edge's left end, the POWER light sits
-above the face buttons.
+The lens is the dark plastic over the screen, standing a little off the face; the screen's 240 x 160 pixels (61.2 x 40.8
+mm) sit in its window, GAME BOY ADVANCE is printed under them. The whole lens is the card's `video` material: each frame
+of the video (VIDEO_PX, the lens's box at VIDEO_SCALE pixels a screen pixel) is the lens with its printing and the screen
+as it is at that moment, so the screen switches on, boots and plays inside the video.
 
 Two textures: the print (ATLAS square, REGIONS: `face` from the front, `back` from behind, the cartridge's `label` side
-and `plain` side, the tops of A, B and the D-pad, and swatches) and the video's still (the lens with the screen off).
-A region is (x, y, width, height) in pixels, drawn with a margin of its own edge's pixels round it (PAD).
+and `plain` side, the tops of A, B, the D-pad, L and R, and swatches) and the video's still (the lens with the screen
+off). A region is (x, y, width, height) in pixels, drawn with a margin of its own edge's pixels round it (PAD). MOULDING
+is where each moulded word is in gba_moulding.png, and where it is on the console.
 """
 
 import math
 
 # ---- The body ----------------------------------------------------------------------------------------------------------
 
-WIDTH, HEIGHT, DEPTH = 144.5, 82.7, 24.5
-BODY_DEPTH = 14.5                 # the main body; the back's middle swells to DEPTH
-FRONT_ROUND, BACK_ROUND = 2.5, 3.0
+WIDTH, HEIGHT, DEPTH = 144.5, 82.4, 24.5
+EDGE = dict(into=3.2, deep=3.0, back=2.0, top=1.0)     # the face's rounded edge: how far in and how deep; the back's
+SEAM = 7.6                        # where the two halves of the case meet
+TOP_DEPTH = 14.4                  # the case along its top edge, in front of the bay's mouth
 
 # The face's outline, right half, from the bottom edge's middle anticlockwise to the top edge's middle (traced from the
 # straight front photograph; mirrored for the left).
-_RIGHT = [(0.0, 0.0), (12.0, 0.3), (21.0, 1.05), (27.0, 1.7), (33.0, 2.55), (39.0, 4.25), (45.0, 6.6), (51.0, 8.3),
-          (57.0, 10.2), (63.0, 12.2), (66.6, 13.4), (69.2, 15.3), (71.3, 19.4), (72.25, 26.5), (72.0, 33.5),
-          (70.7, 49.0), (69.4, 63.0), (68.1, 69.4), (65.9, 72.4), (63.0, 73.1), (60.0, 73.55), (57.0, 74.2),
-          (54.0, 75.0), (51.0, 76.0), (48.0, 77.2), (45.0, 78.6), (42.0, 80.1), (39.0, 81.5), (36.0, 82.35),
-          (33.0, 82.65), (24.0, 82.7), (12.0, 82.7)]
+_RIGHT = [(0.0, 0.0), (11.8, 0.3), (20.6, 1.0), (26.5, 1.7), (32.4, 2.5), (38.3, 4.2), (44.1, 6.6), (50.0, 8.4),
+          (55.9, 10.2), (61.8, 12.2), (65.7, 13.8), (68.5, 16.3), (70.1, 19.7), (70.9, 26.4), (70.6, 33.4),
+          (69.4, 48.8), (68.1, 62.7), (66.8, 69.1), (64.6, 72.1), (61.8, 73.0), (58.9, 73.7), (55.9, 74.4),
+          (53.0, 75.1), (50.0, 76.0), (47.1, 77.0), (44.1, 78.2), (41.2, 79.8), (38.3, 81.2), (35.3, 82.0),
+          (32.4, 82.3), (23.5, 82.4), (11.8, 82.4)]
 
 
 def catmull_rom(points, per, closed=True):
@@ -65,7 +65,7 @@ def catmull_rom(points, per, closed=True):
 def outline(per=3):
     """The face's outline (x, z), anticlockwise from the bottom edge's middle."""
     left = [(-x, z) for x, z in reversed(_RIGHT[1:])]
-    return catmull_rom(_RIGHT + [(0.0, 82.7)] + left, per)
+    return catmull_rom(_RIGHT + [(0.0, 82.4)] + left, per)
 
 
 def bottom_z(x):
@@ -80,7 +80,7 @@ def bottom_z(x):
 def top_z(x):
     """The top edge's height at x (|x| up to 63)."""
     ax = abs(x)
-    top = list(reversed(_RIGHT[19:])) + [(0.0, 82.7)]
+    top = list(reversed(_RIGHT[19:])) + [(0.0, 82.4)]
     top = sorted(top)
     for (x0, z0), (x1, z1) in zip(top, top[1:]):
         if x0 <= ax <= x1:
@@ -88,37 +88,52 @@ def top_z(x):
     return top[-1][1]
 
 
-# ---- The back's swell --------------------------------------------------------------------------------------------------
+# ---- The back -----------------------------------------------------------------------------------------------------------
 
-SWELL = dict(flat=33.0, end=64.0, top=74.6, top_flat=31.0, top_end=60.0, bottom=0.3, back_round=5.0, top_round=2.5)
+_MIDDLE = [(0.0, 24.5), (36.0, 24.5), (40.0, 24.1), (45.0, 23.2), (50.0, 22.0), (55.0, 20.3), (60.0, 17.8), (64.0, 15.8),
+           (68.0, 14.2), (73.0, 13.2)]                    # its depth across its middle, by |x|
+_FOOT = [(0.0, 24.3), (32.6, 24.2), (34.0, 23.0), (36.0, 19.4), (38.5, 17.3), (45.0, 16.4), (55.0, 15.0), (62.0, 14.0),
+         (73.0, 13.2)]                                     # and along its foot: the battery's box, then the grips
+BAY = dict(x=30.5, z=74.5)        # the mouth of the cartridge's bay: half its width, its height
+BOX_LINES = (32.6, 34.0, 36.0, 38.5)                       # the box's sides, for the mesh's edges to follow
 
 
-def swell_depth(x):
-    """How far back the swell reaches at x: DEPTH across the middle, curving into the body by the grips."""
+def smooth(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def along(points, x):
+    """A line's height at |x|, straight between its points."""
     ax = abs(x)
-    if ax <= SWELL["flat"]:
-        return DEPTH
-    t = min(1.0, (ax - SWELL["flat"]) / (SWELL["end"] - SWELL["flat"]))
-    return BODY_DEPTH - 1.0 + (DEPTH - BODY_DEPTH + 1.0) * 0.5 * (1 + math.cos(math.pi * t))
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        if ax <= x1:
+            return y0 + (y1 - y0) * (ax - x0) / (x1 - x0)
+    return points[-1][1]
 
 
-def swell_top(x):
-    """The swell's top at x: level with the slot over the middle, falling under the shoulder buttons."""
-    ax = abs(x)
-    if ax <= SWELL["top_flat"]:
-        return SWELL["top"]
-    t = min(1.0, (ax - SWELL["top_flat"]) / (SWELL["end"] - SWELL["top_flat"]))
-    return SWELL["top"] - (SWELL["top"] - SWELL["top_end"]) * (0.5 - 0.5 * math.cos(math.pi * t))
+def ridge(x):
+    """Where the back starts to fall towards the top edge at x, and where it has: the bay's mouth in the middle."""
+    low = min(BAY["z"], top_z(x) - 4.0)
+    return low - 0.08 - 7.0 * smooth((abs(x) - BAY["x"]) / 16.0), low
 
 
-SLOT = dict(x=28.8, y=(15.0, 23.0), z=39.0)      # the cartridge's bay, cut down from the swell's top
+def back_depth(x, z):
+    """How far back the back is at a point of its plan, its rounded edge apart."""
+    foot = along(_FOOT, x)
+    depth = foot + (along(_MIDDLE, x) - foot) * smooth((z - bottom_z(x) - 3.0) / 34.0)
+    z0, z1 = ridge(x)
+    return depth + (min(depth, TOP_DEPTH) - depth) * smooth((z - z0) / (z1 - z0))
+
+
+SLOT = dict(x=28.7, y=(15.0, 23.0), z=39.0)      # the bay's hole in its mouth, and its floor
 
 # ---- The cartridge ------------------------------------------------------------------------------------------------------
 
-CART = dict(width=57.0, height=35.0, thickness=7.6, step=(1.6, 4.0))   # the grip end narrower by step (in, down)
-SEAT = (0.0, (SLOT["y"][0] + SLOT["y"][1]) / 2, SWELL["top"] - CART["height"])   # its bottom's middle, seated
+CART = dict(width=57.0, height=35.0, thickness=7.6, step=(1.7, 4.8))   # its body narrower than its grip by step (in, down)
+SEAT = (0.0, (SLOT["y"][0] + SLOT["y"][1]) / 2, BAY["z"] + 5.0 - CART["height"])   # its bottom's middle, seated
 HOVER = HEIGHT + 4.0 - SEAT[2]    # how far above its seat it waits: its bottom 4 mm over the top edge
-LABEL = dict(rect=(-23.0, 23.0, 3.0, 26.5), r=2.0)    # the label on its back, x and z from its bottom's middle
+LABEL = dict(rect=(-22.6, 22.6, 5.0, 26.4), r=1.6)    # the label on its back, x and z from its bottom's middle
 
 # ---- The lens and the screen ----------------------------------------------------------------------------------------------
 
@@ -128,24 +143,26 @@ VIDEO_SCALE = 2                   # video pixels a screen pixel
 PX_MM = VIDEO_SCALE / PITCH       # video pixels a millimetre
 VIDEO_PX = (616, 520)             # the lens's box, even sides for H.264's 4:2:0
 LENS_BOX = (-VIDEO_PX[0] / PX_MM / 2, VIDEO_PX[0] / PX_MM / 2, 7.8, 7.8 + VIDEO_PX[1] / PX_MM)   # x0, x1, z0, z1
-SCREEN_CENTRE = (0.0, 45.4)       # the pixels' middle
+SCREEN_CENTRE = (0.0, 45.3)       # the pixels' middle
 # The screen's top-left pixel in the video frame, whole pixels.
 SCREEN_AT = (round((SCREEN_CENTRE[0] - LENS_BOX[0]) * PX_MM - SCREEN_PX[0] * VIDEO_SCALE / 2),
              round((LENS_BOX[3] - SCREEN_CENTRE[1]) * PX_MM - SCREEN_PX[1] * VIDEO_SCALE / 2))
-WINDOW = (65.6, 43.6, 1.6)        # the clear window round the pixels (its LCD's dark border): width, height, corners
+WINDOW = (63.6, 43.2, 0.9)        # the clear window round the pixels (its LCD's dark border): width, height, corners
 LENS_OUT = 0.45                   # how far the lens stands off the face
 
 # The lens's outline, right half, from the bottom's middle anticlockwise to the top's middle (mirrored for the left).
-_LENS_RIGHT = [(0.0, 7.9), (12.0, 8.7), (18.0, 9.3), (22.0, 9.9), (26.0, 10.8), (31.0, 11.8), (34.0, 12.6),
-               (36.6, 14.4), (38.5, 17.3), (39.1, 20.5), (38.8, 40.0), (38.3, 50.0), (37.55, 60.0), (37.0, 66.0),
-               (36.2, 69.3), (34.6, 71.4), (32.0, 72.5), (23.0, 73.3), (12.0, 73.8)]
+_LENS_RIGHT = [(0.0, 8.4), (11.8, 9.2), (17.7, 10.0), (21.6, 10.6), (25.5, 11.4), (30.4, 12.3), (33.4, 13.3), (35.9, 15.2),
+               (37.7, 18.2), (38.4, 21.6), (38.1, 39.8), (37.6, 49.8), (36.8, 59.8), (36.3, 65.7), (35.5, 69.0),
+               (33.9, 71.1), (31.4, 72.2), (22.6, 73.0), (11.8, 73.5)]
+LENS_GAP = 0.55                   # the dark line round it
+LOGO = dict(at=(0.0, 17.0), width=41.4)                    # GAME BOY ADVANCE: its middle, its width with its black edge
 
 
 def lens_outline(per=3):
     """The lens's outline (x, z), anticlockwise from its bottom's middle."""
     right = _LENS_RIGHT
     left = [(-x, z) for x, z in reversed(_LENS_RIGHT[1:])]
-    return catmull_rom(right + [(0.0, 73.9)] + left, per)
+    return catmull_rom(right + [(0.0, 73.6)] + left, per)
 
 
 def lens_px(x, z):
@@ -155,38 +172,69 @@ def lens_px(x, z):
 
 # ---- The controls --------------------------------------------------------------------------------------------------
 
-DPAD = dict(at=(-54.6, 48.3), arm=8.8, half=3.15, height=2.4)
-BUTTONS = dict(b=(47.7, 45.5), a=(61.2, 50.2), r=4.7, height=2.6)
-SMALL = dict(start=(-44.6, 27.8), select=(-44.5, 19.6), r=2.05, height=1.6)
-LED = dict(at=(47.3, 67.7), r=0.95)
-SPEAKER = dict(at=[(51.0, 21.0 + 2.9 * k) for k in range(6)], size=(14.6, 1.35), slant=13.0)
-PLATES = dict(start=(-54.5, 28.6), select=(-54.5, 20.4), size=(15.0, 4.6), slant=-8.0)   # their embossed name plates
-NINTENDO = dict(at=(0.0, 77.4), size=(19.4, 4.4))
-POWER_SWITCH = dict(x=(-49.0, -45.0), y=(5.8, 9.4), travel=3.4)       # the slider at OFF, how far it goes to ON
-EXT = dict(x=4.6, y=(4.0, 9.0))                                       # the link port in the top edge
+DPAD = dict(at=(-53.5, 48.6), arm=8.95, half=2.98, height=2.2, gap=0.55)
+BUTTONS = dict(b=(46.6, 45.75), a=(59.75, 50.35), r=4.5, height=2.1, gap=0.3)
+SMALL = dict(start=(-43.6, 28.25), select=(-43.6, 20.1), r=2.15, height=1.5, gap=0.25)
+LED = dict(at=(46.5, 68.35), r=1.25)
+SPEAKER = dict(at=[(49.6, 18.95 + 3.08 * k) for k in range(5)], size=(16.6, 1.25), slant=14.0)
+POWER_SWITCH = dict(x=-49.8, y=(6.4, 11.0), half=6.3, slider=(-3.9, 3.6), travel=3.6)     # its window's middle, depth and half
+# its length along the bottom edge; the slider's middle at OFF and half its length; how far it goes to ON
+PHONES = dict(x=41.6, y=13.0, r=2.5)
+VOLUME = dict(x=54.2, y=(7.4, 11.4), half=4.6)
+EXT = dict(x=(3.1, 13.6), y=(1.9, 8.7))                               # the link port in the top edge, right of its middle
+LUGS = dict(x=27.2, half=2.7, y=(4.3, 10.8))                          # the square holes either side of it
 
-# The grey caps round the ends: a band along the outline from the bottom edge (x = CAP_FROM) up the end and over the
-# top corner to x = CAP_TO, out of the outline by CAP_OUT; the L and R buttons are its part above SHOULDER_FROM (z on
-# the end), reaching back over the body's back edge.
-CAP = dict(start=58.0, end=40.0, out=1.4, inside=4.0, y=(3.3, 11.4), shoulder_z=65.5, shoulder_y=(3.3, 16.0),
-           gap=0.6, round=1.0)
+# The white ends, right one (mirrored for the left). The bumper: a band along the outline from its foot (x) up to `top` (z),
+# out of the outline by `out`, a tongue over its first `tongue` mm.
+BUMPER = dict(foot=61.5, top=66.0, out=1.45, y=(3.2, 11.7), round=1.5, tongue=6.0, behind=(69.4, 0.5))
+# The R button: its outer edge seen from the front, from its foot over the corner to its tip, and its front and back edges
+# by x.
+SHOULDER = [(68.4, 69.9), (68.0, 71.2), (67.0, 73.2), (65.4, 75.2), (63.0, 77.0), (60.0, 78.0), (56.0, 78.7), (52.5, 79.2),
+            (49.0, 79.8), (45.5, 80.5), (42.5, 81.1), (40.9, 81.4), (39.8, 81.5), (39.2, 81.5)]
+SHOULDER_FRONT = [(0.0, 6.9), (39.2, 6.9), (39.4, 6.1), (39.8, 5.5), (40.9, 4.7), (42.5, 4.2), (45.5, 3.9), (50.0, 3.6), (60.0, 3.3), (73.0, 3.3)]
+SHOULDER_BACK = [(0.0, 8.3), (39.2, 8.3), (39.4, 9.2), (39.8, 9.9), (40.9, 11.0), (42.5, 12.0), (45.5, 13.9), (49.0, 15.9), (52.5, 16.8), (56.0, 15.7),
+                 (60.0, 13.1), (63.0, 11.9), (73.0, 11.7)]
+SHOULDER_BOX = (38.0, 70.0, 2.0, 18.0)                     # x0, x1, y0, y1 of the L and R buttons' regions, seen from above
+
+# ---- How it stands, and the light baked into its plastic ---------------------------------------------------------------
+
+YAW = -30.0          # degrees about the vertical: its right end comes towards the viewer
+PITCH = 13.0         # degrees about the horizontal: seen a little from above
+LAMPS = (((-0.42, -0.74, 0.52), 0.50, 1.6), ((0.10, -0.10, 0.99), 0.40, 1.4), ((0.90, -0.42, 0.10), 0.10, 1.0),
+         ((0.0, 0.95, 0.31), 0.30, 1.0))                                         # the last for its back, when it's turned round
+AMBIENT, LEVEL = 0.38, 1.18
+WHITE_LEVEL = 1.22   # the white controls catch a little more of it than the case
+
+
+def plastic(n):
+    """How much of its colour the case shows where it faces n, one of the card's own directions."""
+    return min(1.0, LEVEL * (AMBIENT + sum(power * max(0.0, sum(p * q for p, q in zip(n, lamp))) ** sharp
+                                           for lamp, power, sharp in LAMPS)))
+
 
 # ---- Colours ---------------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#5B56A4", case_dark="#48438A", grey="#C9CACF", grey_dark="#9C9DA6", dark="#1C1C22",
-               lens="#2C2D31", window="#18191B", lcd_off="#3B3E3A", lit="#52FF6A", led_off="#2A2338",
-               cart="#6E7074", slot="#0E0E12", label_paper="#F3F1EA", sticker="#4A4C52")
+COLOURS = dict(case="#706AB3", grey="#E0E1E4", dark="#17171C", lens="#2B2D31", window="#141517", lcd_off="#636863",
+               lit="#52FF6A", led_off="#33362F", metal="#A8A9A6", cart="#5F6263", slot="#0E0E12", label_paper="#F3F1EA",
+               sticker="#3C3E42", ink="#D4D5D4")
 
 # ---- The atlas -----------------------------------------------------------------------------------------------------
 
 ATLAS = 1024
 PAD = 4
-FACE_BOX = (-73.5, 73.5, -1.0, 84.56)         # x0, x1, z0, z1 of the face and back regions
-REGIONS = dict(face=(0, 0, 1024, 596), back=(0, 606, 512, 298), label=(522, 606, 456, 280),
+FACE_BOX = (-72.0, 72.0, -1.0, 83.0)          # x0, x1, z0, z1 of the face and back regions
+REGIONS = dict(face=(0, 0, 1024, 597), back=(0, 606, 512, 298), label=(522, 606, 456, 280),
                plain=(522, 896, 208, 128), btn_a=(740, 896, 64, 64), btn_b=(814, 896, 64, 64),
-               dpad=(888, 896, 128, 128))
-SWATCH_NAMES = ("case", "case_dark", "grey", "grey_dark", "dark", "lens", "lit", "led_off", "cart", "slot", "black")
+               dpad=(888, 896, 128, 128), btn_l=(4, 948, 136, 68), btn_r=(150, 948, 136, 68))
+SWATCH_NAMES = ("case", "deep", "grey", "gap", "dark", "lens", "lit", "led_off", "cart", "slot", "black", "metal")
 SWATCHES = {name: (16 + 32 * k, 928) for k, name in enumerate(SWATCH_NAMES)}
+
+# The moulded words and marks in gba_moulding.png: (x, y, width, height) in its pixels, and the (x0, x1, z0, z1) on the face
+# (from behind, for the battery cover's GAME BOY) each covers.
+MOULDING = dict(plates=((0, 0, 252, 308), (-59.0, -41.0, 14.5, 36.5)), power=((256, 0, 149, 65), (48.6, 59.2, 66.0, 70.6)),
+                nintendo=((0, 312, 292, 76), (-10.4, 10.4, 74.9, 80.3)), a=((296, 312, 101, 101), (56.2, 63.4, 46.6, 53.8)),
+                b=((401, 312, 101, 101), (43.0, 50.2, 42.2, 49.4)), dpad=((0, 417, 255, 255), (-62.6, -44.4, 39.5, 57.7)),
+                gameboy=((0, 676, 546, 196), (-19.5, 19.5, 13.5, 27.5)))
 
 # ---- The made-up game --------------------------------------------------------------------------------------------------
 
