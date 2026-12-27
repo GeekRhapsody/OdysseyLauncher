@@ -45,6 +45,8 @@
     <None Include="Launching\Discs\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- Made-up Saturn and Mega-CD cards (tools/test-cards/make_cards.c). -->
     <None Include="Launching\Cards\*.gz" CopyToOutputDirectory="PreserveNewest" />
+    <!-- A made-up ROM in a .7z, and responses in RetroAchievements' shapes (A5 "RetroAchievements"). -->
+    <None Include="RetroAchievements\Archives\*.7z;RetroAchievements\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

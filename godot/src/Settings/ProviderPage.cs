@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Launcher.App.Navigation;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
+using Launcher.Core.RetroAchievements;
 using Launcher.Core.Scraping;
 
 namespace Launcher.App.Settings;
@@ -16,7 +17,7 @@ namespace Launcher.App.Settings;
 /// set, and where (secrets.toml, or an <c>ODYSSEY_*</c> variable, which wins). A release has ScreenScraper's developer
 /// credentials built in, and then doesn't list them: only the user's account. A types a new value on the on-screen
 /// keyboard (hidden, with Show to check it), Y clears it, and "Test connection" tries them with one cheap request.
-/// LaunchBox has no credentials: its page shows the local copy of its database instead, and A on it updates it.
+/// RetroAchievements' key has its page here too (from Library: it isn't a scraper). LaunchBox has no credentials: its page shows the local copy of its database instead, and A on it updates it.
 /// </summary>
 public sealed partial class ProviderPage : ListPanel
 {
@@ -95,6 +96,8 @@ public sealed partial class ProviderPage : ListPanel
             "Make an API key on steamgriddb.com: Preferences, then API.",
         ScraperIds.Steam =>
             "The Steam store needs no account. It finds a game by its title (not the shortcut's app id), for the Windows and Steam systems. A game no longer sold can't be found. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.",
+        RaService.Provider =>
+            "One web API key reads every player's achievements, from any RetroAchievements account: sign in on retroachievements.org, open Settings, and copy the web API key. Each player then adds their own username on a game's RetroAchievements tab, or on their profile.",
         ScraperIds.LaunchBox =>
             "LaunchBox's Games DB needs no account. Its whole database (about 110 MB) is downloaded the first time a scrape needs it and checked for a newer copy once a week; games are then found in it without the network, for the systems it covers. Names and art follow your preferred regions.",
         _ => string.Empty,
@@ -292,14 +295,16 @@ public sealed partial class ProviderPage : ListPanel
         _test.Value = "Testing…";
         _test.ValueColour = UiStyle.Dim;
         _test.Detail = TestDetail;
-        var jobs = _settings.Jobs;
+        var (jobs, services) = (_settings.Jobs, _settings.Services);
         var provider = _provider;
         _ = Task.Run(async () =>
         {
             ConnectionTestResult result;
             try
             {
-                result = await jobs.TestConnectionAsync(provider, CancellationToken.None).ConfigureAwait(false);
+                result = provider == RaService.Provider
+                    ? await services.RetroAchievements.TestConnectionAsync(CancellationToken.None).ConfigureAwait(false)
+                    : await jobs.TestConnectionAsync(provider, CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception e)
             {

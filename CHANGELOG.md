@@ -12,6 +12,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- A game's RetroAchievements tab shows your own achievements: the ones you've unlocked and when, and the ones you haven't, with how many players have each. Add a web API key in Settings, Library, RetroAchievements, then each player adds their username (no password). Games are recognised by their file, including CHD discs; GameCube and Wii games are found by their title, so check those if the list looks wrong.
+- Sign a profile in to RetroAchievements and RetroArch, PCSX2 and Dolphin play with that account, so each player's unlocks are their own. The password is used once and never kept. Once one player signs in, anyone who hasn't plays with achievements off, and a game started from a savestate isn't in hardcore mode.
 - Press Y on a game to see its savestates, with a screenshot of each and the core or emulator that made it. A starts the game from one, and X deletes it from this computer and from RomM, keeping a copy. This works with RetroArch 1.21 or later, PCSX2 and PPSSPP.
 - The Steam store scraper now finds the logos of newer games and can download a short, silent clip of a game's trailer. For the clips, turn on Video in Settings, Scraping, Media to scrape. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.
 

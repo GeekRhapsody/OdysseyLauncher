@@ -14,11 +14,18 @@ internal static class Iso9660
     private const int MaxDirectorySectors = 64;
 
     /// <summary>The file at <paramref name="path"/> (folders and the file, separated by '/'), or null when it isn't there or is larger than <paramref name="maxBytes"/>.</summary>
+    /// <param name="first">Only this many of its bytes; null for all.</param>
     /// <exception cref="InvalidDataException">The image is corrupt.</exception>
-    public static byte[]? ReadFile(DiscImage image, string path, int maxBytes)
+    public static byte[]? ReadFile(DiscImage image, string path, int maxBytes, int? first = null) =>
+        Find(image, path) is { } file && file.Size <= maxBytes ? Read(image, file.Sector, (int)Math.Min(file.Size, first ?? file.Size)) : null;
+
+    /// <summary>Where the file at <paramref name="path"/> is, and its size; null when it isn't there.</summary>
+    /// <param name="start">The sector the volume starts at: a Dreamcast disc's isn't the disc's first.</param>
+    /// <exception cref="InvalidDataException">The image is corrupt.</exception>
+    public static (long Sector, long Size)? Find(DiscImage image, string path, long start = 0)
     {
         var descriptor = new byte[DiscImage.SectorSize];
-        if (!image.ReadSector(16, descriptor) || descriptor[0] != 1 || !descriptor.AsSpan(1, 5).SequenceEqual("CD001"u8))
+        if (!image.ReadSector(start + 16, descriptor) || descriptor[0] != 1 || !descriptor.AsSpan(1, 5).SequenceEqual("CD001"u8))
         {
             return null;
         }
@@ -30,7 +37,7 @@ internal static class Iso9660
             entry = Find(image, entry.Value, parts[i], directory: i < parts.Length - 1);
         }
 
-        return entry is { } file && file.Size <= maxBytes ? Read(image, file.Sector, (int)file.Size) : null;
+        return entry is { } file ? (file.Sector, file.Size) : null;
     }
 
     /// <summary>The entry called <paramref name="name"/> in a directory's extent.</summary>

@@ -885,7 +885,7 @@ public enum GameTab
     Options,
     Saves,
 
-    /// <summary>A placeholder (<see cref="RetroAchievementsPanel"/>).</summary>
+    /// <summary>The current profile's achievements (<see cref="RetroAchievementsPanel"/>).</summary>
     RetroAchievements,
     Media,
     Metadata,

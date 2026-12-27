@@ -12,10 +12,10 @@ namespace Launcher.Core.Launching.Saves;
 public sealed class ConfigGuard
 {
     private readonly string _file;
-    private readonly Dictionary<string, string?> _original;
+    private readonly IReadOnlyDictionary<string, string?> _original;
     private readonly string? _section;
 
-    private ConfigGuard(string file, Dictionary<string, string?> original, string? section = null)
+    private ConfigGuard(string file, IReadOnlyDictionary<string, string?> original, string? section = null)
     {
         _file = file;
         _original = original;
@@ -23,6 +23,15 @@ public sealed class ConfigGuard
     }
 
     public string File => _file;
+
+    /// <summary>The INI section its keys are in; null: anywhere in the file.</summary>
+    internal string? Section => _section;
+
+    /// <summary>Each key's line as it was, null for one that wasn't there: to keep on disk, for <see cref="Of"/>.</summary>
+    internal IReadOnlyDictionary<string, string?> Original => _original;
+
+    /// <summary>A guard of <paramref name="file"/> as another run of the launcher recorded it.</summary>
+    internal static ConfigGuard Of(string file, string? section, IReadOnlyDictionary<string, string?> original) => new(file, original, section);
 
     /// <summary>The copy of a file the launcher keeps the first time it changes it (<c>IniText.BackupSuffix</c>).</summary>
     private const string BackupSuffix = ".odyssey-backup";

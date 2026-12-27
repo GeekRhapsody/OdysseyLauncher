@@ -213,6 +213,17 @@ internal static class ScrapeStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Forgets the user's choice of a provider's game.</summary>
+    public static void DeleteManualMatch(SqliteConnection connection, GameKey key, string provider)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM user.manual_matches WHERE system_id = $system AND path_key = $key AND scraper = $scraper";
+        command.Parameters.AddWithValue("$system", key.SystemId);
+        command.Parameters.AddWithValue("$key", key.PathKey);
+        command.Parameters.AddWithValue("$scraper", provider);
+        command.ExecuteNonQuery();
+    }
+
     public static void SaveHashes(SqliteConnection connection, GameKey key, long sizeBytes, RomHashes hashes)
     {
         using var command = connection.CreateCommand();

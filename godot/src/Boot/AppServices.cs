@@ -69,6 +69,11 @@ public sealed class AppServices : IDisposable
         {
             PcSaves = OperatingSystem.IsWindows() ? _pcSaves.Value : null,
         }, LazyThreadSafetyMode.ExecutionAndPublication);
+        _retroAchievements = new(() => new Launcher.Core.RetroAchievements.RaService(
+            library,
+            paths.CacheDir,
+            () => Launcher.Core.Scraping.ProviderAccounts.Load(paths.ConfigDir, builtIn: Launcher.Core.Scraping.ProviderAccounts.BuiltIn).Accounts.RetroAchievementsKey,
+            log: SavesLog.Instance), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public PlatformPaths Paths { get; }
@@ -144,6 +149,11 @@ public sealed class AppServices : IDisposable
     public Launcher.Core.Romm.RommSaveSync SaveSync => _saveSync.Value;
 
     private readonly Lazy<Launcher.Core.Romm.RommSaveSync> _saveSync;
+
+    /// <summary>Games' RetroAchievements and each profile's progress (A5 "RetroAchievements"), made on first use. Thread pool only.</summary>
+    public Launcher.Core.RetroAchievements.RaService RetroAchievements => _retroAchievements.Value;
+
+    private readonly Lazy<Launcher.Core.RetroAchievements.RaService> _retroAchievements;
 
     /// <summary>
     /// Emulators' firmware (F1, A5 "Firmware"), made on first use (the built-in list is read then: never at boot). Its
@@ -312,10 +322,18 @@ public sealed class AppServices : IDisposable
             _saveSync.Value.Dispose();
         }
 
+        if (_retroAchievements.IsValueCreated)
+        {
+            _retroAchievements.Value.Dispose();
+        }
+
         Library.Dispose();
     }
 
-    /// <summary>The save sync's log in Godot's output: its messages begin "Saves:", and never hold a token, which goes in a header.</summary>
+    /// <summary>
+    /// The save sync's and RetroAchievements' log in Godot's output: their messages begin with whose they are, and never
+    /// hold a token, which goes in a header, nor an address, which has RetroAchievements' key.
+    /// </summary>
     private sealed class SavesLog : Launcher.Core.Diagnostics.ILog
     {
         public static SavesLog Instance { get; } = new();

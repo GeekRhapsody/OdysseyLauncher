@@ -48,6 +48,10 @@ public sealed partial class LibraryPage : ListPanel
         _romm = AddRow("RomM server", activated: () => Layer.Push(new RommPage(_settings)));
         _romm.Opens = true;
 
+        AddSection("Achievements");
+        AddRow("RetroAchievements", "The launcher's key, for each player's own achievements on a game's page",
+            activated: () => Layer.Push(new ProviderPage(_settings, Launcher.Core.RetroAchievements.RaService.Provider))).Opens = true;
+
         AddSection("Firmware");
         AddRow("Firmware", "Check each system's BIOS and firmware files, and download missing ones from your RomM server",
             activated: () => Layer.Push(new FirmwareOverviewPage(_settings))).Opens = true;

@@ -125,6 +125,18 @@ public sealed record Profile(string Id, string Name, string? Avatar = null, Prof
     /// False: its games save where each emulator does by itself, and nothing syncs.
     /// </summary>
     public bool ManageSaves { get; init; } = true;
+
+    /// <summary>Its RetroAchievements account (<c>retroachievements</c>, A5 "RetroAchievements"); null: none.</summary>
+    public RaAccount? RetroAchievements { get; init; }
+}
+
+/// <summary>A profile's RetroAchievements account.</summary>
+/// <param name="Name">The player's name there.</param>
+/// <param name="Id">The account's permanent id (<c>retroachievements_id</c>), asked for instead of the name, which can change; null for an account typed into the file.</param>
+public sealed record RaAccount(string Name, string? Id)
+{
+    /// <summary>Signed in with its password once, so games it plays in RetroArch unlock achievements for it. False: only its progress shows.</summary>
+    public bool SignedIn { get; init; }
 }
 
 /// <summary>

@@ -1,3 +1,4 @@
+using Launcher.Core.RetroAchievements;
 using Launcher.Core.Scraping;
 
 namespace Launcher.Core.Config;
@@ -113,6 +114,7 @@ public static class ConfigInput
             ("password", "Password", true),
         ],
         ScraperIds.SteamGridDb => [("api_key", "API key", true)],
+        RaService.Provider => [("api_key", "Web API key", true)],
         ScraperIds.Igdb => [("client_id", "Client ID", false), ("client_secret", "Client secret", true)],
         _ => [],
     };

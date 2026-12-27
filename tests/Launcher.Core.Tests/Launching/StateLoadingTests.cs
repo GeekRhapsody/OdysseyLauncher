@@ -11,7 +11,7 @@ namespace Launcher.Core.Tests.Launching;
 /// <summary>A game started from one of its savestates (A5 Profiles, "Savestate picker"): each emulator's option, and RetroArch's own settings put back, launched end to end.</summary>
 public sealed class StateLoadingTests : IAsyncLifetime
 {
-    private const string OwnConfig = "savestate_auto_load = \"false\"\nstate_slot = \"1\"\n";
+    private const string OwnConfig = "savestate_auto_load = \"false\"\nstate_slot = \"1\"\ncheevos_hardcore_mode_enable = \"true\"\n";
 
     private readonly TempDir _dir = new();
     private LibraryService _library = null!;
@@ -31,6 +31,9 @@ public sealed class StateLoadingTests : IAsyncLifetime
     private string Folder => _dir.Combine("data", "saves", "claudio", "psp");
 
     private string SavesAppend => Path.Combine(DataDir, "profiles", ProfileSaves.RetroArchAppendFile);
+
+    /// <summary>RetroArch loads no state in hardcore mode, so that's off for the launch (LaunchAchievementsTests).</summary>
+    private string HardcoreAppend => Path.Combine(DataDir, "profiles", LaunchAchievements.AppendFile);
 
     private string StateAppend => Path.Combine(DataDir, "profiles", StateLoading.AppendFile);
 
@@ -92,11 +95,11 @@ public sealed class StateLoadingTests : IAsyncLifetime
     public async Task RetroArch_loads_a_slot_by_its_number_and_keeps_the_player_s_current_slot()
     {
         // RetroArch saves its settings on exit, the slot it was given with them.
-        _launcher.Starting += (_, _) => File.WriteAllText(_main, OwnConfig.Replace("\"1\"", "\"3\"", StringComparison.Ordinal));
+        _launcher.Starting += (_, _) => File.WriteAllText(_main, OwnConfig.Replace("\"1\"", "\"3\"", StringComparison.Ordinal).Replace("\"true\"", "\"false\"", StringComparison.Ordinal));
 
         var args = await LaunchArgs("retroarch", SyncedStates.ForSlot(Rom, "3")!);
 
-        Assert.Equal([$"--appendconfig={SavesAppend}", "--entryslot=3", $"--fake-log={Log}", "--", Rom], args);
+        Assert.Equal([$"--appendconfig={SavesAppend}|{HardcoreAppend}", "--entryslot=3", $"--fake-log={Log}", "--", Rom], args);
         Assert.Equal(OwnConfig, await File.ReadAllTextAsync(_main, Ct));
     }
 
@@ -107,7 +110,7 @@ public sealed class StateLoadingTests : IAsyncLifetime
 
         var args = await LaunchArgs("retroarch", SyncedStates.ForSlot(Rom, "auto")!);
 
-        Assert.Equal([$"--appendconfig={SavesAppend}|{StateAppend}", $"--fake-log={Log}", "--", Rom], args);
+        Assert.Equal([$"--appendconfig={SavesAppend}|{StateAppend}|{HardcoreAppend}", $"--fake-log={Log}", "--", Rom], args);
         Assert.Equal("savestate_auto_load = \"true\"\n", await File.ReadAllTextAsync(StateAppend, Ct));
         Assert.Equal(OwnConfig, await File.ReadAllTextAsync(_main, Ct));
     }

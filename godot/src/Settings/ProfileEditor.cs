@@ -13,7 +13,7 @@ namespace Launcher.App.Settings;
 
 /// <summary>
 /// One profile's edit screen (A5 Profiles): play as them, change their avatar, rename them, whether the launcher
-/// manages their saves (P5), their RomM account (R2), their PIN (optional, any profile's: P4) and role, or remove them,
+/// manages their saves (P5), their RomM account (R2), their RetroAchievements account, their PIN (optional, any profile's: P4) and role, or remove them,
 /// each row only where the current profile may
 /// (<see cref="ProfileRules"/>, P2). Opened from the Profiles page (A on a player) and from the profile picker (X on a
 /// tile, P1). Also the profiles' shared steps: a name on the on-screen keyboard, adding a profile (its role), and the
@@ -55,6 +55,9 @@ public static class ProfileEditor
                     break;
                 case "romm":
                     from.Layer.Push(new RommAccountPanel(settings, profile));
+                    break;
+                case "retroachievements":
+                    RetroAchievementsAccount.Open(settings, from, profile);
                     break;
                 case "avatar":
                     from.Layer.Push(new AvatarChooser(settings, profile));
@@ -106,6 +109,12 @@ public static class ProfileEditor
         if (settings.Config.Settings.Romm.Url is not null && rules.CanLinkRomm(profile))
         {
             choices.Add(new Choice("romm", "RomM account", !profile.ManageSaves ? "Nothing syncs while saves aren't managed" : own ? "Your saves sync with your own account on the RomM server" : "Their saves sync with their own account on the RomM server"));
+        }
+
+        if (rules.CanEdit(profile))
+        {
+            choices.Add(new Choice("retroachievements", "RetroAchievements account", profile.RetroAchievements is { } account ? RetroAchievementsAccount.Describe(account)
+                : own ? "To see your achievements on a game's page, and unlock them as you play" : "To see their achievements on a game's page, and unlock them as they play"));
         }
 
         if (rules.CanSetPin(profile))
@@ -294,6 +303,7 @@ public static class ProfileEditor
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "avatar"], null),
                 new(ConfigFileKind.Settings, ["profiles", profile.Id, "role"], null),
                 SettingsController.ManageSavesEdit(profile.Id, true),
+                .. RetroAchievementsAccount.Edits(profile.Id, null, null),
                 SettingsController.PinEdit(profile.Id, null),
                 new(ConfigFileKind.Secrets, [Launcher.Core.Scraping.ProviderAccounts.ProfilesSection, profile.Id, Launcher.Core.Scraping.ProviderAccounts.ProfileRommTokenKey], null),
             ];

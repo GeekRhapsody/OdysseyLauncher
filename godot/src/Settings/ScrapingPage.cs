@@ -53,6 +53,7 @@ public sealed partial class ScrapingPage : ListPanel
         ScraperIds.Steam => "Steam store",
         ScraperIds.LaunchBox => "LaunchBox Games DB",
         ScraperIds.Romm => "RomM",
+        Launcher.Core.RetroAchievements.RaService.Provider => "RetroAchievements",
         _ => provider,
     };
 

@@ -103,6 +103,9 @@ public sealed record RommRom
 
     public int? SgdbId { get; init; }
 
+    /// <summary>The RetroAchievements game RomM matched the ROM to (A5 "RetroAchievements").</summary>
+    public int? RaId { get; init; }
+
     /// <summary>
     /// The game's id on its own platform (a Switch game's <c>0100ABCD12340000</c>), which RomM reads from a file it can
     /// read (never an encrypted Switch dump) or a client tells it (<see cref="RommClient.SetTitleIdAsync"/>); null when

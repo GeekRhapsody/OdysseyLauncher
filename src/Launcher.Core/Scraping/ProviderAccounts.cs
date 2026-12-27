@@ -42,6 +42,9 @@ public enum CredentialSource
 /// [romm]               # ODYSSEY_ROMM_TOKEN (2026-12-08, A5 RomM)
 /// token = "rmm_..."    # a RomM client API token, typed or paired
 ///
+/// [retroachievements]  # ODYSSEY_RETROACHIEVEMENTS_API_KEY (2026-12-27, A5 RetroAchievements)
+/// api_key = "..."      # the web API key of any RetroAchievements account
+///
 /// [profiles.claudio]   # P2, A5 Profiles: an Admin's PIN, as a salted hash (Profiles.Pins); no variable
 /// pin = "pbkdf2-sha256$100000$...$..."
 /// romm_token = "rmm_..." # R2: the profile's own RomM token, for its saves (Romm.RommAccounts); no variable
@@ -61,6 +64,7 @@ public sealed class ProviderAccounts
         ("igdb", "client_id", "ODYSSEY_IGDB_CLIENT_ID"),
         ("igdb", "client_secret", "ODYSSEY_IGDB_CLIENT_SECRET"),
         ("romm", "token", "ODYSSEY_ROMM_TOKEN"),
+        ("retroachievements", "api_key", "ODYSSEY_RETROACHIEVEMENTS_API_KEY"),
     ];
 
     private readonly Dictionary<string, string> _values;
@@ -99,6 +103,9 @@ public sealed class ProviderAccounts
     /// <summary>The RomM server's client API token (2026-12-08, A5 RomM): <c>rmm_</c> and 64 hex digits.</summary>
     public string? RommToken => Get("romm.token");
 
+    /// <summary>The launcher's RetroAchievements web API key (A5 "RetroAchievements"), for every profile's progress.</summary>
+    public string? RetroAchievementsKey => Get("retroachievements.api_key");
+
     /// <summary>The section of each profile's PIN hash (P2, A5 Profiles).</summary>
     public const string ProfilesSection = "profiles";
 
@@ -110,6 +117,15 @@ public sealed class ProviderAccounts
 
     /// <summary>A profile's own RomM client token (<c>[profiles.&lt;id&gt;] romm_token</c>, R2), for its saves; null: it isn't linked.</summary>
     public string? ProfileRommToken(string profileId) => Get($"{ProfilesSection}.{profileId}.{ProfileRommTokenKey}");
+
+    /// <summary>The key of a profile's RetroAchievements token in its <c>[profiles.&lt;id&gt;]</c> table.</summary>
+    public const string ProfileRetroAchievementsTokenKey = "retroachievements_token";
+
+    /// <summary>A profile's token for RetroAchievements in emulators (<c>[profiles.&lt;id&gt;] retroachievements_token</c>); null: it isn't signed in.</summary>
+    public string? ProfileRetroAchievementsToken(string profileId) => Get($"{ProfilesSection}.{profileId}.{ProfileRetroAchievementsTokenKey}");
+
+    /// <summary>Whether a profile is signed in to RetroAchievements.</summary>
+    public bool HasRetroAchievementsToken(string profileId) => ProfileRetroAchievementsToken(profileId) is not null;
 
     /// <summary>Every value set, for redaction.</summary>
     public IReadOnlyCollection<string> Values => _values.Values;
@@ -265,7 +281,7 @@ public sealed class ProviderAccounts
         return new AccountsLoadResult(new ProviderAccounts(values, sources), diagnostics);
     }
 
-    /// <summary><c>[profiles.&lt;id&gt;] pin</c> and <c>romm_token</c>: each profile's PIN hash and RomM token, read as the other values are (and so redacted).</summary>
+    /// <summary><c>[profiles.&lt;id&gt;] pin</c>, <c>romm_token</c> and <c>retroachievements_token</c>: each profile's PIN hash and tokens, read as the other values are (and so redacted).</summary>
     private static void ReadPins(TomlNode node, Dictionary<string, string> values, Dictionary<string, CredentialSource> sources, List<Diagnostic> diagnostics)
     {
         if (node is not TomlTableNode profiles)
@@ -287,7 +303,7 @@ public sealed class ProviderAccounts
             foreach (var key in table.Keys)
             {
                 table.TryGet(key, out var value);
-                if (key is not ("pin" or ProfileRommTokenKey))
+                if (key is not ("pin" or ProfileRommTokenKey or ProfileRetroAchievementsTokenKey))
                 {
                     diagnostics.Add(At(Severity.Warning, value, prefix + "." + key, "unknown key. It's ignored"));
                 }
@@ -299,9 +315,12 @@ public sealed class ProviderAccounts
                 else
                 {
                     // Never echo the value: it may have been typed without quotes.
-                    diagnostics.Add(At(Severity.Error, value, prefix + "." + key, key == "pin"
-                        ? "expected the PIN's hash in quotes. It's ignored, so the profile has no PIN until a new one is set"
-                        : "expected the token in quotes. It's ignored, so the profile's saves don't sync until it's linked again"));
+                    diagnostics.Add(At(Severity.Error, value, prefix + "." + key, key switch
+                    {
+                        "pin" => "expected the PIN's hash in quotes. It's ignored, so the profile has no PIN until a new one is set",
+                        ProfileRommTokenKey => "expected the token in quotes. It's ignored, so the profile's saves don't sync until it's linked again",
+                        _ => "expected the token in quotes. It's ignored, so the profile isn't signed in to RetroAchievements until it signs in again",
+                    }));
                 }
             }
         }

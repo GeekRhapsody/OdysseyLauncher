@@ -1,5 +1,21 @@
 namespace Launcher.Core.Launching.Discs;
 
+/// <summary>Which track of a CD <see cref="DiscImage.Open"/> reads; an image with no tracks (an ISO, a CSO) is the whole disc.</summary>
+internal enum DiscTrack
+{
+    /// <summary>The first, if it's data.</summary>
+    First,
+
+    /// <summary>The first that's data: a PC Engine CD starts with an audio track.</summary>
+    FirstData,
+
+    /// <summary>The longest that's data.</summary>
+    LargestData,
+
+    /// <summary>A Dreamcast GD-ROM's data tracks, each at its place on the disc, so sectors are counted from the disc's start.</summary>
+    GdRom,
+}
+
 /// <summary>
 /// A disc image read as its 2048-byte user-data sectors, whatever it's stored as (R6: a PS2 game's serial is in its disc's
 /// <c>SYSTEM.CNF</c>, <see cref="TitleId.ReadPs2"/>). The images come from outside the app: a format's reader checks
@@ -23,17 +39,22 @@ internal abstract class DiscImage : IDisposable
     protected abstract void Dispose(bool disposing);
 
     /// <summary>
-    /// The image at <paramref name="path"/>, by its extension: <c>.iso</c>, <c>.cue</c> (its first track's file), <c>.gz</c>
+    /// The image at <paramref name="path"/>, by its extension: <c>.iso</c>, <c>.cue</c> or <c>.gdi</c> (the track's file), <c>.gz</c>
     /// (a gzipped ISO), <c>.cso</c> or <c>.zso</c>, or <c>.chd</c>; null for another or one whose header isn't its format's.
     /// </summary>
     /// <exception cref="IOException">The file can't be read.</exception>
     /// <exception cref="UnauthorizedAccessException">The file can't be opened.</exception>
-    public static DiscImage? Open(string path)
+    public static DiscImage? Open(string path, DiscTrack track = DiscTrack.First)
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         if (extension == ".cue")
         {
-            return CueBin.Open(path);
+            return CueBin.Open(path, track);
+        }
+
+        if (extension == ".gdi")
+        {
+            return track == DiscTrack.GdRom ? GdiDisc.Open(path) : null;
         }
 
         if (extension is not (".iso" or ".gz" or ".cso" or ".zso" or ".chd"))
@@ -49,7 +70,7 @@ internal abstract class DiscImage : IDisposable
                 ".iso" => new SectorFile(file, SectorSize, 0),
                 ".gz" => new GzipImage(file),
                 ".cso" or ".zso" => CsoImage.Open(file),
-                _ => ChdImage.Open(file),
+                _ => ChdImage.Open(file, track),
             };
             if (image is null)
             {
@@ -79,10 +100,10 @@ internal abstract class DiscImage : IDisposable
     }
 }
 
-/// <summary>An image whose sectors are stored one after another: an ISO (2,048 bytes each), or a raw CD track (2,352, the user data after its header).</summary>
-internal sealed class SectorFile(Stream file, int stride, int dataOffset) : DiscImage
+/// <summary>An image whose sectors are stored one after another, from <paramref name="start"/> on: an ISO (2,048 bytes each), or a raw CD track (2,352, the user data after its header).</summary>
+internal sealed class SectorFile(Stream file, int stride, int dataOffset, long start = 0) : DiscImage
 {
-    public override bool ReadSector(long lba, Span<byte> sector) => lba >= 0 && ReadAt(file, (lba * stride) + dataOffset, sector[..SectorSize]);
+    public override bool ReadSector(long lba, Span<byte> sector) => lba >= 0 && ReadAt(file, start + (lba * stride) + dataOffset, sector[..SectorSize]);
 
     protected override void Dispose(bool disposing)
     {

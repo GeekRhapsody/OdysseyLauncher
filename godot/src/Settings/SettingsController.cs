@@ -305,8 +305,8 @@ public sealed class SettingsController(AppServices services, UiContext ui, Libra
         var scraperChanged = false;
         foreach (var edit in edits)
         {
-            // A profile's PIN (P2) is in secrets.toml too, but changes nothing a scrape uses.
-            if (result.Accounts is not null && edit.File == ConfigFileKind.Secrets && edit.Path is not ["profiles", ..])
+            // A profile's PIN (P2) and RetroAchievements' key are in secrets.toml too, but change nothing a scrape uses.
+            if (result.Accounts is not null && edit.File == ConfigFileKind.Secrets && edit.Path is not ["profiles" or Launcher.Core.RetroAchievements.RaService.Provider, ..])
             {
                 scraperChanged = true;
             }

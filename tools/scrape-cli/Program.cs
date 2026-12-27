@@ -44,6 +44,8 @@ const string Usage = """
       firmware download [--optional] <system>
                                   Downloads the system's missing required firmware (and optional, with --optional)
                                   from the RomM server, never replacing a file
+      achievements <system> <file or folder>
+                                  each file's hash as RetroAchievements knows it (no network)
       titleid ps2 <file or folder>
                                   A PS2 disc image's serial as PCSX2 names its states (R6), read from its SYSTEM.CNF
                                   (ISO, BIN/CUE, gzip, CSO, ZSO, CHD); a folder's images each, then how many had none.
@@ -453,6 +455,8 @@ try
                 return prepared.Processed?.Report.Accepted == true ? 0 : 1;
             }
 
+        case "achievements" when arguments.Count > 2:
+            return AchievementHashes(arguments[1], arguments[2]);
         case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin" or "n3ds" or "wiiu" or "vita" or "ps3" or "xbox360":
             return TitleIds(arguments[1], Path.GetFullPath(string.Join(' ', arguments.Skip(2))));
         case "firmware":
@@ -746,6 +750,33 @@ async Task<int> ScreenScraperSystems()
 }
 
 /// <summary>Warnings and errors to stderr, already redacted by the service.</summary>
+// achievements <system>: each file's hash as RetroAchievements knows it (A5 "RetroAchievements"), to compare with its list.
+static int AchievementHashes(string system, string path)
+{
+    var files = Directory.Exists(path) ? Directory.EnumerateFiles(path).Order(StringComparer.OrdinalIgnoreCase).ToList() : [path];
+    var none = 0;
+    foreach (var file in files)
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        string? hash = null;
+        var why = string.Empty;
+        try
+        {
+            hash = Launcher.Core.RetroAchievements.RaService.ReadHash(system, file, []);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            why = $"  ({e.Message})";
+        }
+
+        none += hash is null ? 1 : 0;
+        Console.WriteLine($"{hash ?? "-",-32} {timer.ElapsedMilliseconds,5} ms  {Path.GetFileName(file)}{why}");
+    }
+
+    Console.WriteLine($"{files.Count - none} of {files.Count} with a hash.");
+    return none == 0 ? 0 : 1;
+}
+
 // titleid ps2|dolphin|n3ds|wiiu|vita|ps3|xbox360: each image's serial (TitleId.ReadPs2, R6), save target (TitleId.ReadDolphin, R7;
 // ReadWiiU, R11), title id (ReadN3ds, R8) or save folder (ReadVitaSave, R11), timed, as the sync reads it.
 static int TitleIds(string kind, string path)

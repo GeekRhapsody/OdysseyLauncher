@@ -1150,6 +1150,21 @@ public sealed class ScrapeServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_game_chosen_on_RetroAchievements_changes_nothing_of_a_scrape_and_is_kept()
+    {
+        _bed.Rom(Sonic);
+        await _bed.ScanAsync();
+        _bed.Execute("INSERT INTO manual_matches VALUES ('megadrive', 'sonic the hedgehog 3 (europe).md', 'retroachievements', '101', 9)");
+        using var service = _bed.Service();
+
+        await service.ScrapeGameAsync(Key(Sonic), Ct);
+
+        Assert.Equal("ok", (await _bed.Game("megadrive", "Sonic the Hedgehog 3 (Europe).md")).Scrape!.Status);
+        Assert.Equal(0L, _bed.Query<long>("SELECT COUNT(*) FROM scrape_log WHERE scraper = 'retroachievements'"));
+        Assert.Equal("101", _bed.Query<string>("SELECT scraper_game_id FROM user.manual_matches"));
+    }
+
+    [Fact]
     public async Task Clearing_keeps_user_art_that_another_game_also_uses()
     {
         _bed.Rom("megadrive/Shared.md");

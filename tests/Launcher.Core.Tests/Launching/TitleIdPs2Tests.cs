@@ -21,11 +21,8 @@ public sealed class TitleIdPs2Tests : IDisposable
     [
         "game.iso", "game.iso.gz", "game.cso", "game-v2.cso", "game.zso", "game.cue",
         "dvd-lzma.chd", "dvd-zlib.chd", "dvd-huff.chd", "dvd-zstd.chd", "dvd-default.chd",
-        "cd-cdlz.chd", "cd-cdzl.chd", "cd-cdzs.chd",
+        "cd-cdlz.chd", "cd-cdzl.chd", "cd-cdzs.chd", "cd-mode1.chd",
     ];
-
-    /// <summary>The images whose every hunk this reads: chdman's default codecs put FLAC on the boot file's random bytes.</summary>
-    public static TheoryData<string> WholeImages => [.. Images.Select(row => (string)row.Data).Where(name => name != "dvd-default.chd")];
 
     private static string Disc(string name) => Path.Combine(AppContext.BaseDirectory, "Launching", "Discs", name);
 
@@ -34,7 +31,7 @@ public sealed class TitleIdPs2Tests : IDisposable
     public void Reads_the_serial_from_every_format(string name) => Assert.Equal(Serial, TitleId.ReadPs2(Disc(name)));
 
     [Theory]
-    [MemberData(nameof(WholeImages))]
+    [MemberData(nameof(Images))]
     public void Every_sector_is_the_ISO_s(string name)
     {
         var iso = File.ReadAllBytes(Disc("game.iso"));
@@ -48,27 +45,6 @@ public sealed class TitleIdPs2Tests : IDisposable
         }
 
         Assert.False(image.ReadSector(iso.Length / DiscImage.SectorSize + 1, sector));
-    }
-
-    [Fact]
-    public void A_FLAC_hunk_isn_t_read_but_the_file_system_s_are()
-    {
-        using var image = DiscImage.Open(Disc("dvd-default.chd"));
-        Assert.NotNull(image);
-        var sector = new byte[DiscImage.SectorSize];
-        var failed = Enumerable.Range(0, 223).Where(lba =>
-        {
-            try
-            {
-                return !image.ReadSector(lba, sector);
-            }
-            catch (InvalidDataException e) when (e.Message.Contains("flac", StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }).ToList();
-        Assert.NotEmpty(failed);
-        Assert.Equal(Serial, TitleId.ReadPs2(Disc("dvd-default.chd")));
     }
 
     [Fact]

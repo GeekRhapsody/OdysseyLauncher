@@ -40,6 +40,9 @@ public sealed class ItemOptions
 
     public UserArtService Art { get; }
 
+    /// <summary><c>--open=achievements</c>: what the RetroAchievements tab shows instead of the game's (<see cref="MadeUpAchievements"/>).</summary>
+    public Launcher.Core.RetroAchievements.RaView? MadeUpView { get; set; }
+
     public LibraryJobs Jobs => Settings.Jobs;
 
     public UiLayer Layer => Settings.Layer;
@@ -62,7 +65,7 @@ public sealed class ItemOptions
         TabScreen.OpenAlone(Layer, id == Navigator.FavouritesId ? "Favourites" : "All games", MenuIcon.GamesView, () => new VirtualListPage(Settings, id));
 
     /// <summary>Opens a game's options once its details are read (off the main thread). Main thread.</summary>
-    public void OpenGame(long gameId)
+    public void OpenGame(long gameId, GameTab first = GameTab.Game)
     {
         if (_opening)
         {
@@ -88,7 +91,7 @@ public sealed class ItemOptions
                 _opening = false;
                 if (game is not null && !Layer.IsOpen)
                 {
-                    ShowGame(game);
+                    ShowGame(game, first);
                 }
             });
         });
@@ -98,7 +101,7 @@ public sealed class ItemOptions
     /// Main thread: <paramref name="game"/>'s screen (spike), a screen of tabs of its own, on <paramref name="first"/> (or
     /// the first tab, for one it hasn't): Game (its screenshot or video, and description) and Details (every fact, and its
     /// manual), which replaced its details screen; Options, Saves (where a game has them, <see cref="GameOptionsPanel.HasSaves"/>);
-    /// RetroAchievements (a placeholder); Media, Metadata, Scraping, and Delete (only for a game with a file here: one only
+    /// RetroAchievements (the current profile's progress, <see cref="RetroAchievementsPanel"/>); Media, Metadata, Scraping, and Delete (only for a game with a file here: one only
     /// on the RomM server has none, A5 RomM). A User (P2) changes nothing of a game, so it has only Game, Details and
     /// RetroAchievements. Also for <c>--open</c>'s captures.
     /// </summary>
@@ -138,7 +141,7 @@ public sealed class ItemOptions
             Add(GameTab.Saves, new("Saves", MenuIcon.Saves), () => GameOptionsPanel.SavesPanel(this, game)!);
         }
 
-        Add(GameTab.RetroAchievements, new("RetroAchievements", MenuIcon.Achievements), () => new RetroAchievementsPanel(game.Title));
+        Add(GameTab.RetroAchievements, new("RetroAchievements", MenuIcon.Achievements), () => new RetroAchievementsPanel(this, game, MadeUpView));
         if (editing)
         {
             AddEditingTabs(game, Add);

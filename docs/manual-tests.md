@@ -1437,3 +1437,29 @@ This checks what the fake emulator can't: that each real emulator loads the stat
 
 - A state that didn't load, with its emulator and version, and the log's `Launch:` line.
 - A state still on RomM after step 6 or 7, with the log's `Saves:` lines.
+
+## RetroAchievements
+
+This checks what the tests can't: the real site with a real key (ARCHITECTURE.md A5 RetroAchievements; about 30 minutes). You need a RetroAchievements account with some unlocks, and a second account's username (any player's will do).
+
+1. **The key.** Settings, Library, RetroAchievements: type the web API key (retroachievements.org, Settings), then Test connection. It says the key works. A wrong key says RetroAchievements refused it.
+2. **Two profiles.** On a game you've unlocked something in, X, RetroAchievements, Add your username. The list matches the site's page for the game: what's unlocked, the dates, the points. Switch to another profile, add the second username: its progress shows, not yours. A made-up name isn't linked, and says why.
+3. **Matching.** Try a cartridge game as a plain file, in a `.zip` and in a `.7z`, an arcade game and an N64 or DS game: the row under the summary says "Found by its file". A hack or an odd region says RetroAchievements doesn't know this version. So does a PS1 or PS2 CHD, best a US one: most European discs aren't supported, and say so. A GameCube or Wii game says it was matched by its title. A game only on RomM says RomM found it (after a sync, which reads every ROM again once).
+4. **By hand.** Change the game, search, and choose another: its list shows, for the other profile too. Match it again puts it back.
+5. **Offline.** Turn the network off and open a game seen before: its progress shows with its date and why it isn't newer. Turn it on and open it again: it updates.
+6. **A User.** As a User, the tab shows their progress with no "Change the game". With the key cleared, it says an Admin sets it up.
+7. **A big set.** Open a game with over 100 achievements with a pad: the list scrolls smoothly, and A shows a long description in full.
+
+## RetroAchievements: signing in
+
+This checks what the fake emulator can't: a real sign-in, and what a real RetroArch saves on exit (ARCHITECTURE.md A5 RetroAchievements, "Signing in"; about 45 minutes). You need two RetroAchievements accounts and a game with an easy achievement. Never paste a password or a token anywhere: only whether a line is there, empty or changed matters.
+
+1. **Before.** Note `cheevos_enable` and `cheevos_username` in RetroArch's `retroarch.cfg`, and whether `cheevos_token` is empty. Make sure Settings, Configuration, Save Configuration on Quit is on, the harder case.
+2. **Sign in.** Your profile, RetroAchievements account, Sign in. A wrong password says so. With the right one the profile says "signed in". `secrets.toml` has a `retroachievements_token` for the profile, and the password is in none of the launcher's files.
+3. **Unlock.** Play the game in RetroArch: it greets you by your account's name. Unlock something, quit, and open the game's RetroAchievements tab: it's there.
+4. **After.** `retroarch.cfg` says what it did in step 1 (the order of the lines may change), and the launcher's `profiles` folder has no `retroarch-account.cfg` and no `achievements.original.json`. RetroArch opened on its own has its own account.
+5. **The second player.** Sign the second profile in, and play as them: RetroArch greets them, and an unlock shows on their tab and not on yours.
+6. **Nobody's.** Play as a profile that isn't signed in: RetroArch says nothing of achievements. Sign every profile out: RetroArch uses its own account again.
+7. **A savestate.** With hardcore mode on in RetroArch, Y on a game with a savestate: the picker says hardcore is off, and A loads it. Start the game normally: hardcore is on again.
+8. **The launcher closed.** Start a game, end the launcher from Task Manager, then quit the game. Start the launcher and play any RetroArch game: afterwards `retroarch.cfg` is as in step 1.
+9. **PCSX2 and Dolphin.** With each closed, note `[Achievements]` in PCSX2's `inis/PCSX2.ini` (and whether `inis/secrets.ini` has a `Token`) and in Dolphin's `Config/RetroAchievements.ini`. Play a PS2 game its tab says is supported, and a GameCube one: each greets the player by name, and an unlock shows on their tab. Afterwards the files say what they did. Then a PS2 savestate with PCSX2's hardcore mode on: it loads without asking, and hardcore is on again for the next game.

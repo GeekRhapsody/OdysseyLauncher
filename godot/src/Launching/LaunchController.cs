@@ -16,6 +16,7 @@ using Launcher.Core.Library;
 using Launcher.Core.Platform;
 using Launcher.Core.Platform.Windows;
 using Launcher.Core.Scanning;
+using Launcher.Core.Scraping;
 using Timer = Godot.Timer;
 
 namespace Launcher.App.Launching;
@@ -343,6 +344,7 @@ public partial class LaunchController : Node
                 PcSaves = _services.PcSaves,
                 MemoryCards = _services.MemoryCards,
                 SaveSync = _services.SaveSync,
+                RetroAchievementsToken = id => ProviderAccounts.Load(_services.Paths.ConfigDir, builtIn: ProviderAccounts.BuiltIn).Accounts.ProfileRetroAchievementsToken(id),
             };
             service.AskConflict = AskConflictAsync;
             _services.PcSaves.Found += (_, e) =>
@@ -383,6 +385,16 @@ public partial class LaunchController : Node
                 if (e.ShaderError is { } shaderError)
                 {
                     GD.PrintErr($"Launch: {shaderError}");
+                }
+
+                if (e.Achievements is { } achievements)
+                {
+                    GD.Print($"Launch achievements: {achievements}");
+                }
+
+                if (e.AchievementsError is { } achievementsError)
+                {
+                    GD.PrintErr($"Launch: {achievementsError}");
                 }
 
                 GD.Print($"Launch: {e.Game.Title} with {e.Plan.EmulatorName}{(e.Player is { } player ? $", as {player}" : null)}: {CommandLine(e.Plan)}");

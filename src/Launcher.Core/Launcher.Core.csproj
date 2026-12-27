@@ -29,6 +29,8 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <!-- Zstandard (R6, the owner's approval 2026-12-20): PCSX2's states' zip entries, hashed as RomM hashes them, and CHD's zstd hunks. Managed, MIT. -->
     <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
+    <!-- ROMs in .7z and .zip files, hashed as RetroAchievements hashes them (A5 "RetroAchievements"; the owner's approval 2026-12-27). Managed, MIT, no dependencies. -->
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
   </ItemGroup>
 
   <!--

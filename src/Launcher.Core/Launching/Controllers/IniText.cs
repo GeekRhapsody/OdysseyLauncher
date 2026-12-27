@@ -54,11 +54,12 @@ internal sealed class IniText
     /// Writes the file to <paramref name="path"/>: beside it, then moved over it, so the program never reads half a
     /// file. The first time an existing file is changed, a copy of it is kept beside it (<see cref="BackupSuffix"/>).
     /// </summary>
-    public void Save(string path)
+    /// <param name="keepBackup">False for a file that holds a credential, which mustn't be copied.</param>
+    public void Save(string path, bool keepBackup = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var backup = path + BackupSuffix;
-        if (File.Exists(path) && !File.Exists(backup))
+        if (keepBackup && File.Exists(path) && !File.Exists(backup))
         {
             File.Copy(path, backup);
         }

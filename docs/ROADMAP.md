@@ -907,6 +907,35 @@ Built (2026-12-22); after P4. The owner's request: with profiles required, a pla
 - Captures: the setup's step both ways, at the medium and large UI sizes, the edit screen's questions, and an unmanaged player's game screen.
 - The owner's manual test ([manual-tests.md](manual-tests.md#profiles-saves-not-managed)).
 
+## RA: RetroAchievements
+
+The owner's request (2026-12-27): each profile sees its own achievements on a game's page. ARCHITECTURE.md A5 RetroAchievements. In parts:
+
+1. **RA1, the tab** (built 2026-12-27): the launcher's key, each profile's username, matching by hash (cartridges and arcade, `.zip` and `.7z` too), by RomM, by title or by hand, and the profile's progress, kept for offline.
+2. **RA2, signing in to RetroArch** (built 2026-12-27): a password typed once for a token, passed to each launch in an appended config, RetroArch's own account put back after. A profile that isn't signed in plays with achievements off once another is. A launch from a savestate turns hardcore mode off. **Before a release: ask RetroAchievements whether a launcher may use the emulators' login** (Batocera, RetroBat and Argosy do; their docs don't say).
+3. **RA3, discs' hashes** (built 2026-12-27): PS1, PS2, PSP, Saturn, Mega-CD, PC Engine CD, PC-FX, 3DO, Neo Geo CD and Dreamcast, CHD included. **Left:** GameCube and Wii (RVZ's compressed groups), PS1's `.pbp`, CHD v4 (19 of the owner's 248 Dreamcast discs) and Jaguar CD, which match by title or by RomM.
+4. **RA4, PCSX2's and Dolphin's sign-in** (built 2026-12-27): as RetroArch's, in their own settings files, put back after. **Left:** standalone PPSSPP, DuckStation (which encrypts its token) and Flycast.
+5. **RA5, optional: a trophy badge on the grid**, from a pass that hashes the library in the background.
+
+Not planned: leaderboards, bonus sets, unlock notices in the launcher.
+
+**Acceptance of RA4**
+- Launches end to end with the fake emulator, as RA2's, and no file has the player's token once the game has ended.
+- The owner's manual test, a PS2 game in PCSX2 ([manual-tests.md](manual-tests.md#retroachievements-signing-in), step 9); Dolphin, once it's installed.
+
+**Acceptance of RA3**
+- Every hash of rcheevos' own disc tests for those systems is the same, and one disc has one hash in every format the launcher reads.
+- The owner's PS1 and PS2 CHDs all have a hash, and those the site supports are on its list.
+
+**Acceptance of RA2**
+- Launches end to end with the fake emulator: signed in, not signed in, played as someone else, RetroArch's file saved on exit, the next version's credentials file, and a launcher that closed during the game.
+- The owner's manual test, with RetroArch and two accounts ([manual-tests.md](manual-tests.md#retroachievements-signing-in)).
+
+**Acceptance of RA1**
+- Every hash of rcheevos' own cartridge and arcade tests is the same.
+- Captures: a set of 250, an achievement's details, no key as an Admin and as a User.
+- The owner's manual test ([manual-tests.md](manual-tests.md#retroachievements)).
+
 ## Progress
 
 Update this at the end of every milestone: the status, the date, and the evidence (commit, bench JSON and captures).
@@ -943,6 +972,10 @@ Update this at the end of every milestone: the status, the date, and the evidenc
 | R12 Saves on RomM as Batocera's | Phases 1 to 4 done (the owner's manual tests passed by 2026-12-27); phases 5 and 6 built, their manual test to do: [manual-tests.md](manual-tests.md#romm-save-sync-as-batoceras), steps 10 and 11 | 2026-12-27 | PSP zips both ways with sigil 2.2.0; a first snapshot probed on the owner's server; phase 2: 18 made-up saves both ways with the sigil Batocera bundles; the library loaded in an editor run, a Windows export and the AppImage; phase 3: 9 folder saves both ways with it; phase 4: 32 pairs of cores both ways with it; phase 5: 7 PS3 and Xbox 360 saves both ways with it; phase 6: 7 Dreamcast and PS2 cards with it; on Windows and on Linux 2,722 tests without the benchmarks (2,699 pass and 23 skipped; 2,660 and 62), and the benchmarks pass; Godot's steps of `tools/verify.ps1`; a launch as before within 1 ms, 10 ms with a Mega-CD game's cart to look at, about 35 ms bringing a clock's or an N64 game's save |
 | P4 Optional PINs, required profiles and the setup | Done (the owner's manual test passed on 2026-12-22: [manual-tests.md](manual-tests.md#profiles-the-setup) and the updated [Admins, Users and the PIN](manual-tests.md#profiles-admins-users-and-the-pin)) | 2026-12-21 | captures in `artifacts/` (not kept: each step, an only Admin's edit screen, Finish's scan and copy); on Windows 2,413 tests (2,390 pass, 23 skipped), on Linux 2,410 without the benchmarks (2,348 pass, 62 skipped); see the log below |
 | P5 Saves not managed | Built; the owner's manual test to do: [manual-tests.md](manual-tests.md#profiles-saves-not-managed) | 2026-12-22 | captures in `artifacts/p5/` (not kept); on Windows 2,486 tests (2,463 pass, 23 skipped), on Linux 2,483 without the benchmarks (2,421 pass, 62 skipped); `tools/verify.ps1` passes |
+| RA4 RetroAchievements: signing in to PCSX2 and Dolphin | Built; the owner's manual test in PCSX2 passed on 2026-12-27, Dolphin's to do: [manual-tests.md](manual-tests.md#retroachievements-signing-in), step 9 | 2026-12-27 | on Windows 2,900 tests without the benchmarks (2,877 pass, 23 skipped), on Linux the same 2,900 (2,837 pass, 63 skipped) |
+| RA3 RetroAchievements: discs | Built; the owner's manual test, a disc game's list with a real key, to do: [manual-tests.md](manual-tests.md#retroachievements) (step 3) | 2026-12-27 | the owner's CHDs hashed read-only on the NAS: ARCHITECTURE.md A5 RetroAchievements; on Windows 2,891 tests without the benchmarks (2,868 pass, 23 skipped), on Linux the same 2,891 (2,828 pass, 63 skipped) |
+| RA2 RetroAchievements: signing in to RetroArch | Built; of the owner's manual test, a real sign-in, RetroArch greeting the player and its own settings put back (RetroArch saving on exit), an unlock, a second player and a savestate passed on 2026-12-27; a closed launcher to do: [manual-tests.md](manual-tests.md#retroachievements-signing-in) | 2026-12-27 | on Windows 2,852 tests without the benchmarks (2,829 pass, 23 skipped), on Linux the same 2,852 (2,789 pass, 63 skipped) |
+| RA1 RetroAchievements: the tab | Built; the owner's manual test, with a real key, to do: [manual-tests.md](manual-tests.md#retroachievements) | 2026-12-27 | captures in `artifacts/ra-check/` (not kept); on Windows 2,837 tests without the benchmarks (2,814 pass, 23 skipped), on Linux the same 2,837 (2,775 pass, 62 skipped) |
 | R1 RomM | Done (pairing, a certificate, downloads launched in a real emulator, and RomM's art are the owner's manual tests: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing)); all 6 phases (the API checked against the owner's RomM 5.5.2; Core's client, config and online state; the catalogue, the platform mapping and remote games in the library; the app: checks, syncs, the grids following the server, Settings > Library > RomM server; downloading and launching a remote game; RomM as a scraping provider, and its art for the server's games after each sync, fetched as it's shown from 2026-12-11) | 2026-12-09 | [perf/romm.md](perf/romm.md): a library without RomM unchanged (the grid query 16.9–17.0 ms for 10,000 games, 16.8–17.3 before; scrolling the same, 96 B allocated); 10,000 remote games hidden add 6 ms (22.6–22.9), shown 20,000 take 38–40 ms, All games 50–53. Phase 6: 1,712 tests pass (6 new for RomM's scraping), and on Linux 1,733 without the benchmarks (1,678 pass, 55 skipped); live from the owner's server (2026-12-09): `odyssey-scrape romm art` gave 97 of 97 Atari 5200 games RomM's covers and screenshots in 2 min 20 s and asked no other provider, a second run found nothing to do, and RomM's ids became 354 matches at the other four providers; in the app, the covers on the remote games and the "Getting art from your RomM server" card after a sync added 25 games; the owner's checks: [manual-tests.md](manual-tests.md#romm-art-and-scraping). Phase 5: 71 RomM tests (10 new for the download: resume, a changed file, a bad hash, an archive, never over a file, a path out of the folder, a folder ROM, a cancel, a refused token, and the game local with its favourite); live from the owner's server (2026-12-09) with `odyssey-scrape romm download`: a 3 KB Atari 5200 zip, and a 530 MB three-file 3DO game stopped after 4 s and resumed; in the app, the question, the download screen, Stop, a stop by quitting resumed, and the launch that follows (into a folder with no emulator); the owner's checks: [manual-tests.md](manual-tests.md#romm-downloading-and-playing). Phases 1–4: 59 RomM tests (sync, mapping, remote rows through scans and a rebuild, the service's checks, syncs and disconnect) on answers recorded from the owner's server; `odyssey-scrape romm sync` live: 2,618 ROMs in 13.4 s, then 0.3 s, 2,420 remote games in 18 systems; grid queries unchanged in core-bench (16.2–16.6 ms for 10,000 games, before and after); the app against the owner's server (2026-12-09): online after the warm-up, 3,734 games on 22 platforms, remote-only systems' cards, the overlay's "On RomM · 65.5 MB", the settings and platforms pages captured; the owner's checks: [manual-tests.md](manual-tests.md#romm-connecting-and-browsing) |
 
 ### Log

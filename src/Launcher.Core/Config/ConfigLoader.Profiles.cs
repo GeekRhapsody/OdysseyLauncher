@@ -109,7 +109,15 @@ public sealed partial class ConfigLoader
             return new Profile(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim(), ReadAvatar(entry), ReadRole(entry, prefix), HasPin(id, entry, prefix))
             {
                 ManageSaves = Bool(entry, prefix, "manage_saves") ?? true,
+                RetroAchievements = ReadRaAccount(id, entry, prefix),
             };
+        }
+
+        /// <summary>A profile's RetroAchievements account: its name, its permanent id if the launcher linked it, and whether it's signed in.</summary>
+        private RaAccount? ReadRaAccount(string id, TomlTableNode entry, string prefix)
+        {
+            string? Text(string key) => entry.TryGet(key, out var node) && StringValue(node, $"{prefix}.{key}") is { } text && !string.IsNullOrWhiteSpace(text) ? text.Trim() : null;
+            return Text("retroachievements") is { } name ? new RaAccount(name, Text("retroachievements_id")) { SignedIn = sources.SignedIn?.Invoke(id) == true } : null;
         }
 
         /// <summary>

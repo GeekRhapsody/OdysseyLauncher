@@ -1070,8 +1070,8 @@ public partial class Main : Node3D
             case "art":
                 OpenMatchForDebug(art: true);
                 break;
-            case "details":
-                OpenDetailsForDebug();
+            case "details" or "achievements":
+                OpenDetailsForDebug(target);
                 break;
             case "manual":
                 OpenManualForDebug();
@@ -1101,11 +1101,15 @@ public partial class Main : Node3D
         }
     }
 
+    /// <summary>As many achievements as a large set has, so its list can be timed.</summary>
+    private const int MadeUpAchievementCount = 250;
+
     /// <summary>
     /// <c>--open=details</c>: the screen of the game at <c>--start-index</c> of <c>--start-system</c> on its Game tab, as X
-    /// opens it (its id read off the main thread). The game's details screen it opened before is its Game and Details tabs now (spike).
+    /// opens it (its id read off the main thread). <c>--open=achievements</c>: on its RetroAchievements tab, with a made-up
+    /// set and progress; nothing is fetched. The game's details screen it opened before is its Game and Details tabs now (spike).
     /// </summary>
-    private void OpenDetailsForDebug()
+    private void OpenDetailsForDebug(string target)
     {
         var services = _services!;
         var context = _settings!.Ui;
@@ -1127,7 +1131,14 @@ public partial class Main : Node3D
             {
                 if (id is null)
                 {
-                    GD.PushWarning("--open=details needs --start-system with games in it.");
+                    GD.PushWarning($"--open={target} needs --start-system with games in it.");
+                    return;
+                }
+
+                if (target == "achievements" && _settings!.Options is { } options)
+                {
+                    options.MadeUpView = MadeUpAchievements.View(MadeUpAchievementCount);
+                    options.OpenGame(id.Value, GameTab.RetroAchievements);
                     return;
                 }
 

@@ -8,6 +8,7 @@ using Godot;
 using Launcher.App.Navigation;
 using Launcher.App.Ui;
 using Launcher.Core.Config;
+using Launcher.Core.Launching;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Library;
 using Launcher.Core.Profiles;
@@ -119,7 +120,8 @@ public sealed partial class StatePicker : UiPanel
     private void OnFocused(int index)
     {
         _focused = index;
-        Subtitle = _listed.States.Count == 0 ? _game.Title : string.Create(Uk, $"{_game.Title} · {index + 1} of {_listed.States.Count}");
+        Subtitle = _listed.States.Count == 0 ? _game.Title
+            : string.Create(Uk, $"{_game.Title} · {index + 1} of {_listed.States.Count}{(LosesHardcore(_listed.States[index]) ? " · RetroAchievements' hardcore mode is off for a game started from a savestate" : string.Empty)}");
     }
 
     private void Choose(GameState state)
@@ -132,6 +134,10 @@ public sealed partial class StatePicker : UiPanel
         Close();
         _chosen(state);
     }
+
+    /// <summary>The player earns achievements in the state's emulator, which loads none in hardcore mode (<see cref="LaunchAchievements"/>).</summary>
+    private bool LosesHardcore(GameState state) =>
+        _player.RetroAchievements is { SignedIn: true } && state.EmulatorId is { } id && _config.Emulators.TryGetValue(id, out var emulator) && LaunchAchievements.Supports(emulator.Saves);
 
     /// <summary>The emulator that made a state, a RetroArch one by its core alone; null when it isn't known.</summary>
     private string? EmulatorName(GameState state)

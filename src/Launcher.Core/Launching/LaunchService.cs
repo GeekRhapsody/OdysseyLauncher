@@ -84,6 +84,12 @@ public sealed class LaunchStartingEventArgs(
 
     /// <summary>Why the game starts without the shader chosen for it, or null.</summary>
     public string? ShaderError { get; init; }
+
+    /// <summary>Whose RetroAchievements account the emulator plays with, for the log, or that achievements are off; null when it's left alone.</summary>
+    public string? Achievements { get; init; }
+
+    /// <summary>Why the player couldn't be signed in to RetroAchievements (the game is launched anyway), or null.</summary>
+    public string? AchievementsError { get; init; }
 }
 
 public sealed class LaunchRunningEventArgs(GameDetails game, LaunchPlan plan, int processId) : EventArgs
@@ -197,6 +203,12 @@ public sealed class LaunchService
 
     /// <summary>The memory cards PS2 games use with profiles (A5 Profiles, PCSX2); null leaves PCSX2's slots as they are.</summary>
     public MemoryCards? MemoryCards { get; set; }
+
+    /// <summary>
+    /// Reads a signed-in profile's RetroAchievements token from secrets.toml, by its id, so the emulator plays with
+    /// the player's account (A5, "RetroAchievements"); null: no one can be signed in.
+    /// </summary>
+    public Func<string, string?>? RetroAchievementsToken { get; set; }
 
     /// <summary>
     /// R2 (A5 RomM, "Save sync"): the player's saves synced with their RomM account, pulled before the saves are put in
@@ -448,11 +460,17 @@ public sealed class LaunchService
             plan = plan with { Arguments = shader.AddTo(plan.Arguments) };
         }
 
+        var (account, achievements, achievementsError) = SetUpAchievements(plan, profiles, player, state is not null);
+        if (account is not null)
+        {
+            plan = plan with { Arguments = account.AddTo(plan.Arguments) };
+        }
+
         var (controllers, controllerError) = SetUpControllers(game, plan, gamepads);
         Starting?.Invoke(this, new LaunchStartingEventArgs(game, plan, controllers, controllerError, saves?.Folder ?? swap?.Copy)
         {
             SavesShared = player is { ManageSaves: false } ? $"{player.Name}'s saves aren't managed." : rule?.Shared, Player = player?.Name,
-            ShaderError = shaderError,
+            ShaderError = shaderError, Achievements = achievements, AchievementsError = achievementsError,
         });
         if (player is not null && SaveSync is { } marked && marked.Applies(game, player))
         {
@@ -468,13 +486,14 @@ public sealed class LaunchService
         }
         finally
         {
-            var shaderProblem = shader?.Restore();
+            var (shaderProblem, accountProblem) = (shader?.Restore(), account?.Restore());
 
             // Whatever happened, the emulator's own config is put back, so it's started on its own as before, and a PC
             // game's saves go into the profile's copy, but for an unmanaged player's, which stay in the game's folders
             // until a managed player's launch puts them away.
             savesProblem = saves?.Restore() ?? (swap is null || PcSaves is null || saver is null ? null : await PcSaves.EndAsync(swap).ConfigureAwait(false));
-            savesProblem = savesProblem is null || shaderProblem is null ? savesProblem ?? shaderProblem : $"{savesProblem}. {shaderProblem}";
+            string[] problems = [.. new[] { savesProblem, shaderProblem, accountProblem }.OfType<string>()];
+            savesProblem = problems.Length == 0 ? null : string.Join(". ", problems);
         }
 
         // The player's saves go to RomM once the emulator's config is back as it was, and a PC game's into the profile's
@@ -755,6 +774,43 @@ public sealed class LaunchService
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return (null, $"The shader couldn't be set up, so the game starts without it: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The RetroAchievements account of a game whose emulator the launcher signs players in to (A5, "RetroAchievements"):
+    /// the player's, or none when they have none but another profile does, so nothing is earned in the wrong one. The
+    /// emulator's own is left alone while no profile is signed in. A game started from a savestate has hardcore mode off
+    /// either way. A failure is reported, and the game still launches.
+    /// </summary>
+    private (LaunchAchievements? Setup, string? Whose, string? Error) SetUpAchievements(LaunchPlan plan, ProfileSettings profiles, Profile? player, bool fromState)
+    {
+        if (DataDir is not { } dataDir || player is null || plan.RunFile
+            || !Config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves is not { } kind || !LaunchAchievements.Supports(kind))
+        {
+            return (null, null, null);
+        }
+
+        try
+        {
+            LaunchAchievements.PutBackLeft(dataDir);
+            var anyone = profiles.List.Any(p => p.RetroAchievements is { SignedIn: true });
+            if (!anyone && !fromState)
+            {
+                return (null, null, null);
+            }
+
+            var signIn = player.RetroAchievements is { SignedIn: true } account && RetroAchievementsToken?.Invoke(player.Id) is { } token ? new RaSignIn(account.Name, token) : null;
+            var setup = LaunchAchievements.Prepare(kind, new AchievementChange(anyone, signIn, fromState), new SaveContext(string.Empty, plan.Executable, dataDir, ApplicationData, HomeDir)
+            {
+                WorkingDirectory = plan.WorkingDirectory,
+                LocalApplicationData = LocalApplicationData,
+            });
+            return (setup, !anyone ? null : signIn is null ? $"off: {player.Name} isn't signed in" : $"as {signIn.Username}", null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return (null, null, $"{player.Name} couldn't be signed in to RetroAchievements, so {emulator.Name} uses its own account: {e.Message}");
         }
     }
 

@@ -59,11 +59,18 @@ public sealed record ConfigSources
     /// </summary>
     public Func<string, string?>? PinHash { get; init; }
 
+    /// <summary>
+    /// Whether a profile is signed in to RetroAchievements (its token is in secrets.toml), by its id; null when none is
+    /// (tests). <see cref="RaAccount.SignedIn"/> says so, so nothing else reads secrets.toml to know.
+    /// </summary>
+    public Func<string, bool>? SignedIn { get; init; }
+
     /// <summary>Reads the user's files from <paramref name="configDir"/>. Does file I/O: never call it on the main thread.</summary>
     public static ConfigSources FromDirectory(string configDir, string homeDir)
     {
         ArgumentNullException.ThrowIfNull(configDir);
         ArgumentNullException.ThrowIfNull(homeDir);
+        var accounts = Scraping.ProviderAccounts.Load(configDir).Accounts;
         return new ConfigSources
         {
             HomeDir = homeDir,
@@ -71,7 +78,8 @@ public sealed record ConfigSources
             Settings = ReadIfExists(Path.Combine(configDir, SettingsFileName)),
             Systems = ReadIfExists(Path.Combine(configDir, SystemsFileName)),
             Emulators = ReadIfExists(Path.Combine(configDir, EmulatorsFileName)),
-            PinHash = Scraping.ProviderAccounts.Load(configDir).Accounts.PinHash,
+            PinHash = accounts.PinHash,
+            SignedIn = accounts.HasRetroAchievementsToken,
         };
     }
 

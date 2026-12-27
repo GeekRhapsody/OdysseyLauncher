@@ -69,10 +69,10 @@ public sealed record DebugOptions
     /// shown while a game runs, for a made-up game, and the theme downloader (2026-10-16; with <see cref="ThemesList"/>,
     /// a local list, nothing is fetched), "Check for updates" (2026-10-18; with <see cref="UpdateFeed"/>, a local
     /// feed, nothing is fetched), and a game's manual (2026-10-27, as A on its card in the details screen opens it, for
-    /// the same game).
+    /// the same game), and that game's RetroAchievements tab with a made-up set (2026-12-27).
     /// </summary>
     public static IReadOnlyList<string> OpenTargets { get; } =
-        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "running", "themes", "update", "manual", "romm", "profile-picker", "avatars", "pin", "romm-account", "saves", "save-conflict", "setup"];
+        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "achievements", "running", "themes", "update", "manual", "romm", "profile-picker", "avatars", "pin", "romm-account", "saves", "save-conflict", "setup"];
 
     public const int DefaultCaptureFrame = 60;
     public const int DefaultBenchFrames = 600;

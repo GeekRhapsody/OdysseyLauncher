@@ -260,6 +260,7 @@ public sealed class ConfigWriter(string configDir, string homeDir)
             return text is null ? null : new ConfigFile(PathOf(kind), text);
         }
 
+        var accounts = File(ConfigFileKind.Secrets) is { } secrets ? ProviderAccounts.Parse(secrets.Text, secrets.Source, Environment).Accounts : null;
         return new ConfigSources
         {
             HomeDir = homeDir,
@@ -267,7 +268,8 @@ public sealed class ConfigWriter(string configDir, string homeDir)
             Settings = File(ConfigFileKind.Settings),
             Systems = File(ConfigFileKind.Systems),
             Emulators = File(ConfigFileKind.Emulators),
-            PinHash = File(ConfigFileKind.Secrets) is { } secrets ? ProviderAccounts.Parse(secrets.Text, secrets.Source, Environment).Accounts.PinHash : null,
+            PinHash = accounts is null ? null : accounts.PinHash,
+            SignedIn = accounts is null ? null : accounts.HasRetroAchievementsToken,
             FileExists = FileExists,
             CheckInstallsFor = CheckInstallsFor,
         };
