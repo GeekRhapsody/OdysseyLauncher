@@ -12,71 +12,42 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
-- Games now show badges: a star on your favourites, and a cloud on games that are only on your RomM server. The list layout shows them beside the titles. You can turn them off in Settings, Interface.
-- You can choose the shader RetroArch uses for a system or for a single game, such as a curved TV with scanlines or a handheld's screen. X on a system or a game, then Shader, lists well-known ones first and lets you browse every shader your RetroArch has.
-- You can turn on anti-aliasing (2× or 4×) in Settings, Graphics, for smoother edges on consoles and game boxes. It's off by default, as it makes the graphics card work harder.
-- Save sync now covers PS3 games in RPCS3 and Xbox 360 games in Xenia Canary or Xenia Edge, and shares those saves with Batocera too. Xenia needs a profile (a gamertag) on each computer first. A few Xbox 360 games only load a save with the profile that made it.
+- Games show badges: a star on favourites, and a cloud on games that are only on your RomM server. You can turn them off in Settings, Interface.
+- You can choose RetroArch's shader for a system or a single game: press X on it, then Shader.
+- Settings, Graphics has anti-aliasing (2× or 4×), off by default.
+- PS3 saves (RPCS3) and Xbox 360 saves (Xenia Canary and Xenia Edge) sync with RomM. Xenia needs a profile (a gamertag) on each computer first, and a few Xbox 360 games only load a save with the profile that made it.
 
 ### Changed
 
-- Save sync now stores your saves on RomM the way Batocera's upcoming sync does, so the two can share them. That includes Game Boy games with a clock, Nintendo 64, DS, Saturn and Mega-CD, whose save files differ between emulators: the launcher converts them with RomM's own save library. A save on one of these systems also carries on in most of the other RetroArch cores, so you can change a game's core and keep playing. Save sync now needs RomM 5.5 or later.
-- Switch and GameCube saves can now be shared with Batocera too. Switch saves that every user of the console shares, such as your island in Animal Crossing: New Horizons, now sync as well. The launcher can't read Switch saves that an older version put on RomM, so play each Switch game once on the computer with your latest save. If another computer then asks which save to keep, choose the server's.
-- Dreamcast games in RetroArch now each have their own memory cards, so profiles no longer share them, and they sync with RomM. A game starts with empty cards the first time; your old saves are still in RetroArch's system folder, in `dc`.
-- Save sync now finds in-game saves that other launchers, such as Avalon, put on RomM for RetroArch games. Before, the launcher could miss one and send your older save over it. If both saves have changed, it asks which one to keep before the game starts.
-- If RomM has a newer save from a different RetroArch core, the launcher now asks whether to use it before the game starts. It used to ignore that save and send yours over it. Cores that keep the same save file, such as Snes9x and bsnes, share it without asking.
-- PlayStation saves and savestates in Beetle PSX, and Saturn savestates in Beetle Saturn, can now be shared with Batocera, which uses other names for those cores.
-- Save sync now checks which RetroArch core made a savestate, for the main NES, SNES and Mega Drive cores. After you change a game's core, the old core's savestates are no longer sent to RomM as the new core's, and the launcher doesn't use one that another device sent under the wrong core.
-- A PS2 game's new, empty memory card no longer replaces your save on RomM.
-- Mega-CD and Sega CD saves on the RAM cartridge now sync with RomM too, in RetroArch's Genesis Plus GX. A new game no longer starts with a copy of the saves your games shared before; those files are still in your save folder, and games you've already played keep their saves.
-- The Console theme uses less than half the video memory it did, and the launcher starts faster with it. With 86 systems it takes about 590 MB instead of 1,290 MB while you browse, and about 420 MB instead of 1,120 MB while a game runs.
-- The Console theme's Mega Drive, its controller, 32X, Mega-CD and Sega CD are remade to match the real ones. The Mega-CD and Sega CD cards now show the later models, beside a Mega Drive II or a Genesis 2. When you focus one, its lid opens and a disc drops in.
-- The Console theme's Neo Geo and its arcade stick are remade to match the real ones, with the curved hump round the cartridge slot. The console is drawn larger, with the stick plugged in in front. When you focus it, it switches on and plays a few fighting-game moves on the stick.
-- The Console theme's Neo Geo CD and its controller are remade to match the real ones, down to the curved front edge and the ribbed sides, and the console is drawn larger. When you focus it, its red light flickers as it loads, then the controller plays.
-- The Console theme's Virtual Boy and its controller are remade to match the real ones, lettering included, and the red visor is drawn much larger, with the controller plugged in in front. When you focus it, the visor turns round and tilts back to show a game playing in red in its eyes.
-- The Console theme's Atari 2600 and its joystick are remade to match the real ones, lettering included, and the console is drawn about twice as large, with the joystick plugged in. When you focus it, a cartridge shows its label, turns over and drops into the slot, and the joystick plays. The Atari 800 and Atari XE have the new joystick too.
-- The Console theme's Atari 7800 and its joystick are remade to match the real ones, lettering included, with the rounded front and the silver band folded over the ends. The console is drawn larger, with the joystick plugged in in front. When you focus it, a cartridge still drops in, the red power light comes on and the joystick plays.
-- The Console theme's Atari Jaguar and Jaguar CD are remade to match the real ones, and the consoles are drawn much larger, with the controller plugged in in front. When you focus the Jaguar, it switches on and the controller plays. The Jaguar CD's disc spins behind the window in its lid, which then springs open.
-- The Console theme's PlayStation is remade to match the real one, lettering included, and drawn much larger, with its first controller plugged in in front. When you focus it, the lid opens, a disc drops in, the power light turns green and the controller plays.
-- The Console theme's PlayStation 2 is remade to match the real one, with open fins along its front and right side, and its DualShock 2 now lies in front of it. When you focus it, a memory card slides in, the power light turns green and the controller plays.
-- The Console theme's PlayStation 3 is remade to match the real one and drawn larger. It now stands up, so you can read its name across the lid and see the curve along its top, and its first controller lies beside it. When you focus it, a disc slides in, the red light turns green and the controller plays.
-- The Console theme's PlayStation 4 and its DualShock 4 are remade to match the real ones, with the console's slanted front and back and the gap that runs round it, and they're drawn larger. When you focus it, a disc slides in, the light bar pulses blue and then turns white, and the controller plays.
-- The Console theme's PlayStation 5 and its DualSense are remade to match the real ones, in a softer white that shows how the side panels twist. The disc slot is now in the white panel, and the controller leans against the console. When you focus it, a disc slides in, the lights beside the black front pulse blue and then turn white, and the controller plays.
-- The Console theme's Xbox and its controller are remade to match the real ones, with the X on its lid and the ribs down its sides, and the console is drawn nearly half as wide again. When you focus it, the ring round its eject button lights green and the controller plays.
-- The Console theme's Xbox 360 and its controller are remade to match the real ones, in a softer white that no longer glares. The console now stands up, so its pinched-in waist shows, and it's drawn larger, with the controller in front of it. When you focus it, the green Ring of Light spins, a disc goes in and the controller plays.
-- The Console theme's Wii U and its GamePad are remade to match the real ones and drawn much larger. The console now stands up in its feet, with the GamePad in its stand in front. When you focus it, a disc slides in and a kart race plays on the GamePad's screen, in time with its stick and buttons.
-- The Console theme's Nintendo DS is remade to match the real DS Lite, in a softer white that no longer glares. When you focus it, the green power light comes on, the stylus slides out of its slot, and a platform game plays across both screens in time with the stylus and buttons.
-- The Console theme's Nintendo 3DS is remade to match the real one, from the two shades of blue in its body to the black face round the upper screen, and it's drawn larger. When you focus it, its blue power light comes on and a snowboarding game plays across both screens, in time with the Circle Pad and buttons.
-- The Console theme's Nintendo Switch is remade to match the real one, with rounder Joy-Con in the right neon blue and red. When you focus it, a platform game plays on its screen, in time with the left stick and A. The right Joy-Con still slides up its rail, and the game now pauses until it clicks back in.
-- The Console theme's Game Boy and Game Boy Color are remade to match the real ones, lettering included. The Game Boy has the groove under its top edge and the ribs round its back, and the Color's power switch is now on its right side. When you focus one, a cartridge still drops in and the same game plays.
-- The Console theme's Game Boy Advance is remade to match the real one, lettering included. Its white L and R buttons now curve over the corners, and the cartridge that drops in when you focus it has the right shape.
-- The Console theme's Neo Geo Pocket and Neo Geo Pocket Color are remade to match the real ones, lettering included. The stick now sits in its notched ring, and the face slopes away under the screen. When you focus one, a cartridge drops in, the red power light comes on and a bubble shooter plays on its screen, in time with the stick and A.
-- The Console theme's Wii and its remote are remade to match the real ones, and the console, now leaning back in its long grey stand, is drawn larger. When you focus it, the remote switches the console on, the disc slot glows blue, and the remote swings through a few tennis shots.
-- The Console theme's Super Nintendo and Super Famicom are remade to match the real ones, lettering included, each with its own region's controller plugged in in front. The console is drawn about a third larger. When you focus it, a cartridge pushes the slot's cover down, the power light comes on and the controller plays. The Satellaview, Super Game Boy and SuFami Turbo cards have the new console too.
-- The Console theme's Famicom Disk System is remade to match the real one, lettering included, and drawn larger, in a deeper red and with its cables behind it. When you focus it, a disk card slides in and the yellow button pops out, then the button ejects the card and it goes back in on side B.
-- The Console theme's NES and its controller are remade to match the real ones, lettering included, and the console is drawn about a third larger. When you focus it, the cartridge slides onto its tray and both press down.
-- The Console theme's Master System and its Control Pad are remade to match the real ones, lettering included, and the pad is now plugged in. The console is still black, but you can make out its shape in the grid. When you focus it, a cartridge drops in, the POWER ON window lights up green and the pad plays.
-- The Console theme's PC Engine and its controller are remade to match the real ones, lettering included. The white is softer, so you can see the hump round the card slot, and the console is drawn about half as large again, with its controller plugged in in front. When you focus it, a game card slides in, the green power switch locks it in place and the controller plays. The SuperGrafx has the remade controller too, in its own colours.
-- The Console theme's PC Engine CD, a PC Engine Duo, and its controller are remade to match the real ones, lettering included. You can now see the ripples down its sides and the curve of its lid, and the console is drawn larger, with its controller plugged in in front. When you focus it, a disc goes in, the BUSY light flickers red as it loads and the controller plays.
-- The Console theme's SuperGrafx is remade to match the real one, lettering included, with the ribbed deck that slopes up to the back and the big bolts set in it. When you focus it, a game card slides down into its slot, a green tab locks it in and the controller plays.
-- The Console theme's ColecoVision and its controllers are remade to match the real ones, rainbow lettering included. The console is drawn larger, with one controller in its bay and the other in front on its coiled cord. When you focus it, the cartridge now pushes the slot's door open as it goes in.
-- The Console theme's 3DO and its controller are remade to match the real ones, with the fluted corners and Panasonic's name sunk into the top. The console is drawn larger, with its controller plugged in in front. When you focus it, READY lights up red, and ACCESS flickers green while the disc loads.
-- The Console theme's WonderSwan and WonderSwan Color are remade to match the real handhelds, in clear plastic with the circuit board showing through. When you focus one, it starts up, turns on its end and plays an upright game.
-- The Console theme's Pokémon Mini is remade to match the real one: a clear front with the parts showing inside, its own lettering, and the C button on its shoulder. When you focus it, a cartridge slides into its back and a little space game plays on its screen, until a shake of the console clears the rocks.
-- The Console theme's Atari Lynx is remade to match the real one, lettering included. When you focus it, a game card drops in behind it, the red power light comes on and a racing game plays on its screen. Partway through, the picture turns upside down and the console flips over to match, as the real Lynx could for left-handed players.
-- The Console theme's DOS, Windows 3.x and Windows 9x computers are remade to match real PCs of the time, down to the lever on the floppy drive, and they're drawn larger. The mice now have their cables.
-- The Console theme's Game Gear is remade to match the real one, with the swell under its screen, the hollows for your thumbs and its own lettering. It's still black, but you can now make out its shape and buttons in the grid.
+- Save sync now needs RomM 5.5 or later.
+- Saves on RomM can now be shared with Batocera's upcoming sync, including Switch, GameCube, PS3, Xbox 360, Game Boy games with a clock, Nintendo 64, DS, Saturn and Mega-CD. So can PlayStation saves and savestates from Beetle PSX, and Saturn savestates from Beetle Saturn.
+- Game Boy games with a clock, Nintendo 64, DS, Saturn and Mega-CD games keep their saves when you switch to most other RetroArch cores.
+- Switch saves shared by every user of the console, such as your Animal Crossing: New Horizons island, now sync. Switch saves that an older version put on RomM can't be read, so play each game once on the computer with your latest save. If another computer then asks which save to keep, choose the server's.
+- Dreamcast games in RetroArch each have their own memory cards, separate for each profile, and sync with RomM. Games start with empty cards; your old saves are still in `dc`, in RetroArch's system folder.
+- Mega-CD and Sega CD saves on the RAM cartridge sync with RomM (RetroArch's Genesis Plus GX). New games no longer start with a copy of the old shared saves, which are still in your save folder.
+- If RomM has a newer save from a different RetroArch core, the launcher asks whether to use it before the game starts.
+- The Console theme uses less than half the video memory it did (about 590 MB instead of 1,290 MB while browsing 86 systems), and the launcher starts faster with it.
+- Most of the Console theme's consoles and controllers are remade to match the real ones. Many are drawn larger, and most play an animation when you focus them.
+- Remade Nintendo consoles: NES, Famicom Disk System, Super Nintendo, Super Famicom, Virtual Boy, Wii, Wii U, Switch, Game Boy, Game Boy Color, Game Boy Advance, DS, 3DS and Pokémon Mini. The Satellaview, Super Game Boy and SuFami Turbo have the new Super Nintendo or Super Famicom.
+- Remade Sega consoles: Master System, Mega Drive, 32X, Mega-CD, Sega CD and Game Gear. The Mega-CD and Sega CD are now the later models.
+- Remade PlayStation and Xbox consoles: PlayStation, PlayStation 2, 3, 4 and 5, Xbox and Xbox 360.
+- Remade Atari consoles: 2600, 7800, Jaguar, Jaguar CD and Lynx. The Atari 800 and Atari XE have the new 2600 joystick.
+- Other remade systems: Neo Geo, Neo Geo CD, Neo Geo Pocket, Neo Geo Pocket Color, PC Engine, PC Engine CD, SuperGrafx, ColecoVision, 3DO, WonderSwan, WonderSwan Color, and the DOS, Windows 3.x and Windows 9x computers.
 
 ### Fixed
 
-- Fixed rare crashes while the launcher was starting or changing theme, more likely with a theme that has many 3D models, such as Console.
-- The launcher no longer freezes for about a tenth of a second when you come back from a game.
-- Fixed a graphics driver error that could happen when you closed the launcher after changing theme. The launcher then took a few seconds to close.
-- The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube have smooth shading. Some of their corners and hollows had hard-edged dark patches.
-- On graphics cards without Vulkan or Direct3D 12, consoles and games now have their true colours. Games without a cover were black, plain parts of consoles were too dark, and both went nearly black for a moment as you moved between screens.
-- On Linux without a graphics card, the logo now stays on screen until the launcher is ready. The window could still go black if it was resized in the first few seconds.
-- Very dark parts of consoles and boxes, such as the Mega Drive's, have their true colour. Some had a slight blue tint.
-- Consoles and games no longer make a small jump once an hour while the launcher is open.
-- Remove now works on a system's or a game's Emulator row: the system goes back to its default emulator, and the game to its system's.
+- Save sync could miss a RetroArch save that another launcher, such as Avalon, put on RomM, and send your older one over it. If both have changed, it now asks which to keep.
+- A PS2 game's new, empty memory card no longer replaces your save on RomM.
+- After you change a game's core, the old core's savestates are no longer synced as the new core's. This covers the main NES, SNES and Mega Drive cores.
+- Fixed rare crashes while starting or changing theme.
+- Fixed a graphics driver error, and a delay of a few seconds, when closing the launcher after changing theme.
+- The launcher no longer freezes for a moment when you come back from a game.
+- Remove now works on a system's or a game's Emulator row.
+- Consoles and games have their true colours on graphics cards without Vulkan or Direct3D 12. Many were too dark or black.
+- Very dark parts of consoles and boxes no longer have a slight blue tint.
+- The Console theme's Dreamcast, Nintendo 64, 64DD, Saturn and GameCube no longer have hard-edged dark patches.
+- Consoles and games no longer make a small jump once an hour.
+- On Linux without a graphics card, the window no longer goes black if it's resized while the launcher starts.
 
 ## 2.0.0 (2026-12-23)
 
