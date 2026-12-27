@@ -3,17 +3,19 @@ using Launcher.Core.Scanning;
 namespace Launcher.Core.Launching.Saves;
 
 /// <summary>
-/// The Mega-CD's and Sega CD's backup RAM in Genesis Plus GX (docs/ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup
-/// RAM"), as Batocera has it (the owner's decision, 2026-12-26). By default the core keeps one file a region that every
-/// game shares (<c>scd_E.brm</c>); its <c>system_bram</c> option set to <c>per game</c> gives each game
-/// <c>&lt;rom&gt;.brm</c>. The RAM cart stays shared, and sigil finds each game's saves on it (<see cref="SigilSaves"/>).
+/// The RetroArch cores whose games share a save file unless an option gives each its own, which the launch sets, as
+/// Batocera does (docs/ARCHITECTURE.md A5 Profiles, "The Mega-CD's backup RAM" and "The Dreamcast's memory cards").
+/// The Mega-CD's and Sega CD's in Genesis Plus GX (the owner's decision, 2026-12-26): one file a region
+/// (<c>scd_E.brm</c>), or <c>&lt;rom&gt;.brm</c>; the RAM cart stays shared, and sigil finds each game's saves on it
+/// (<see cref="SigilSaves"/>). The Dreamcast's in Flycast (2026-12-27): <c>vmu_save_A1.bin</c> to <c>D2</c> in RetroArch's
+/// system folder, or <c>&lt;product number&gt;.A1.bin</c> in its save folder.
 /// </summary>
 public static partial class ProfileSaves
 {
-    /// <summary>The core options file the launcher writes for a Mega-CD game, in <c>DataDir/profiles/</c>.</summary>
+    /// <summary>The core options file the launcher writes for a Mega-CD or Dreamcast game, in <c>DataDir/profiles/</c>.</summary>
     public const string RetroArchCoreOptionsFile = "retroarch-core-options.cfg";
 
-    /// <summary>retroarch.cfg's keys that choose the core options file, which a Mega-CD game's launch appends.</summary>
+    /// <summary>retroarch.cfg's keys that choose the core options file, which such a game's launch appends.</summary>
     private static readonly string[] RetroArchCoreOptionKeys = ["game_specific_options", "global_core_options", "core_options_path"];
 
     private static readonly string[] SegaCdSystems = ["megacd", "segacd"];
@@ -25,8 +27,13 @@ public static partial class ProfileSaves
         ["genesis_plus_gx_wide_libretro"] = ("genesis_plus_gx_wide", "Genesis Plus GX Wide"),
     };
 
+    /// <summary>Flycast's option for a game's own memory cards, and its value for all eight, as Batocera sets it: with <c>VMU A1</c>, the others stay in the system folder, every game's.</summary>
+    internal const string FlycastCards = "reicast_per_content_vmus";
+
+    internal const string FlycastOwnCards = "All VMUs";
+
     /// <summary>
-    /// Guards the keys a Mega-CD launch appends, for every RetroArch launch, as RetroArch may write them into its config
+    /// Guards the keys such a launch appends, for every RetroArch launch, as RetroArch may write them into its config
     /// on exit. When <c>core_options_path</c> names the launcher's file, a launch never put them back (the launcher
     /// closed during the game), so all three go back to RetroArch's defaults.
     /// </summary>
@@ -40,18 +47,21 @@ public static partial class ProfileSaves
         keys.GetValueOrDefault("core_options_path") is { } path && ConfigGuard.Names(path, profiles);
 
     /// <summary>
-    /// For a Mega-CD or Sega CD game in Genesis Plus GX: writes the core options file the launch has RetroArch read.
-    /// Null for any other launch.
+    /// For a Mega-CD or Sega CD game in Genesis Plus GX, or a Dreamcast one in Flycast: writes the core options file the
+    /// launch has RetroArch read. Null for any other launch.
     /// </summary>
-    private static string? SegaCdBram(SaveContext context, string profiles)
+    private static string? OwnSaveOptions(SaveContext context, string profiles)
     {
-        if (context.RomPath is null || context.Core is not { } corePath || context.SystemId is not { } system || !SegaCdSystems.Contains(system)
-            || !GenesisPlusGx.TryGetValue(Path.GetFileNameWithoutExtension(corePath), out var core))
+        if (context.RomPath is null || context.Core is not { } corePath || context.SystemId is not { } system)
         {
             return null;
         }
 
-        return WriteSegaCdCoreOptions(RetroArchCoreOptionsSource(context, core.Name, profiles), core.Prefix, profiles);
+        var core = Path.GetFileNameWithoutExtension(corePath);
+        (string Name, string Key, string Value)? own = SegaCdSystems.Contains(system) && GenesisPlusGx.TryGetValue(core, out var genesis) ? (genesis.Name, genesis.Prefix + "_system_bram", "per game")
+            : system == "dreamcast" && core.Equals("flycast_libretro", StringComparison.OrdinalIgnoreCase) ? ("Flycast", FlycastCards, FlycastOwnCards)
+            : null;
+        return own is { } option ? WriteCoreOptions(RetroArchCoreOptionsSource(context, option.Name, profiles), option.Key, option.Value, profiles) : null;
     }
 
     /// <summary>
@@ -92,14 +102,13 @@ public static partial class ProfileSaves
 
     /// <summary>
     /// The launcher's core options file: <paramref name="source"/>'s options (every key it leaves out is the core's
-    /// default, as RetroArch has it), with <c>&lt;prefix&gt;_system_bram</c> set to <c>per game</c>. Options changed
+    /// default, as RetroArch has it), with <paramref name="key"/> set to <paramref name="value"/>. Options changed
     /// during the game are saved in it, and not kept (the owner's choice, 2026-12-14).
     /// </summary>
-    private static string WriteSegaCdCoreOptions(string source, string prefix, string profiles)
+    private static string WriteCoreOptions(string source, string key, string value, string profiles)
     {
-        var key = prefix + "_system_bram";
         var lines = File.Exists(source) ? File.ReadAllLines(source).Where(l => !IsKeyLine(l, key)).ToList() : [];
-        lines.Add($"{key} = \"per game\"");
+        lines.Add($"{key} = \"{value}\"");
         var file = Path.Combine(profiles, RetroArchCoreOptionsFile);
         File.WriteAllText(file, string.Join('\n', lines) + "\n");
         return file;

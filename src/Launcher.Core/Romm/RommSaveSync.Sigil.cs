@@ -19,7 +19,8 @@ public sealed partial class RommSaveSync
     public Func<string?> SigilProblem { get; init; } = SigilSaves.Problem;
 
     /// <summary>The game as sigil knows it, with its core's options; null when its saves aren't translated.</summary>
-    private async Task<SigilGame?> SigilGameAsync(GameDetails game, EmulatorConfig emulator, string folder, CancellationToken cancellationToken)
+    private async Task<SigilGame?> SigilGameAsync(
+        GameDetails game, EmulatorConfig emulator, int romId, string folder, IReadOnlyCollection<string> learned, CancellationToken cancellationToken)
     {
         if (LibretroCore(emulator) is not { } core || SigilSaves.Game(game.Key.SystemId, core, game.RomPath) is not { } known)
         {
@@ -27,7 +28,7 @@ public sealed partial class RommSaveSync
         }
 
         // Loading the library, and finding RetroArch's program and reading its core options, is file I/O.
-        return await Task.Run(() => known with
+        var usable = await Task.Run(() => known with
         {
             Problem = SigilProblem(),
             Options = known.HasOptions
@@ -35,6 +36,7 @@ public sealed partial class RommSaveSync
                     new SaveContext(folder, ProgramSearch.System.Resolve(emulator).Emulator.Executable, _library.DataDir, ApplicationData, HomeDir) { RomPath = game.RomPath, Core = emulator.Core })
                 : known.Options,
         }, cancellationToken).ConfigureAwait(false);
+        return usable.Platform == SigilSaves.Dreamcast ? await DreamcastGameAsync(game, usable, romId, learned, cancellationToken).ConfigureAwait(false) : usable;
     }
 
     /// <summary>

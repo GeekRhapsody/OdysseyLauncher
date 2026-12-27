@@ -10,7 +10,7 @@ namespace Launcher.Core.Launching.Saves;
 /// A game whose save sigil translates (R12): a RetroArch game's, which each core keeps in a form of its own, or a PS3 or
 /// Xbox 360 game's folders; RomM has it in sigil's.
 /// </summary>
-/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>nds</c>, <c>saturn</c>, <c>segacd</c>, <c>ps3</c>, <c>xbox360</c>).</param>
+/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>nds</c>, <c>saturn</c>, <c>segacd</c>, <c>dreamcast</c>, <c>ps3</c>, <c>xbox360</c>).</param>
 /// <param name="Layout">sigil's name for its core or emulator, which says what files it writes.</param>
 /// <param name="RomPath">The file the emulator loads, whose name a RetroArch game's saves take.</param>
 public sealed record SigilGame(string Platform, string Layout, string RomPath)
@@ -18,7 +18,7 @@ public sealed record SigilGame(string Platform, string Layout, string RomPath)
     /// <summary>The core's options that decide its files, by sigil's keys.</summary>
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>The id a PS3 or Xbox 360 game's save folders are named by, when it's known.</summary>
+    /// <summary>The id a PS3 or Xbox 360 game's save folders, or a Dreamcast game's memory cards, are named by, when it's known.</summary>
     public string? SaveId { get; init; }
 
     /// <summary>The emulator's user whose saves they are (RPCS3's, or a Xenia profile's XUID); null when it has none yet.</summary>
@@ -26,6 +26,9 @@ public sealed record SigilGame(string Platform, string Layout, string RomPath)
 
     /// <summary>Its save is folders of a console's own, by its id and the emulator's user (SigilSaves.Consoles.cs).</summary>
     public bool HasFolders => Platform is SigilSaves.Ps3 or SigilSaves.Xbox360;
+
+    /// <summary>Its save's files are named by its <see cref="SaveId"/>, so without it they can't be found.</summary>
+    public bool NeedsId => HasFolders || Platform == SigilSaves.Dreamcast;
 
     /// <summary>Why the library can't be used, or null: its saves are then left alone, never sent in another form.</summary>
     public string? Problem { get; init; }
@@ -59,7 +62,7 @@ public sealed record SigilLaunch(byte[]? State, bool WasThere);
 
 /// <summary>
 /// The saves RomM's sigil translates (R12; docs/ARCHITECTURE.md A5 RomM, "As Batocera does"): Game Boy and Game Boy Color,
-/// GBA, N64, DS, Saturn and Mega-CD (Genesis Plus GX) games on RetroArch, as Batocera translates them, so a save also
+/// GBA, N64, DS, Saturn, Mega-CD (Genesis Plus GX) and Dreamcast (Flycast) games on RetroArch, as Batocera translates them, so a save also
 /// passes from one core to another.
 /// Odyssey decides what syncs and keeps the copies; sigil only turns a core's files into RomM's form and back. N64 and
 /// GBA saves go up as the core's own <c>.srm</c>, which every version of sigil reads, Batocera's older one too. sigil is
@@ -111,6 +114,7 @@ public static partial class SigilSaves
     private static readonly Dictionary<string, string> Platforms = new(StringComparer.Ordinal)
     {
         ["gb"] = GameBoy, ["sgb"] = GameBoy, ["gbc"] = GameBoyColor, ["gba"] = GameBoyAdvance, ["n64"] = N64, ["nds"] = Ds, ["saturn"] = Saturn, ["megacd"] = SegaCd, ["segacd"] = SegaCd,
+        ["dreamcast"] = Dreamcast,
     };
 
     /// <summary>The cores covered on the systems where another core's files are left as they are, by sigil's name for them.</summary>
@@ -128,6 +132,7 @@ public static partial class SigilSaves
         // DeSmuME 2015's .dsv is DeSmuME's (both cores' mc.cpp). Not SkyEmu's, 8 MB whatever the game's, nor NooDS's, whose files weren't checked.
         [Ds] = new(StringComparer.OrdinalIgnoreCase) { ["melondsds"] = "melondsds", [MelonDs] = MelonDs, [DeSmuMe] = DeSmuMe, ["desmume2015"] = DeSmuMe },
         [SegaCd] = new(StringComparer.OrdinalIgnoreCase) { ["genesis_plus_gx"] = "genesis_plus_gx", ["genesis_plus_gx_wide"] = "genesis_plus_gx" },
+        [Dreamcast] = new(StringComparer.OrdinalIgnoreCase) { ["flycast"] = "flycast" },
     };
 
     /// <summary>The Game Boy's and GBA's cores whose saves sigil knows the forms of; any other's is read by that core alone.</summary>
@@ -191,13 +196,13 @@ public static partial class SigilSaves
             return new SyncedSave(SyncedSaves.Autosave, game.SaveId + ".zip", [], Zipped: true) { Sigil = game };
         }
 
-        var name = Stem(game) + (game.Platform == SegaCd ? ".brm" : ".srm");
+        var name = game.Platform == Dreamcast ? VmuFile(game.SaveId ?? Stem(game), "A1") : Stem(game) + (game.Platform == SegaCd ? ".brm" : ".srm");
         return new SyncedSave(SyncedSaves.Autosave, name, [name], Zipped: false) { Sigil = game };
     }
 
     /// <summary>Whether a core's file of the game, by its suffix, is part of its save, so it has no slot of its own.</summary>
     internal static bool Holds(SigilGame game, string suffix) =>
-        suffix is "srm" or "rtc" || (game.Platform == Saturn && suffix is "bkr" or "bcr") || (game.Platform == Ds && suffix is "sav" or "dsv") || (game.Platform == SegaCd && suffix == "brm");
+        suffix is "srm" or "rtc" || (game.Platform == Dreamcast && IsVmu("x." + suffix)) || (game.Platform == Saturn && suffix is "bkr" or "bcr") || (game.Platform == Ds && suffix is "sav" or "dsv") || (game.Platform == SegaCd && suffix == "brm");
 
     /// <summary>The game's save as sigil gathers it, or null when it has none here (a blank one, or a card with no save of the game).</summary>
     /// <exception cref="SaveFileException">The library, the game's file or its save can't be read.</exception>
@@ -210,7 +215,8 @@ public static partial class SigilSaves
 
     /// <summary>
     /// The save as it travels, and its name on RomM: sigil's unit, but in a form Batocera's older sigil reads too. An
-    /// N64's or GBA game's <c>.srm</c> goes as it is, and a cart's saves alone in a zip. Null when there's none.
+    /// N64's or GBA game's <c>.srm</c> goes as it is, and a cart's saves alone, or those of a memory card other than the
+    /// first, in a zip. Null when there's none.
     /// </summary>
     /// <exception cref="SaveFileException">As <see cref="Collect"/>.</exception>
     public static SigilUnit? Read(string folder, SyncedSave save)
@@ -229,9 +235,9 @@ public static partial class SigilSaves
         }
 
         KeepState(folder, game, unit.State);
-        if (unit.Name == CartRam)
+        if (unit.Name == CartRam || (IsVmu(unit.Name) && unit.Name != FirstVmu))
         {
-            unit = unit with { Bytes = InZip(CartRam, unit.Bytes), Name = Stem(game) + ".zip" };
+            unit = unit with { Bytes = InZip(unit.Name, unit.Bytes), Name = Stem(game) + ".zip" };
         }
 
         return unit with { ContentHash = SaveFiles.HashOf(unit.Bytes, zipped: false) };
@@ -351,6 +357,7 @@ public static partial class SigilSaves
     {
         var name = SyncedSaves.WithoutTimeTag(storedName);
         return Members.Contains(name) ? "." + name.Replace('.', '_').ToLowerInvariant()
+            : IsVmu(name) ? "." + Path.GetFileNameWithoutExtension(name).ToLowerInvariant()
             : ProjectPak().Match(name) is { Success: true } pak ? ".pak" + pak.Groups[1].Value
             : name.EndsWith("_cart.brm", StringComparison.OrdinalIgnoreCase) ? ".cart_ram"
             : Path.GetExtension(name);
@@ -361,7 +368,9 @@ public static partial class SigilSaves
     {
         var extension = Path.GetExtension(path);
         var member = extension.TrimStart('.').Replace('_', '.');
-        return Members.Contains(member) ? member : "save" + extension;
+        return Members.Contains(member) ? member
+            : extension.StartsWith(".vmu_", StringComparison.Ordinal) ? $"vmu_{extension[5..].ToUpperInvariant()}.bin"
+            : "save" + extension;
     }
 
     /// <summary>The game, once the library can be used and its name isn't a file's that other games share.</summary>
@@ -396,6 +405,7 @@ public static partial class SigilSaves
                 Yabause => [stem + ".srm"],
                 _ => [stem + ".srm", stem + ".bkr", stem + ".bcr"],
             },
+            Dreamcast => VmuFiles(game),
             Ds => [stem + (game.Layout switch { MelonDs => ".sav", DeSmuMe => ".dsv", _ => ".srm" })],
             SegaCd => [stem + ".brm", .. CartSizes.Select(s => $"{stem}_{s}_cart.brm"), .. CartSizes.Select(s => s + "_cart.brm")],
             _ => [stem + ".srm"],
@@ -417,6 +427,10 @@ public static partial class SigilSaves
         if (game.Platform == SegaCd)
         {
             options["genesis_plus_gx_system_bram"] = "per game";
+        }
+        else if (game.Platform == Dreamcast)
+        {
+            options[ProfileSaves.FlycastCards] = ProfileSaves.FlycastOwnCards;
         }
 
         return options;

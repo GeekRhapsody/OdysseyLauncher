@@ -54,7 +54,21 @@ public sealed class ProfileSavesSegaCdTests : IDisposable
         Assert.Equal("genesis_plus_gx_wide_overscan = \"disabled\"\ngenesis_plus_gx_wide_system_bram = \"per game\"\n", File.ReadAllText(Options));
     }
 
+    [Fact]
+    public void A_Dreamcast_game_in_Flycast_has_its_own_memory_cards()
+    {
+        Config(string.Empty);
+        _dir.File("RetroArch/config/Flycast/Flycast.opt", "reicast_region = \"Europe\"\nreicast_per_content_vmus = \"disabled\"\n");
+
+        ProfileSaves.Prepare(ProfileSaves.RetroArch, Context("dreamcast", "flycast_libretro.dll"));
+
+        Assert.Equal("reicast_region = \"Europe\"\nreicast_per_content_vmus = \"All VMUs\"\n", File.ReadAllText(Options));
+        Assert.Contains($"core_options_path = \"{Options}\"", File.ReadAllText(Append), StringComparison.Ordinal);
+    }
+
     [Theory]
+    [InlineData("naomi", "flycast_libretro.dll")]
+    [InlineData("dreamcast", null)]
     [InlineData("megadrive", "genesis_plus_gx_libretro.dll")]
     [InlineData("megacd", "picodrive_libretro.dll")]
     [InlineData("megacd", null)]

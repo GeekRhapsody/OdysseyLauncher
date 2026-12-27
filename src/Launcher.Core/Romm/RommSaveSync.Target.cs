@@ -63,12 +63,15 @@ public sealed partial class RommSaveSync
         /// </summary>
         public string? SaveCore => Kind == ProfileSaves.RetroArch ? Core : null;
 
-        /// <summary>The core whose saves of Batocera's (<see cref="Libretro"/>) are the game's: its own, or PPSSPP's for a PSP game, whose zip is the same whichever PPSSPP wrote it.</summary>
-        public string? ReadCore => Kind == ProfileSaves.Ppsspp ? PpssppCore : SaveCore;
+        /// <summary>The core whose saves of Batocera's (<see cref="Libretro"/>) are the game's: its own, or PPSSPP's for a PSP game and PCSX2's for a PS2 one, whose zip or card is the same whichever PPSSPP or PCSX2 wrote it.</summary>
+        public string? ReadCore => Kind switch { ProfileSaves.Ppsspp => PpssppCore, ProfileSaves.Pcsx2 => Pcsx2Core, _ => SaveCore };
     }
 
     /// <summary>PPSSPP's libretro core, whose saves are PPSSPP's (<see cref="SavesKind"/>).</summary>
     private const string PpssppCore = "ppsspp";
+
+    /// <summary>PCSX2's libretro core (LRPS2).</summary>
+    private const string Pcsx2Core = "pcsx2";
 
     /// <summary>
     /// The kind a game's saves sync as: its emulator's, but <c>ppsspp</c> for a RetroArch game on PPSSPP's core (R5) and
@@ -260,7 +263,7 @@ public sealed partial class RommSaveSync
                 var (console, consoleHas) = await ConsoleGameAsync(game, emulator, kind, romId, folder, learned, cancellationToken).ConfigureAwait(false);
                 return new GameIds(Sigil: console, RommHasIt: consoleHas);
             case ProfileSaves.RetroArch:
-                return new GameIds(Sigil: await SigilGameAsync(game, emulator, folder, cancellationToken).ConfigureAwait(false));
+                return new GameIds(Sigil: await SigilGameAsync(game, emulator, romId, folder, learned, cancellationToken).ConfigureAwait(false));
             default:
                 return new GameIds();
         }
@@ -268,7 +271,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// Why a game's saves can't be found yet, or null: a Switch game's Eden user isn't in the profile yet; a GameCube or
-    /// Wii game's save target isn't known; a Xenia profile isn't there yet; a 3DS, Wii U, Vita, PS3 or Xbox 360 game's id isn't known, for its status (a sync goes on, to learn it
+    /// Wii game's save target isn't known; a Xenia profile isn't there yet; a 3DS, Wii U, Vita, PS3, Xbox 360 or Dreamcast game's id isn't known, for its status (a sync goes on, to learn it
     /// from the game's session or the server's save).
     /// </summary>
     private static string? UnknownGame(string kind, EmulatorConfig emulator, GameIds ids, int saves, Mode? mode) =>
@@ -279,6 +282,7 @@ public sealed partial class RommSaveSync
         : ids.Vita is { SaveId: null } && mode is null ? "Its save folder isn't known yet: RomM has no title id for it, and the game's own details couldn't be read. It syncs once it's installed in Vita3K."
         : ids.Sigil is { HasFolders: true, User: null } ? $"{emulator.Name} has no profile (gamertag) here yet, or several: start a game, make or sign in to one in Xenia, then its saves sync."
         : ids.Sigil is { HasFolders: true, SaveId: null } && mode is null ? "Its title id isn't known yet: RomM has none, and its file couldn't be read. It syncs once the game has saved here."
+        : ids.Sigil is { Platform: SigilSaves.Dreamcast, SaveId: null } && mode is null ? "Its product number isn't known yet: its disc couldn't be read, and RomM has none. It syncs once the game has been played here."
         : null;
 
     /// <summary>

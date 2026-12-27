@@ -14,6 +14,7 @@ internal static unsafe partial class SigilNativeMethods
 
     public const int PlatformPs3 = 10;
     public const int PlatformXbox360 = 11;
+    public const int PlatformDreamcast = 12;
     public const int PlatformGb = 14;
     public const int PlatformGbc = 15;
     public const int PlatformGba = 18;
@@ -23,10 +24,12 @@ internal static unsafe partial class SigilNativeMethods
     /// <summary>The ROM's cartridge has a clock (<c>SIGIL_FEATURE_RTC</c>).</summary>
     public const uint FeatureClock = 1;
 
-    /// <summary>How a game's id names its save folders: exactly, or as what their names start with (<c>sigil_usage</c>).</summary>
+    /// <summary>How a game's id names its saves: a folder exactly, or what its folders' or files' names start with (<c>sigil_usage</c>).</summary>
     public const int UsageFolderExact = 0;
 
     public const int UsageFolderPrefix = 1;
+
+    public const int UsageFilePrefix = 3;
 
     /// <summary>A unit that's one raw file (<c>SIGIL_SAVE_SHAPE_SINGLE</c>).</summary>
     public const int ShapeSingle = 1;
@@ -103,6 +106,42 @@ internal static unsafe partial class SigilNativeMethods
 
     [LibraryImport(Library, EntryPoint = "sigil_sync_result_free")]
     public static partial void FreeResult(SyncResult* result);
+
+    [LibraryImport(Library, EntryPoint = "sigil_io_open_file", StringMarshalling = StringMarshalling.Utf8)]
+    public static partial void* OpenFile(string path);
+
+    [LibraryImport(Library, EntryPoint = "sigil_io_close")]
+    public static partial void CloseFile(void* file);
+
+    [LibraryImport(Library, EntryPoint = "sigil_card_list")]
+    public static partial int ListCard(void* file, CardListing** listing);
+
+    [LibraryImport(Library, EntryPoint = "sigil_card_listing_free")]
+    public static partial void FreeListing(CardListing* listing);
+
+    /// <summary><c>sigil_card_listing</c>, up to the last field read: sigil allocates and frees it.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CardListing
+    {
+        public uint StructVersion;
+        public int Format;
+        public uint TotalBlocks;
+        public uint FreeBlocks;
+        public uint FreeSlots;
+        public uint CorruptCount;
+        public CardEntry* Entries;
+        public nuint EntryCount;
+    }
+
+    /// <summary><c>sigil_card_entry</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CardEntry
+    {
+        public fixed byte Name[CardNameLength];
+        public fixed byte OwnerId[16];
+        public uint Blocks;
+        public uint FirstBlock;
+    }
 
     /// <summary><c>sigil_result</c>, whole, as <see cref="ExtractDiscs"/> gives an array of them.</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -217,6 +256,6 @@ internal static unsafe partial class SigilNativeMethods
         public nuint UnownedChanged;
     }
 
-    /// <summary>The length of each name in <see cref="SyncResult.Unowned"/> (<c>SIGIL_CARD_NAME_MAX</c>).</summary>
+    /// <summary>The length of each name in <see cref="SyncResult.Unowned"/> and <see cref="CardEntry.Name"/> (<c>SIGIL_CARD_NAME_MAX</c>).</summary>
     public const int CardNameLength = 64;
 }

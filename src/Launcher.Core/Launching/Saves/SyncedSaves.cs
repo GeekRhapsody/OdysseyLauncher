@@ -203,7 +203,7 @@ public static partial class SyncedSaves
     /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
     /// named beforehand: DuckStation's cards (named by title or serial), PSP save folders and PPSSPP's states'
-    /// prefixes (a game whose id can't be read: R5), PCSX2's states' prefixes (R6), and 3DS, Wii U, PS3 and Xbox 360 save folders (R8, R11, R12).
+    /// prefixes (a game whose id can't be read: R5), PCSX2's states' prefixes (R6), a Dreamcast game's memory cards (R12), and 3DS, Wii U, PS3 and Xbox 360 save folders (R8, R11, R12).
     /// Relative paths, with '/'.
     /// </summary>
     public static IReadOnlyList<string> Learn(string kind, string folder, DateTimeOffset since)
@@ -219,6 +219,10 @@ public static partial class SyncedSaves
                     learned.Add(file.Name);
                 }
             }
+        }
+        else if (kind == ProfileSaves.RetroArch && Path.GetFileName(folder) == SigilSaves.Dreamcast)
+        {
+            learned.AddRange(SigilSaves.VmusWritten(folder, since));
         }
         else if (kind == ProfileSaves.Ppsspp)
         {
@@ -320,7 +324,8 @@ public static partial class SyncedSaves
     /// </summary>
     private static List<SyncedSave> RetroArch(string folder, string stem, SigilGame? sigilGame)
     {
-        List<SyncedSave> saves = sigilGame is null ? [Plain(Autosave, stem + ".srm"), Plain(Clock, stem + ".rtc")] : [SigilSaves.Save(sigilGame)];
+        List<SyncedSave> saves = sigilGame is null ? [Plain(Autosave, stem + ".srm"), Plain(Clock, stem + ".rtc")]
+            : sigilGame is { NeedsId: true, SaveId: null } ? [] : [SigilSaves.Save(sigilGame)];
         if (!Directory.Exists(folder))
         {
             return saves;

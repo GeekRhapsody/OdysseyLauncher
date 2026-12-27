@@ -73,6 +73,15 @@ internal static class MadeUpSaves
         return disc;
     }
 
+    /// <summary>A Dreamcast disc's first sectors, with its product number.</summary>
+    public static byte[] DreamcastDisc(string product)
+    {
+        var disc = new byte[2048 * 16];
+        Encoding.ASCII.GetBytes("SEGA SEGAKATANA SEGA ENTERPRISES").CopyTo(disc, 0);
+        Encoding.ASCII.GetBytes(product.PadRight(10)).CopyTo(disc, 0x40);
+        return disc;
+    }
+
     /// <summary>DeSmuME's <c>.dsv</c>: the save, and the footer DeSmuME knows it by.</summary>
     public static byte[] Dsv(byte[] save, uint type, uint addressSize)
     {

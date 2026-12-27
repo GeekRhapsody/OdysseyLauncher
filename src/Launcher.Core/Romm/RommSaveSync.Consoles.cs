@@ -39,10 +39,10 @@ public sealed partial class RommSaveSync
     private static GameTitleId? ConsoleIdWritten(IReadOnlyCollection<string> learned) =>
         learned.Select(SigilSaves.ConsoleIdOf).OfType<string>().Distinct(StringComparer.Ordinal).ToList() is [var written] ? new GameTitleId(written, GameTitleId.FromSession) : null;
 
-    /// <summary>A game whose id wasn't known takes that of the save folders it wrote in its first session here, and keeps it.</summary>
+    /// <summary>A game whose id wasn't known takes that of the save folders, or of a Dreamcast game's memory cards, it wrote in its first session here, and keeps it.</summary>
     private async Task<SigilGame?> ConsoleFromSessionAsync(Target target, IReadOnlyCollection<string> learned)
     {
-        if (target.Sigil is not { HasFolders: true, SaveId: null } game || ConsoleIdWritten(learned) is not { } written)
+        if (target.Sigil is not { NeedsId: true, SaveId: null } game || (game.HasFolders ? ConsoleIdWritten(learned) : ProductNumberWritten(learned)) is not { } written)
         {
             return target.Sigil;
         }

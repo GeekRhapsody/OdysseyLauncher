@@ -118,7 +118,7 @@ public static partial class ProfileSaves
             Directory.CreateDirectory(profiles);
 
             var guards = RetroArchGuards(context, profiles);
-            var coreOptions = SegaCdBram(context, profiles);
+            var coreOptions = OwnSaveOptions(context, profiles);
             return new SaveSetup(folder, [$"--appendconfig={WriteRetroArchAppend(profiles, folder, coreOptions)}"], guards);
         }
 

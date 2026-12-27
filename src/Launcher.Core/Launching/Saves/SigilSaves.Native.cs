@@ -49,6 +49,7 @@ public static unsafe partial class SigilSaves
             Saturn => SigilNativeMethods.PlatformSaturn,
             Ps3 => SigilNativeMethods.PlatformPs3,
             Xbox360 => SigilNativeMethods.PlatformXbox360,
+            Dreamcast => SigilNativeMethods.PlatformDreamcast,
             _ => SigilNativeMethods.PlatformSegaCd,
         };
         SigilNativeMethods.GameResult* discs = null;
@@ -165,7 +166,7 @@ public static unsafe partial class SigilSaves
                 OptionCount = (nuint)options.Count,
                 Listing = memory.Texts(listing),
                 ListingCount = (nuint)listing.Length,
-                Result = game.HasFolders ? Known(memory, game) : null,
+                Result = game.NeedsId ? Known(memory, game) : null,
 
                 // Any name but the folder's own path: sigil looks for the emulator's folders in it, and a save root under
                 // a folder called "content" would be taken for Xenia's.
@@ -181,13 +182,17 @@ public static unsafe partial class SigilSaves
         };
     }
 
-    /// <summary>What sigil would read of a console's game, from its id.</summary>
+    /// <summary>What sigil would read of a game whose files its id names, from that id.</summary>
     private static SigilNativeMethods.GameResult* Known(Memory memory, SigilGame game)
     {
         var known = (SigilNativeMethods.GameResult*)memory.Bytes(new byte[sizeof(SigilNativeMethods.GameResult)]);
         known->StructVersion = SigilNativeMethods.GameResultVersion;
-        known->Platform = game.Platform == Ps3 ? SigilNativeMethods.PlatformPs3 : SigilNativeMethods.PlatformXbox360;
-        known->Usage = game.Platform == Ps3 ? SigilNativeMethods.UsageFolderPrefix : SigilNativeMethods.UsageFolderExact;
+        (known->Platform, known->Usage) = game.Platform switch
+        {
+            Ps3 => (SigilNativeMethods.PlatformPs3, SigilNativeMethods.UsageFolderPrefix),
+            Dreamcast => (SigilNativeMethods.PlatformDreamcast, SigilNativeMethods.UsageFilePrefix),
+            _ => (SigilNativeMethods.PlatformXbox360, SigilNativeMethods.UsageFolderExact),
+        };
         var id = Encoding.ASCII.GetBytes(game.SaveId!);
         id.CopyTo(new Span<byte>(known->TitleId, 31));
         id.CopyTo(new Span<byte>(known->SaveId, 31));

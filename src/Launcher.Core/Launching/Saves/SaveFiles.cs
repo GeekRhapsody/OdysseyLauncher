@@ -45,7 +45,7 @@ public static class SaveFiles
     public const string EmptyMd5 = "d41d8cd98f00b204e9800998ecf8427e";
 
     /// <summary>
-    /// The save's hash here, or null when it isn't here (no file, or an empty one; a zipped save with no file in its
+    /// The save's hash here, or null when it isn't here (no file, an empty one, or a PS2 card with no save on it; a zipped save with no file in its
     /// folders). One that sigil translates has sigil's fingerprint, which isn't its bytes' hash (R12).
     /// </summary>
     /// <exception cref="SaveFileException">A zipped save is past the limits, or sigil can't read one it translates.</exception>
@@ -61,7 +61,7 @@ public static class SaveFiles
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return HasBytes(path) ? FileHash(path, whole: true) : null;
+            return IsSave(path) ? FileHash(path, whole: true) : null;
         }
 
         var files = Files(folder, save);
@@ -106,7 +106,7 @@ public static class SaveFiles
         if (!save.Zipped)
         {
             var path = Path.Combine(folder, save.Paths[0]);
-            return HasBytes(path) ? File.ReadAllBytes(path) : null;
+            return IsSave(path) ? File.ReadAllBytes(path) : null;
         }
 
         var files = Files(folder, save);
@@ -136,7 +136,10 @@ public static class SaveFiles
         return bytes.ToArray();
     }
 
-    /// <summary>Whether a single file is a save: an emulator that stopped while writing can leave an empty one.</summary>
+    /// <summary>Whether a single file is a save: not an empty one, nor a PS2 card with no save on it, which PCSX2 makes as a game starts.</summary>
+    private static bool IsSave(string path) => HasBytes(path) && !(path.EndsWith(".ps2", StringComparison.OrdinalIgnoreCase) && SigilSaves.IsBlankPs2Card(path));
+
+    /// <summary>Whether a file has anything in it: an emulator that stopped while writing can leave an empty one.</summary>
     private static bool HasBytes(string path) => new FileInfo(path) is { Exists: true, Length: > 0 };
 
     /// <summary>
