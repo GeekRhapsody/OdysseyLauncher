@@ -181,7 +181,7 @@ model = "models/systems/switch2.glb"          # built by tools/console-models/sw
 video = "videos/switch2.mp4"                  # drawn by tools/console-models/switch2_video.py: the screen through the clip (the HOME Menu and its cursor, then Dusty Gulch's title and street, the cursor its sights), played on the screen's video material
 
 [systems.3do]
-model = "models/systems/3do.glb"               # built by tools/console-models/threedo.py: a Panasonic FZ-1 and its controller; its focused clip slides the tray out, drops a CD in, takes it in while ACCESS flickers, plays the pad, and later ejects the CD
+model = "models/systems/3do.glb"               # built by tools/console-models/threedo.py: a Panasonic FZ-1, its controller plugged in in front of it; its focused clip lights READY red, slides the tray out, drops a CD in, takes it in while ACCESS flickers green, plays the pad, and later ejects the CD
 
 [systems.vectrex]
 model = "models/systems/vectrex.glb"           # built by tools/console-models/vectrex.py: MB's Vectrex with its controller in front of it, the power-on screen drawn in lines; its focused clip slides a cartridge into its side, rocks the joystick and fires the buttons while the tube plays a made-up vector game, then takes the cartridge out again
