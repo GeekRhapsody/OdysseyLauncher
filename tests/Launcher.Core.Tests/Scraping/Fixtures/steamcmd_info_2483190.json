@@ -1,0 +1,28 @@
+{
+  "data": {
+    "2483190": {
+      "appid": "2483190",
+      "common": {
+        "name": "Forza Horizon 6",
+        "library_assets_full": {
+          "library_logo": {
+            "image": {
+              "english": "b494309a99c0631f1be4b211c2c80bcaaa13d06a/logo.png",
+              "sc_schinese": "8d6a85dc2010abbadbf0577a115841ee08321675/logo_sc_schinese.png"
+            },
+            "image2x": {
+              "english": "b494309a99c0631f1be4b211c2c80bcaaa13d06a/logo_2x.png",
+              "sc_schinese": "8d6a85dc2010abbadbf0577a115841ee08321675/logo_sc_schinese_2x.png"
+            },
+            "logo_position": {
+              "height_pct": "61.805555555555564",
+              "pinned_position": "BottomLeft",
+              "width_pct": "97.07340236768377"
+            }
+          }
+        }
+      }
+    }
+  },
+  "status": "success"
+}

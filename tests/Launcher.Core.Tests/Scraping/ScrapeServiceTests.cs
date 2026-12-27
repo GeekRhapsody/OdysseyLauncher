@@ -971,7 +971,8 @@ public sealed class ScrapeServiceTests : IAsyncLifetime
         }
 
         Assert.Contains(_bed.Http.Requests, r => r.Method == "GET" && r.Uri.AbsolutePath.EndsWith("/apps/620/library_600x900_2x.jpg", StringComparison.Ordinal));
-        Assert.Contains(_bed.Http.Requests, r => r.Method == "HEAD" && r.Uri.AbsolutePath.EndsWith("/apps/620/logo.png", StringComparison.Ordinal));
+        Assert.Contains(_bed.Http.Requests, r => r.Method == "GET" && r.Uri.AbsolutePath.EndsWith("/apps/620/logo_2x.png", StringComparison.Ordinal));
+        Assert.DoesNotContain("\"include_trailers\":true", ScrapeBed.SteamInput(search), StringComparison.Ordinal);    // no video wanted
         Assert.Equal(1, _bed.Http.Count("jeuInfos.php"));                                // ScreenScraper for the genre and players Steam hasn't
         Assert.Equal(0, _bed.Http.Count("steamgriddb"));                                 // no media left for SteamGridDB
 
@@ -1017,6 +1018,56 @@ public sealed class ScrapeServiceTests : IAsyncLifetime
         Assert.Equal("steamgriddb", _bed.SuppliedBy(Key(Portal), "logo"));
         Assert.Equal(0, _bed.Http.Count("/api/v2/grids/"));                             // SteamGridDB was asked for the logo alone
         Assert.DoesNotContain(_bed.Http.Requests, r => r.Method == "GET" && r.Uri.AbsolutePath.EndsWith("/logo.png", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_logo_file_that_steam_lists_but_doesnt_have_gives_way_to_the_next()
+    {
+        SteamFirst("[\"logo\"]");
+        _bed.Http.On("HEAD", u => u.Host == SteamStoreScraper.ImageHost && u.AbsolutePath.EndsWith("/logo_2x.png", StringComparison.Ordinal),
+            _ => FakeHttpHandler.Text("Not Found", HttpStatusCode.NotFound));
+        _bed.Rom(Portal);
+        await _bed.ScanAsync();
+        using var service = _bed.Service();
+
+        await service.ScrapeGameAsync(Key(Portal), Ct);
+
+        Assert.Equal("steam", _bed.SuppliedBy(Key(Portal), "logo"));
+        Assert.Single(_bed.Http.Requests, r => r.Method == "GET" && r.Uri.AbsolutePath.EndsWith("/apps/620/logo.png", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task With_steamcmd_net_down_the_old_logo_address_is_used_and_it_isnt_asked_again_for_a_while()
+    {
+        SteamFirst("[\"logo\"]");
+        _bed.Http.On("GET", u => u.Host == "api.steamcmd.net", _ => FakeHttpHandler.Text("down", HttpStatusCode.BadGateway));
+        _bed.Rom(Portal);
+        _bed.Rom("windows/Portal 2.url");
+        await _bed.ScanAsync();
+        using var service = _bed.Service();
+
+        await service.ScrapeGameAsync(Key(Portal), Ct);
+        await service.ScrapeGameAsync(Key("windows/Portal 2.url"), Ct);
+
+        Assert.Equal("steam", _bed.SuppliedBy(Key(Portal), "logo"));
+        Assert.Equal("steam", _bed.SuppliedBy(Key("windows/Portal 2.url"), "logo"));
+        Assert.Equal(2, _bed.Http.Count("api.steamcmd.net"));                           // the first game's two tries, none for the second
+        Assert.Equal("ok", (await _bed.Game("steam", "Portal 2.url")).Scrape!.Status);
+    }
+
+    [Fact]
+    public async Task A_wanted_video_is_the_first_trailers_clip()
+    {
+        SteamFirst("[\"video\"]");
+        _bed.Rom(Portal);
+        await _bed.ScanAsync();
+        using var service = _bed.Service();
+
+        await service.ScrapeGameAsync(Key(Portal), Ct);
+
+        Assert.Equal("steam", _bed.SuppliedBy(Key(Portal), "video"));
+        Assert.Single(_bed.Http.Requests, r => r.Uri.Host == SteamStoreScraper.VideoHost && r.Uri.AbsolutePath.EndsWith("/microtrailer.mp4", StringComparison.Ordinal));
+        Assert.Equal(0, _bed.Http.Count("steamcmd"));                                    // no logo wanted
     }
 
     [Fact]

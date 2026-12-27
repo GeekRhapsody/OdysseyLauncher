@@ -116,8 +116,9 @@ fallback = ["launchbox", "igdb", "steamgriddb"]
 regions = ["eu", "wor", "us", "jp"]    # ScreenScraper region codes, which LaunchBox's regions map to; first available wins
 languages = ["en"]
 # Media kinds to download: cover, back, spine, screenshot, logo (ScreenScraper's wheel, LaunchBox's clear logo),
-# hero (fan art), label (a disc's or cartridge's art) and video (an MP4, which nothing plays yet).
-# Only ScreenScraper and LaunchBox have back, spine and label; only ScreenScraper has video.
+# hero (fan art), label (a disc's or cartridge's art) and video (an MP4 clip).
+# Only ScreenScraper and LaunchBox have back, spine and label; only ScreenScraper and the Steam store
+# (a few seconds of a trailer, without sound) have video.
 media = ["cover", "back", "spine", "screenshot", "logo"]
 # ROMs up to this size are hashed (CRC32, MD5, SHA-1) once, for ScreenScraper lookups, which ask for a hash.
 # Bigger files (disc images) are looked up by name and size only. 0 hashes nothing.

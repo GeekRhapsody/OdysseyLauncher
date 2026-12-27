@@ -418,11 +418,12 @@ This checks what the fixtures can't: that ScreenScraper really names its media a
 
 This checks what the fixtures can't: Steam's live store answering searches, its art arriving, and its titles matching your shortcuts' names. It needs no credentials. It uses the M3 set-up (`C:\OdysseyTest`) with the Steam shortcuts from [Windows and Steam games](#windows-and-steam-games), and the scrape CLI built with `dotnet build`: `$cli = '.\tools\scrape-cli\bin\Debug\net10.0\odyssey-scrape.exe'`.
 
-1. **Opt in.** Under `[scraping]` in `C:\OdysseyTest\settings.toml`, set `provider = "steam"` and `fallback = ["screenscraper", "launchbox", "igdb", "steamgriddb"]`, and add `"hero"` to `media`. `& $cli --user-dir=C:\OdysseyTest providers` lists "Steam store: Ready" first. (Or in the app: Settings, Scraping, Default provider, then right until it says Steam store; Steam store's own page says no credentials are needed, and Test connection says "The Steam store answered.")
-2. **One game.** `& $cli --user-dir=C:\OdysseyTest game "steam/<a shortcut>.url"`, then `show` for it: the title, description, developer, publisher and release date are Steam's, the metadata source is `steam`, and the cover, hero, logo and screenshot are from `steam`. Genre and players come from ScreenScraper or IGDB.
+1. **Opt in.** Under `[scraping]` in `C:\OdysseyTest\settings.toml`, set `provider = "steam"` and `fallback = ["screenscraper", "launchbox", "igdb", "steamgriddb"]`, and add `"hero"` and `"video"` to `media`. `& $cli --user-dir=C:\OdysseyTest providers` lists "Steam store: Ready" first. (Or in the app: Settings, Scraping, Default provider, then right until it says Steam store; Steam store's own page says no credentials are needed, and Test connection says "The Steam store answered.")
+2. **One game.** `& $cli --user-dir=C:\OdysseyTest game "steam/<a shortcut>.url"`, then `show` for it: the title, description, developer, publisher and release date are Steam's, the metadata source is `steam`, and the cover, hero, logo, screenshot and video are from `steam`. Genre and players come from ScreenScraper or IGDB.
 3. **Every game.** `& $cli --user-dir=C:\OdysseyTest system steam`, and the same for `windows` if it has shortcuts to games. Note the time and any games not found.
 4. **Not a Steam system.** Scrape a Mega Drive game: the log has no `steam:` lines and nothing changed for it.
-5. **In the app.** In the export, the Steam system's cards show Steam's library capsules, and a game's Images show its hero and logo.
+5. **In the app.** In the export, the Steam system's cards show Steam's library capsules, and a game's Images show its hero and logo. X on a game plays its trailer's clip, a few seconds without sound, after its screenshot.
+6. **Logos.** Scrape Forza Horizon 6 (or another game from 2026), Battlefield 6 and Team Fortress 2 (empty shortcuts named after them will do): each has its logo from `steam`. Battlefield 6's may be its current season's.
 
 ### Send back
 

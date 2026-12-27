@@ -1,0 +1,26 @@
+{
+  "data": {
+    "620": {
+      "appid": "620",
+      "common": {
+        "name": "Portal 2",
+        "library_assets_full": {
+          "library_logo": {
+            "image": {
+              "english": "logo.png"
+            },
+            "image2x": {
+              "english": "logo_2x.png"
+            },
+            "logo_position": {
+              "height_pct": "69",
+              "pinned_position": "CenterCenter",
+              "width_pct": "59"
+            }
+          }
+        }
+      }
+    }
+  },
+  "status": "success"
+}

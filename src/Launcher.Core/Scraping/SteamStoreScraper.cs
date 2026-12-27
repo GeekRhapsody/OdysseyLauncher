@@ -11,12 +11,13 @@ namespace Launcher.Core.Scraping;
 
 /// <summary>
 /// The Steam store's own Web API (no key): Steam's official library art (the 600×900 capsule as the cover, the library
-/// hero, the logo, a screenshot) and its store metadata. Games are found by a title search
-/// (<c>IStoreQueryService/SearchSuggestions</c>, which returns each hit's store item, assets and all, in one request),
+/// hero, the logo, a screenshot), a short clip of its first trailer and its store metadata. Games are found by a
+/// title search (<c>IStoreQueryService/SearchSuggestions</c>, which returns each hit's store item, assets and all, in one request),
 /// never by the app id in a shortcut; a stored match is fetched by its app id (<c>IStoreBrowseService/GetItems</c>),
 /// which still answers for a game since taken off the store. Only systems with <c>steam_store = true</c> are looked
-/// up, so a console ROM can't match a PC re-release. The API has no logo, so <c>logo.png</c> is checked with a HEAD
-/// request. Its limits aren't documented, so it's paced gently: 2 requests in flight, 1 a second.
+/// up, so a console ROM can't match a PC re-release. The API has no logo, so its file name comes from
+/// <see cref="SteamLogoFinder"/> and is checked with a HEAD request. Its limits aren't documented, so it's paced
+/// gently: 2 requests in flight, 1 a second.
 /// </summary>
 public sealed class SteamStoreScraper : IScraper
 {
@@ -26,6 +27,14 @@ public sealed class SteamStoreScraper : IScraper
     public const string ImageHost = "shared.akamai.steamstatic.com";
 
     public const string ImageBaseUrl = "https://" + ImageHost + "/store_item_assets/";
+
+    /// <summary>Where the trailers are served.</summary>
+    public const string VideoHost = "video.akamai.steamstatic.com";
+
+    public const string VideoBaseUrl = "https://" + VideoHost + "/store_trailers/";
+
+    /// <summary>The logo's fixed name, which older games still have.</summary>
+    private const string OldLogoFile = "logo.png";
 
     /// <summary>The country the store is asked as: it decides which games a search can see.</summary>
     public const string Country = "US";
@@ -43,6 +52,7 @@ public sealed class SteamStoreScraper : IScraper
     private readonly string _language;
     private readonly ProviderGate _gate;
     private readonly ProviderGate _cdn;
+    private readonly SteamLogoFinder _logos;
 
     public SteamStoreScraper(ScraperHttp http, ScrapingSettings settings, ILog log)
     {
@@ -52,6 +62,7 @@ public sealed class SteamStoreScraper : IScraper
         _language = LanguageFor(settings);
         _gate = new ProviderGate(Id, 2, 1, null, http.Clock, http.Delay);
         _cdn = new ProviderGate(Id + " images", 4, null, null, http.Clock, http.Delay);
+        _logos = new SteamLogoFinder(http, log);
     }
 
     public string Id => ScraperIds.Steam;
@@ -64,7 +75,7 @@ public sealed class SteamStoreScraper : IScraper
     public static ScraperCapabilities Supplies { get; } = new(
         new HashSet<MetadataField>([MetadataField.Title, MetadataField.Description, MetadataField.ReleaseDate,
             MetadataField.Developer, MetadataField.Publisher, MetadataField.Rating, MetadataField.AgeRating]),
-        new HashSet<string>([MediaKinds.Cover, MediaKinds.Hero, MediaKinds.Logo, MediaKinds.Screenshot], StringComparer.Ordinal));
+        new HashSet<string>([MediaKinds.Cover, MediaKinds.Hero, MediaKinds.Logo, MediaKinds.Screenshot, MediaKinds.Video], StringComparer.Ordinal));
 
     public int MaxConcurrency => _gate.MaxConcurrency;
 
@@ -103,7 +114,7 @@ public sealed class SteamStoreScraper : IScraper
             return ProviderResult.NotFound;
         }
 
-        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search(term, withItems: true), "search", cancellationToken).ConfigureAwait(false);
+        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search(term, DataRequest(query.WantedMedia.Contains(MediaKinds.Video))), "search", cancellationToken).ConfigureAwait(false);
         using var document = text is null ? null : LenientJson.Parse(text);
         if (document is null || Best(term, StoreItems(document.RootElement)) is not { } best)
         {
@@ -126,7 +137,7 @@ public sealed class SteamStoreScraper : IScraper
         {
             ["ids"] = new JsonArray(new JsonObject { ["appid"] = appId }),
             ["context"] = Context(),
-            ["data_request"] = DataRequest(),
+            ["data_request"] = DataRequest(query.WantedMedia.Contains(MediaKinds.Video)),
         };
         var text = await GetAsync("IStoreBrowseService/GetItems", input, "fetch", cancellationToken).ConfigureAwait(false);
         using var document = text is null ? null : LenientJson.Parse(text);
@@ -138,7 +149,7 @@ public sealed class SteamStoreScraper : IScraper
 
     public async Task<string> TestConnectionAsync(CancellationToken cancellationToken)
     {
-        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search("Portal 2", withItems: false), "connection test", cancellationToken).ConfigureAwait(false);
+        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search("Portal 2"), "connection test", cancellationToken).ConfigureAwait(false);
         using var document = text is null ? null : LenientJson.Parse(text);
         return document?.RootElement.Obj("response")?.Arr("ids").Any() == true
             ? "The Steam store answered."
@@ -161,7 +172,7 @@ public sealed class SteamStoreScraper : IScraper
             return candidates;
         }
 
-        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search(title, withItems: true), "search", cancellationToken).ConfigureAwait(false);
+        var text = await GetAsync("IStoreQueryService/SearchSuggestions", Search(title, DataRequest(trailers: false)), "search", cancellationToken).ConfigureAwait(false);
         using var document = text is null ? null : LenientJson.Parse(text);
         if (document is null)
         {
@@ -182,21 +193,22 @@ public sealed class SteamStoreScraper : IScraper
     public async Task<byte[]> DownloadAsync(ScrapedMedia media, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(media);
-        if (!Uri.TryCreate(media.Url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.Host != ImageHost)
+        if (!Uri.TryCreate(media.Url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.Host is not (ImageHost or VideoHost))
         {
-            throw new ProviderException(Id, ProviderFailure.Rejected, $"{media.Kind}: the image URL isn't on {ImageHost}");
+            throw new ProviderException(Id, ProviderFailure.Rejected, $"{media.Kind}: the URL isn't on {ImageHost} or {VideoHost}");
         }
 
+        var timeout = media.Kind == MediaKinds.Video ? ScraperHttp.LongTimeout : (TimeSpan?)null;
         var (reply, kind) = await _http.SendAsync(Id, _cdn, () => new HttpRequestMessage(HttpMethod.Get, uri), Classify,
-            media.Kind + " download", cancellationToken).ConfigureAwait(false);
+            media.Kind + " download", cancellationToken, timeout).ConfigureAwait(false);
         return kind == ReplyKind.NotFound
-            ? throw new ProviderException(Id, ProviderFailure.Rejected, $"{media.Kind}: the image is gone")
+            ? throw new ProviderException(Id, ProviderFailure.Rejected, $"{media.Kind}: the file is gone")
             : reply.Body;
     }
 
     /// <summary>
-    /// Reads a saved response (<c>{"id": app id, "item": the store item, "logo": whether logo.png exists}</c>): the
-    /// metadata and the media URLs. Offline and pure.
+    /// Reads a saved response (<c>{"id": app id, "item": the store item, "logo": its logo's file, or false}</c>;
+    /// an older response has true, for <c>logo.png</c>): the metadata and the media URLs. Offline and pure.
     /// </summary>
     public static ScrapedGame? Parse(string response)
     {
@@ -221,9 +233,9 @@ public sealed class SteamStoreScraper : IScraper
             }
         }
 
-        if (document.RootElement.Str("logo") == "true")
+        if (document.RootElement.Str("logo") is { } logo and not "false")
         {
-            media.Add(new ScrapedMedia(MediaKinds.Logo, LogoUrl(id)));
+            media.Add(new ScrapedMedia(MediaKinds.Logo, LogoUrl(id, logo == "true" ? OldLogoFile : logo)));
         }
 
         var screenshot = item.Obj("screenshots")?.Arr("all_ages_screenshots")
@@ -233,6 +245,11 @@ public sealed class SteamStoreScraper : IScraper
         if (screenshot is { ValueKind: JsonValueKind.Object } shot && shot.Str("filename") is { } path)
         {
             media.Add(new ScrapedMedia(MediaKinds.Screenshot, ImageBaseUrl + path.TrimStart('/')));
+        }
+
+        if (TrailerClip(item) is { } clip)
+        {
+            media.Add(new ScrapedMedia(MediaKinds.Video, VideoBaseUrl + clip));
         }
 
         var basics = item.Obj("basic_info");
@@ -290,7 +307,19 @@ public sealed class SteamStoreScraper : IScraper
             ? new ScrapedMedia(MediaKinds.Cover, ImageBaseUrl + format.Replace("${FILENAME}", file, StringComparison.Ordinal))
             : null;
 
-    private static string LogoUrl(string appId) => ImageBaseUrl + "steam/apps/" + appId + "/logo.png";
+    private static string LogoUrl(string appId, string file) => ImageBaseUrl + "steam/apps/" + appId + "/" + file;
+
+    /// <summary>
+    /// The first trailer's short clip (a few seconds, 480p, silent), the only one Steam still serves as a single MP4:
+    /// whole trailers are DASH and HLS streams. Only a trailer for all ages, as with the screenshots.
+    /// </summary>
+    private static string? TrailerClip(JsonElement item) =>
+        (item.Obj("trailers") ?? default).Arr("highlights")
+            .Where(t => t.Str("all_ages") != "false")
+            .SelectMany(t => t.Arr("microtrailer"))
+            .Where(f => f.Str("type") == "video/mp4")
+            .Select(f => f.Str("filename"))
+            .FirstOrDefault(f => f is not null);
 
     /// <summary>
     /// The original release date when Steam has one (a game sold elsewhere first), else its Steam release; none for a
@@ -325,9 +354,9 @@ public sealed class SteamStoreScraper : IScraper
     {
         var id = item.Str("appid")!;
         var saved = new JsonObject { ["id"] = id, ["item"] = LenientJson.ToNode(item) };
-        if (query.WantedMedia.Contains(MediaKinds.Logo) && await HasLogoAsync(id, query, cancellationToken).ConfigureAwait(false) is { } logo)
+        if (query.WantedMedia.Contains(MediaKinds.Logo))
         {
-            saved["logo"] = logo;
+            saved["logo"] = await LogoFileAsync(id, query, cancellationToken).ConfigureAwait(false) is { } logo ? logo : false;
         }
 
         var response = saved.ToJsonString();
@@ -335,22 +364,31 @@ public sealed class SteamStoreScraper : IScraper
     }
 
     /// <summary>
-    /// Whether the game has a logo: the API doesn't say, and offering a missing one would keep the fallbacks from
-    /// being asked for it. Null when the check failed, which is treated as no logo.
+    /// The first of the logo's files that's there, the old fixed name last: a listed one can be missing (Team Fortress
+    /// 2's 2x), and offering a missing one would keep the fallbacks from being asked for it. Null when there's none, or
+    /// when the check failed.
     /// </summary>
-    private async Task<bool?> HasLogoAsync(string appId, ScrapeQuery query, CancellationToken cancellationToken)
+    private async Task<string?> LogoFileAsync(string appId, ScrapeQuery query, CancellationToken cancellationToken)
     {
+        var files = await _logos.FindAsync(appId, _language, cancellationToken).ConfigureAwait(false);
         try
         {
-            var (_, kind) = await _http.SendAsync(Id, _cdn, () => new HttpRequestMessage(HttpMethod.Head, LogoUrl(appId)), Classify,
-                "logo check", cancellationToken).ConfigureAwait(false);
-            return kind == ReplyKind.Ok;
+            foreach (var file in files.Append(OldLogoFile).Distinct(StringComparer.Ordinal))
+            {
+                var (_, kind) = await _http.SendAsync(Id, _cdn, () => new HttpRequestMessage(HttpMethod.Head, LogoUrl(appId, file)), Classify,
+                    "logo check", cancellationToken).ConfigureAwait(false);
+                if (kind == ReplyKind.Ok)
+                {
+                    return file;
+                }
+            }
         }
         catch (ProviderException e) when (e.Failure is ProviderFailure.Transient or ProviderFailure.Rejected)
         {
             _log.Write(LogLevel.Warning, $"{Id}: {query.Game.SystemId}/{query.Game.PathKey}: {e.Message}");
-            return null;
         }
+
+        return null;
     }
 
     /// <summary>GETs a service method with its <c>input_json</c>; null when it answered with nothing to read.</summary>
@@ -361,7 +399,8 @@ public sealed class SteamStoreScraper : IScraper
         return kind == ReplyKind.Ok ? reply.Text : null;
     }
 
-    private JsonObject Search(string term, bool withItems)
+    /// <param name="items">What to say of each hit (<see cref="DataRequest"/>); null for the ids alone.</param>
+    private JsonObject Search(string term, JsonObject? items = null)
     {
         var input = new JsonObject
         {
@@ -370,9 +409,9 @@ public sealed class SteamStoreScraper : IScraper
             ["max_results"] = 10,
             ["filters"] = new JsonObject { ["type_filters"] = new JsonObject { ["include_games"] = true } },
         };
-        if (withItems)
+        if (items is not null)
         {
-            input["data_request"] = DataRequest();
+            input["data_request"] = items;
         }
 
         return input;
@@ -381,7 +420,8 @@ public sealed class SteamStoreScraper : IScraper
     /// <summary>The country is required: without it Steam answers with an empty response.</summary>
     private JsonObject Context() => new() { ["language"] = _language, ["country_code"] = Country };
 
-    private static JsonObject DataRequest() => new()
+    /// <param name="trailers">Only when a video is wanted: a game can have dozens.</param>
+    private static JsonObject DataRequest(bool trailers) => new()
     {
         ["include_assets"] = true,
         ["include_basic_info"] = true,
@@ -389,10 +429,11 @@ public sealed class SteamStoreScraper : IScraper
         ["include_reviews"] = true,
         ["include_screenshots"] = true,
         ["include_ratings"] = true,
+        ["include_trailers"] = trailers,
     };
 
     /// <summary>The common mapping, except that a refusal isn't about credentials (there are none): this game only.</summary>
-    private static Classification Classify(HttpReply reply) => reply.Status is 401 or 403
+    internal static Classification Classify(HttpReply reply) => reply.Status is 401 or 403
         ? new Classification(ReplyKind.Rejected, $"the Steam store refused the request (HTTP {reply.Status})")
         : ScraperHttp.ClassifyCommon(reply, string.Empty);
 }

@@ -43,7 +43,7 @@ public sealed partial class ScrapeMediaPage : ListPanel
     private static string AboutOf(string kind) => kind switch
     {
         MediaKinds.Hero => "Wide artwork",
-        MediaKinds.Video => "A gameplay clip",
+        MediaKinds.Video => "A short clip",
         _ => string.Empty,
     };
 

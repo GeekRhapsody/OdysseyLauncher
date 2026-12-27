@@ -151,6 +151,44 @@
               "ordinal": 2
             }
           ]
+        },
+        "trailers": {
+          "highlights": [
+            {
+              "trailer_name": "Portal 2 E3 Demo (Excursion Funnels)",
+              "trailer_url_format": "steam/apps/${FILENAME}?t=1682715616",
+              "trailer_category": 1,
+              "microtrailer": [
+                {
+                  "filename": "620/3746/0f4bee66d490b637707ac4fca3e850f2cc2d3b2a/1750108721/microtrailer.webm",
+                  "type": "video/webm"
+                },
+                {
+                  "filename": "620/3746/0f4bee66d490b637707ac4fca3e850f2cc2d3b2a/1750108721/microtrailer.mp4",
+                  "type": "video/mp4"
+                }
+              ],
+              "adaptive_trailers": [
+                {
+                  "cdn_path": "620/3746/0f4bee66d490b637707ac4fca3e850f2cc2d3b2a/1750108721/dash_av1.mpd",
+                  "encoding": "dash_av1"
+                },
+                {
+                  "cdn_path": "620/3746/0f4bee66d490b637707ac4fca3e850f2cc2d3b2a/1750108721/dash_h264.mpd",
+                  "encoding": "dash_h264"
+                },
+                {
+                  "cdn_path": "620/3746/0f4bee66d490b637707ac4fca3e850f2cc2d3b2a/1750108721/hls_264_master.m3u8",
+                  "encoding": "hls_h264"
+                }
+              ],
+              "screenshot_medium": "5787/movie.293x165.jpg",
+              "trailer_base_id": 3746,
+              "all_ages": true,
+              "screenshot_small": "5787/movie.184x123.jpg",
+              "trailer_id": 3746
+            }
+          ]
         }
       },
       {

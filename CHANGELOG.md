@@ -10,6 +10,10 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+### New
+
+- The Steam store scraper now finds the logos of newer games and can download a short, silent clip of a game's trailer. For the clips, turn on Video in Settings, Scraping, Media to scrape. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.
+
 ## 2.1.0 (2026-12-27)
 
 ### New

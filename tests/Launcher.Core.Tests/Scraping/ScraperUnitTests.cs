@@ -310,6 +310,37 @@ public sealed class ScraperUnitTests
     }
 
     [Fact]
+    public void Steam_logos_come_in_the_wanted_language_then_english_the_2x_first()
+    {
+        const string English = "b494309a99c0631f1be4b211c2c80bcaaa13d06a/";
+        var hashed = ScrapeBed.Fixture("steamcmd_info_2483190.json");
+        const string Two = """{"data":{"7":{"common":{"library_assets_full":{"library_logo":{"image":{"english":"a/logo.png","french":"b/logo_french.png"}}}}}}}""";
+
+        Assert.Equal([English + "logo_2x.png", English + "logo.png"], SteamLogoFinder.Parse(hashed, "2483190", "english"));
+        Assert.Equal([English + "logo_2x.png", English + "logo.png"], SteamLogoFinder.Parse(hashed, "2483190", "french"));      // it has none in French
+        Assert.Equal(["b/logo_french.png", "a/logo.png"], SteamLogoFinder.Parse(Two, "7", "french"));
+        Assert.Empty(SteamLogoFinder.Parse(Two, "8", "english"));
+        Assert.Empty(SteamLogoFinder.Parse("<html>", "7", "english"));
+
+        var game = SteamStoreScraper.Parse($$"""{"id":"2483190","item":{"appid":2483190},"logo":"{{English}}logo_2x.png"}""")!;
+        Assert.Equal("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2483190/" + English + "logo_2x.png", Assert.Single(game.MediaOrEmpty).Url);
+    }
+
+    [Fact]
+    public void Steam_store_offers_the_clip_of_the_first_trailer_for_all_ages()
+    {
+        const string Adult = """{"all_ages":false,"microtrailer":[{"filename":"1/adult.mp4","type":"video/mp4"}]}""";
+        const string Everyone = """{"all_ages":true,"microtrailer":[{"filename":"2/clip.webm","type":"video/webm"},{"filename":"2/clip.mp4","type":"video/mp4"}]}""";
+
+        var game = SteamStoreScraper.Parse($$"""{"id":"7","item":{"appid":7,"trailers":{"highlights":[{{Adult}},{{Everyone}}]} } }""")!;
+        var adult = SteamStoreScraper.Parse($$"""{"id":"7","item":{"appid":7,"trailers":{"highlights":[{{Adult}}]} } }""")!;
+
+        var clip = Assert.Single(game.MediaOrEmpty);
+        Assert.Equal(("video", "https://video.akamai.steamstatic.com/store_trailers/2/clip.mp4"), (clip.Kind, clip.Url));
+        Assert.Empty(adult.MediaOrEmpty);
+    }
+
+    [Fact]
     public void Steam_store_search_picks_the_closest_name_and_only_items_steam_found()
     {
         using var document = System.Text.Json.JsonDocument.Parse(ScrapeBed.Fixture("steam_suggestions_portal2.json"));

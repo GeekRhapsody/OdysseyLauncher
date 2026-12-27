@@ -293,7 +293,7 @@ public sealed class ScrapeBed : IAsyncDisposable
         Http.On("GET", u => Is(u, "steamgriddb.com", "/api/v2/logos/game/"), _ => FakeHttpHandler.Json(Fixture("sgdb_logos.json")));
         Http.On("GET", u => u.Host == "cdn2.steamgriddb.com", r => FakeHttpHandler.Bytes(Png(r.Uri.AbsolutePath)));
 
-        // The Steam store: Portal 2 (app 620, which has a logo) is found, anything else nowhere.
+        // The Steam store: Portal 2 (app 620, which has a logo and a trailer) is found, anything else nowhere.
         Http.On("GET", u => Is(u, "api.steampowered.com", "/IStoreQueryService/SearchSuggestions/"), r =>
             SteamInput(r).Contains("\"search_term\":\"Portal 2\"", StringComparison.Ordinal)
                 ? FakeHttpHandler.Json(Fixture("steam_suggestions_portal2.json"))
@@ -302,10 +302,14 @@ public sealed class ScrapeBed : IAsyncDisposable
             SteamInput(r).Contains("{\"appid\":620}", StringComparison.Ordinal)
                 ? FakeHttpHandler.Json(Fixture("steam_getitems_620.json"))
                 : FakeHttpHandler.Json(Fixture("steam_getitems_missing.json")));
-        Http.On("HEAD", u => u.Host == SteamStoreScraper.ImageHost, r => r.Uri.AbsolutePath.EndsWith("/apps/620/logo.png", StringComparison.Ordinal)
+        Http.On("HEAD", u => u.Host == SteamStoreScraper.ImageHost, r => r.Uri.AbsolutePath.Contains("/apps/620/logo", StringComparison.Ordinal)
             ? FakeHttpHandler.Bytes([])
             : FakeHttpHandler.Text("Not Found", HttpStatusCode.NotFound));
         Http.On("GET", u => u.Host == SteamStoreScraper.ImageHost, r => FakeHttpHandler.Bytes(Png(r.Uri.AbsolutePath)));
+        Http.On("GET", u => u.Host == SteamStoreScraper.VideoHost, r => FakeHttpHandler.Bytes(Mp4(r.Uri.AbsolutePath), "video/mp4"));
+        Http.On("GET", u => u.Host == "api.steamcmd.net", r => r.Uri.AbsolutePath == "/v1/info/620"
+            ? FakeHttpHandler.Json(Fixture("steamcmd_info_620.json"))
+            : FakeHttpHandler.Json("""{"data":{},"status":"success"}"""));
 
         // LaunchBox: the dump (304 to a request that has the current one), and its images.
         Http.On("GET", u => u.AbsoluteUri == LaunchBoxDatabase.DumpUrl, r =>

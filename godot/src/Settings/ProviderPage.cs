@@ -94,7 +94,7 @@ public sealed partial class ProviderPage : ListPanel
         ScraperIds.SteamGridDb =>
             "Make an API key on steamgriddb.com: Preferences, then API.",
         ScraperIds.Steam =>
-            "The Steam store needs no account. It finds a game by its title (not the shortcut's app id), for the Windows and Steam systems. A game no longer sold can't be found.",
+            "The Steam store needs no account. It finds a game by its title (not the shortcut's app id), for the Windows and Steam systems. A game no longer sold can't be found. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.",
         ScraperIds.LaunchBox =>
             "LaunchBox's Games DB needs no account. Its whole database (about 110 MB) is downloaded the first time a scrape needs it and checked for a newer copy once a week; games are then found in it without the network, for the systems it covers. Names and art follow your preferred regions.",
         _ => string.Empty,
