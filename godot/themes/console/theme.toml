@@ -225,7 +225,7 @@ video = "videos/atarilynx.mp4"                 # drawn by tools/console-models/l
 model = "models/systems/cdimono1.glb"          # built by tools/console-models/cdi.py: a Philips CD-i 220 and its gamepad; its focused clip opens the tray, drops a disc in, reads it and plays on the gamepad, then takes the disc out
 
 [systems.colecovision]
-model = "models/systems/colecovision.glb"      # built by tools/console-models/colecovision.py: the ColecoVision, one controller in its bay and one in front; its focused clip drops a cartridge in, switches on, picks skill 1 on the keypad and plays the knob and fire button, and later takes the cartridge out
+model = "models/systems/colecovision.glb"      # built by tools/console-models/colecovision.py: the ColecoVision, one controller in its bay and one in front on its coiled cord; its focused clip drops a cartridge (a made-up game) in past the slot's door, switches on, picks skill 1 on the keypad and plays the knob and fire button, and later takes the cartridge out
 
 [systems.intellivision]
 model = "models/systems/intellivision.glb"     # built by tools/console-models/intellivision.py: Mattel's Intellivision, its controllers docked in its top; its focused clip slides a cartridge into its right end, switches on and lifts the right controller out to play, then puts it back
