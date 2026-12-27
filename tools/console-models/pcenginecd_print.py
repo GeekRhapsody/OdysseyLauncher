@@ -1,188 +1,240 @@
 """The PC Engine Duo's printing, for the console theme's PC Engine CD model (tools/console-models/pcenginecd.py).
 
-Draws its atlas, its regions as pcenginecd_layout.py places them, each in millimetres as the model's planar UVs map it:
-the Duo from above (PC Engine DUO on the left panel, NEC, the Compact Disc logo, PUSH CLOSE and the groove on the lid,
-the fins' grooves, POWER, the HuCard door with its zigzag edge, BUSY and its window, LOCK and its track, OPEN); its
-front face (OFF and ON over POWER's slot, PAD, the door's tab); the pad's top (its black face plate, the blue arc round
-the D-pad, NEC, II and I, the turbo switches, SELECT and RUN); the CD's label (a made-up game, Odyssey); and the
-swatches small parts take their colour from. Run it with the system Python (Pillow):
+Draws its two atlases, their regions as pcenginecd_layout.py places them, each in millimetres as the model maps it:
+
+- pcenginecd_print.png: the front's strip from above, in halves (the HuCard's door, the moulded line with its zigzag, POWER, BUSY,
+  LOCK, OPEN), the front's left half (the line's end, the door's tab, POWER's frame, PAD), the panel's logo;
+- pcenginecd_parts.png: the pad's face (pc_engine_pad_print.py's pd8), the CD's label (a made-up game, Odyssey), the moulded marks
+  (HE System's, NEC, the Compact Disc's, PUSH CLOSE, AV OUT, DC IN 10V) and the sockets' faces.
+
+The logo is the real one (pc_engine_duo_logo.svg, traced from public domain files), as NEC's is (pc_engine_lettering.svg) and the
+Compact Disc's (compact_disc_logo.svg). Run it with the system Python (Pillow, ImageMagick):
 
     python tools/console-models/pcenginecd_print.py <out folder>
-
-It writes pcenginecd_print.png there.
 """
 
 import math
 import os
+import re
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pc_engine_pad_print  # noqa: E402
 import pcenginecd_layout as L  # noqa: E402
-from cdi_print import disc_logo  # noqa: E402
+from cx40_print import ink  # noqa: E402
+from dreamcast_print import mask, stamp  # noqa: E402
+from pc_engine_print import swatches  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-INK = (150, 150, 156)
-LAVENDER = (150, 140, 230)
-TEAL = (40, 170, 160)
-BLUE = (70, 110, 220)
+CASE, DARK, LOGO, LIGHT = (rgb(L.COLOURS[k]) for k in ("case", "dark", "logo", "light"))
+LOW, HIGH, GAP, BAND = shade(CASE, -0.5), shade(CASE, 0.2), (18, 18, 20), shade(CASE, -0.09)
+SANS = "arial.ttf"
 
 
-def stretched(reg, text, font, x0, y0, x1, y1, fill, outline=None):
-    """text drawn to fill the box (x0, y0)-(x1, y1), stretched to it."""
-    mask = Image.new("L", (1600, 260), 0)
-    d = ImageDraw.Draw(mask)
-    f = ImageFont.truetype(FONTS + font, 200)
-    if outline:
-        d.text((20, 130), text, font=f, fill=255, anchor="lm", stroke_width=12, stroke_fill=255)
-        inner = Image.new("L", mask.size, 0)
-        ImageDraw.Draw(inner).text((20, 130), text, font=f, fill=255, anchor="lm")
-        box = mask.getbbox()
-        mask = Image.composite(Image.new("L", mask.size, 0), mask, inner)
-    else:
-        d.text((20, 130), text, font=f, fill=255, anchor="lm")
-        box = mask.getbbox()
-    mask = mask.crop(box)
-    a, b, c, e = reg.box(x0, y0, x1, y1)
-    mask = mask.resize((max(1, round(c - a)), max(1, round(e - b))), Image.LANCZOS)
-    reg.img.paste(Image.new("RGBA", mask.size, fill + (255,)), (round(a), round(b)), mask)
+class View:
+    """A region of the model's faces, drawn in the case's millimetres: (x, up)."""
+
+    def __init__(self, name, regions, ground=CASE):
+        self.x0, x1, y0, self.y1 = L.VIEWS[name]
+        self.reg = Region(regions[name], x1 - self.x0, self.y1 - y0, ground)
+
+    def at(self, x, y):
+        return x - self.x0, self.y1 - y
+
+    def poly(self, points, fill):
+        self.reg.poly([self.at(*p) for p in points], fill)
+
+    def line(self, points, fill, width):
+        self.reg.line([self.at(*p) for p in points], fill, width)
+
+    def block(self, x0, x1, y0, y1, fill, r=0.0):
+        self.reg.rect_(*self.at(x0, y1), *self.at(x1, y0), fill, r=r)
+
+    def ring(self, at, r, fill):
+        self.reg.circle(*self.at(*at), r, fill)
+
+    def moulded(self, words, size, at, font=SANS):
+        """Raised letters in the case's colour: their shade below them, their light above."""
+        x, y = at
+        for dx, dy, tone in ((0.12, -0.14, LOW), (-0.10, 0.12, HIGH), (0.0, 0.0, BAND)):
+            self.reg.text(words, font, size, *self.at(x + dx, y + dy), tone)
+
+    def pressed(self, coverage, height, at):
+        x, y = at
+        for dx, dy, tone in ((0.13, -0.14, LOW), (-0.10, 0.12, HIGH), (0.0, 0.0, BAND)):
+            stamp(self.reg, coverage, *self.at(x + dx, y + dy), height, tone)
 
 
-# ---- The top -----------------------------------------------------------------------------------------------------------
+# ---- The strip along the front ---------------------------------------------------------------------------------------------------
 
-def top():
-    w, d = L.WIDTH, L.DEPTH
-    reg = Region(L.REGIONS["top"], w, d, CASE)
-
-    def at(x, y):
-        return x + w / 2, d - y
-
-    def rect(x0, y0, x1, y1, fill, **kw):
-        (a, b), (c, e) = at(x0, y1), at(x1, y0)
-        reg.rect_(a, b, c, e, fill, **kw)
-    for x in L.FINS["x"]:
-        rect(x - L.FINS["width"] / 2, L.FINS["y"][0], x + L.FINS["width"] / 2, L.FINS["y"][1], shade(CASE, -0.5))
-    (lx0, lx1), (ly0, ly1) = L.LEFT_PANEL["x"], L.LEFT_PANEL["y"]
-    rect(lx0, ly0, lx1, ly1, shade(CASE, 0.03))
-    reg.text("PC Engine", "arialbi.ttf", 3.2, *at(lx0 + 14.0, ly1 - 8.0), LAVENDER)
-    stretched(reg, "DUO", "arial.ttf", *at(lx0 + 24.0, ly1 - 3.0), *at(lx0 + 60.0, ly1 - 14.0), LAVENDER, outline=True)
-    reg.text("PC Engine with SUPER CD-ROM²", "arialbd.ttf", 2.6, *at(lx0 + 63.0, ly1 - 11.0), LAVENDER, anchor="lm")
-    (cx0, cx1), (cy0, cy1) = L.LID["x"], L.LID["y"]
-    rect(cx0, cy0, cx1, cy1, shade(CASE, 0.03))
-    gy, (gx0, gx1) = L.LID["groove"]
-    rect(gx0, gy - 0.8, gx1, gy + 0.8, shade(CASE, -0.35), r=0.8)
-    disc_logo(reg, *at(cx1 - 20.0, gy + 20.0), 9.0, INK)
-    reg.text("PUSH CLOSE", "arial.ttf", 2.6, *at(cx1 - 14.0, cy0 + 8.0), INK)
-    reg.text("NEC", "timesbd.ttf", 5.0, *at(cx1 - 10.0, cy1 - 6.0), INK)
-
-    (dx0, dx1), (dy0, dy1) = L.DOOR["x"], L.DOOR["y"]       # the HuCard's door on the strip, its zigzag edge
-    rect(dx0, dy0, dx1, dy1, shade(CASE, -0.04))
-    zig = [(dx0 + 2.0, dy0 + 24.0)]
-    for k in range(7):
-        zig.append((dx0 + 8.0 + 7.4 * k, dy0 + (28.0 if k % 2 == 0 else 22.0)))
-    zig.append((dx1 - 2.0, dy0 + 24.0))
-    reg.line([at(x, y) for x, y in zig], shade(CASE, -0.45), 0.6)
-    reg.text("POWER", "arial.ttf", 2.6, *at(-114.0, 40.0), INK)
-    reg.line([at(-130.0, 44.0), at(-130.0, 30.0), at(-102.0, 30.0)], shade(CASE, -0.4), 0.4)
-    bx0, bx1 = L.BUSY["x"]
-    reg.text("BUSY", "arial.ttf", 2.6, *at(bx0 - 6.0, L.BUSY["y"]), INK)
-    rect(bx0, L.BUSY["y"] - 1.0, bx1, L.BUSY["y"] + 1.0, (70, 34, 30), r=0.8)
-    (kx0, kx1), ky = L.LOCK["x"], L.LOCK["y"]
-    rect(-36.0, ky - 0.5, kx1 + 22.0, ky + 0.5, shade(CASE, -0.4))   # the slider's track along the strip
-    reg.text("LOCK ▷", "seguisym.ttf", 2.6, *at(kx0 - 8.0, ky), INK)
-    (ox, oy), r = L.OPEN["at"], L.OPEN["r"]
-    reg.text("OPEN", "arial.ttf", 2.6, *at(ox - r - 7.0, oy), INK)
-    reg.circle(*at(ox, oy), r + 1.0, shade(CASE, -0.35))
-    reg.text("HE", "arialbd.ttf", 4.0, *at(132.0, 8.0), INK)
-    return reg
+def strip(name):
+    """Both halves draw the whole strip, each in its own view."""
+    v = View(name, L.REGIONS)
+    (y0, y1), (px0, px1), (ox, oy) = L.LINE["y"], L.LINE["power"], L.OPEN["at"]
+    d0, d1 = L.DOOR["x"]
+    upper, lower = L.zigzag("upper"), L.zigzag("lower")
+    top = [(px0, -2.0), (px0, y1)] + upper + [(ox - 11.0, y1)]
+    low = [(px1, -2.0), (px1, y0)] + lower + [(ox - 11.0, y0)]
+    v.poly(top + low[::-1], BAND)
+    for line, tone in ((top, LOW), (low, shade(CASE, -0.3))):
+        v.line(line, tone, 0.4)
+    v.line([(x, y - 0.35) for x, y in low[1:]], HIGH, 0.25)
+    v.line([(x, y + 0.35) for x, y in top[1:]], shade(CASE, 0.1), 0.25)
+    v.ring((ox, oy), L.OPEN["ring"] + 0.3, shade(CASE, 0.12))
+    v.ring((ox, oy), L.OPEN["ring"], LOW)
+    v.ring((ox, oy), L.OPEN["ring"] - 0.35, BAND)
+    v.ring((ox, oy), L.OPEN["well"] + 0.35, GAP)
+    for x in (d0, d1):                                     # the HuCard's door
+        v.block(x - 0.95, x + 0.95, -2.0, 60.0, shade(CASE, 0.13))
+        v.block(x - 0.6, x + 0.6, -2.0, 60.0, GAP)
+    v.moulded("POWER", 3.6, (-108.0, 28.6))
+    for word, x in (("OFF", -120.0), ("ON", -108.2)):
+        v.moulded(word, 3.0, (x, 3.4))
+    v.moulded("BUSY", 3.6, (-6.2, 28.6))
+    v.moulded("LOCK", 3.6, (46.8, 28.6))
+    v.poly([(52.6, 27.3), (52.6, 29.9), (54.9, 28.6)], LOW)
+    v.poly([(53.0, 27.9), (53.0, 29.3), (54.3, 28.6)], BAND)
+    v.moulded("OPEN", 3.6, (87.8, 28.6))
+    (bx0, bx1), (by0, by1) = L.BUSY["x"], L.BUSY["y"]
+    v.block(bx0 - 0.3, bx1 + 0.3, by0 - 0.3, by1 + 0.3, LOW, r=1.2)
+    v.block(bx0, bx1, by0, by1, shade(CASE, 0.24), r=1.0)
+    return v.reg
 
 
 def front():
-    w, h = L.WIDTH, L.BASE_TOP
-    reg = Region(L.REGIONS["front"], w, h, CASE)
+    v = View("front", L.REGIONS)
+    (x0, x1, z0, z1), d = L.POWER["frame"], L.DOOR
+    px0, px1 = L.LINE["power"]
+    v.block(px0, px1, z1, 40.0, BAND)
+    v.block(px0 - 0.4, px0, z1, 40.0, LOW)
+    v.block(px1, px1 + 0.3, z1, 40.0, HIGH)
+    v.block(x0 - 0.4, x1 + 0.4, z0 - 0.4, z1 + 0.4, LOW)
+    v.block(x0, x1 + 0.4, z0 - 0.4, z1, HIGH)
+    v.block(x0, x1, z0, z1, shade(CASE, -0.22))
+    (a, b), (p, q), ((ta, tb), (tc, td)) = d["x"], d["foot"], d["tab"]
+    step, low = d["step"], d["low"]
+    edge = [(a, 40.0), (a, 33.0), (p, step), (ta, step), (tc, low), (td, low), (tb, step), (q, step), (b, 33.0), (b, 40.0)]
+    v.line([(x, z - 0.6) for x, z in edge], HIGH, 0.5)
+    v.line(edge, GAP, 1.1)
+    x, z, r = L.PORT["x"], L.PORT["z"], L.PORT["ring"]
+    v.block(x + 6.0, x + 19.3, z - 1.9, z + 1.9, LOW, r=1.9)
+    v.block(x + 6.0, x + 19.0, z - 1.7, z + 1.6, BAND, r=1.6)
+    v.moulded("PAD", 3.4, (x + 13.4, z))
+    v.ring((x, z), r + 0.3, HIGH)
+    v.ring((x, z), r, LOW)
+    v.ring((x, z), r - 0.4, shade(CASE, -0.25))
+    return v.reg
 
-    def at(x, z):
-        return x + w / 2, h - z
-    (px0, px1), (pz0, pz1) = L.POWER["x"], L.POWER["z"]
-    reg.rect_(*at(px0, pz1), *at(px1, pz0), (14, 14, 15), r=1.0)
-    reg.text("OFF", "arial.ttf", 2.4, *at(px0 + 4.0, pz1 + 4.0), INK)
-    reg.text("ON", "arial.ttf", 2.4, *at(px1 - 5.0, pz1 + 4.0), INK)
-    (tx0, tx1, tz0, tz1) = L.DOOR["tab"]
-    reg.rect_(*at(tx0, tz1), *at(tx1, tz0), shade(CASE, -0.05), outline=shade(CASE, -0.4), width=0.4)
-    reg.circle(*at(L.PAD_PORT["x"], L.PAD_PORT["z"]), L.PAD_PORT["r"] + 1.2, shade(CASE, -0.3))
-    reg.text("PAD", "arial.ttf", 2.6, *at(L.PAD_PORT["x"] + 12.0, L.PAD_PORT["z"] - 2.0), INK)
-    return reg
+
+def word(v, name, x0, x1, base, cap, fill, reach):
+    """One of the logo file's words, drawn from x0 to x1 on its base line, cap tall: reach is its capitals' (top, foot) in the file."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pc_engine_duo_logo.svg"), encoding="utf-8") as f:
+        path = re.search(rf'<path id="{name}"[^>]* d="([^"]+)"', f.read()).group(1)
+    loops = [[tuple(map(float, p.split(","))) for p in loop.split()] for loop in path.replace("M", "").split("z") if loop.strip()]
+    low, high = (pick(x for loop in loops for x, _ in loop) for pick in (min, max))
+    ink(v.reg, loops, lambda x, y: v.at(x0 + (x - low) / (high - low) * (x1 - x0), base + (reach[1] - y) / (reach[1] - reach[0]) * cap), fill + (255,))
 
 
-# ---- The pad -----------------------------------------------------------------------------------------------------------
+def logo():
+    v, middle = View("logo", L.REGIONS), 197.6
+    word(v, "engine", -124.2, -108.4, middle - 1.3, 2.6, LOGO, (0.6, 12.8))
+    word(v, "duo", -107.4, -82.0, middle - 3.0, 6.0, LOGO, (24.5, 100.4))
+    word(v, "engine", -80.5, -68.0, middle - 0.98, 1.95, LOGO, (0.6, 12.8))
+    word(v, "with", -66.9, -39.0, middle - 0.98, 1.95, LOGO, (125.0, 157.0))
+    return v.reg
 
-def pad():
-    p = L.PAD
-    pw, pd, _ = p["size"]
-    reg = Region(L.REGIONS["pad"], pw, pd, CASE)
 
-    def at(x, y):
-        return x + pw / 2, pd / 2 - y
-    x0, x1, y0, y1 = p["plate"]
-    reg.rect_(*at(x0, y1), *at(x1, y0), (18, 18, 20), r=5.0)
-    dx, dy, span, arm = p["dpad"]
-    for k in range(6):                                       # the blue arc beside the D-pad
-        a = math.radians(-48 + 19 * k)
-        r0, r1 = span / 2 + 3.5, span / 2 + 7.0 + k * 0.5
-        ca, sa = math.cos(a), math.sin(a)
-        cb, sb = math.cos(a + math.radians(13)), math.sin(a + math.radians(13))
-        reg.poly([at(dx + ca * r0, dy + sa * r0), at(dx + ca * r1, dy + sa * r1), at(dx + cb * r1, dy + sb * r1),
-                  at(dx + cb * r0, dy + sb * r0)], BLUE)
-    reg.circle(*at(dx, dy), span / 2 + 2.5, (30, 30, 33))
-    reg.text("NEC", "timesbd.ttf", 5.0, *at(-48.0, 16.0), (220, 220, 224))
-    for name, label in (("ii", "II"), ("i", "I")):
-        x, y = p[name]
-        reg.rect_(*at(x - 6.0, y + 17.0), *at(x + 6.0, y + 10.0), BLUE, r=1.0)
-        reg.text(label, "timesbd.ttf", 4.6, *at(x, y + 13.5), (240, 240, 246))
-        reg.rect_(*at(x - 2.0, y + 26.0), *at(x + 2.0, y + 19.0), (8, 8, 9), r=1.5)    # the turbo switch's slot
-    for name, label in (("select", "SELECT"), ("run", "RUN")):
-        x, y = p[name]
-        reg.text(label, "arial.ttf", 2.8, *at(x, y - 5.6), (220, 220, 224))
-    return reg
-
+# ---- The parts -------------------------------------------------------------------------------------------------------------------
 
 def disc():
-    dm = L.DISC["diameter"]
-    reg = Region(L.REGIONS["disc"], dm, dm, (210, 212, 218))
-    c = dm / 2
+    """The CD's label: Odyssey, a made-up game."""
+    v = View("disc", L.PARTS, rgb("#D2D4DA"))
+    reg, c = v.reg, L.DISC["diameter"] / 2
     art = space((600, 600)).convert("RGB")
     ship(ImageDraw.Draw(art), 180, 330, 4.0, "#FFFFFF", "#FFB23C")
-    mask = Image.new("L", reg.img.size, 0)
-    md = ImageDraw.Draw(mask)
-    md.ellipse(reg.box(c - 58.0, c - 58.0, c + 58.0, c + 58.0), fill=255)
-    md.ellipse(reg.box(c - 21.0, c - 21.0, c + 21.0, c + 21.0), fill=0)
+    cut = Image.new("L", reg.img.size, 0)
+    draw = ImageDraw.Draw(cut)
+    draw.ellipse(reg.box(c - 58.0, c - 58.0, c + 58.0, c + 58.0), fill=255)
+    draw.ellipse(reg.box(c - 21.0, c - 21.0, c + 21.0, c + 21.0), fill=0)
     x0, y0, x1, y1 = reg.box(c - 58.0, c - 58.0, c + 58.0, c + 58.0)
-    layer = Image.new("RGBA", reg.img.size, (0, 0, 0, 0))
+    layer = reg.layer()
     layer.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.img.paste(layer, (0, 0), mask)
+    reg.img.paste(layer, (0, 0), cut)
     reg.circle(c, c, 21.0, (176, 180, 186), outline=(150, 150, 156), width=0.4)
     reg.text("ODYSSEY", "ariblk.ttf", 11.0, c, c - 36.0, (255, 214, 70))
-    reg.circle(c, c, 7.5, (40, 40, 44))
     return reg
+
+
+def marks():
+    """The moulded marks, each on a patch of the case."""
+    he, nec, cd, push, avout, dc = (View(name, L.PARTS) for name in ("he", "nec", "cd", "push", "avout", "dc"))
+    for dx, dy, tone in ((0.2, -0.22, LOW), (-0.14, 0.16, HIGH), (0.0, 0.0, BAND)):
+        for x0, x1, y0, y1 in pc_engine_pad_print.HE:
+            he.block(133.5 + x0 + dx, 133.5 + x1 + dx, 12.6 + y0 + dy, 12.6 + y1 + dy, tone)
+    he.reg.text("SYSTEM", "arialbd.ttf", 1.7, *he.at(134.0, 10.4), LOW)
+    nec.pressed(mask("pc_engine_lettering.svg", 400), 4.7, (115.5, 195.8))
+    cd.pressed(mask("compact_disc_logo.svg", 300), 5.2, (97.0, 86.9))
+    push.moulded("PUSH CLOSE", 3.0, (112.6, 60.5))
+    avout.moulded("AV OUT", 2.4, (-166.5, -140.7))
+    x0, x1 = -98.0, -70.0
+    dc.block(x0 - 0.4, x1 + 0.4, 24.6, 40.4, LOW, r=0.6)
+    dc.block(x0, x1, 25.0, 40.0, shade(CASE, 0.04), r=0.4)
+    dc.moulded("DC IN 10V", 3.4, (-84.0, 35.4))
+    dc.moulded("⊖-●-⊕", 3.0, (-84.0, 30.0), "seguisym.ttf")
+    dc.block(-89.0, -78.0, 10.0, 24.6, DARK, r=0.4)
+    dc.ring((-83.5, 17.6), 4.1, (64, 64, 67))
+    dc.ring((-83.5, 17.6), 3.0, DARK)
+    dc.ring((-83.5, 17.6), 0.9, (170, 140, 80))
+    return [v.reg for v in (he, nec, cd, push, avout, dc)]
+
+
+def sockets():
+    """The left side's: the AV socket's face, and PHONES and VOLUME on their plate."""
+    av, phones = View("av", L.PARTS, DARK), View("phones", L.PARTS)
+    av.ring((0.0, 0.0), 8.6, (70, 70, 73))
+    av.ring((0.0, 0.0), 7.9, (24, 24, 26))
+    av.block(-1.4, 1.4, 6.0, 8.4, (8, 8, 9))
+    for k in range(5):
+        a = math.radians(180 + 45 * k)
+        av.ring((5.0 * math.cos(a), 5.0 * math.sin(a)), 1.0, (120, 114, 96))
+    x0, x1, z0, z1 = L.VIEWS["phones"]
+    phones.block(x0, x1, 16.0, 16.4, LOW)
+    phones.ring((-134.9, 16.2), 2.5, LOW)
+    phones.ring((-134.9, 16.2), 1.9, (120, 120, 122))
+    phones.ring((-134.9, 16.2), 1.4, (6, 6, 7))
+    phones.block(-121.2, -108.8, 13.4, 16.4, (10, 10, 11))
+    for k in range(15):
+        phones.block(-120.8 + 0.82 * k, -120.4 + 0.82 * k, 13.8, 16.0, (72, 72, 75))
+    phones.poly([(-119.5, 18.2), (-110.4, 18.2), (-110.4, 19.8)], LOW)
+    phones.moulded("PHONES", 2.8, (-134.0, 11.4))
+    phones.moulded("VOLUME", 2.8, (-115.0, 11.4))
+    return [av.reg, phones.reg]
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), front(), pad(), disc()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("teal", TEAL), ("lavender", LAVENDER), ("grey", (120, 120, 126)), ("dark", (14, 14, 15)),
-                         ("lit", (255, 120, 50)), ("silver", (200, 204, 210)), ("white", (220, 220, 224))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "pcenginecd_print.png")
-    image.save(path, optimize=True)
-    print(path)
+    pad, lavender, teal = {k: rgb(v) for k, v in L.PAD_COLOURS.items()}, rgb(L.COLOURS["lavender"]), rgb(L.COLOURS["teal"])
+    sheets = dict(
+        pcenginecd_print=([strip("strip_l"), strip("strip_r"), front(), logo()], L.SWATCHES,
+                          dict(case=CASE, groove=GAP, dark=DARK, under=shade(CASE, -0.45))),
+        pcenginecd_parts=([pc_engine_pad_print.face(L.PARTS["pad"], "pd8", L.PAD_COLOURS, ""), disc(), *marks(), *sockets()], L.PART_SWATCHES,
+                          dict(shell=pad["shell"], hem=pad["hem"], well=pad["well"], button=pad["button"], cross=pad["cross"],
+                               dimple=shade(pad["cross"], -0.25), pill=pad["pill"], cable=pad["cable"], plug=shade(CASE, -0.3), lavender=lavender,
+                               lavender_deep=shade(lavender, -0.45), teal=teal, teal_deep=shade(teal, -0.3), lit=(255, 58, 40), silver=(200, 204, 210),
+                               hub=(104, 100, 90), metal=(176, 178, 180), glass=(64, 96, 150), bay=shade(CASE, -0.08), black=(10, 10, 11),
+                               inner=shade(CASE, -0.12))))
+    for name, (regions, places, tones) in sheets.items():
+        image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
+        for reg in regions:
+            reg.paste(image)
+        swatches(image, places, tones)
+        path = os.path.join(out, name + ".png")
+        image.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

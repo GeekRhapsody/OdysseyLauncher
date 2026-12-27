@@ -481,7 +481,7 @@ model = "models/systems/pcengine.glb"          # built by tools/console-models/p
 model = "models/systems/supergrafx.glb"        # built by tools/console-models/supergrafx.py: NEC's SuperGrafx, styled on an engine, and its pad (pc_engine_pad.py's, in its grey and blue); its focused clip drops a HuCard (a made-up game) into the spine's channel and slides it under the strip, slides POWER on, locking it, and plays the pad, then takes it out
 
 [systems.pcenginecd]
-model = "models/systems/pcenginecd.glb"        # built by tools/console-models/pcenginecd.py: a PC Engine Duo (the PC Engine with the Super CD-ROM² built in) and its pad; its focused clip opens the lid, drops a CD in, switches on and plays, then takes the CD out
+model = "models/systems/pcenginecd.glb"        # built by tools/console-models/pcenginecd.py: a PC Engine Duo (the PC Engine with the Super CD-ROM² built in) and its pad, plugged in in front of it; its focused clip opens the lid, slides a CD in, switches on, flickers BUSY as it loads and plays the pad, then takes the CD out
 
 [systems.pcfx]
 model = "models/systems/pcfx.glb"              # built by tools/console-models/pcfx.py: NEC's PC-FX, the tower, and its pad; its focused clip swings the CD lid up, drops a disc onto the spindle and shuts it, lights POWER and BUSY and plays on the pad, then takes the disc out
