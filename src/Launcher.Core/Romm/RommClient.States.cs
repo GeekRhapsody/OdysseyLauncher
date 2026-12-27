@@ -91,7 +91,8 @@ public sealed partial class RommClient
             manifest["core"] = core;
             if (push.Bank.Count > 0)
             {
-                manifest["states"] = new JsonObject { [core] = new JsonObject(push.Bank.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))) };
+                manifest["states"] = new JsonObject(push.AlsoBanks.Prepend(core)
+                    .Select(name => KeyValuePair.Create(name, (JsonNode?)new JsonObject(push.Bank.Select(s => KeyValuePair.Create(s.Key, (JsonNode?)s.Value))))));
             }
         }
 

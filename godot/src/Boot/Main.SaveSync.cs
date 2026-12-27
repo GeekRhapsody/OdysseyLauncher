@@ -98,7 +98,7 @@ public partial class Main
                 {
                     var now = DateTimeOffset.Now;
                     AskSaveConflict(game, [new SaveConflict(game.Key, profile.Id, Launcher.Core.Launching.Saves.SyncedSaves.Autosave, $"{System.IO.Path.GetFileNameWithoutExtension(game.RelPath)}.srm",
-                            now.AddMinutes(-12), now.AddDays(-1).AddHours(-3)) { ServerDevice = "Odyssey Launcher on LIVING-ROOM-PC" }],
+                            now.AddMinutes(-12), now.AddDays(-1).AddHours(-3)) { ServerDevice = "Odyssey Launcher on LIVING-ROOM-PC", ServerCore = "RetroArch: FCEUmm" }],
                         keep => GD.Print($"Save conflict: {(keep is { } side ? $"keep {side}" : "don't play")}."));
                 }
             });

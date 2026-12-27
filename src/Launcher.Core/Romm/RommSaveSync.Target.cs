@@ -131,15 +131,43 @@ public sealed partial class RommSaveSync
         _ => [kind],
     };
 
-    /// <summary>The names other clients give a core we run: Batocera names Beetle Saturn after its hardware build, and the N64's core has a build for GLES 3.</summary>
-    private static readonly string[][] CoreAliases = [["mednafen_saturn", "mednafen_saturn_hw"], ["mupen64plus_next", "mupen64plus_next_gles3"]];
+    /// <summary>
+    /// The names other clients give a core we run: Batocera names Beetle Saturn after its hardware build, and calls Beetle
+    /// PSX's hardware build <c>mednafen_psx</c> (its libretro-beetle-psx.mk); the N64's core has a build for GLES 3.
+    /// </summary>
+    private static readonly string[][] CoreAliases = [["mednafen_saturn", "mednafen_saturn_hw"], ["mednafen_psx_hw", "mednafen_psx"], ["mupen64plus_next", "mupen64plus_next_gles3"]];
+
+    /// <summary>
+    /// The cores of a system whose main save is the same file, by sigil's docs/platforms (2026-12-27): SNES save RAM, a raw
+    /// PlayStation card, a Sega cart's save RAM (Genesis Plus GX's builds, by Batocera's names too).
+    /// </summary>
+    private static readonly string[][] SameFiles =
+    [
+        ["snes9x", "bsnes", "mesen-s", "mesen2"],
+        ["mednafen_psx_hw", "mednafen_psx", "pcsx_rearmed", "swanstation"],
+        ["genesis_plus_gx", "genesis_plus_gx_wide", "genesisplusgx-wide", "genesisplusgx-expanded"],
+    ];
 
     /// <summary>A core by every name it goes by, its own first.</summary>
     private static IEnumerable<string> CoreNames(string core) =>
         CoreAliases.FirstOrDefault(names => names.Contains(core, StringComparer.OrdinalIgnoreCase)) is { } names ? names.Prepend(core).Distinct(StringComparer.OrdinalIgnoreCase) : [core];
 
-    /// <summary>Whether a save <paramref name="other"/> wrote is the target's, on <paramref name="core"/>: the same core's, or one sigil turns into its own (R12).</summary>
-    private static bool ReadsCore(Target target, string core, string other) => SameCore(core, other) || (target.Sigil is { } game && SigilSaves.Reads(game, other));
+    /// <summary>Whether a save <paramref name="other"/> wrote is the target's, on <paramref name="core"/>: the same core's, one that keeps the same file, or one sigil turns into its own (R12).</summary>
+    private static bool ReadsCore(Target target, string core, string other) =>
+        SameCore(core, other) || (target.Sigil is { } game && SigilSaves.Reads(game, other))
+        || Array.Exists(SameFiles, cores => cores.Contains(core, StringComparer.OrdinalIgnoreCase) && cores.Contains(other, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether a save that <paramref name="other"/>, a RetroArch core of the game's system, wrote is asked about: it may not
+    /// load in the game's core. Not for a game whose saves sigil translates, which can't use one it doesn't know.
+    /// </summary>
+    private bool IsAskedAbout(Target target, string slot, string? other) =>
+        other is not null && slot == SyncedSaves.Autosave && target is { SaveCore: not null, Sigil: null } && !Kinds.SelectMany(KindNames).Contains(other, StringComparer.OrdinalIgnoreCase)
+        && _library.Config.Emulators.Values.Any(e => LibretroCore(e) is { } core && SameCore(core, other));
+
+    /// <summary>A core as the player knows it, by its emulator's name here.</summary>
+    private string CoreTitle(string core) =>
+        core == Libretro ? "another RetroArch core" : _library.Config.Emulators.Values.FirstOrDefault(e => LibretroCore(e) is { } ours && SameCore(ours, core))?.Name ?? core;
 
     private static bool SameCore(string core, string other) => CoreNames(core).Contains(other, StringComparer.OrdinalIgnoreCase);
 

@@ -1326,7 +1326,7 @@ This checks R12 (ARCHITECTURE.md A5 RomM, "As Batocera does" and "Saves sigil tr
 9. **DS and Saturn, from one core to another** (about 15 minutes). In B, change the core of a DS game to DeSmuME and of a Saturn game to Kronos (X on it, its emulator). Save in A, launch in B: your progress is there. Save further on in B, and launch it in A. Then the Saturn game in Yaba Sanshiro in B, with another Saturn game already saved in it: that one still loads.
 10. **PS3 and Xbox 360** (about 25 minutes). In B, start Xenia on its own first and make a profile. A PS3 game, then an Xbox 360 one, there and back: save in A, launch in B, save further on, launch in A. If you have both Xenia Canary and Xenia Edge, use one in each. The game's details say its saves are up to date.
 11. **Dreamcast and PS2** (about 20 minutes). A Dreamcast game in RetroArch's Flycast, there and back: it starts with empty memory cards in A the first time, and RomM shows `vmu_A1.bin`. Then a PS2 game: in B, start it with the network off, quit without saving, and turn the network on: A's save is still RomM's, and B's next launch has it.
-12. **With Batocera** (a build with its RomM save sync, version 45). Carry a SNES save, a PSP save and one from each of steps 5 to 11 each way, with the same core on both.
+12. **With Batocera** (a build with its RomM save sync, version 45). Carry a SNES save, a PSP save and one from each of steps 5 to 11 each way, with the same core on both. Then a PlayStation game in Beetle PSX and a Saturn one in Beetle Saturn, each with a savestate. Last, a NES game in FCEUmm on Batocera and Mesen here: the launch asks which save to use, and names FCEUmm.
 
 ### Send back
 

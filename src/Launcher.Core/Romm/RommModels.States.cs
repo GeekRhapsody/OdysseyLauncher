@@ -110,6 +110,9 @@ public sealed record RommSnapshotPush(
 {
     /// <summary>One of the user's own saves, by id, for the snapshot to hold a copy of (<c>copy_of</c>) instead of the channel's.</summary>
     public int? CopyOfSave { get; init; }
+
+    /// <summary>The other names the bank goes under: the same states, whose bytes RomM takes once.</summary>
+    public IReadOnlyList<string> AlsoBanks { get; init; } = [];
 }
 
 /// <summary>

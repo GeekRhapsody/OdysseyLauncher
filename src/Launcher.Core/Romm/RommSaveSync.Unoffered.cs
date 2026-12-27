@@ -13,7 +13,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// The server's saves with a RetroArch game's main one as its newest in RomM's list, when that's newer than what RomM
-    /// offered and may be the game's (<see cref="MayBeOfAsync"/>). A hardcore current stays, and so does one made since.
+    /// offered and may be the game's (<see cref="MayBeAsync"/>). A hardcore current stays, and so does one made since.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, ServerSave>> WithUnofferedAsync(
         Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, IReadOnlyDictionary<string, StoredRecord> records, CancellationToken cancellationToken)
@@ -38,9 +38,15 @@ public sealed partial class RommSaveSync
 
             var save = new ServerSave(listed.Id, listed.ContentHash, listed.FileName, listed.Emulator, TimeOf(listed.UpdatedAt));
 
-            if (!await MayBeOfAsync(target, core, save.Emulator, cancellationToken).ConfigureAwait(false))
+            var writer = WriterOf(save.Emulator);
+            if (writer is not null && writer != target.Kind && !ReadsCore(target, core, writer))
             {
-                continue;
+                if (!IsAskedAbout(target, SyncedSaves.Autosave, writer) && !await MayBeAsync(target, writer, cancellationToken).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
+                save = save with { OtherCore = writer };
             }
 
             // The one last synced was looked at then.
@@ -52,20 +58,17 @@ public sealed partial class RommSaveSync
         return server;
     }
 
-    /// <summary>
-    /// Whether a save by <paramref name="emulator"/> may be the game's: a name we know says so. One we don't, or
-    /// <see cref="Libretro"/> (the list doesn't say its core), is only when there's a save here, so the player is asked
-    /// and it's never brought unasked.
-    /// </summary>
-    private async Task<bool> MayBeOfAsync(Target target, string core, string? emulator, CancellationToken cancellationToken)
-    {
-        var name = emulator is not null && emulator.StartsWith(RetroArchPrefix, StringComparison.OrdinalIgnoreCase) ? emulator[RetroArchPrefix.Length..] : emulator;
-        if (name is null || name == target.Kind || ReadsCore(target, core, name))
-        {
-            return true;
-        }
+    /// <summary>What wrote a save, by its <c>emulator</c>: the core, for a client that says RetroArch's with it.</summary>
+    private static string? WriterOf(string? emulator) =>
+        emulator is not null && emulator.StartsWith(RetroArchPrefix, StringComparison.OrdinalIgnoreCase) ? emulator[RetroArchPrefix.Length..] : emulator;
 
-        if (name != Libretro && PassEmulators().Contains(name, StringComparer.OrdinalIgnoreCase))
+    /// <summary>
+    /// Whether a save by <paramref name="writer"/>, no core the game reads, may be the game's: a name we don't know, or
+    /// <see cref="Libretro"/> (the list doesn't say its core), when there's a save here it would be replaced by.
+    /// </summary>
+    private async Task<bool> MayBeAsync(Target target, string writer, CancellationToken cancellationToken)
+    {
+        if (writer != Libretro && PassEmulators().Contains(writer, StringComparer.OrdinalIgnoreCase))
         {
             return false;
         }

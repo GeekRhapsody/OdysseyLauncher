@@ -51,6 +51,9 @@ public sealed record SaveConflict(GameKey Game, string Profile, string Slot, str
 {
     /// <summary>The other device that sent the server's (<see cref="RommSaveSync.WithDevicesAsync"/>); null when it isn't known.</summary>
     public string? ServerDevice { get; init; }
+
+    /// <summary>The core that made the server's save, when it isn't the game's here and may keep its saves otherwise; null for the game's own.</summary>
+    public string? ServerCore { get; init; }
 }
 
 /// <summary>A save's status: its slot, its name, and where it stands.</summary>
@@ -324,8 +327,8 @@ public sealed partial class RommSaveSync : IDisposable
         using var http = _clients(_library.Config.Settings.Romm.Certificate, static _ => { });
         var client = Client(target.Server, target.Token, http, mode == Mode.Pull ? 1 : 3);
         var (present, _) = await Task.Run(() => Present([target]), cancellationToken).ConfigureAwait(false);
-        // A save sigil translates can be any core's it knows, so those of every core here are asked about.
-        string[] emulators = target.Sigil is not null ? PassEmulators() : target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
+        // A RetroArch game's can be another core's, which it reads or the player is asked about.
+        string[] emulators = target.Sigil is not null || target.SaveCore is not null ? PassEmulators() : target.ReadCore is { } core ? [.. CoreNames(core).Prepend(target.Kind).Append(Libretro).Distinct(StringComparer.Ordinal)] : [.. KindNames(target.Kind)];
         var request = new RommNegotiateRequest(string.Empty, [.. present.Select(p => p.Client)], [target.RomId], emulators, RestoreUnlisted: mode == Mode.Pull);
         var (negotiation, deviceId) = await NegotiateAsync(client, target.Account, request, cancellationToken).ConfigureAwait(false);
         var session = new Session(client, deviceId, negotiation.SessionId, mode, _clock.GetUtcNow().ToUnixTimeMilliseconds(), new(() => client.GetSavesAsync(target.RomId, cancellationToken)));

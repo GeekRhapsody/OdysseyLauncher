@@ -48,9 +48,10 @@ public sealed partial class RommSaveSync
         channels.FirstOrDefault(c => c.IsOf(SyncedStates.IsState(slot) ? SyncedSaves.Autosave : slot))?.Current?.Device is { } from && from.Id != thisDevice ? from.Name : null;
 
     /// <summary>
-    /// The server's saves without those of Batocera's that a core the game's can't read wrote, or whose core isn't known: its saves are
-    /// all "libretro"'s in a negotiation, as ours are, and only their channel names the core. The one last synced is known
-    /// to be the game's, so a launch with nothing new makes no request for it.
+    /// The server's saves without those of Batocera's whose core isn't known, or that a core the game's can't read wrote, but
+    /// for its main save, which is asked about: its saves are all "libretro"'s in a negotiation, as ours are, and only
+    /// their channel names the core. The one last synced was looked at then, so a launch with nothing new makes no request
+    /// for it.
     /// </summary>
     private async Task<IReadOnlyDictionary<string, ServerSave>> WithoutOtherCoresAsync(
         Target target, Session session, IReadOnlyDictionary<string, ServerSave> server, IReadOnlyDictionary<string, StoredRecord> records, CancellationToken cancellationToken)
@@ -63,8 +64,21 @@ public sealed partial class RommSaveSync
         IReadOnlyList<RommChannel> channels = SyncFile is { } syncFile && await syncFile(target.RomId, cancellationToken).ConfigureAwait(false) is { } fileId
             ? await session.Client.GetChannelsAsync(fileId, session.DeviceId, cancellationToken).ConfigureAwait(false)
             : [];
-        return server.Where(s => !Unknown(s) || CoreOf(s.Key, s.Value) is { } core && target.ReadCore is { } mine && ReadsCore(target, mine, core))
-            .ToDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+        var saves = new Dictionary<string, ServerSave>(StringComparer.Ordinal);
+        foreach (var save in server)
+        {
+            var core = Unknown(save) ? CoreOf(save.Key, save.Value) : null;
+            if (!Unknown(save) || (core is not null && target.ReadCore is { } mine && ReadsCore(target, mine, core)))
+            {
+                saves[save.Key] = save.Value;
+            }
+            else if (IsAskedAbout(target, save.Key, core))
+            {
+                saves[save.Key] = save.Value with { OtherCore = core };
+            }
+        }
+
+        return saves;
 
         bool Unknown(KeyValuePair<string, ServerSave> s) => s.Value.Emulator == Libretro && records.GetValueOrDefault(s.Key)?.Last?.ServerMd5 != s.Value.Md5;
 

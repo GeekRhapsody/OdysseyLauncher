@@ -303,7 +303,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     public async Task An_upload_RomM_leaves_out_as_another_core_s_becomes_the_current()
     {
         // The game's core was changed: the channel's current is the old core's save, which RomM keeps offering.
-        await HeldAsync(core: "bsnes");
+        await HeldAsync(core: "fceumm");
         _a.WriteSave(Bytes(2));
 
         var after = await _a.AfterGameAsync();
@@ -320,7 +320,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     [Fact]
     public async Task An_upload_left_out_and_then_overtaken_isn_t_rolled_back_and_goes_again()
     {
-        await HeldAsync(core: "bsnes");
+        await HeldAsync(core: "fceumm");
         _a.WriteSave(Bytes(2));
         _states.RefuseNext = true;
 
@@ -449,16 +449,17 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Batocera_s_save_with_this_game_s_core_comes_down_and_another_core_s_doesn_t()
+    public async Task Batocera_s_save_with_this_game_s_core_comes_down_and_another_core_s_is_asked_about()
     {
         FindFZero();
         _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), "libretro", core: "snes9x"));
         await _a.BeforeLaunchAsync();
-        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(6), "libretro", core: "bsnes"));
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(6), "libretro", core: "fceumm"));
 
         var pull = await _a.BeforeLaunchAsync();
         var pass = await _b.Sync.PassAsync(null, Ct);
 
+        Assert.Equal("RetroArch: FCEUmm", Assert.Single(pull.Conflicts).ServerCore);
         Assert.Equal(Bytes(5), _a.ReadSave());
         Assert.Equal((0, 0), (pull.Downloaded, pass.Downloaded));
         Assert.False(File.Exists(_b.SavePath()));
@@ -615,7 +616,7 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
     public async Task A_save_sent_while_the_channel_holds_another_core_s_unseen_replaces_it_with_that_one_kept()
     {
         FindFZero();
-        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(7), "libretro", core: "bsnes"));
+        _server.Heads[(Ana, FZero, "autosave")] = new(_server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(7), "libretro", core: "fceumm"));
         _a.WriteSave(Bytes(1));
 
         var after = await _a.AfterGameAsync();
@@ -904,15 +905,50 @@ public sealed class RommSaveSyncTests : IAsyncLifetime
         Assert.NotNull(_a.Kept(Bytes(1)));
     }
 
-    [Fact]
-    public async Task A_web_player_save_from_another_core_isn_t_this_one_s()
+    [Theory]
+    [InlineData("fceumm", SaveSide.Server)]
+    [InlineData("fceumm", SaveSide.Here)]
+    [InlineData("libretro", SaveSide.Server)]
+    [InlineData("libretro", SaveSide.Here)]
+    public async Task Another_core_s_save_is_asked_about_with_none_here_too_and_never_brought_unasked(string emulator, SaveSide keep)
     {
-        _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), emulator: "bsnes");
+        FindFZero();
+        var other = _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), emulator, core: "fceumm");
+        if (emulator == "libretro")
+        {
+            _server.Heads[(Ana, FZero, "autosave")] = new(other);
+        }
 
-        var report = await _a.BeforeLaunchAsync();
-
-        Assert.Equal(0, report.Downloaded);
+        var pull = await _a.BeforeLaunchAsync();
+        Assert.Equal(("RetroArch: FCEUmm", null), (Assert.Single(pull.Conflicts).ServerCore, pull.Conflicts[0].ChangedHere));
         Assert.False(File.Exists(_a.SavePath()));
+        var answer = await _a.Sync.ResolveAsync(await _a.GameAsync(), _a.Ana, keep, Ct);
+
+        Assert.Empty(answer.Problems);
+        Assert.Equal(keep == SaveSide.Server, File.Exists(_a.SavePath()));
+        _a.WriteSave(Bytes(1));
+        await _a.AfterGameAsync();
+        Assert.Equal(Bytes(1), OnServer()!.Bytes);
+        Assert.NotNull(_a.Kept(Bytes(5)));
+        Assert.Empty((await _a.BeforeLaunchAsync()).Conflicts);
+    }
+
+    [Theory]
+    [InlineData("bsnes", false)]
+    [InlineData("libretro", true)]
+    public async Task A_core_s_save_that_keeps_the_same_file_comes_as_the_game_s_own(string emulator, bool snapshot)
+    {
+        FindFZero();
+        var other = _server.Put(Ana, FZero, "autosave", "F-Zero (USA).srm", Bytes(5), emulator, core: "bsnes");
+        if (snapshot)
+        {
+            _server.Heads[(Ana, FZero, "autosave")] = new(other);
+        }
+
+        var pull = await _a.BeforeLaunchAsync();
+
+        Assert.Equal((1, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal(Bytes(5), _a.ReadSave());
     }
 
     [Fact]

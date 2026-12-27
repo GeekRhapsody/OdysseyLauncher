@@ -10,7 +10,11 @@ namespace Launcher.Core.Romm;
 public sealed partial class RommSaveSync
 {
     /// <summary>The server's current save in a slot, from a negotiation, who wrote it, and when it was stored (null when RomM didn't say).</summary>
-    private sealed record ServerSave(int SaveId, string? Md5, string FileName, string? Emulator, DateTimeOffset? UpdatedAt);
+    private sealed record ServerSave(int SaveId, string? Md5, string FileName, string? Emulator, DateTimeOffset? UpdatedAt)
+    {
+        /// <summary>The core or client that wrote it, when it may not load in the game's core: it's asked about, never brought unasked.</summary>
+        public string? OtherCore { get; init; }
+    }
 
     /// <summary>A negotiated session, when it was negotiated (Unix ms), and RomM's list of its games' saves, read once, when first needed.</summary>
     private sealed record Session(RommClient Client, string DeviceId, int SessionId, Mode Mode, long NegotiatedAt, Lazy<Task<IReadOnlyList<RommSave>>> Saves);
@@ -112,16 +116,23 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// The server's current save in each slot of the target's ROM, of its kind's, of its core's from RomM's web player, or
-    /// a libretro core's from Batocera (a save another emulator wrote isn't this one's, and an empty file is no save).
+    /// a libretro core's from Batocera (a save another emulator wrote isn't this one's, and an empty file is no save);
+    /// another core's of the game's main save is asked about (<see cref="IsAskedAbout"/>).
     /// </summary>
-    private static Dictionary<string, ServerSave> ServerSaves(RommNegotiation negotiation, Target target)
+    private Dictionary<string, ServerSave> ServerSaves(RommNegotiation negotiation, Target target)
     {
         var saves = new Dictionary<string, ServerSave>(StringComparer.Ordinal);
         foreach (var operation in negotiation.Operations)
         {
-            if (operation is { SaveId: { } id, Slot: { } slot, ServerContentHash: not SaveFiles.EmptyMd5 } && operation.RomId == target.RomId && Wrote(operation.Emulator, target))
+            if (operation is not { SaveId: { } id, Slot: { } slot, ServerContentHash: not SaveFiles.EmptyMd5 } || operation.RomId != target.RomId)
             {
-                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, operation.Emulator, TimeOf(operation.ServerUpdatedAt));
+                continue;
+            }
+
+            var wrote = Wrote(operation.Emulator, target);
+            if (wrote || IsAskedAbout(target, slot, operation.Emulator))
+            {
+                saves[slot] = new ServerSave(id, operation.ServerContentHash, operation.FileName, operation.Emulator, TimeOf(operation.ServerUpdatedAt)) { OtherCore = wrote ? null : operation.Emulator };
             }
         }
 
@@ -235,6 +246,12 @@ public sealed partial class RommSaveSync
             action = SaveAction.Same;
         }
 
+        if (action == SaveAction.Download && server is { OtherCore: not null })
+        {
+            // It may not load in the game's core, so the player says, even with no save here.
+            action = SaveAction.Conflict;
+        }
+
         var step = action == SaveAction.Missing && session.Mode == Mode.Pull && ComesBack(save) ? Step.Download : StepFor(action, session.Mode);
         if (step == Step.Download && session.Mode == Mode.Pass && target.DeferDownloads)
         {
@@ -245,6 +262,12 @@ public sealed partial class RommSaveSync
         {
             // Xenia's profile may have been made in this very session, so its launch couldn't bring the server's save or
             // ask about it: the session doesn't win, and the next launch asks.
+            step = Step.Seen;
+        }
+
+        if (step == Step.Upload && here is null)
+        {
+            // Another core's save turned down, with none here to send.
             step = Step.Seen;
         }
 
@@ -263,7 +286,7 @@ public sealed partial class RommSaveSync
                 if (step == Step.Ask)
                 {
                     var written = here is null ? (DateTimeOffset?)null : await Task.Run(() => SaveFiles.Stat(target.Folder, save).Written, cancellationToken).ConfigureAwait(false);
-                    outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, save.Slot, save.Name, written, server?.UpdatedAt));
+                    outcome.Conflicts.Add(new SaveConflict(target.Game.Key, target.Profile.Id, save.Slot, save.Name, written, server?.UpdatedAt) { ServerCore = server?.OtherCore is { } other ? CoreTitle(other) : null });
                 }
 
                 if (server?.Md5 != record?.SeenServerMd5)

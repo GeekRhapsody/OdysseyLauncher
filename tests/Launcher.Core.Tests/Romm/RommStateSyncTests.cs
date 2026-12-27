@@ -236,6 +236,30 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         Assert.Single(_handler.Requests, r => r.Uri.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal));
     }
 
+    /// <summary>Batocera calls these cores otherwise, and reads only the bank of its own name; ours and the web player's read ours.</summary>
+    [Theory]
+    [InlineData("mednafen_psx_hw", "mednafen_psx")]
+    [InlineData("mednafen_saturn", "mednafen_saturn_hw")]
+    public async Task A_core_Batocera_names_otherwise_shares_its_states_both_ways(string ours, string batoceras)
+    {
+        _a.UseCore(ours);
+        _a.WriteState("F-Zero (USA).state", Bytes(1));
+        _a.WriteState("F-Zero (USA).state2", Bytes(2));
+        await _a.AfterGameAsync();
+        Assert.Equal([Bytes(1), Bytes(2)], [OnServer("0", batoceras)!, OnServer("2", batoceras)!]);
+        Assert.Equal([Bytes(1), Bytes(2)], [OnServer("0", ours)!, OnServer("2", ours)!]);
+
+        _server.PushFromElsewhere(Ana, FZeroFile, batoceras, ("0", Bytes(3)));
+        var pull = await _a.BeforeLaunchAsync();
+        Assert.Equal((1, 0), (pull.Downloaded, pull.Conflicts.Count));
+        Assert.Equal(Bytes(3), _a.ReadState("F-Zero (USA).state"));
+
+        _a.WriteState("F-Zero (USA).state2", Bytes(4));
+        await _a.AfterGameAsync();
+        Assert.Equal([Bytes(3), Bytes(4)], [OnServer("0", batoceras)!, OnServer("2", batoceras)!]);
+        Assert.Equal([Bytes(3), Bytes(4)], [OnServer("0", ours)!, OnServer("2", ours)!]);
+    }
+
     [Fact]
     public async Task A_stale_push_is_left_for_the_next_sync()
     {
@@ -382,6 +406,8 @@ public sealed class RommStateSyncTests : IAsyncLifetime
             return new Computer(root, library, sync);
         }
 
+        public void UseCore(string core) => Library.Config = Load(_root, core);
+
         public async Task<GameDetails> GameAsync() => (await Library.GetGameAsync(new GameKey("snes", "f-zero (usa).sfc"), Ct))!;
 
         public async Task<SaveSyncReport> BeforeLaunchAsync() => await Sync.BeforeLaunchAsync(await GameAsync(), Ana, Ct);
@@ -408,7 +434,7 @@ public sealed class RommStateSyncTests : IAsyncLifetime
             Library.Dispose();
         }
 
-        private static AppConfig Load(string root)
+        private static AppConfig Load(string root, string core = Core)
         {
             var result = new ConfigLoader().Load(new ConfigSources
             {
@@ -433,7 +459,7 @@ public sealed class RommStateSyncTests : IAsyncLifetime
                     [emulators.ra]
                     name = "RetroArch"
                     executable = '{Path.Combine(root, "emu.exe")}'
-                    core = '{Path.Combine(root, "cores", "snes9x_libretro.dll")}'
+                    core = '{Path.Combine(root, "cores", core + "_libretro.dll")}'
                     args = ["{"{rom}"}"]
                     saves = "retroarch"
                     """),

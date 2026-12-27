@@ -123,11 +123,30 @@ public sealed partial class RommSaveSync
             : int.TryParse(SyncedStates.RommSlotOf(s), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : int.MaxValue)];
     }
 
-    /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot; empty for none.</summary>
+    /// <summary>
+    /// The cores whose bank Batocera calls otherwise, our name first. It reads only its own, and RomM's web player and our
+    /// versions before 2026-12-27 only ours, so a push names both.
+    /// </summary>
+    private static readonly string[][] SharedBanks = [["mednafen_psx_hw", "mednafen_psx"], ["mednafen_saturn", "mednafen_saturn_hw"]];
+
+    /// <summary>A core's bank by each name it has, its own first.</summary>
+    private static IEnumerable<string> BankNames(string core) =>
+        Array.Find(SharedBanks, names => names.Contains(core, StringComparer.OrdinalIgnoreCase)) is { } names ? names.Prepend(core).Distinct(StringComparer.OrdinalIgnoreCase) : [core];
+
+    /// <summary>The bank's slots of <paramref name="core"/> (RomM's record of the core that wrote each), by slot, the newest of those under its names; empty for none.</summary>
     private static Dictionary<string, RommSnapshotState> BankOf(RommSnapshotInfo? snapshot, string core)
     {
-        var slots = snapshot?.States?.FirstOrDefault(c => string.Equals(c.Key, core, StringComparison.OrdinalIgnoreCase)).Value;
-        return slots is null ? new(StringComparer.Ordinal) : new(slots, StringComparer.Ordinal);
+        var slots = new Dictionary<string, RommSnapshotState>(StringComparer.Ordinal);
+        var banks = BankNames(core).SelectMany(name => snapshot?.States?.Where(c => string.Equals(c.Key, name, StringComparison.OrdinalIgnoreCase)) ?? []);
+        foreach (var (slot, state) in banks.SelectMany(b => b.Value))
+        {
+            if (!slots.TryGetValue(slot, out var other) || SyncedSaves.TimeOfTag(state.FileName) > SyncedSaves.TimeOfTag(other.FileName))
+            {
+                slots[slot] = state;
+            }
+        }
+
+        return slots;
     }
 
     /// <summary>
@@ -347,7 +366,7 @@ public sealed partial class RommSaveSync
             files.Add(new RommStateFile(slot, state.Name, bytes, thumbnail, Path.GetFileName(SyncedStates.Thumbnail(target.Folder, state))));
         }
 
-        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator == ProfileSaves.RetroArch ? Libretro : rules.Emulator, rules.Bank, slots, files, session.DeviceId);
+        var push = new RommSnapshotPush(fileId, channel?.Id, channel?.CurrentSnapshotId, rules.Emulator == ProfileSaves.RetroArch ? Libretro : rules.Emulator, rules.Bank, slots, files, session.DeviceId) { AlsoBanks = [.. BankNames(rules.Bank).Skip(1)] };
         var result = await session.Client.PushSnapshotAsync(push, cancellationToken).ConfigureAwait(false);
         if (result.HardcoreDowngrade)
         {
