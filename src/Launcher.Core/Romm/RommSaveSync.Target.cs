@@ -419,15 +419,15 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// Each save's and state's state, from its files and records (the server as it was at the last negotiation); a
-    /// state too big to sync is said so (R4).
+    /// state too big to sync (R4), or another core's, is said so.
     /// </summary>
-    private static GameSaveStatus Status(Target target, IReadOnlyList<SyncedSave> states)
+    private GameSaveStatus Status(Target target, IReadOnlyList<SyncedSave> states)
     {
         var slots = new List<SaveSlotStatus>();
         foreach (var save in WithRecorded(target.Saves, target.Kind, target.Game.RomPath, target.Records, target.Sigil).Concat(states))
         {
             target.Records.TryGetValue(save.Slot, out var record);
-            if (TooBig(target.Folder, save))
+            if (TooBig(target.Folder, save) || IsAnotherCores(target, save))
             {
                 slots.Add(new SaveSlotStatus(save.Slot, save.Name, SaveSyncState.NotSynced, null));
                 continue;

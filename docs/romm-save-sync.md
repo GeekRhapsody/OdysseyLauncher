@@ -101,6 +101,13 @@ batocera-emulationstation (MIT; ideas only, no code taken) syncs saves with RomM
 
 **Left for later:** asking before a hardcore save is replaced, keeping both saves of a conflict, telling a clock's change alone apart, syncing before a save-state picker opens, asking when a session replaced another device's auto state without loading it, and its other emulators (where sigil would be weighed against our rules).
 
+## Avalon's save sync (seen 2026-12-27 on the owner's server)
+
+Avalon is an Android launcher. Not its source: its own uploads, read with `GET` requests, and RomM 5.5.2's and batocera-emulationstation's source (`3aa5889`).
+
+- **States** (27 December, 0.9.0-beta.33): in the `default` channel, the bank its core's libretro name, `emulator` `retroarch-<core>`. The launcher and Batocera pair states by bank and slot and never read their `emulator`, so they sync. After a change of core it sent the old core's file in the new core's bank, as the launcher did (docs/ARCHITECTURE.md A5, "A state's core").
+- **States before that** (26 December): plain `POST /api/states`, in no channel, which neither reads.
+
 ## Lessons, merged
 
 1. **Talk to RomM 5.5's sync API**: register a device, negotiate, upload with the `autosave` slot, a constant `emulator` value and `device_id`/`content_hash`, then complete the session. Not the legacy routes.

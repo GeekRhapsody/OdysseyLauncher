@@ -55,6 +55,9 @@ public sealed class RommStateSyncTests : IAsyncLifetime
 
     private static byte[] Bytes(byte value) => [.. "RASTATE\u0001MEM "u8, .. Enumerable.Repeat(value, 64)];
 
+    /// <summary>A state as FCEUmm signs it: another core's than the game's.</summary>
+    private static byte[] OtherCores(byte value) => [.. "RASTATE\u0001MEM \0\0\0\0FCS"u8, .. Enumerable.Repeat(value, 64)];
+
     private byte[]? OnServer(string slot, string core = Core) => _server.Current(Ana, FZeroFile, core, slot)?.Bytes;
 
     [Fact]
@@ -182,6 +185,55 @@ public sealed class RommStateSyncTests : IAsyncLifetime
         Assert.Equal(Bytes(7), OnServer("0"));
         Assert.Equal(Bytes(2), OnServer("2"));
         Assert.Equal(Bytes(1), _a.ReadState("F-Zero (USA).state"));
+    }
+
+    [Fact]
+    public async Task A_state_another_core_left_here_isn_t_sent_as_the_game_s_core_s()
+    {
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", Bytes(4)));
+        _a.WriteState("F-Zero (USA).state", OtherCores(1));
+        _a.WriteState("F-Zero (USA).state2", OtherCores(2));
+        _a.WriteState("F-Zero (USA).state3", Bytes(3));
+
+        var report = await _a.AfterGameAsync();
+        var status = await _a.Sync.StatusAsync(await _a.GameAsync(), _a.Ana, Ct);
+
+        Assert.Equal((1, 0), (report.Uploaded, report.Downloaded));
+        Assert.Equal(["0", "3"], _server.Slots(Ana, FZeroFile, Core));
+        Assert.Equal(Bytes(4), OnServer("0"));
+        Assert.Equal(OtherCores(1), _a.ReadState("F-Zero (USA).state"));
+        Assert.Equal(SaveSyncState.NotSynced, status.Saves.Single(s => s.Slot == "state:2").State);
+    }
+
+    [Fact]
+    public async Task Before_a_launch_the_server_s_state_takes_the_place_of_another_core_s_kept_first()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(4));
+        await _a.AfterGameAsync();
+        _a.WriteState("F-Zero (USA).state", OtherCores(1));
+
+        var report = await _a.BeforeLaunchAsync();
+
+        Assert.Empty(report.Conflicts);
+        Assert.Equal(Bytes(4), _a.ReadState("F-Zero (USA).state"));
+        Assert.NotNull(_a.Kept("F-Zero (USA).state", OtherCores(1)));
+    }
+
+    [Fact]
+    public async Task Another_core_s_state_in_the_core_s_bank_isn_t_used_here_and_is_downloaded_once()
+    {
+        _a.WriteState("F-Zero (USA).state", Bytes(4));
+        await _a.AfterGameAsync();
+        _server.PushFromElsewhere(Ana, FZeroFile, Core, ("0", OtherCores(1)));
+
+        var first = await _a.BeforeLaunchAsync();
+        var second = await _a.BeforeLaunchAsync();
+
+        Assert.Equal((0, 0), (first.Downloaded, second.Downloaded));
+        Assert.Single(first.Notes);
+        Assert.Empty(second.Notes);
+        Assert.Equal(Bytes(4), _a.ReadState("F-Zero (USA).state"));
+        Assert.Single(_handler.Requests, r => r.Uri.AbsolutePath.StartsWith("/api/states/", StringComparison.Ordinal));
     }
 
     [Fact]

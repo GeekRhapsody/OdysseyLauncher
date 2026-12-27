@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Launcher.Core.Diagnostics;
 using Launcher.Core.Launching.Saves;
 using Launcher.Core.Scraping;
@@ -16,6 +17,9 @@ public sealed partial class RommSaveSync
     /// device's token. Without it, states don't sync.
     /// </summary>
     public Func<int, CancellationToken, Task<int?>>? SyncFile { get; set; }
+
+    /// <summary>The server's states found to be another core's than the bank they're in (the bank's core, their MD5), so a run downloads each once.</summary>
+    private readonly ConcurrentDictionary<(string Core, string Md5), bool> _misfiled = new();
 
     /// <summary>
     /// The target's states and its channel's, decided and done, after its saves. A pass looks only at a game with states
@@ -164,12 +168,21 @@ public sealed partial class RommSaveSync
             return (null, false);
         }
 
-        var here = await Task.Run(() => SaveFiles.Hash(target.Folder, state), cancellationToken).ConfigureAwait(false);
-        switch (StepFor(SaveDecision.Decide(here, server?.ContentHash, record?.Last), session.Mode))
+        var (here, otherCores) = await Task.Run(() => (SaveFiles.Hash(target.Folder, state), IsAnotherCores(target, state)), cancellationToken).ConfigureAwait(false);
+        if (otherCores && (session.Mode is Mode.AfterGame or Mode.Pass || here == server?.ContentHash))
+        {
+            _log.Write(LogLevel.Info, $"Saves: {state.Name} of {target.Game.Title} was made by another core than {target.Core}, so it stays on this computer.");
+            return (null, false);
+        }
+
+        // Before a launch, another core's state is as none: the game's core can't load it, so the server's takes its place.
+        switch (StepFor(otherCores ? SaveDecision.Decide(null, server?.ContentHash, null) : SaveDecision.Decide(here, server?.ContentHash, record?.Last), session.Mode))
         {
             case Step.Record:
                 await RecordAsync(target, state, here!, server!.ContentHash!, server.Id).ConfigureAwait(false);
                 return (null, true);
+            case Step.Download when target.Core is { } core && server!.ContentHash is { } md5 && _misfiled.ContainsKey((core, md5)):
+                return (null, false);
             case Step.Download:
                 return (null, await DownloadStateAsync(target, session, state, server!, here, outcome, cancellationToken).ConfigureAwait(false));
             case Step.Upload:
@@ -225,6 +238,38 @@ public sealed partial class RommSaveSync
         }
     }
 
+    /// <summary>Whether the RetroArch state here was written by another core than the game's now: the one it ran before, or one picked in RetroArch.</summary>
+    private bool IsAnotherCores(Target target, SyncedSave state)
+    {
+        if (target.Core is not { } core || !SyncedStates.IsState(state.Slot))
+        {
+            return false;
+        }
+
+        var path = Path.Combine(target.Folder, state.Paths[0]);
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        using var file = File.OpenRead(path);
+        return IsAnotherCores(file, core, state.Name);
+    }
+
+    /// <summary><see cref="SyncedStates.IsFromAnotherCore"/>, a corrupt state logged and taken for the core's: it syncs as before, by its bytes.</summary>
+    private bool IsAnotherCores(Stream state, string core, string name)
+    {
+        try
+        {
+            return SyncedStates.IsFromAnotherCore(state, core);
+        }
+        catch (InvalidDataException e)
+        {
+            _log.Write(LogLevel.Warning, $"Saves: which core made {name} couldn't be read ({e.Message}).");
+            return false;
+        }
+    }
+
     /// <summary>Brings a state here, checked against its MD5; this computer's kept first, then the one brought. Whether it was used.</summary>
     private async Task<bool> DownloadStateAsync(
         Target target, Session session, SyncedSave state, RommSnapshotState server, string? here, Outcome outcome, CancellationToken cancellationToken)
@@ -236,6 +281,16 @@ public sealed partial class RommSaveSync
             outcome.Failed++;
             outcome.Problems.Add($"{state.Name} from the server isn't what RomM says it is, so it wasn't used.");
             return false;
+        }
+
+        using (var content = new MemoryStream(bytes))
+        {
+            if (target.Core is { } core && IsAnotherCores(content, core, state.Name))
+            {
+                _misfiled[(core, brought!)] = true;
+                Note(outcome, $"RomM's {state.Name} of {target.Game.Title} was made by another RetroArch core than the one the game uses here, so it wasn't used.");
+                return false;
+            }
         }
 
         // Once the bytes are here, the write and its record finish whatever the time limit says.
