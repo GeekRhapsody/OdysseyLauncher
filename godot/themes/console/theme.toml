@@ -466,10 +466,12 @@ model = "models/systems/neogeo.glb"            # built by tools/console-models/n
 model = "models/systems/neogeocd.glb"          # built by tools/console-models/neogeocd.py: a Neo Geo CD top-loader, its controller plugged in in front of it; its focused clip switches on, flickers the access light as it loads, and plays on the pad
 
 [systems.ngp]
-model = "models/systems/ngp.glb"               # built by tools/console-models/neogeo_pocket.py: a Neo Geo Pocket (the monochrome one) in carbon black; its clip is the Color's, its screens in the Pocket's four greys
+model = "models/systems/ngp.glb"               # built by tools/console-models/neogeo_pocket.py: a Neo Geo Pocket (the monochrome one) in carbon black; its focused clip is the Color's
+video = "videos/ngp.mp4"                       # drawn by tools/console-models/neogeo_pocket_video.py: the screen through the clip (its name, then Bubble Barrage in its eight greys), played on its video material
 
 [systems.ngpc]
-model = "models/systems/ngpc.glb"              # built by tools/console-models/neogeo_pocket.py: a Neo Geo Pocket Color in Platinum Blue; its focused clip drops a cartridge into its back, boots, plays on the clicky stick, does a special move and hops, then takes the cartridge out
+model = "models/systems/ngpc.glb"              # built by tools/console-models/neogeo_pocket.py: a Neo Geo Pocket Color in Platinum Blue; its focused clip drops a cartridge (a made-up game) into its back, switches on and plays it on the clicky stick and A, hops as the last bubbles burst, then switches off and takes the cartridge out
+video = "videos/ngpc.mp4"                      # drawn by tools/console-models/neogeo_pocket_video.py: the screen through the clip (its name, then Bubble Barrage), played on its video material
 
 [systems.nes]
 model = "models/systems/nes.glb"               # built by tools/console-models/nes.py: the front-loading NES and its controller; its focused clip flips the door up, slides a cartridge onto the tray and presses both down, shuts the door, switches on and plays on the controller, then takes the cartridge out
