@@ -33,6 +33,7 @@ public sealed partial class GameOverviewPanel : UiPanel
     private readonly Label _description;
     private readonly AudioStreamPlayer _sound = new() { Name = "Sound" };
     private VideoPlayback? _video;
+    private string? _videoPath;
     private double _shownFor;
     private bool _videoFailed;
 
@@ -132,9 +133,16 @@ public sealed partial class GameOverviewPanel : UiPanel
     private VideoPlayback? StartVideo() =>
         _info.VideoPath is { } path && _ui.Video is { } decoder ? new VideoPlayback(decoder, path, _sound) : null;
 
-    /// <summary>Main thread: what the game's info has so far.</summary>
+    /// <summary>Main thread: what the game's info has so far; a video that a change replaced or removed stops.</summary>
     private void Refresh()
     {
+        if (_videoPath != _info.VideoPath)
+        {
+            _videoPath = _info.VideoPath;
+            _videoFailed = false;
+            StopVideo();
+        }
+
         if (_video is null)
         {
             _picture.Texture = _info.Screenshot;

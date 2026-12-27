@@ -453,6 +453,15 @@ public abstract partial class UiPanel : Control
         }
     }
 
+    /// <summary>A tab's page: shows <see cref="ScreenHeading"/> again, once it's changed.</summary>
+    internal void ShowScreenHeading()
+    {
+        if (_screenHeading is { } heading && !IsDeeperPage)
+        {
+            heading.Text = ScreenHeading.Text;
+        }
+    }
+
     /// <summary>
     /// What the page is about, in the footer's left while there's no status (a game's system and file); on a
     /// <see cref="PanelPlacement.Screen"/> page only.

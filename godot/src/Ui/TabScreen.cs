@@ -63,6 +63,13 @@ public sealed class TabScreen
         return page;
     }
 
+    /// <summary>Main thread, while the screen is open: its heading changed (a game's title was edited).</summary>
+    public void SetHeading(string heading)
+    {
+        UiPanel.ScreenHeading = (heading, _icon);
+        _page?.ShowScreenHeading();
+    }
+
     /// <summary>
     /// Main thread: a page on the same full screen with no tabs, under <paramref name="heading"/> (Favourites' options,
     /// which are one short list).

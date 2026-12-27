@@ -20,6 +20,7 @@ public sealed partial class GameCoverAside : VBoxContainer
     private readonly GameInfo _cover;
     private readonly TextureRect _image;
     private readonly Label _caption;
+    private readonly Label _title;
     private readonly VBoxContainer _fields;
     private readonly HFlowContainer _marks;
 
@@ -46,8 +47,8 @@ public sealed partial class GameCoverAside : VBoxContainer
         _caption.VerticalAlignment = VerticalAlignment.Center;
         frame.AddChild(_caption);
 
-        var title = UiStyle.Label(cover.Title, new LabelSettings { FontSize = UiStyle.RowSize, FontColor = UiStyle.Text }, wrap: true);
-        AddChild(title);
+        _title = UiStyle.Label(cover.Title, new LabelSettings { FontSize = UiStyle.RowSize, FontColor = UiStyle.Text }, wrap: true);
+        AddChild(_title);
         _fields = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _fields.AddThemeConstantOverride("separation", 6);
         AddChild(_fields);
@@ -67,6 +68,7 @@ public sealed partial class GameCoverAside : VBoxContainer
     /// <summary>Main thread: what the cover has so far.</summary>
     private void Refresh()
     {
+        _title.Text = _cover.Title;
         _image.Texture = _cover.Cover;
         _caption.Text = _cover.Cover is not null ? string.Empty : _cover.Loaded ? "No cover" : string.Empty;
         foreach (var child in _fields.GetChildren())

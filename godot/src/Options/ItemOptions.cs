@@ -144,7 +144,9 @@ public sealed class ItemOptions
             AddEditingTabs(game, Add);
         }
 
-        return new TabScreen(Layer, game.Title, MenuIcon.Systems, tabs, () => new GameCoverAside(info)).Open(Math.Max(0, kinds.IndexOf(first)));
+        var screen = new TabScreen(Layer, game.Title, MenuIcon.Systems, tabs, () => new GameCoverAside(info));
+        info.Changed += () => screen.SetHeading(info.Title);
+        return screen.Open(Math.Max(0, kinds.IndexOf(first)));
     }
 
     /// <summary>The tabs that change the game: Media, Metadata, Scraping and, for one with a file here, Delete.</summary>

@@ -15,10 +15,10 @@ using Launcher.Core.Romm;
 namespace Launcher.App.Options;
 
 /// <summary>
-/// What a game's screen shows of it (spike: the tabs that replaced its details screen), read once when the screen opens
-/// and shared by its pages: the cover and a few facts (<see cref="GameCoverAside"/>), the screenshot, video and description
-/// (the Game tab, <see cref="GameOverviewPanel"/>), and every fact with the manual (the Details tab, <see cref="GameFactsPanel"/>).
-/// Everything is read and decoded on the thread pool; <see cref="Changed"/> comes on the main thread once it's there.
+/// What a game's screen shows of it (spike: the tabs that replaced its details screen), read when the screen opens, and
+/// again when the game changes while it's open (a scrape, an edit, a new image), and shared by its pages: the cover and
+/// a few facts (<see cref="GameCoverAside"/>), the screenshot, video and description (the Game tab, <see cref="GameOverviewPanel"/>), and every fact with the manual (the Details tab, <see cref="GameFactsPanel"/>).
+/// Everything is read and decoded on the thread pool; <see cref="Changed"/> comes on the main thread each time it's there.
 /// </summary>
 public sealed class GameInfo
 {
@@ -37,12 +37,23 @@ public sealed class GameInfo
     /// <summary>The facts the cover panel shows, of <see cref="DetailsFormatter.GameFields"/>, in its order.</summary>
     private static readonly HashSet<string> KeyFieldLabels = ["Released", "Genre", "Developer", "Players", "Last played", "Play time"];
 
-    private GameInfo(string title) => Title = title;
+    private readonly ItemOptions _options;
+    private readonly GameKey _key;
 
-    /// <summary>Main thread: everything came (or it's known what isn't there).</summary>
+    /// <summary>The latest read's number: one that a later read, or the screen closing, overtook is dropped.</summary>
+    private int _generation;
+
+    private GameInfo(ItemOptions options, GameDetails game)
+    {
+        _options = options;
+        _key = game.Key;
+        Title = game.Title;
+    }
+
+    /// <summary>Main thread: everything came (or it's known what isn't there), or came again after a change.</summary>
     public event Action? Changed;
 
-    public string Title { get; }
+    public string Title { get; private set; }
 
     public bool Loaded { get; private set; }
 
@@ -66,35 +77,89 @@ public sealed class GameInfo
     /// <summary>The marks of its age ratings for the scraping regions' boards (<see cref="AgeRatings.ForRegions"/>), for the cover panel. Shared: never dispose one.</summary>
     public IReadOnlyList<Texture2D> AgeRatingMarks { get; private set; } = [];
 
-    /// <summary>Main thread: starts reading <paramref name="game"/>'s art, play history and saves.</summary>
+    /// <summary>
+    /// Main thread: starts reading <paramref name="game"/>'s art, play history and saves, and follows its changes until
+    /// the layer's last panel closes. Call it before the screen opens.
+    /// </summary>
     public static GameInfo Load(ItemOptions options, GameDetails game)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(game);
-        var info = new GameInfo(game.Title);
-        var (services, decoder, queue) = (options.Settings.Services, options.Ui.Decoder, options.Ui.Queue);
+        var info = new GameInfo(options, game);
+        options.Jobs.GamesUpdated += info.OnGamesUpdated;
+        options.Library.MediaChanged += info.OnMediaChanged;
+        options.Layer.AllClosed += info.OnScreenClosed;
+        info.StartRead(game);
+        return info;
+    }
+
+    private void OnScreenClosed()
+    {
+        _options.Jobs.GamesUpdated -= OnGamesUpdated;
+        _options.Library.MediaChanged -= OnMediaChanged;
+        _options.Layer.AllClosed -= OnScreenClosed;
+        _generation++;
+    }
+
+    private void OnGamesUpdated(IReadOnlyList<GameKey> games)
+    {
+        if (games.Contains(_key))
+        {
+            StartRead(null);
+        }
+    }
+
+    /// <summary>A worker thread: a scrape, a reset or a chosen image changed the game's media.</summary>
+    private void OnMediaChanged(object? sender, MediaChangedEventArgs e)
+    {
+        if (e.Games is null || e.Games.Contains(_key))
+        {
+            _options.Ui.Queue.Post(() => StartRead(null));
+        }
+    }
+
+    /// <summary>
+    /// Main thread: reads everything on the thread pool. <paramref name="opened"/> is the game as the screen opened; null
+    /// reads it again after a change, without asking for RomM's art, whose arrival is itself such a change.
+    /// </summary>
+    private void StartRead(GameDetails? opened)
+    {
+        var generation = ++_generation;
+        var (services, decoder, queue) = (_options.Settings.Services, _options.Ui.Decoder, _options.Ui.Queue);
         _ = Task.Run(async () =>
         {
             Read? read = null;
             try
             {
-                read = await ReadAsync(services, decoder, game).ConfigureAwait(false);
+                var game = opened ?? await services.Library.GetGameAsync(_key, CancellationToken.None).ConfigureAwait(false);
+                if (game is null)
+                {
+                    return;
+                }
+
+                read = await ReadAsync(services, decoder, game, fetchRommArt: opened is not null).ConfigureAwait(false);
             }
             catch (Exception e)
             {
-                GD.PushWarning($"Options: couldn't read {game.Key.SystemId}/{game.Key.PathKey}'s art and details: {e.Message}");
+                GD.PushWarning($"Options: couldn't read {_key.SystemId}/{_key.PathKey}'s art and details: {e.Message}");
             }
 
-            queue.Post(() => info.Take(read));
+            queue.Post(() =>
+            {
+                if (generation == _generation)
+                {
+                    Take(read);
+                }
+            });
         });
-        return info;
     }
 
     private void Take(Read? read)
     {
         if (read is not null)
         {
-            (Cover, Screenshot, VideoPath, ManualPath, Description) = (read.Cover, read.Screenshot, read.Video, read.Manual, read.Description);
+            (Title, Cover, Screenshot) = (read.Title, read.Cover, read.Screenshot);
+            (VideoPath, ManualPath, Description) = (read.Video, read.Manual, read.Description);
             Fields = read.Fields;
             AgeRatingMarks = read.AgeRatingMarks;
             KeyFields = read.Fields.Where(f => KeyFieldLabels.Contains(f.Label)).ToList();
@@ -105,12 +170,12 @@ public sealed class GameInfo
     }
 
     /// <summary>Off the main thread: what the details screen read (its <c>LoadAsync</c>), and the two pictures decoded.</summary>
-    private static async Task<Read> ReadAsync(Boot.AppServices services, IImageDecoder? decoder, GameDetails game)
+    private static async Task<Read> ReadAsync(Boot.AppServices services, IImageDecoder? decoder, GameDetails game, bool fetchRommArt)
     {
         var library = services.Library;
         var config = services.Config;
         var stats = await library.GetPlayStatsAsync(game.Key, CancellationToken.None).ConfigureAwait(false);
-        if (game.Remote && services.RommArt is { } art)
+        if (fetchRommArt && game.Remote && services.RommArt is { } art)
         {
             await FetchRommArtAsync(art, config, game.GameId).ConfigureAwait(false);
         }
@@ -148,11 +213,11 @@ public sealed class GameInfo
             }
         }
 
-        return new Read(cover, screenshot, PathOf(MediaKinds.Video), PathOf(MediaKinds.Manual), game.Metadata?.Description,
+        return new Read(game.Title, cover, screenshot, PathOf(MediaKinds.Video), PathOf(MediaKinds.Manual), game.Metadata?.Description,
             DetailsFormatter.GameFields(game, stats, config, DateTimeOffset.Now, saves, elsewhere), marks);
     }
 
-    /// <summary>A game only on the RomM server: its art fetched now, for up to <see cref="RommArtWait"/> (the rest shows next time).</summary>
+    /// <summary>A game only on the RomM server: its art fetched now, for up to <see cref="RommArtWait"/> (the rest shows as it comes, <see cref="OnMediaChanged"/>).</summary>
     private static async Task FetchRommArtAsync(RommArtCache art, AppConfig config, long gameId)
     {
         var fetch = art.FetchAsync(gameId, config.Settings.Scraping.Media, CancellationToken.None);
@@ -162,11 +227,11 @@ public sealed class GameInfo
         }
         catch (TimeoutException)
         {
-            GD.Print($"Options: RomM's art for game {gameId} is still coming; it shows next time.");
+            GD.Print($"Options: RomM's art for game {gameId} is still coming; it shows once it's here.");
         }
     }
 
     private sealed record Read(
-        Texture2D? Cover, Texture2D? Screenshot, string? Video, string? Manual, string? Description,
+        string Title, Texture2D? Cover, Texture2D? Screenshot, string? Video, string? Manual, string? Description,
         IReadOnlyList<(string Label, string Value)> Fields, IReadOnlyList<Texture2D> AgeRatingMarks);
 }
