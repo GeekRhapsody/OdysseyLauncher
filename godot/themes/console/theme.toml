@@ -582,7 +582,7 @@ model = "models/systems/ps2.glb"                # built by tools/console-models/
 model = "models/systems/ps3.glb"               # built by tools/console-models/ps3.py: the original PlayStation 3; its focused clip slides a Blu-ray into the slot, the power light turning green, then ejects the disc
 
 [systems.ps4]
-model = "models/systems/ps4.glb"               # built by tools/console-models/ps4.py: the first PlayStation 4 and its DualShock 4; its focused clip slides a disc into the slit, lights the light bar blue and plays on the controller, then ejects the disc
+model = "models/systems/ps4.glb"               # built by tools/console-models/ps4.py: the first PlayStation 4 and its DualShock 4; its focused clip slides a disc into the slot, pulses the light bar blue and then holds it white, plays on the controller, then switches off and ejects the disc
 
 [systems.ps5]
 model = "models/systems/ps5.glb"               # built by tools/console-models/ps5.py: the first PlayStation 5, standing on its stand, and its DualSense; its focused clip slides a disc into the slot upright, lights the light strips and plays on the controller, then ejects the disc
