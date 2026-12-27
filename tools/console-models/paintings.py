@@ -59,6 +59,10 @@ HD_GULCH_GRID = (" in a 2x2 grid of four equal square panels, each whole with a 
                  "stylised modern 3D rendering in warm sunset light." + ON_GREEN)
 HD_KARTS = ("fictional 2012 high-definition kart racing game set among giant toys, as bright and glossy as modern "
             "cartoon-styled 3D games")
+POCKET_2007 = ("fictional 2007 2D platform game for a pocket console with two screens, in the bright painted, softly shaded "
+               "sprite art of the time, cheerful and clean")
+ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
+              "lines between the panels, so they can be cut out.")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -275,6 +279,21 @@ PAINTINGS = {
     "slightly above. Bottom left: a floating item: a spinning toy windmill of four bright petals in red, yellow, blue and "
     "pink inside a clear shining bubble. Bottom right: a tall roadside tower of five big colourful toy building blocks "
     "with a bunch of balloons tied to its top." + ON_GREEN,
+    # The Nintendo DS card's game, Budling on two screens (ds_lite_screens.py): the sky behind both, and its sprites.
+    "nds_budling_sky": "The far background of a " + POCKET_2007 + ", for two screens one above the other: a bright blue sky "
+    "with soft white clouds, paler towards the bottom, with small grassy floating islands and thin waterfalls hazy in the far "
+    "distance, two of them in the upper half and two in the lower half, near the left and right edges. The middle is open "
+    "sky. Nothing near, no characters. Tall portrait, 2:3.",
+    "nds_budling_hero": "Four sprites from a " + POCKET_2007 + ", in a 2x2 grid of four equal square panels, each whole with "
+    "a margin round it. All are the same character: a little round green sprout creature with big friendly eyes, a two-leaf "
+    "sprout on its head, stubby arms and orange shoes. Top left: running to the right, seen side-on, one shoe forward. Top "
+    "right: running to the right, seen side-on, the other shoe forward. Bottom left: leaping up to the right, arms up. Bottom "
+    "right: facing the viewer, cheering, holding a golden seed over its head." + ON_MAGENTA,
+    "nds_budling_props": "Four sprites from a " + POCKET_2007 + ", in a 2x2 grid of four equal square panels, each whole with "
+    "a margin round it, seen exactly side-on. Top left: a wide floating island, its flat grassy top level and straight, brown "
+    "rock tapering underneath. Top right: one big open flower with orange-red petals and a yellow middle, facing the viewer, "
+    "with no stem. Bottom left: one shining golden seed, a pointed teardrop. Bottom right: one broad green heart-shaped leaf "
+    "on a very short stalk." + ON_MAGENTA,
 }
 
 

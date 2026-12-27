@@ -1,15 +1,15 @@
-"""The Nintendo DS family's printing and screens, for the console theme's models (tools/console-models/nintendo_ds.py).
+"""The Nintendo 3DS's printing and screens, for the console theme's models (tools/console-models/nintendo_ds.py).
 
 Draws each kind's two atlases, their regions as nintendo_ds_layout.py places them. <kind>_print.png: the lower half's
 face seen from above and the upper half's face seen square on, in millimetres as the model's planar UVs map them (the
 screens' bezels and the switched-off screens under them, the D-pad, A, B, X and Y, START and SELECT, the speakers), and
-the swatches small parts take their colour from. <kind>_media.png: the screens at the DS's 256 x 192 pixels (the
-start-up screen and the menu with the game card's tile; then the game's title, TOUCH TO START, and that button pressed).
+the swatches small parts take their colour from. <kind>_media.png: the screens at its own pixels (the HOME Menu;
+then the game's title, TOUCH TO START, and that button pressed).
 The game is a made-up one, Odyssey. Run it with the system Python (Pillow):
 
     python tools/console-models/nintendo_ds_print.py <kind> <out folder>
 
-It writes <kind>_print.png and <kind>_media.png there (nds, n3ds).
+It writes <kind>_print.png and <kind>_media.png there (n3ds).
 """
 
 import os
@@ -101,7 +101,7 @@ def upper(k):
         return x + w / 2, d - y
     s = k["upper_screen"]
     screen_bezel(reg, *at(0.0, s["y"]), s["size"], s["bezel"], rgb(k["dark"]))
-    dots = shade(face, -0.5) if sum(face) > 300 else (8, 8, 10)
+    dots = (8, 8, 10)
     for sx, sy in k["speakers"]:
         for col, row in k["speaker_dots"]:
             reg.circle(*at(sx + col * 1.8, sy + row * 3.0), 0.75, dots)
@@ -126,17 +126,6 @@ def print_atlas(k):
 
 
 # ---- The screens -----------------------------------------------------------------------------------------------------
-
-def boot_upper(size):
-    """The start-up screen's upper half: white, the console's name."""
-    img = Image.new("RGB", (512, 384), (250, 250, 250))
-    d = ImageDraw.Draw(img)
-    d.text((256, 150), "Nintendo", font=font("arialbd.ttf", 44), fill=(150, 150, 154), anchor="mm")
-    d.rounded_rectangle([196, 196, 252, 252], 8, outline=(60, 60, 64), width=6)
-    d.rounded_rectangle([262, 196, 318, 252], 8, outline=(60, 60, 64), width=6)
-    d.text((256, 300), "Odyssey Launcher", font=font("arial.ttf", 22), fill=(170, 170, 174), anchor="mm")
-    return img.resize(size, Image.LANCZOS)
-
 
 def home_upper(size):
     """The 3DS's HOME Menu, its upper screen: the chosen software's banner on a pale field."""
@@ -173,25 +162,6 @@ def home_lower(size):
     return img.resize(size, Image.LANCZOS)
 
 
-def boot_lower(size):
-    """The menu's lower half: the game card's tile, chosen, over the menu's pale lines."""
-    img = Image.new("RGB", (512, 384), (238, 244, 250))
-    d = ImageDraw.Draw(img)
-    for y in range(0, 384, 16):
-        d.line([(0, y), (512, y)], fill=(222, 232, 244), width=2)
-    d.rounded_rectangle([56, 70, 456, 210], 18, fill=(255, 255, 255), outline=(60, 150, 230), width=8)
-    icon = space((96, 96))
-    ship(ImageDraw.Draw(icon), 40, 48, 1.4, "#FFFFFF", "#FFB23C")
-    img.paste(icon, (84, 92))
-    d.text((210, 122), "ODYSSEY", font=font("arialbd.ttf", 40), fill=(40, 40, 60), anchor="lm")
-    d.text((210, 168), "Odyssey Launcher", font=font("arial.ttf", 22), fill=(110, 110, 130), anchor="lm")
-    for k, label in enumerate(("PictoChat", "Download Play", "Settings")):
-        x = 70 + k * 130
-        d.rounded_rectangle([x, 260, x + 112, 330], 12, fill=(250, 252, 255), outline=(170, 196, 226), width=4)
-        d.text((x + 56, 295), label, font=font("arial.ttf", 17), fill=(90, 110, 140), anchor="mm")
-    return img.resize(size, Image.LANCZOS)
-
-
 def game_upper(size):
     w, h = size[0] * 2, size[1] * 2
     img = space((w, h))
@@ -223,10 +193,10 @@ def game_lower(size, pressed):
     return img.resize(size, Image.LANCZOS)
 
 
-def media_atlas(kind, k):
+def media_atlas(k):
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), (20, 20, 22))
     upper_px, lower_px = k["screen_px"]
-    menu = (home_upper(upper_px), home_lower(lower_px)) if kind == "n3ds" else (boot_upper(upper_px), boot_lower(lower_px))
+    menu = (home_upper(upper_px), home_lower(lower_px))
     for name, img in (("boot_upper", menu[0]), ("boot_lower", menu[1]), ("game_upper", game_upper(upper_px)),
                       ("game_lower", game_lower(lower_px, False)), ("game_pressed", game_lower(lower_px, True))):
         x, y, _, _ = k["media"][name]
@@ -237,7 +207,7 @@ def media_atlas(kind, k):
 def main(kind, out):
     k = L.KINDS[kind]
     os.makedirs(out, exist_ok=True)
-    for name, image in ((f"{kind}_print.png", print_atlas(k)), (f"{kind}_media.png", media_atlas(kind, k))):
+    for name, image in ((f"{kind}_print.png", print_atlas(k)), (f"{kind}_media.png", media_atlas(k))):
         path = os.path.join(out, name)
         image.save(path, optimize=True)
         print(path)

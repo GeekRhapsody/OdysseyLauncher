@@ -1,10 +1,9 @@
-"""The console theme's Nintendo DS and Nintendo 3DS system models (godot/themes/console/models/systems/nds.glb and
-n3ds.glb).
+"""The console theme's Nintendo 3DS system model (godot/themes/console/models/systems/n3ds.glb). The DS Lite's is ds_lite.py's.
 
-Built in Blender from the DS Lite's and the first 3DS's proportions (nintendo_ds_layout.py has the measurements, taken
+Built in Blender from the first 3DS's proportions (nintendo_ds_layout.py has the measurements, taken
 from photographs), open on the table: the lower half, its plan's outline lofted up through the rounding of its edges,
-with the D-pad, A, B, X and Y and the small buttons (START and SELECT; the 3DS's POWER) standing out of its face (the
-3DS's touch screen on a raised panel, its Circle Pad in a well over its D-pad), slot-1 and the stylus's silo in its back
+with the D-pad, A, B, X and Y and the small button (POWER) standing out of its face (the touch screen on a raised
+panel, the Circle Pad in a well over the D-pad), slot-1 and the stylus's silo in its back
 face, and the hinge along its back; the upper half, built the same way and tipped up about the hinge. The printing (the faces: the screens' bezels,
 the switched-off screens, the buttons' tops and legends, the speakers) is one texture, drawn by nintendo_ds_print.py
 and projected onto each half's face; the screens are a second.
@@ -23,10 +22,8 @@ console.
 Five materials (case, print, dark, media, accent) and two textures, within the system model budget. Run from the repo
 root:
 
-    python tools/console-models/nintendo_ds_print.py nds artifacts/nds
-    blender -b --factory-startup --python tools/console-models/nintendo_ds.py -- artifacts/nds nds godot/themes/console/models/systems/nds.glb
-
-and the same with n3ds.
+    python tools/console-models/nintendo_ds_print.py n3ds artifacts/n3ds
+    blender -b --factory-startup --python tools/console-models/nintendo_ds.py -- artifacts/n3ds n3ds godot/themes/console/models/systems/n3ds.glb
 """
 
 import math

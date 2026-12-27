@@ -1,12 +1,11 @@
-"""The Nintendo DS family's measurements, shared by nintendo_ds_print.py (which draws their printing and screens) and
-nintendo_ds.py (which builds them). Plain Python: Blender's Python imports it too.
+"""The Nintendo 3DS's measurements, shared by nintendo_ds_print.py (which draws its printing and screens) and
+nintendo_ds.py (which builds it). The DS Lite has its own (ds_lite_layout.py). Plain Python: Blender's Python imports it too.
 
-`nds`: the DS Lite in Polar White, 133 x 73.9 x 21.5 mm closed; `n3ds`: the first 3DS in Aqua Blue, 134 x 74 x 21 mm,
+`n3ds`: the first 3DS in Aqua Blue, 134 x 74 x 21 mm,
 its upper half's face black, the Circle Pad over its D-pad, SELECT, HOME and START under its touch screen, the inner
 camera over its wide 3D screen. Millimetres: x from its middle (left to right), y back from the lower half's front edge,
 z up from the table, with the console open on the table. The rest was measured from photographs on Wikimedia Commons
-(Evan-Amos's three-quarter views, of the DS Lite with its stylus and of the 3DS; views of a white DS Lite from above and
-behind), scaled by its width.
+(Evan-Amos's three-quarter view), scaled by its width.
 
 The lower half lies flat: the touch screen in its middle, the D-pad on its left, A, B, X and Y on its right, START and
 SELECT under them, the hinge along its back edge, slot-1 for the game card in its back face under the hinge, and the
@@ -23,24 +22,6 @@ lower, and that button pressed).
 ATLAS = 1024
 
 KINDS = {
-    "nds": dict(
-        width=133.0, depth=73.9, lower=10.5, upper=9.0, corner=8.0, edge=1.8,
-        open=58.0,                                     # degrees the upper half is tipped up from flat
-        hinge=dict(y=70.0, z=12.0, r=5.0, x=55.0),     # its axis (y, z) and radius; it runs x either side of the middle
-        screen=dict(x=0.0, y=35.0, size=(62.0, 46.5), bezel=(70.0, 53.0, 2.0)),   # the touch screen: middle, sizes
-        upper_screen=dict(y=37.0, size=(62.0, 46.5), bezel=(70.0, 53.0, 2.0)),    # its middle from the hinge's edge
-        speakers=[(-50.0, 37.0), (50.0, 37.0)],
-        dpad=dict(x=-48.5, y=40.0, arm=(18.5, 6.4), height=1.6),
-        face=dict(x=48.5, y=40.0, reach=6.6, r=3.3, height=1.4),
-        small=[("start", 46.0, 23.0, 1.9), ("select", 41.0, 16.5, 1.9)],
-        slot=dict(x=(-19.0, 19.0), z=(2.0, 6.5)),       # slot-1 in the back face
-        stylus=dict(x=58.0, z=5.0, r=2.2, length=87.5),  # its silo's middle in the back face, its size
-        colour="#F2F2F0", accent="#C9CBCF", dark="#1C1C1E", face_colour="#F2F2F0", upper_colour="#F2F2F0", legend="#7C7E82",
-        name="NINTENDO DS", speaker_dots=[(-1, -1), (-1, 0), (-1, 1), (1, -1), (1, 0), (1, 1)],
-        screen_px=((256, 192), (256, 192)),       # the upper screen's pixels, the lower's
-        media=dict(boot_upper=(8, 8, 256, 192), boot_lower=(272, 8, 256, 192), game_upper=(536, 8, 256, 192),
-                   game_lower=(8, 208, 256, 192), game_pressed=(272, 208, 256, 192)),
-    ),
     "n3ds": dict(
         width=134.0, depth=74.0, lower=11.0, upper=10.0, corner=7.0, edge=2.0,
         open=60.0,
