@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ds_lite_layout as L  # noqa: E402
 from amiga import paint, solid  # noqa: E402
 from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
-from clamshell import cap, opened, pane, round_barrel, stood  # noqa: E402
+from clamshell import cap, lit, opened, pane, round_barrel, stood  # noqa: E402
 from clip import HIDDEN, Pose, phase, smooth  # noqa: E402
 from mega_drive_cartridge import box, join  # noqa: E402
 from nes_kit import CutSheet, quads, well  # noqa: E402
@@ -404,18 +404,6 @@ def timeline(f):
 
 # ---- Main ------------------------------------------------------------------------------------------------------------------------------
 
-def lit(objects, turn=TILT, level=1.0):
-    """Bakes the way each part faces on the card (ds_lite_layout.plastic) over its shade; the panes stay as they are. turn: from its frame."""
-    for obj in objects:
-        mesh = obj.data
-        layer = mesh.color_attributes["Shade"]
-        bright = {k for k, mat in enumerate(mesh.materials) if mat.name == "video"}
-        for p in mesh.polygons:
-            for i in p.loop_indices:
-                v = 1.0 if p.material_index in bright else layer.data[i].color[0] * min(1.0, level * L.plastic(turn @ Vector(mesh.corner_normals[i].vector)))
-                layer.data[i].color = (v, v, v, 1.0)
-
-
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
@@ -438,8 +426,8 @@ def main():
     moving = [part for name, (part, _) in parts.items() if name != "light"]
     shade(fixed + [p for p in moving if p.name != "stylus"], fixed + moving, reach=16.0, strength=0.6, rays=56, ground=L.BOTTOM)
     shade([parts["stylus"][0], glow], [], strength=0.0)
-    lit(fixed + [p for p in moving if p.name != "stylus"])
-    lit([parts["stylus"][0]], TILT @ Pose(**HELD).rotation().to_matrix(), 1.2)                 # as it is held, where it's seen
+    lit(fixed + [p for p in moving if p.name != "stylus"], L.plastic, TILT)
+    lit([parts["stylus"][0]], L.plastic, TILT @ Pose(**HELD).rotation().to_matrix(), 1.2)                 # as it is held, where it's seen
     finish("nds", join(fixed, "nds"), parts, timeline, L.LENGTH, L.YAW, L.PITCH, out, "Nintendo DS", shaded=True)
 
 

@@ -1,5 +1,5 @@
-"""What the consoles that open on a hinge are built with (ds_lite.py): the hinge's barrel and caps, what lies round the barrel (its
-lights, the microphone), the upper half's place, and the two screens' panes wearing one video. Blender's Python.
+"""What the consoles that open on a hinge are built with (ds_lite.py, n3ds.py): the hinge's barrel and caps, what lies round the barrel (its
+lights, the microphone), the upper half's place, the two screens' panes wearing one video, and the light baked into the case. Blender's Python.
 
 A hinge is a dict: its axis (y, z) across the console, its radius r, the seam between the upper half's barrel and the lower half's
 caps (at x either side), the caps' end and how much of it is domed. The upper half is built flat, in its own frame: x, v out from
@@ -9,7 +9,7 @@ the hinge's axis, w off its face; opened() stands it up. Angles round the barrel
 import math
 
 import bmesh
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 from mega_drive_cartridge import new_object
 from relief import strip
@@ -68,3 +68,16 @@ def stood(parts, place):
     for part in parts:
         part.data.transform(place)
     return parts
+
+
+def lit(objects, plastic, turn, level=1.0):
+    """Bakes the way each part faces on the card over its shade: plastic(n) is the light on a face turned to n, turn takes the parts'
+    own frame to the card's. The panes stay as they are."""
+    for obj in objects:
+        mesh = obj.data
+        layer = mesh.color_attributes["Shade"]
+        bright = {k for k, mat in enumerate(mesh.materials) if mat.name == "video"}
+        for p in mesh.polygons:
+            for i in p.loop_indices:
+                v = 1.0 if p.material_index in bright else layer.data[i].color[0] * min(1.0, level * plastic(turn @ Vector(mesh.corner_normals[i].vector)))
+                layer.data[i].color = (v, v, v, 1.0)

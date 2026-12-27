@@ -61,6 +61,8 @@ HD_KARTS = ("fictional 2012 high-definition kart racing game set among giant toy
             "cartoon-styled 3D games")
 POCKET_2007 = ("fictional 2007 2D platform game for a pocket console with two screens, in the bright painted, softly shaded "
                "sprite art of the time, cheerful and clean")
+POCKET_2011 = ("fictional 2011 snowboarding game for a pocket console, in the bright, smooth, simple 3D rendering of the "
+               "time, sunny and clean")
 ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
               "lines between the panels, so they can be cut out.")
 PAINTINGS = {
@@ -294,6 +296,26 @@ PAINTINGS = {
     "rock tapering underneath. Top right: one big open flower with orange-red petals and a yellow middle, facing the viewer, "
     "with no stem. Bottom left: one shining golden seed, a pointed teardrop. Bottom right: one broad green heart-shaped leaf "
     "on a very short stalk." + ON_MAGENTA,
+    # The Nintendo 3DS card's game, Powder Peak on two screens (n3ds_screens.py): what lies past its slope, its sprites, its map.
+    "n3ds_peak_horizon": "The far background of a " + POCKET_2011 + ", as one very wide panorama seen straight on from high up a "
+    "mountain: a range of jagged snowy peaks in the sun with blue shadows, a deep blue sky above them, paler towards the "
+    "peaks, and a thin band of far, dark pine forest along the bottom edge, which is perfectly straight and horizontal. The "
+    "peaks fill the lower half. No slope near, no characters. Wide landscape, 3:2.",
+    "n3ds_peak_rider": "Four sprites from a " + POCKET_2011 + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it. All are the same snowboarder, seen from behind and slightly above, riding away from the viewer: an "
+    "orange jacket, dark olive trousers, a grey woolly hat, black gloves, a black and orange snowboard. Top left: "
+    "riding straight down, knees bent, arms out a little. Top right: carving hard to the left, body leaning to the left, one "
+    "hand near the snow, the board on its edge. Bottom left: carving hard to the right, body leaning to the right, the board "
+    "on its edge. Bottom right: high in a jump, knees tucked up, one hand holding the board's edge, the other arm up." + ON_MAGENTA,
+    "n3ds_peak_props": "Four sprites from a " + POCKET_2011 + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, seen exactly side-on. Top left: a tall narrow pine tree heavy with snow. Top right: a slalom gate's "
+    "flag: two thin upright poles close together with a red cloth panel between them. Bottom left: the same gate with a "
+    "blue cloth panel. Bottom right: a wide, low ramp of packed snow seen from straight in front, its smooth face "
+    "towards the viewer, two orange stripes painted across its lip." + ON_MAGENTA,
+    "n3ds_peak_map": "A ski resort's piste map without any lettering, hand painted in the classic way for a " + POCKET_2011 +
+    ": one whole snowy mountain seen from the front and slightly above, its rocky summit near the top edge, wide open white "
+    "slopes winding down through dark pine woods to a tiny village of wooden chalets at the bottom edge, a pale blue sky "
+    "round the summit. No lines, arrows, symbols or people. Landscape 4:3.",
 }
 
 
