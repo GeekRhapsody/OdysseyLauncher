@@ -63,6 +63,8 @@ POCKET_2007 = ("fictional 2007 2D platform game for a pocket console with two sc
                "sprite art of the time, cheerful and clean")
 POCKET_2011 = ("fictional 2011 snowboarding game for a pocket console, in the bright, smooth, simple 3D rendering of the "
                "time, sunny and clean")
+CANOPY_GAME = ("fictional 2010s high-definition side-scrolling platform game set high in a rainforest, hand-painted like a modern "
+               "animated film: clean shapes, lush emerald greens, warm golden sunlight")
 ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
               "lines between the panels, so they can be cut out.")
 PAINTINGS = {
@@ -316,6 +318,24 @@ PAINTINGS = {
     ": one whole snowy mountain seen from the front and slightly above, its rocky summit near the top edge, wide open white "
     "slopes winding down through dark pine woods to a tiny village of wooden chalets at the bottom edge, a pale blue sky "
     "round the summit. No lines, arrows, symbols or people. Landscape 4:3.",
+    # The Switch card's game, Canopy Runners remade in HD: its forest and sprites (switch_screens.py).
+    "switch_canopy_forest": "The far background of a " + CANOPY_GAME + ", as one very wide panorama seen straight on from high in the "
+    "treetops: huge misty tree trunks and hanging vines in pale green haze, broad golden shafts of sunlight slanting down from the "
+    "upper left, soft leaf masses along the top edge, the forest floor lost in bright mist far below. Soft and pale all over, with no "
+    "strong contrast, so that sprites stand out in front of it. No branches or platforms near, no characters, no machines. Wide "
+    "landscape, 3:2.",
+    "switch_canopy_tala": "Four sprites from a " + CANOPY_GAME + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it. All are the same character, an original young explorer aged about ten, seen exactly side-on and facing right: a "
+    "bright yellow rain poncho with its hood down, brown hair in two short plaits, blue shorts over leggings, yellow rubber boots. "
+    "Top left: running to the right, one boot far forward, arms pumping. Top right: running to the right, the other boot forward, "
+    "knees passing. Bottom left: leaping up and to the right, one arm stretched up, poncho flying. Bottom right: hanging from both "
+    "hands held together straight above the head, as from a rope (no rope drawn), legs swinging forward to the right." + ON_MAGENTA,
+    "switch_canopy_props": "Four sprites from a " + CANOPY_GAME + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, seen exactly side-on. Top left: a thick, long, level tree branch used as a platform, its top flat and covered in "
+    "bright green moss, short vines hanging under it, both ends cut off round. Top right: one shining bronze bell hanging from a short "
+    "loop of vine. Bottom left: a small rusty flying machine facing left, with a propeller on top, one round lamp for an eye and a "
+    "round saw blade in front. Bottom right: one giant round green leaf like a springy trampoline, seen side-on, on a short curled "
+    "stalk." + ON_MAGENTA,
 }
 
 

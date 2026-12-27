@@ -176,7 +176,8 @@ model = "models/systems/wiiu.glb"              # built by tools/console-models/w
 video = "videos/wiiu.mp4"                      # drawn by tools/console-models/wiiu_video.py: the GamePad's screen through the clip (the menu, then Whirligig Karts' title and race, the HOME menu, the menu again), played on its video material
 
 [systems.switch]
-model = "models/systems/switch.glb"           # built by tools/console-models/switch.py, turned to a three-quarter view; its focused clip slides the right Joy-Con up its rail and back
+model = "models/systems/switch.glb"           # built by tools/console-models/switch.py: the first Switch with the neon blue and neon red Joy-Con; its focused clip wakes it, plays on the left stick and A, slides the right Joy-Con up its rail while the game waits, and clicks it home
+video = "videos/switch.mp4"                   # drawn by tools/console-models/switch_video.py: its screen through the clip (a made-up game, Canopy Runners), played on the display's video material
 
 [systems.switch2]                             # Switch 2
 model = "models/systems/switch2.glb"          # built by tools/console-models/switch2.py: the Switch 2 with its Joy-Con 2, on its kickstand; its focused clip wakes it, takes the right Joy-Con 2 off and uses it on its side as a mouse (a made-up game's tile clicked, its targets shot), then snaps it back and puts the console to sleep
