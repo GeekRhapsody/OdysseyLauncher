@@ -30,7 +30,7 @@ Odyssey Launcher runs on Windows and Linux, and performance is its headline feat
 - Systems and games fly in and out over a gradient or wallpaper. The focused item lifts and sways, and many of the Console theme's machines play a made-up game when focused.
 - Bring a game up close and turn it to read the back or the spine.
 - Choose from seven layouts: a grid, a grid with names, a carousel, one at a time, a list, a coverflow of spines, and a showcase of the focused game's art and details above a strip of boxes. Set one for everything, or per system.
-- Favourites, Recently played and All games sit at the start of the systems grid.
+- Favourites, Recently played and All games sit at the start of the systems grid. A star marks your favourites, and a cloud the games that are only on your RomM server.
 
 ![Inspecting a game and turning it with the right stick](docs/readme/inspect.webp)
 
@@ -51,11 +51,13 @@ Connect your [RomM](https://romm.app) server (version 5 or later; 5.5 or later t
 
 - The server's games show beside your own. Press A on one to download it and play. If the download stops, it picks up where it left off.
 - Link your profile to your RomM account and your saves sync before and after each game. So do savestates from RetroArch, PCSX2 and PPSSPP. Play offline and they sync once the server is back.
+- A save usually carries on in another RetroArch core. If the server's newer save comes from a core that may not match yours, the launcher asks before using it.
+- Saves are stored on RomM so that Batocera's upcoming save sync can share them.
 - If a save changed in two places, you choose which to keep. The other one is kept as well, and you can put back any of the last five copies from the game's screen.
 - RomM can supply your games' details and art. You can also send a game's details, cover and manual to the server.
 - RetroArch's cores, PCSX2 and DuckStation need BIOS and firmware files. The launcher tells you before a game starts if a required one is missing, and can download it from the server.
 
-Saves sync for RetroArch, Mednafen, PCSX2, DuckStation, PPSSPP, Dolphin, Azahar, Cemu, Vita3K, Eden and its forks, and for PC games on Windows. The wiki's [Supported systems](https://github.com/GeekRhapsody/OdysseyLauncher/wiki/Supported-systems) page has the details for each system.
+Saves sync for RetroArch, Mednafen, PCSX2, DuckStation, PPSSPP, Dolphin, Azahar, Cemu, Vita3K, RPCS3, Xenia Canary and Xenia Edge, Eden and its forks, and for PC games on Windows. The wiki's [Supported systems](https://github.com/GeekRhapsody/OdysseyLauncher/wiki/Supported-systems) page has the details for each system.
 
 | A game on the server | Downloading it |
 |---|---|
@@ -96,6 +98,7 @@ Saves sync for RetroArch, Mednafen, PCSX2, DuckStation, PPSSPP, Dolphin, Azahar,
 
 - Emulator profiles for RetroArch cores, standalone emulators, and games that are their own program or shortcut.
 - Give a single game a different emulator when it needs one.
+- Choose RetroArch's shader for a system or a single game: scanlines, an old TV's curved screen or a handheld's LCD. The wiki's [RetroArch shaders](https://github.com/GeekRhapsody/OdysseyLauncher/wiki/RetroArch-shaders) page explains how.
 - Your installed Steam games appear on their own, and count their play time too.
 - The launcher steps aside while you play and takes the foreground back when you quit.
 
@@ -103,13 +106,15 @@ Saves sync for RetroArch, Mednafen, PCSX2, DuckStation, PPSSPP, Dolphin, Azahar,
 
 The launcher aims to be ready within a second, even with 10,000 games, and to stay locked to your display's refresh rate while you scroll. Covers stream in as you scroll without stutter, and memory use stays low. The baseline is a Steam Deck, handheld at 1280×800 or docked to 4K.
 
+If your graphics card has power to spare, turn on anti-aliasing (2× or 4×) in **Settings > Graphics** for smoother edges.
+
 ## Screenshots
 
 The games in these screenshots are made up: their names, art and boxes were created for this README. You can't buy Orderly Queue 64, sadly.
 
 ### Themes
 
-**Slab** (the default) shows each system as a dark slab with its logo. **Console** shows each system as its own console, modelled in 3D. **Classic View** looks like a 2D launcher: flat logo cards and covers over a wallpaper. Switch themes without a restart, and download more from the settings.
+**Slab** (the default) shows each system as a dark slab with its logo. **Console** shows each system as its own console, modelled in 3D on the real one, and most play an animation when focused. **Classic View** looks like a 2D launcher: flat logo cards and covers over a wallpaper. Switch themes without a restart, and download more from the settings.
 
 ![Switching from the Console theme to Slab, then Classic View](docs/readme/themes.webp)
 
