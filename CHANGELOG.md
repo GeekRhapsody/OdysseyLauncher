@@ -10,6 +10,8 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ## Unreleased
 
+## 2.1.0 (2026-12-27)
+
 ### New
 
 - Games show badges: a star on favourites, and a cloud on games that are only on your RomM server. You can turn them off in Settings, Interface.
