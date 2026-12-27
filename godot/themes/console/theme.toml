@@ -170,7 +170,8 @@ model = "models/systems/windows9x.glb"        # built by tools/console-models/re
 video = "videos/windows9x.mp4"                # drawn by tools/console-models/retro_pc_video.py (windows9x_screens.py): the screen through the clip (the desktop, the game's AutoPlay window, its loading screen and its race), played on the glass's video material
 
 [systems.wiiu]
-model = "models/systems/wiiu.glb"              # built by tools/console-models/wiiu.py: the Wii U in black and its GamePad in its cradle, the Wii U Menu on its screen; its focused clip slides a disc in, starts it from the menu and plays on the GamePad, then ejects it
+model = "models/systems/wiiu.glb"              # built by tools/console-models/wiiu.py: the black Wii U with its GamePad in its play stand in front of it; its focused clip slides a disc in, starts it from the Wii U Menu with the d-pad and A, plays it on the GamePad, closes it with HOME and ejects it
+video = "videos/wiiu.mp4"                      # drawn by tools/console-models/wiiu_video.py: the GamePad's screen through the clip (the menu, then Whirligig Karts' title and race, the HOME menu, the menu again), played on its video material
 
 [systems.switch]
 model = "models/systems/switch.glb"           # built by tools/console-models/switch.py, turned to a three-quarter view; its focused clip slides the right Joy-Con up its rail and back

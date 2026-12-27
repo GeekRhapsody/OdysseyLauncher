@@ -57,6 +57,8 @@ GULCH_GAME = ("a fictional 2020s high-definition remake of an arcade light-gun w
 HD_GULCH = "From " + GULCH_GAME + ": "
 HD_GULCH_GRID = (" in a 2x2 grid of four equal square panels, each whole with a margin round it, facing the viewer, "
                  "stylised modern 3D rendering in warm sunset light." + ON_GREEN)
+HD_KARTS = ("fictional 2012 high-definition kart racing game set among giant toys, as bright and glossy as modern "
+            "cartoon-styled 3D games")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -252,6 +254,27 @@ PAINTINGS = {
     "from behind, steering into a left bend, its body turned so that a little of its right-hand side shows. Bottom left: "
     "a rounded blue 1980s coupe seen exactly from behind and slightly above. Bottom right: one tall palm tree with a slim "
     "curved trunk and a full crown of fronds, a tuft of grass at its foot." + ON_GREEN,
+    # The Wii U card's game, Whirligig Karts in high definition (wiiu_screens.py): what lies past its track, and its sprites.
+    "wiiu_karts_horizon": "The far background of a " + HD_KARTS + ", as one very wide panorama seen straight on from the "
+    "height of a tiny kart: a giant bright toy shop, with towers and arches of colourful building blocks, a red and white "
+    "helter-skelter, a big wheel of toy gears, shelves of wooden toys and big round windows with warm daylight behind them, "
+    "balloons high up. The skyline fills the lower half and stands on a perfectly straight horizontal line along the bottom "
+    "edge of the picture; the upper half is a pale blue painted ceiling with soft white clouds. No ground, no road, no "
+    "karts, no characters. Wide landscape, 3:2.",
+    "wiiu_karts_cat": "Four sprites from a " + HD_KARTS + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, glossy modern cartoon 3D rendering in soft daylight. All are the same tiny orange go-kart with fat "
+    "black tyres and two chrome exhaust pipes, driven by the same round orange tabby cat in a blue racing helmet with its "
+    "ears poking out. Top left: seen exactly from behind and slightly above, driving straight ahead. Top right: from "
+    "behind, steering into a left bend, kart and cat turned and leaning to the left. Bottom left: from behind, steering "
+    "into a right bend, kart and cat turned and leaning to the right. Bottom right: from behind, straight ahead, the cat "
+    "throwing one paw up in the air for joy." + ON_GREEN,
+    "wiiu_karts_props": "Four sprites from a " + HD_KARTS + ", in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, glossy modern cartoon 3D rendering in soft daylight, none of them green. Top left: a tiny purple "
+    "go-kart driven by a lanky purple frog with yellow goggles, seen exactly from behind and slightly above. Top right: a "
+    "tiny silver and red go-kart driven by a little round robot with a propeller on its hat, seen exactly from behind and "
+    "slightly above. Bottom left: a floating item: a spinning toy windmill of four bright petals in red, yellow, blue and "
+    "pink inside a clear shining bubble. Bottom right: a tall roadside tower of five big colourful toy building blocks "
+    "with a bunch of balloons tied to its top." + ON_GREEN,
 }
 
 
