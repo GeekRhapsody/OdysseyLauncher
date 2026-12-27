@@ -453,7 +453,7 @@ try
                 return prepared.Processed?.Report.Accepted == true ? 0 : 1;
             }
 
-        case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin" or "n3ds" or "wiiu" or "vita":
+        case "titleid" when arguments.Count > 2 && arguments[1] is "ps2" or "dolphin" or "n3ds" or "wiiu" or "vita" or "ps3" or "xbox360":
             return TitleIds(arguments[1], Path.GetFullPath(string.Join(' ', arguments.Skip(2))));
         case "firmware":
             return await FirmwareCommands.RunAsync(loaded.Config, library, paths, accounts.Accounts, [.. arguments.Skip(1)], stop.Token);
@@ -746,7 +746,7 @@ async Task<int> ScreenScraperSystems()
 }
 
 /// <summary>Warnings and errors to stderr, already redacted by the service.</summary>
-// titleid ps2|dolphin|n3ds|wiiu|vita: each image's serial (TitleId.ReadPs2, R6), save target (TitleId.ReadDolphin, R7;
+// titleid ps2|dolphin|n3ds|wiiu|vita|ps3|xbox360: each image's serial (TitleId.ReadPs2, R6), save target (TitleId.ReadDolphin, R7;
 // ReadWiiU, R11), title id (ReadN3ds, R8) or save folder (ReadVitaSave, R11), timed, as the sync reads it.
 static int TitleIds(string kind, string path)
 {
@@ -761,13 +761,15 @@ static int TitleIds(string kind, string path)
             "n3ds" => Launcher.Core.Launching.TitleId.ReadN3ds(file),
             "wiiu" => Launcher.Core.Launching.TitleId.ReadWiiU(file),
             "vita" => Launcher.Core.Launching.TitleId.ReadVitaSave(file, string.Empty),
+            "ps3" => Launcher.Core.Launching.Saves.SigilSaves.ReadConsoleId(Launcher.Core.Launching.Saves.SigilSaves.Ps3Game(file, null, "00000001")),
+            "xbox360" => Launcher.Core.Launching.Saves.SigilSaves.ReadConsoleId(Launcher.Core.Launching.Saves.SigilSaves.Xbox360Game(file, null, null, edge: false)),
             _ => Launcher.Core.Launching.TitleId.ReadDolphin(file),
         };
         none += serial is null ? 1 : 0;
         Console.WriteLine($"{serial ?? "-",-18} {timer.ElapsedMilliseconds,5} ms  {Path.GetFileName(file)}");
     }
 
-    Console.WriteLine($"{files.Count - none} of {files.Count} with {kind switch { "ps2" => "a serial", "n3ds" => "a title id", "vita" => "a save folder", _ => "a save target" }}.");
+    Console.WriteLine($"{files.Count - none} of {files.Count} with {kind switch { "ps2" => "a serial", "n3ds" or "ps3" or "xbox360" => "a title id", "vita" => "a save folder", _ => "a save target" }}.");
     return none == 0 ? 0 : 1;
 }
 

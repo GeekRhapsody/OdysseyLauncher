@@ -75,7 +75,7 @@ public sealed record SyncedSave(string Slot, string Name, IReadOnlyList<string> 
     public SigilGame? Sigil { get; init; }
 
     /// <summary>A PSP game's save folders, the one zipped save with no place of its own: they're in <see cref="SyncedSaves.SaveData"/>.</summary>
-    public bool IsPsp => Zipped && Whole is null && Root is null && Parts is null;
+    public bool IsPsp => Zipped && Whole is null && Root is null && Parts is null && Sigil is null;
 }
 
 /// <summary>A part of a zipped save (<see cref="SyncedSave.Parts"/>): its names' prefix in the zip, and its folder, relative to the profile's system folder, with '/'.</summary>
@@ -110,7 +110,7 @@ public static partial class SyncedSaves
     public static bool Supports(string? kind, MemoryCardMode card) => kind switch
     {
         ProfileSaves.RetroArch or ProfileSaves.Mednafen or ProfileSaves.DuckStation or ProfileSaves.Ppsspp or ProfileSaves.Eden or ProfileSaves.Dolphin
-            or ProfileSaves.Azahar or ProfileSaves.Cemu or ProfileSaves.Vita3K => true,
+            or ProfileSaves.Azahar or ProfileSaves.Cemu or ProfileSaves.Vita3K or ProfileSaves.Rpcs3 or ProfileSaves.Xenia => true,
         ProfileSaves.Pcsx2 => card == MemoryCardMode.File,
         _ => false,
     };
@@ -126,7 +126,7 @@ public static partial class SyncedSaves
     /// <param name="n3dsGame">A 3DS game's title id (<see cref="ProfileSaves.Azahar"/>, R8), when it's known.</param>
     /// <param name="wiiUGame">A Wii U game's save target and account (<see cref="ProfileSaves.Cemu"/>, R11).</param>
     /// <param name="vitaGame">A Vita game's save folder and user (<see cref="ProfileSaves.Vita3K"/>, R11).</param>
-    /// <param name="sigilGame">A RetroArch game whose save sigil translates (R12).</param>
+    /// <param name="sigilGame">A game whose save sigil translates (R12): a RetroArch, PS3 or Xbox 360 one.</param>
     public static IReadOnlyList<SyncedSave> Of(
         string kind, string folder, string romPath, IReadOnlyCollection<string> learned, SwitchGame? switchGame = null, DolphinGame? dolphinGame = null,
         N3dsGame? n3dsGame = null, WiiUGame? wiiUGame = null, VitaGame? vitaGame = null, SigilGame? sigilGame = null)
@@ -146,6 +146,7 @@ public static partial class SyncedSaves
             ProfileSaves.Azahar => Azahar(folder, n3dsGame),
             ProfileSaves.Cemu => Cemu(wiiUGame),
             ProfileSaves.Vita3K => Vita(vitaGame),
+            ProfileSaves.Rpcs3 or ProfileSaves.Xenia => sigilGame is { SaveId: not null, User: not null } ? [SigilSaves.Save(sigilGame)] : [],
             _ => [],
         };
     }
@@ -202,7 +203,7 @@ public static partial class SyncedSaves
     /// <summary>
     /// What the game wrote during a session (since <paramref name="since"/>), for the kinds whose saves can't all be
     /// named beforehand: DuckStation's cards (named by title or serial), PSP save folders and PPSSPP's states'
-    /// prefixes (a game whose id can't be read: R5), PCSX2's states' prefixes (R6), and 3DS and Wii U title folders (R8, R11).
+    /// prefixes (a game whose id can't be read: R5), PCSX2's states' prefixes (R6), and 3DS, Wii U, PS3 and Xbox 360 save folders (R8, R11, R12).
     /// Relative paths, with '/'.
     /// </summary>
     public static IReadOnlyList<string> Learn(string kind, string folder, DateTimeOffset since)
@@ -239,6 +240,10 @@ public static partial class SyncedSaves
         else if (kind == ProfileSaves.Cemu)
         {
             learned.AddRange(CemuWritten(folder, since));
+        }
+        else if (kind is ProfileSaves.Rpcs3 or ProfileSaves.Xenia)
+        {
+            learned.AddRange(SigilSaves.ConsoleWritten(kind, folder, since));
         }
 
         return learned;

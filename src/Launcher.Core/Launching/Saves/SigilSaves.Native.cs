@@ -47,6 +47,8 @@ public static unsafe partial class SigilSaves
             GameBoyColor => SigilNativeMethods.PlatformGbc,
             GameBoyAdvance => SigilNativeMethods.PlatformGba,
             Saturn => SigilNativeMethods.PlatformSaturn,
+            Ps3 => SigilNativeMethods.PlatformPs3,
+            Xbox360 => SigilNativeMethods.PlatformXbox360,
             _ => SigilNativeMethods.PlatformSegaCd,
         };
         SigilNativeMethods.GameResult* discs = null;
@@ -144,7 +146,8 @@ public static unsafe partial class SigilSaves
             pairs[at++] = new SigilNativeMethods.SaveOption { Key = memory.Text(key), Value = memory.Text(value) };
         }
 
-        var ids = game.SharesFile ? FactsOf(game).Ids : [];
+        IReadOnlyList<string> ids = game.SharesFile ? FactsOf(game).Ids : game.SaveId is { } id ? [id] : [];
+        string[] listing = [.. files, .. EmptyFolders(folder, game)];
         var claimed = Claimed(folder, game);
         return new SigilNativeMethods.SyncRequest
         {
@@ -160,8 +163,14 @@ public static unsafe partial class SigilSaves
                 Features = features,
                 Options = pairs,
                 OptionCount = (nuint)options.Count,
-                Listing = memory.Texts(files),
-                ListingCount = (nuint)files.Count,
+                Listing = memory.Texts(listing),
+                ListingCount = (nuint)listing.Length,
+                Result = game.HasFolders ? Known(memory, game) : null,
+
+                // Any name but the folder's own path: sigil looks for the emulator's folders in it, and a save root under
+                // a folder called "content" would be taken for Xenia's.
+                RootPath = memory.Text("saves"),
+                Profile = game.User is { } user ? memory.Text(user) : null,
             },
             GameIds = memory.Texts(ids),
             GameIdCount = (nuint)ids.Count,
@@ -170,6 +179,19 @@ public static unsafe partial class SigilSaves
             Claimed = memory.Texts(claimed),
             ClaimedCount = (nuint)claimed.Length,
         };
+    }
+
+    /// <summary>What sigil would read of a console's game, from its id.</summary>
+    private static SigilNativeMethods.GameResult* Known(Memory memory, SigilGame game)
+    {
+        var known = (SigilNativeMethods.GameResult*)memory.Bytes(new byte[sizeof(SigilNativeMethods.GameResult)]);
+        known->StructVersion = SigilNativeMethods.GameResultVersion;
+        known->Platform = game.Platform == Ps3 ? SigilNativeMethods.PlatformPs3 : SigilNativeMethods.PlatformXbox360;
+        known->Usage = game.Platform == Ps3 ? SigilNativeMethods.UsageFolderPrefix : SigilNativeMethods.UsageFolderExact;
+        var id = Encoding.ASCII.GetBytes(game.SaveId!);
+        id.CopyTo(new Span<byte>(known->TitleId, 31));
+        id.CopyTo(new Span<byte>(known->SaveId, 31));
+        return known;
     }
 
     private static SigilUnit UnitOf(SigilNativeMethods.SyncResult* result)

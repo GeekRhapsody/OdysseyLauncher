@@ -13,7 +13,7 @@ public sealed partial class RommSaveSync
     private static readonly string[] Kinds =
         [
             ProfileSaves.RetroArch, ProfileSaves.Mednafen, ProfileSaves.Pcsx2, ProfileSaves.DuckStation, ProfileSaves.Ppsspp, ProfileSaves.Eden, ProfileSaves.Dolphin,
-            ProfileSaves.Azahar, ProfileSaves.Cemu, ProfileSaves.Vita3K,
+            ProfileSaves.Azahar, ProfileSaves.Cemu, ProfileSaves.Vita3K, ProfileSaves.Rpcs3, ProfileSaves.Xenia,
         ];
 
     /// <summary>A game's saves for a profile linked to RomM: where they are, and its ROM there.</summary>
@@ -47,7 +47,7 @@ public sealed partial class RommSaveSync
         /// <summary>A Vita game's save folder and user on Vita3K (<see cref="VitaGameAsync"/>, R11); null for another kind.</summary>
         public VitaGame? Vita { get; init; }
 
-        /// <summary>A RetroArch game whose save sigil translates (<see cref="SigilGameAsync"/>, R12); null for another.</summary>
+        /// <summary>A game whose save sigil translates, a RetroArch one (<see cref="SigilGameAsync"/>, R12) or a PS3 or Xbox 360 one (<see cref="ConsoleGameAsync"/>); null for another.</summary>
         public SigilGame? Sigil { get; init; }
 
         /// <summary>Why its saves don't sync though its states do (<see cref="SavesNoteAsync"/>, R7): it then has no saves; null when they sync.
@@ -121,8 +121,12 @@ public sealed partial class RommSaveSync
     /// add-on's are these (es_systems_switch.cfg in github.com/foclabroc/New-batocera-switch, 2026-12-26): sigil's zip is
     /// the same from Eden, Citron and Ryujinx.
     /// </summary>
-    private static IEnumerable<string> KindNames(string kind) =>
-        kind == ProfileSaves.Eden ? [kind, "eden-emu", "eden-pgo", "eden-nightly", "citron-emu", "ryujinx-emu"] : [kind];
+    private static IEnumerable<string> KindNames(string kind) => kind switch
+    {
+        ProfileSaves.Eden => [kind, "eden-emu", "eden-pgo", "eden-nightly", "citron-emu", "ryujinx-emu"],
+        ProfileSaves.Xenia => [kind, "xenia-canary", "xenia-edge"],
+        _ => [kind],
+    };
 
     /// <summary>The names other clients give a core we run: Batocera names Beetle Saturn after its hardware build, and the N64's core has a build for GLES 3.</summary>
     private static readonly string[][] CoreAliases = [["mednafen_saturn", "mednafen_saturn_hw"], ["mupen64plus_next", "mupen64plus_next_gles3"]];
@@ -252,6 +256,9 @@ public sealed partial class RommSaveSync
             case ProfileSaves.Vita3K:
                 var (vita, vitaHas) = await VitaGameAsync(game, emulator, romId, folder, cancellationToken).ConfigureAwait(false);
                 return new GameIds(Vita: vita, RommHasIt: vitaHas);
+            case ProfileSaves.Rpcs3 or ProfileSaves.Xenia:
+                var (console, consoleHas) = await ConsoleGameAsync(game, emulator, kind, romId, folder, learned, cancellationToken).ConfigureAwait(false);
+                return new GameIds(Sigil: console, RommHasIt: consoleHas);
             case ProfileSaves.RetroArch:
                 return new GameIds(Sigil: await SigilGameAsync(game, emulator, folder, cancellationToken).ConfigureAwait(false));
             default:
@@ -261,7 +268,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// Why a game's saves can't be found yet, or null: a Switch game's Eden user isn't in the profile yet; a GameCube or
-    /// Wii game's save target isn't known; a 3DS, Wii U or Vita game's id isn't known, for its status (a sync goes on, to learn it
+    /// Wii game's save target isn't known; a Xenia profile isn't there yet; a 3DS, Wii U, Vita, PS3 or Xbox 360 game's id isn't known, for its status (a sync goes on, to learn it
     /// from the game's session or the server's save).
     /// </summary>
     private static string? UnknownGame(string kind, EmulatorConfig emulator, GameIds ids, int saves, Mode? mode) =>
@@ -270,6 +277,8 @@ public sealed partial class RommSaveSync
         : ids.N3ds is { TitleId: null } && mode is null ? "Its title id isn't known yet: RomM has none, and its file couldn't be read. It syncs once the game has saved here."
         : ids.WiiU is { Target: null } && mode is null ? "Its title id isn't known yet: RomM has none, and its file doesn't say (a .wux disc is encrypted). It syncs once the game has saved here."
         : ids.Vita is { SaveId: null } && mode is null ? "Its save folder isn't known yet: RomM has no title id for it, and the game's own details couldn't be read. It syncs once it's installed in Vita3K."
+        : ids.Sigil is { HasFolders: true, User: null } ? $"{emulator.Name} has no profile (gamertag) here yet, or several: start a game, make or sign in to one in Xenia, then its saves sync."
+        : ids.Sigil is { HasFolders: true, SaveId: null } && mode is null ? "Its title id isn't known yet: RomM has none, and its file couldn't be read. It syncs once the game has saved here."
         : null;
 
     /// <summary>
@@ -369,10 +378,11 @@ public sealed partial class RommSaveSync
         var ps2Serial = await Ps2SerialFromSessionAsync(target, learned).ConfigureAwait(false);
         var n3ds = await N3dsFromSessionAsync(target, learned).ConfigureAwait(false);
         var wiiU = await WiiUFromSessionAsync(target, learned).ConfigureAwait(false);
+        var sigil = await ConsoleFromSessionAsync(target, learned).ConfigureAwait(false);
         var saves = await Task.Run(
-            () => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame, target.Dolphin, n3ds, wiiU, target.Vita, target.Sigil), cancellationToken)
+            () => SyncedSaves.Of(target.Kind, target.Folder, target.Game.RomPath, learned, switchGame, target.Dolphin, n3ds, wiiU, target.Vita, sigil), cancellationToken)
             .ConfigureAwait(false);
-        return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, N3ds = n3ds, WiiU = wiiU };
+        return target with { Saves = saves, Learned = learned, Switch = switchGame, Ps2Serial = ps2Serial, N3ds = n3ds, WiiU = wiiU, Sigil = sigil };
     }
 
     /// <summary>The saves that are here, with their hashes, as a negotiation sends them; one past the limits, or that can't be read, is left out, and logged, its game's ROM in <c>Unread</c>.</summary>

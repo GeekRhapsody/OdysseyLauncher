@@ -12,6 +12,8 @@ internal static unsafe partial class SigilNativeMethods
 {
     public const int Ok = 0;
 
+    public const int PlatformPs3 = 10;
+    public const int PlatformXbox360 = 11;
     public const int PlatformGb = 14;
     public const int PlatformGbc = 15;
     public const int PlatformGba = 18;
@@ -21,11 +23,17 @@ internal static unsafe partial class SigilNativeMethods
     /// <summary>The ROM's cartridge has a clock (<c>SIGIL_FEATURE_RTC</c>).</summary>
     public const uint FeatureClock = 1;
 
+    /// <summary>How a game's id names its save folders: exactly, or as what their names start with (<c>sigil_usage</c>).</summary>
+    public const int UsageFolderExact = 0;
+
+    public const int UsageFolderPrefix = 1;
+
     /// <summary>A unit that's one raw file (<c>SIGIL_SAVE_SHAPE_SINGLE</c>).</summary>
     public const int ShapeSingle = 1;
 
     public const uint SyncRequestVersion = 5;
     public const uint SaveRequestVersion = 1;
+    public const uint GameResultVersion = 7;
 
     /// <summary>
     /// <c>sigil.dll</c> on Windows, beside Launcher.Core or in <see cref="EditorFolder"/>; <see cref="BundledLibraries"/>

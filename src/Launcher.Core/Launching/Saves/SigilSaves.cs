@@ -6,14 +6,26 @@ using Launcher.Core.Scanning;
 
 namespace Launcher.Core.Launching.Saves;
 
-/// <summary>A RetroArch game whose save sigil translates (R12): each core keeps it in a form of its own, and RomM has it in sigil's.</summary>
-/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>nds</c>, <c>saturn</c>, <c>segacd</c>).</param>
-/// <param name="Layout">sigil's name for its core, which says what files it writes.</param>
-/// <param name="RomPath">The file RetroArch loads, whose name its saves take.</param>
+/// <summary>
+/// A game whose save sigil translates (R12): a RetroArch game's, which each core keeps in a form of its own, or a PS3 or
+/// Xbox 360 game's folders; RomM has it in sigil's.
+/// </summary>
+/// <param name="Platform">sigil's name for its system (<c>gb</c>, <c>gba</c>, <c>n64</c>, <c>nds</c>, <c>saturn</c>, <c>segacd</c>, <c>ps3</c>, <c>xbox360</c>).</param>
+/// <param name="Layout">sigil's name for its core or emulator, which says what files it writes.</param>
+/// <param name="RomPath">The file the emulator loads, whose name a RetroArch game's saves take.</param>
 public sealed record SigilGame(string Platform, string Layout, string RomPath)
 {
     /// <summary>The core's options that decide its files, by sigil's keys.</summary>
     public IReadOnlyDictionary<string, string> Options { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The id a PS3 or Xbox 360 game's save folders are named by, when it's known.</summary>
+    public string? SaveId { get; init; }
+
+    /// <summary>The emulator's user whose saves they are (RPCS3's, or a Xenia profile's XUID); null when it has none yet.</summary>
+    public string? User { get; init; }
+
+    /// <summary>Its save is folders of a console's own, by its id and the emulator's user (SigilSaves.Consoles.cs).</summary>
+    public bool HasFolders => Platform is SigilSaves.Ps3 or SigilSaves.Xbox360;
 
     /// <summary>Why the library can't be used, or null: its saves are then left alone, never sent in another form.</summary>
     public string? Problem { get; init; }
@@ -174,6 +186,11 @@ public static partial class SigilSaves
     /// <summary>The game's save, in the one slot Batocera reads.</summary>
     internal static SyncedSave Save(SigilGame game)
     {
+        if (game.HasFolders)
+        {
+            return new SyncedSave(SyncedSaves.Autosave, game.SaveId + ".zip", [], Zipped: true) { Sigil = game };
+        }
+
         var name = Stem(game) + (game.Platform == SegaCd ? ".brm" : ".srm");
         return new SyncedSave(SyncedSaves.Autosave, name, [name], Zipped: false) { Sigil = game };
     }
@@ -363,6 +380,11 @@ public static partial class SigilSaves
     /// <summary>The files here that sigil is told of, relative to the folder with '/': the core's of the game, and the one it shares between games. Never <c>scd_*.brm</c>.</summary>
     private static List<string> Files(string folder, SigilGame game)
     {
+        if (game.HasFolders)
+        {
+            return ConsoleFiles(folder, game);
+        }
+
         var stem = Stem(game);
         IEnumerable<string> names = game.Platform switch
         {
@@ -435,7 +457,9 @@ public static partial class SigilSaves
         try
         {
             using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-            if (zip.Entries.All(e => e.FullName == e.Name && (game.Platform != N64 || !e.Name.EndsWith(".srm", StringComparison.OrdinalIgnoreCase) || e.Length >= N64File))
+            // A console's folders are what its zip holds: sigil itself refuses one with a file outside the game's.
+            if (game.HasFolders ? zip.Entries.Sum(e => e.Length) <= SaveFiles.MaxTotalBytes
+                : zip.Entries.All(e => e.FullName == e.Name && (game.Platform != N64 || !e.Name.EndsWith(".srm", StringComparison.OrdinalIgnoreCase) || e.Length >= N64File))
                 && zip.Entries.Sum(e => e.Length) <= SaveFiles.MaxFileBytes)
             {
                 return;

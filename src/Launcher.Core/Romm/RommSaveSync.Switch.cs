@@ -109,6 +109,11 @@ public sealed partial class RommSaveSync
             return await WiiUFromServerAsync(target, server).ConfigureAwait(false);
         }
 
+        if (target.Kind is ProfileSaves.Rpcs3 or ProfileSaves.Xenia)
+        {
+            return await ConsoleFromServerAsync(target, server).ConfigureAwait(false);
+        }
+
         if (target is not { Kind: ProfileSaves.Eden, Switch: { TitleId: null } game }
             || !server.TryGetValue(SyncedSaves.Autosave, out var save)
             || SyncedSaves.SwitchZipTitle(SyncedSaves.WithoutTimeTag(save.FileName)) is not { } title)
@@ -143,7 +148,7 @@ public sealed partial class RommSaveSync
 
     /// <summary>
     /// After a game or in a pass, RomM is told a Switch game's title id, a PS2 game's serial (R6), a GameCube or Wii
-    /// game's save target (R7), or a 3DS, Wii U or Vita game's title id and save target (R8, R11), it has none of.
+    /// game's save target (R7), or a 3DS, Wii U, Vita, PS3 or Xbox 360 game's title id and save target (R8, R11, R12), it has none of.
     /// </summary>
     private async Task SendTitleIdAsync(Target target, Mode mode, CancellationToken cancellationToken)
     {
@@ -152,7 +157,7 @@ public sealed partial class RommSaveSync
             return;
         }
 
-        var ids = new GameIds(target.Switch, target.Ps2Serial, target.Dolphin, target.N3ds, target.WiiU, target.Vita);
+        var ids = new GameIds(target.Switch, target.Ps2Serial, target.Dolphin, target.N3ds, target.WiiU, target.Vita, Sigil: target.Sigil);
         if (await IdentityAsync(ids, target.Game, cancellationToken).ConfigureAwait(false) is { } identity)
         {
             await send(target.RomId, identity, cancellationToken).ConfigureAwait(false);

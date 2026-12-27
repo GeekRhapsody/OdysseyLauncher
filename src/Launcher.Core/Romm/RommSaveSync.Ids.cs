@@ -15,7 +15,7 @@ public sealed partial class RommSaveSync
     private static readonly Dictionary<string, string> IdKinds = new(StringComparer.Ordinal)
     {
         ["switch"] = ProfileSaves.Eden, ["switch2"] = ProfileSaves.Eden, ["ps2"] = ProfileSaves.Pcsx2, ["gc"] = ProfileSaves.Dolphin, [WiiSystem] = ProfileSaves.Dolphin,
-        ["n3ds"] = ProfileSaves.Azahar, ["wiiu"] = ProfileSaves.Cemu, ["psvita"] = ProfileSaves.Vita3K, ["psp"] = ProfileSaves.Ppsspp,
+        ["n3ds"] = ProfileSaves.Azahar, ["wiiu"] = ProfileSaves.Cemu, ["psvita"] = ProfileSaves.Vita3K, ["psp"] = ProfileSaves.Ppsspp, ["ps3"] = ProfileSaves.Rpcs3, ["xbox360"] = ProfileSaves.Xenia,
     };
 
     /// <summary>
@@ -76,6 +76,7 @@ public sealed partial class RommSaveSync
         : ids.Dolphin is { } dolphin ? DolphinIdentity(dolphin)
         : ids.N3ds is { } n3ds ? N3dsIdentity(n3ds)
         : ids.WiiU is { } wiiU ? WiiUIdentity(wiiU)
+        : ids.Sigil is { HasFolders: true } console ? ConsoleIdentity(console)
         : ids.Vita is { } vita ? await VitaIdentityAsync(game, vita, cancellationToken).ConfigureAwait(false)
         : null;
 }

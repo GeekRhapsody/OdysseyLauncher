@@ -241,6 +241,13 @@ public sealed partial class RommSaveSync
             step = Step.Seen;
         }
 
+        if (action == SaveAction.Conflict && session.Mode == Mode.AfterGame && record is null && save.Sigil?.Platform == SigilSaves.Xbox360)
+        {
+            // Xenia's profile may have been made in this very session, so its launch couldn't bring the server's save or
+            // ask about it: the session doesn't win, and the next launch asks.
+            step = Step.Seen;
+        }
+
         switch (step)
         {
             case Step.Record:
