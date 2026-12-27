@@ -1,13 +1,15 @@
 """The console theme's Game Boy and Game Boy Color system models (godot/themes/console/models/systems/gb.glb and
 gbc.glb), standing up.
 
-Built in Blender with handheld.py's pieces (game_boy_layout.py has the measurements, from photographs): the shell from
-the face's outline (the DMG's big bottom right corner, the Color's bowed bottom edge), its edges rounded; the lens set
-into a recess in the face, its whole front the card's screen; the D-pad, B and A standing out of the face, SELECT and
-START (the DMG's slanting); the DMG's speaker slots cut into the face; the power switch on the top, the wheels
-standing out of the ends; on the back the cartridge's open bay at the top, and the DMG's label panel and battery cover
-or the Color's batteries' bulge. The printing is two textures drawn by game_boy_print.py (the shell's: its face, back,
-ends, top and bottom, the D-pad's top, the Color's buttons' letters, swatches; and the cartridge's two sides).
+Built in Blender from game_boy_layout.py's measurements, from photographs whose cameras were solved together. The case is
+game_boy_shell.py's: its two halves and their seam, its rounded edges (wide round the DMG's big corner), the DMG's groove
+under its top strip and its back's ribs, the Color's face falling away at its sides, the cartridge's open bay. Let into
+the face: the lens in its recess, its whole front the card's screen, its window sunk to the LCD; the D-pad's, B's and A's
+wells, the dished ones of SELECT and START (the DMG's slanting), the DMG's speaker slots. On the case: the power switch
+(the DMG's on its top, the Color's in its right side), the wheels, the Color's link port, and at the back the DMG's label
+panel and battery cover, or the Color's batteries' bulge. The printing is two textures drawn by game_boy_print.py (the
+shell's: its face, back, ends, top and bottom, the D-pad's top, the Color's buttons' letters, swatches; and the
+cartridge's two sides). The light on the plastic, and the shade in its hollows, is baked into the vertex colours.
 
 The lens's material is `video`: while the card is focused, the launcher plays the theme's video for it there
 (godot/themes/console/videos/gb.mp4 and gbc.mp4, drawn by game_boy_video.py), starting it again each time the clip
@@ -40,206 +42,247 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_boy_layout as L  # noqa: E402
+import game_boy_shell as shell  # noqa: E402
 import handheld as H  # noqa: E402
-from amiga import paint  # noqa: E402
-from card import finish, materials, smoothed  # noqa: E402
+from amiga import paint, solid  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
+from clamshell import lit  # noqa: E402
 from clip import HIDDEN, Pose, back_in, back_out, ease_in, ease_out, phase, smooth  # noqa: E402
 from emblems import plate  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, join  # noqa: E402
-from props import lathe  # noqa: E402
+from mega_drive_cartridge import bevel, join  # noqa: E402
+from nes_kit import CutSheet, quads  # noqa: E402
+from relief import inside, lathe, shade, strip  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 10.0    # degrees about the horizontal: seen a little from above
-ROUGHNESS = {"gb": dict(case=0.55, gloss=0.3, cart=0.5, video=0.25),
-             "gbc": dict(case=0.42, gloss=0.3, cart=0.42, video=0.22)}
+ROUGHNESS = {"gb": dict(case=0.6, gloss=0.34, cart=0.5, video=0.3),
+             "gbc": dict(case=0.46, gloss=0.32, cart=0.42, video=0.26)}
 HOVER = 4.0          # how far above the console's top the cartridge's bottom hovers, millimetres
-PRESS = 1.1          # how far a button goes in
+PRESS = 1.0          # how far a button goes in
 TILT = 6.0           # degrees the D-pad rocks
+TURNED = (Matrix.Rotation(math.radians(L.PITCH), 4, "X") @ Matrix.Rotation(math.radians(L.YAW), 4, "Z")).to_3x3()
 
 
-# ---- UVs -------------------------------------------------------------------------------------------------------------
+class Case:
+    """What a console's parts are painted with: its measurements, its print atlas and its materials."""
 
-def atlas_uv(size, region, w, h):
-    """A face drawn w x h mm into region (x, y, width, height) of a texture of size (width, height) pixels: (a, b) mm
-    across it (a to the right, b down from its top) to UVs."""
-    sw, sh = size if isinstance(size, tuple) else (size, size)
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / sw, 1 - (ry + b / h * rh) / sh)
+    def __init__(self, kind, mats):
+        self.kind, self.m, self.mats = kind, L.MODELS[kind], mats
+        self.atlas = Atlas(L.PRINT_ATLAS, self.m["print_regions"], L.SWATCHES)
 
+    def tint(self, obj, mat, tone):
+        return coloured(obj, mat, self.atlas, tone)
 
-def swatch(name, table=L.SWATCHES, size=L.PRINT_ATLAS):
-    sw, sh = size if isinstance(size, tuple) else (size, size)
-    x, y = table[name]
-    return lambda co: (x / sw, 1 - y / sh)
-
-
-def flat_caps(obj, area=4.0):
-    """Big flat faces square to an axis shade flat, so their long triangles light evenly; the rest stays smooth."""
-    for p in obj.data.polygons:
-        n = p.normal
-        if p.area > area and max(abs(n.x), abs(n.y), abs(n.z)) > 0.999:
-            p.use_smooth = False
-    return obj
-
-
-# ---- The shell -------------------------------------------------------------------------------------------------------
-
-def paint_shell(obj, m, mat):
-    w, h, d = m["width"], m["height"], m["depth"]
-    reg, S = m["print_regions"], L.PRINT_ATLAS
-    face = atlas_uv(S, reg["face"], w, h)
-    back = atlas_uv(S, reg["back"], w, h)
-    right = atlas_uv(S, reg["right"], d, h)
-    left = atlas_uv(S, reg["left"], d, h)
-    top = atlas_uv(S, reg["top"], w, d)
-    bottom = atlas_uv(S, reg["bottom"], w, d)
-    lx0, lx1, lz0, lz1 = m["lens"]["rect"]
-    deep = d - m.get("bay", {}).get("deep", 0.0) - 0.6
-    paint(obj, mat, swatch("case"), lambda c, n, k: True)
-    paint(obj, mat, lambda co: face(co.x + w / 2, h - co.z), lambda c, n, k: n.y < -0.9 and c.y < 0.05)
-    paint(obj, mat, lambda co: back(w / 2 - co.x, h - co.z), lambda c, n, k: n.y > 0.9 and c.y > deep)
-    paint(obj, mat, lambda co: right(co.y, h - co.z), lambda c, n, k: n.x > 0.9 and c.x > w / 2 - 0.05)
-    paint(obj, mat, lambda co: left(d - co.y, h - co.z), lambda c, n, k: n.x < -0.9 and c.x < -w / 2 + 0.05)
-    paint(obj, mat, lambda co: top(co.x + w / 2, d - co.y), lambda c, n, k: n.z > 0.9 and c.z > h - 0.05)
-    paint(obj, mat, lambda co: bottom(co.x + w / 2, co.y), lambda c, n, k: n.z < -0.9 and c.z < 2.0)
-    # The lens's recess, round the lens: dark.
-    paint(obj, mat, swatch("gap"), lambda c, n, k: 0.05 < c.y < 1.5 and lx0 - 1 < c.x < lx1 + 1 and lz0 - 3 < c.z < lz1 + 1)
-    return obj
+    def printed(self, obj):
+        """The case's printing on a part of it: each view where the part faces it, plain where it faces between two."""
+        m, mat = self.m, self.mats["case"]
+        w, h, d = m["width"], m["height"], m["depth"]
+        face, back = self.atlas.uv("face", w, h), self.atlas.uv("back", w, h)
+        right, left = self.atlas.uv("right", d, h), self.atlas.uv("left", d, h)
+        top, bottom = self.atlas.uv("top", w, d), self.atlas.uv("bottom", w, d)
+        self.tint(obj, mat, "case")
+        for uv, keep in ((lambda co: face(co.x + w / 2, h - co.z), lambda c, n, k: n.y < -0.35),
+                         (lambda co: back(w / 2 - co.x, h - co.z), lambda c, n, k: n.y > 0.7),
+                         (lambda co: right(co.y, h - co.z), lambda c, n, k: n.x > 0.8 and c.x > w / 2 - 2.5),
+                         (lambda co: left(d - co.y, h - co.z), lambda c, n, k: n.x < -0.8 and c.x < 2.5 - w / 2),
+                         (lambda co: top(co.x + w / 2, d - co.y), lambda c, n, k: n.z > 0.8 and c.z > h - 2.5),
+                         (lambda co: bottom(co.x + w / 2, co.y), lambda c, n, k: n.z < -0.8 and c.z < 4.0)):
+            paint(obj, mat, uv, keep)
+        return obj
 
 
-def shell(kind, m, mats):
-    w, h, d = m["width"], m["height"], m["depth"]
-    part = H.body(kind, L.body_outline(kind), d, mats["case"], front=m["round"][0], back=m["round"][1])
-    lens = m["lens"]
-    boolean(part, plate("recess", L.lens_outline(kind, grow=lens["gap"]), -1.0, lens["recess"], mats["case"]))
-    (bx0, bx1), bz0 = m["bay"]["x"], m["bay"]["z0"]
-    boolean(part, box("bay", bx0, bx1, d - m["bay"]["deep"], d + 5.0, bz0, h + 5.0, mats["case"]))
-    if kind == "gb":
-        s = m["speaker"]
-        cutters = [plate("slot", H.stadium(s["first"][0] + s["step"][0] * k, s["first"][1] + s["step"][1] * k,
-                                           s["length"], s["width"], s["slant"], n=4), -1.0, s["deep"], mats["case"])
-                   for k in range(s["count"])]
-        boolean(part, join(cutters, "slots"))
-    paint_shell(part, m, mats["case"])
-    if kind == "gb":
-        s = m["speaker"]
-        ux, uz = math.cos(math.radians(s["slant"])), math.sin(math.radians(s["slant"]))
+# ---- The case --------------------------------------------------------------------------------------------------------
 
-        def in_slot(c):
-            for k in range(s["count"]):
-                dx, dz = c.x - s["first"][0] - s["step"][0] * k, c.z - s["first"][1] - s["step"][1] * k
-                if abs(dx * ux + dz * uz) <= s["length"] / 2 + 0.3 and abs(dz * ux - dx * uz) <= s["width"] / 2 + 0.3:
-                    return True
-            return False
-        paint(part, mats["case"], swatch("slot"), lambda c, n, k: 0.05 < c.y < s["deep"] + 0.5 and in_slot(c))
-    return part
+def slots(m):
+    s = m["speaker"]
+    return [H.stadium(s["first"][0] + s["step"][0] * k, s["first"][1] + s["step"][1] * k, s["length"], s["width"], s["slant"])
+            for k in range(s["count"])]
 
 
-def back_plates(kind, m, mats):
-    """What stands off the back: the DMG's label panel, battery cover and its latch; the Color's batteries' bulge."""
-    d = m["depth"]
-    out = []
-    if kind == "gb":
-        for rect, r, depth in ((m["panel"]["rect"], 1.5, m["panel"]["out"]), (m["cover"]["rect"], 1.2, m["cover"]["out"]),
-                               (m["cover"]["tab"], 0.8, m["cover"]["out"])):
-            x0, x1, z0, z1 = rect
-            part = plate("plate", L.rounded_rect(x0, x1, z0, z1, (r, r, r, r), n=4), d - 0.4, d + depth, mats["case"])
-            bevel(part, 0.3, segments=1)
-            out.append(part)
-    else:
-        x0, x1, z0, z1 = m["bulge"]["rect"]
-        r = m["bulge"]["r"]
-        part = plate("bulge", L.rounded_rect(x0, x1, z0, z1, (r, r, r, r), n=6), d - 1.0, d + m["bulge"]["out"],
-                     mats["case"])
-        bevel(part, 1.4, segments=3)
-        out.append(part)
-    return out
+def rims(c):
+    """A line round each thing let into the face, a little way off, so the shade at its edge stays there."""
+    m = c.m
+    x, z = m["dpad"]["at"]
+    arm, half = m["dpad"]["hole"]
+    out = [L.lens_outline(c.kind, grow=m["lens"]["gap"] + 1.0), H.cross(x, z, arm + 1.1, half + 1.1)]
+    out += [H.circle(*m["buttons"][name], m["buttons"]["hole"] + 1.1, 24) for name in ("b", "a")]
+    return out + [pill_outline(m, name, m["pills"]["dish"][0] + 1.0) for name in ("select", "start")]
 
 
-def lens_part(kind, m, mats):
-    lens = m["lens"]
+def pill_outline(m, name, grow=0.0):
+    p = m["pills"]
+    length, width = p["size"]
+    return H.stadium(*p[name], length + 2 * grow, width + 2 * grow, p["slant"], n=7)
+
+
+def case(c):
+    """The case and the wells let into its face."""
+    m, mat = c.m, c.mats["case"]
+    line = shell.Outline(m)
+    around, back_ring, rings = shell.walls(m, line, mat)
+    d, b, dish = m["dpad"], m["buttons"], m["pills"]["dish"]
+    cross = [(d["at"][0] + x, d["at"][1] + z) for x, z in H.cross(0.0, 0.0, *d["hole"])]
+    rounds = [H.circle(*b[name], b["hole"], 28) for name in ("b", "a")]
+    grooves = slots(m) if c.kind == "gb" else []
+    recess = L.lens_outline(c.kind, grow=m["lens"]["gap"])
+    dishes = [(pill_outline(m, name, 0.25 + dish[0]), pill_outline(m, name, 0.25), dish[1]) for name in ("select", "start")]
+    parts = [c.printed(shell.one([around, shell.face(m, line, rings, [recess, cross] + rounds + grooves, dishes, rims(c), mat),
+                                  shell.rear(m, line, back_ring, mat)]))]
+    wells = shell.sunk(line, recess, 0.0, m["lens"]["recess"], mat, "gap", "gap", c.tint)
+    for hole in [cross] + rounds:
+        wells += shell.sunk(line, hole, 0.0, 3.6, mat, "deep", "deep", c.tint)
+    for _, inner, deep in dishes:
+        wells += shell.sunk(line, inner, deep, 2.9, mat, "deep", "deep", c.tint)
+    for k, hole in enumerate(grooves):
+        wells += slot(c, line, hole, k)
+    return parts + wells
+
+
+def slot(c, line, hole, k):
+    """One of the DMG's speaker slots: a groove, open through its floor but for its foot, the first not open at all."""
+    s, mat = c.m["speaker"], c.mats["case"]
+    parts = shell.sunk(line, hole, 0.0, s["deep"], mat, "case", "case", c.tint)
+    if k == 0:
+        return parts
+    a = math.radians(s["slant"])
+    x, z = s["first"][0] + s["step"][0] * k, s["first"][1] + s["step"][1] * k
+    open_ = H.stadium(x - 0.09 * s["length"] * math.cos(a), z - 0.09 * s["length"] * math.sin(a), s["length"] * 0.8, s["width"] * 0.72, s["slant"])
+    return parts + [c.tint(quads("open", [([(px, s["deep"] - line.height(px, pz) - 0.06, pz) for px, pz in open_], (0, -1, 0))], mat), mat, "slot")]
+
+
+def lens_part(c):
+    """The lens: its rim, its front round the window, and the LCD behind it, the `video` material across the two."""
+    m, lens, mat, video = c.m, c.m["lens"], c.mats["case"], c.mats["video"]
     x0, x1, z0, z1 = lens["rect"]
-    part = plate("lens", L.lens_outline(kind), lens["front"], lens["recess"] - 0.05, mats["case"])
-    paint(part, mats["case"], swatch("lens"), lambda c, n, k: True)
-    paint(part, mats["video"], lambda co: ((co.x - x0) / (x1 - x0), (co.z - z0) / (z1 - z0)),
-          lambda c, n, k: n.y < -0.9)
-    return part
+    outline, up = L.lens_outline(c.kind), lens["up"]
+    wx0, wx1, wz0, wz1 = m["window"]
+    window = L.rounded_rect(wx0, wx1, wz0, wz1, (0.5,) * 4, n=2)
+    rim = strip("rim", [[(x, y, z) for x, z in points] for points, y in (
+        (outline, lens["recess"]), (outline, 0.15 - up), (H.inset(outline, 0.15), -up))], mat, closed=True)
+    sheet = CutSheet()
+    sheet.cut([(H.inset(outline, 0.15), True), (window, True)], lambda x, z: up)
+
+    def into(x, z):
+        return inside(outline, x, z) and not inside(window, x, z)
+    front = sheet.build("lens", into, video, place=lambda x, z, h: (x, -h, z))
+    lcd = quads("lcd", [([(x, lens["lcd"], z) for x, z in window], (0, -1, 0))], video)
+    for part in (front, lcd):
+        paint(part, video, lambda co: ((co.x - x0) / (x1 - x0), (co.z - z0) / (z1 - z0)), lambda s, n, k: True)
+    ring = list(reversed(window))
+    sides = strip("window", [[(x, lens["lcd"], z) for x, z in ring], [(x, -up, z) for x, z in ring]], mat, closed=True)
+    return [smoothed(c.tint(rim, mat, "lens"), 40.0), front, lcd, c.tint(sides, mat, "wall")]
 
 
-def wheels(m, mats):
-    w = m["width"]
-    out = []
+def back_plates(c):
+    """What stands off the back: the DMG's label panel and its battery cover's latch; the Color's batteries' bulge and the
+    shoulders either side of the bay's foot."""
+    m, mat, d = c.m, c.mats["case"], c.m["depth"]
+
+    def standing(name, rect, r, out, edge, steps=2):
+        part = plate(name, L.rounded_rect(*rect, (r,) * 4, n=5), d - 0.6, d + out, mat)
+        bevel(part, edge, segments=steps)
+        return smoothed(c.printed(part), 40.0)
+    if c.kind == "gb":
+        return [standing("panel", m["panel"]["rect"], 1.5, m["panel"]["out"], 0.4),
+                standing("tab", m["cover"]["tab"], 0.8, m["panel"]["out"] - 0.1, 0.3)]
+    x0, x1 = m["rails"]["x"]
+    z0, z1 = m["rails"]["z"]
+    return [standing("bulge", m["bulge"]["rect"], m["bulge"]["r"], m["bulge"]["out"], 2.6, 4)] + [
+        standing("rail", (min(s * x0, s * x1), max(s * x0, s * x1), z0, z1), 2.5, m["rails"]["out"], 0.8, 2) for s in (1, -1)]
+
+
+def wheels(c):
+    m, w, out = c.m, c.m["width"], []
     for wh in m["wheels"]:
-        r, n = wh["r"], 48
-        teeth = [(r - (0.0 if k % 2 == 0 else 0.35)) for k in range(n)]
-        cx = wh["side"] * (w / 2 - r + wh["out"])
-        outline = [(cx + teeth[k] * math.cos(2 * math.pi * k / n), wh["z"] + teeth[k] * math.sin(2 * math.pi * k / n))
+        r, n, cx = wh["r"], 60, wh["side"] * (c.m["width"] / 2 - wh["r"] + wh["out"])
+        outline = [(cx + (r - 0.45 * (k % 2)) * math.cos(2 * math.pi * k / n), wh["z"] + (r - 0.45 * (k % 2)) * math.sin(2 * math.pi * k / n))
                    for k in range(n)]
-        part = plate("wheel", outline, wh["y"][0], wh["y"][1], mats["case"])
-        paint(part, mats["case"], swatch("wheel"), lambda c, n, k: True)
-        out.append(part)
+        # Only what stands out of the case.
+        outline = [(x, z) for x, z in outline if abs(x) > w / 2 - 1.5]
+        if wh["side"] < 0:
+            outline.sort(key=lambda p: -p[1])
+        else:
+            outline.sort(key=lambda p: p[1])
+        part = solid("wheel", [[(x, y, z) for x, z in outline] for y in wh["y"]], c.mats["case"])
+        out.append(c.tint(part, c.mats["case"], "wheel"))
     return out
+
+
+def link_port(c):
+    """The Color's link port, standing out of its left side."""
+    p, w, mat = c.m["port"], c.m["width"] / 2, c.mats["case"]
+    (z0, z1), (y0, y1), x = p["z"], p["y"], -w - p["out"]
+    rings = [[(at, y, z) for y, z in L.rounded_rect(y0 - g, y1 + g, z0 - g, z1 + g, (1.5,) * 4, n=3)] for at, g in ((-w + 0.6, 1.8), (-w - 0.1, 1.2), (x, 0.0))]
+    hood = c.tint(solid("port", rings, mat), mat, "case")
+    hole = [(x - 0.05, y, z) for y, z in L.rounded_rect(y0 + 0.8, y1 - 0.8, z0 + 0.8, z1 - 0.8, (1.0,) * 4, n=2)]
+    return [smoothed(hood, 40.0), c.tint(quads("socket", [(hole, (-1, 0, 0))], mat), mat, "port")]
 
 
 # ---- The controls ----------------------------------------------------------------------------------------------------
 
-def dpad(kind, m, mats):
-    d = m["dpad"]
-    a, half = d["arm"] / 2, d["width"] / 2
-    part = plate("dpad", H.cross(0.0, 0.0, a, half), -d["out"], 1.0, mats["gloss"])
-    bevel(part, 0.7, segments=2, angle=50)
-    uv = atlas_uv(L.PRINT_ATLAS, m["print_regions"]["dpad"], 2 * a, 2 * a)
-    paint(part, mats["gloss"], swatch("dark"), lambda c, n, k: True)
-    paint(part, mats["gloss"], lambda co: uv(co.x + a, a - co.z), lambda c, n, k: n.y < -0.9)
+def dpad(c):
+    d, mat = c.m["dpad"], c.mats["gloss"]
+    a, half, out = d["arm"] / 2, d["width"] / 2, d["out"]
+    part = plate("dpad", H.cross(0.0, 0.0, a, half), -out, 2.4, mat)
+    bevel(part, 0.65, segments=2, angle=50)
+    uv = c.atlas.uv("dpad", 2 * a, 2 * a)
+    c.tint(part, mat, "dark")
+    paint(part, mat, lambda co: uv(co.x + a, a - co.z), lambda s, n, k: n.y < -0.9)
     return smoothed(part, 50.0)
 
 
-def button(kind, m, mats, name):
-    b = m["buttons"]
+def button(c, name):
+    """B or A: a flat top, hollowed a hair, its rim rounded."""
+    b, mat = c.m["buttons"], c.mats["gloss"]
     r, h = b["r"], b["out"]
-    profile = [(0.0, -1.5), (r, -1.5), (r, h * 0.55)] + [(r * math.cos(math.pi / 2 * k / 5),
-                                                          h * 0.55 + h * 0.45 * math.sin(math.pi / 2 * k / 5))
-                                                         for k in range(1, 6)]
-    part = lathe(name, profile, mats["gloss"], 28)
+    profile = [(r, -2.4), (r, h - 0.75), (r - 0.12, h - 0.38), (r - 0.4, h - 0.12), (r - 0.85, h), (r * 0.5, h - 0.1), (0.0, h - 0.14)]
+    part = lathe(name, profile, mat, 32)
     part.data.transform(Matrix.Rotation(math.radians(90.0), 4, "X"))
-    paint(part, mats["gloss"], swatch("ab"), lambda c, n, k: True)
-    if kind == "gbc":
-        uv = atlas_uv(L.PRINT_ATLAS, m["print_regions"]["btn_" + name[-1]], 2 * r, 2 * r)
-        paint(part, mats["gloss"], lambda co: uv(co.x + r, r - co.z), lambda c, n, k: n.y < -0.6)
-    return flat_caps(smoothed(part, 50.0), area=1.0)
+    c.tint(part, mat, "ab" if c.kind == "gb" else "dark")
+    if c.kind == "gbc":
+        uv = c.atlas.uv("btn_" + name[-1], 2 * r, 2 * r)
+        paint(part, mat, lambda co: uv(co.x + r, r - co.z), lambda s, n, k: n.y < -0.8)
+    return smoothed(part, 60.0)
 
 
-def pill(kind, m, mats, name):
-    p = m["pills"]
+def pill(c, name):
+    p, mat = c.m["pills"], c.mats["case"]
     length, width = p["size"]
-    part = plate(name, H.stadium(0.0, 0.0, length, width, p["slant"], n=8), -p["out"], 0.8, mats["case"])
-    bevel(part, min(0.6, width / 4), segments=2, angle=50)
-    paint(part, mats["case"], swatch("rubber"), lambda c, n, k: True)
-    return smoothed(part, 50.0)
+    rings = [[(x, y, z) for x, z in H.stadium(0.0, 0.0, length - 2 * g, width - 2 * g, p["slant"], n=7)]
+             for y, g in ((2.4, 0.0), (0.35 - p["out"], 0.0), (0.1 - p["out"], 0.2), (-p["out"], 0.6))]
+    part = solid(name, list(reversed(rings)), mat)
+    return smoothed(c.tint(part, mat, "rubber" if c.kind == "gb" else "dark"), 50.0)
 
 
-def switch(m, mats):
-    s = m["switch"]
-    sw, sh = s["size"]
+def switch(c):
+    """The power switch at its middle: the DMG's stands on its top, the Color's in a slot in its right side."""
+    s, mat = c.m["switch"], c.mats["case"]
+    length, out = s["size"]
     y0, y1 = s["y"]
-    part = box("switch", -sw / 2, sw / 2, y0, y1, -1.0, sh, mats["case"])
-    bevel(part, 0.6, segments=2)
-    paint(part, mats["case"], swatch("case"), lambda c, n, k: True)
-    return smoothed(part, 40.0)
+    if c.kind == "gb":
+        rings = [[(x, y, z) for x, y in L.rounded_rect(-length / 2 + g, length / 2 - g, y0 + g, y1 - g, (1.2,) * 4, n=3)]
+                 for z, g in ((-1.0, 0.0), (out - 0.5, 0.0), (out, 0.5))]
+        return smoothed(c.tint(solid("switch", rings, mat), mat, "rubber"), 40.0)
+    # Ridged across: a tall ridge in its middle and lower ones either side.
+    side = [(-1.0, -length / 2)] + [(x, z) for z, x in ((-length / 2, 0.35), (-2.0, 0.35), (-1.9, 0.0), (-1.3, 0.0), (-1.2, out), (1.2, out),
+                                                        (1.3, 0.0), (1.9, 0.0), (2.0, 0.35), (length / 2, 0.35))] + [(-1.0, length / 2)]
+    return c.tint(solid("switch", [[(x, y, z) for x, z in side] for y in (y0, y1)], mat), mat, "wheel")
 
 
-def cartridge(m, mats):
+def cartridge(c):
     """The cartridge, its bottom edge's middle at its origin, its label towards +y (the console's back)."""
-    w, hh, t = m["cart"]["size"]
-    part = plate("cartridge", L.cart_outline((w, hh, t)), -t / 2, t / 2, mats["cart"])
+    w, hh, t = c.m["cart"]["size"]
+    mat, atlas = c.mats["cart"], L.CART_ATLAS
+
+    def uv(region):
+        rx, ry, rw, rh = L.CART_REGIONS[region]
+        return lambda a, b: ((rx + a / w * rw) / atlas[0], 1 - (ry + b / hh * rh) / atlas[1])
+    part = plate("cartridge", L.cart_outline((w, hh, t)), -t / 2, t / 2, mat)
     bevel(part, 0.5, segments=2)
-    size = L.CART_ATLAS
-    label = atlas_uv(size, L.CART_REGIONS["label"], w, hh)
-    front = atlas_uv(size, L.CART_REGIONS["front"], w, hh)
-    paint(part, mats["cart"], swatch("edge", L.CART_SWATCHES, size), lambda c, n, k: True)
-    paint(part, mats["cart"], lambda co: label(w / 2 - co.x, hh - co.z), lambda c, n, k: n.y > 0.9)
-    paint(part, mats["cart"], lambda co: front(co.x + w / 2, hh - co.z), lambda c, n, k: n.y < -0.9)
-    return flat_caps(smoothed(part, 40.0))
+    label, front = uv("label"), uv("front")
+    ex, ey = L.CART_SWATCHES["edge"]
+    paint(part, mat, lambda co: (ex / atlas[0], 1 - ey / atlas[1]), lambda s, n, k: True)
+    paint(part, mat, lambda co: label(w / 2 - co.x, hh - co.z), lambda s, n, k: n.y > 0.9)
+    paint(part, mat, lambda co: front(co.x + w / 2, hh - co.z), lambda s, n, k: n.y < -0.9)
+    return smoothed(part, 40.0)
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
@@ -283,7 +326,7 @@ def timeline(kind, m):
         on = smooth(phase(f, *T["switch_on"])) * (1 - smooth(phase(f, *T["switch_off"])))
         spin = TILT * (directions(f, "right") - directions(f, "left"))
         pitch = TILT * (directions(f, "down") - directions(f, "up"))
-        return {"cartridge": cart, "switch": Pose(x=travel * on), "dpad": Pose(spin=spin, pitch=pitch),
+        return {"cartridge": cart, "switch": Pose(x=travel * on) if kind == "gb" else Pose(z=travel * on), "dpad": Pose(spin=spin, pitch=pitch),
                 "start": Pose(y=PRESS * tap(f, T["start"], 3)),
                 "button_a": Pose(y=PRESS * max([tap(f, play + f0) for f0 in mv["a"]] + [0.0])),
                 "button_b": Pose(y=PRESS * max([tap(f, play + f0) for f0 in mv["b"]] + [0.0]))}
@@ -298,32 +341,36 @@ def main():
     m = L.MODELS[kind]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
-    load = lambda name: bpy.data.images.load(os.path.join(images, f"{kind}_{name}.png"))
+
+    def load(name):
+        return bpy.data.images.load(os.path.join(images, f"{kind}_{name}.png"))
     printed = load("print")
-    mats = materials(dict(case="#FFFFFF", gloss="#FFFFFF", cart="#FFFFFF", video="#FFFFFF"), ROUGHNESS[kind],
-                     dict(case=printed, gloss=printed, cart=load("cart"), video=load("screen")))
+    c = Case(kind, materials(dict.fromkeys(ROUGHNESS[kind], "#FFFFFF"), ROUGHNESS[kind],
+                             dict(case=printed, gloss=printed, cart=load("cart"), video=load("screen"))))
 
     w, h, d = m["width"], m["height"], m["depth"]
-    p = m["pills"]
-    select = pill(kind, m, mats, "select")
+    p, b, s = m["pills"], m["buttons"], m["switch"]
+    select = pill(c, "select")
     select.data.transform(Matrix.Translation((p["select"][0], 0.0, p["select"][1])))
-    parts_of_set = [shell(kind, m, mats), lens_part(kind, m, mats), select] + back_plates(kind, m, mats) + wheels(m, mats)
-    for part in parts_of_set[3:]:
-        if part.name.startswith(("plate", "bulge")):
-            paint_shell(part, m, mats["case"])
-    whole = flat_caps(smoothed(join(parts_of_set, kind), 40.0))
+    whole = join(case(c) + lens_part(c) + [select] + back_plates(c) + wheels(c) + (link_port(c) if kind == "gbc" else []), kind)
 
-    s = m["switch"]
     hh, t = m["cart"]["size"][1], m["cart"]["size"][2]
     seat = Vector((0.0, d - m["cart"]["back"] - t / 2, h + m["cart"]["protrudes"] - hh))
-    b = m["buttons"]
-    parts = {"cartridge": (cartridge(m, mats), seat),
-             "switch": (switch(m, mats), Vector((s["x"], 0.0, h))),
-             "dpad": (dpad(kind, m, mats), Vector((m["dpad"]["at"][0], 0.0, m["dpad"]["at"][1]))),
-             "button_b": (button(kind, m, mats, "button_b"), Vector((b["b"][0], 0.0, b["b"][1]))),
-             "button_a": (button(kind, m, mats, "button_a"), Vector((b["a"][0], 0.0, b["a"][1]))),
-             "start": (pill(kind, m, mats, "start"), Vector((p["start"][0], 0.0, p["start"][1])))}
-    finish(kind, whole, parts, timeline(kind, m), L.LENGTH, TILT_YAW, TILT_PITCH, out, m["name"])
+    places = {"switch": Vector((s["x"], 0.0, h) if kind == "gb" else (w / 2, 0.0, s["z"])),
+              "dpad": Vector((m["dpad"]["at"][0], 0.0, m["dpad"]["at"][1])),
+              "button_b": Vector((b["b"][0], 0.0, b["b"][1])), "button_a": Vector((b["a"][0], 0.0, b["a"][1])),
+              "start": Vector((p["start"][0], 0.0, p["start"][1]))}
+    moving = {"switch": switch(c), "dpad": dpad(c), "button_b": button(c, "button_b"), "button_a": button(c, "button_a"),
+              "start": pill(c, "start")}
+    for name, part in moving.items():
+        part.location = places[name]
+    everything = [whole] + list(moving.values())
+    shade(everything, everything, reach=7.0, strength=0.7, rays=64)
+    lit(everything, L.plastic, TURNED)
+    cart = cartridge(c)
+    shade([cart], [], strength=0.0)
+    finish(kind, whole, dict({"cartridge": (cart, seat)}, **{name: (part, places[name]) for name, part in moving.items()}),
+           timeline(kind, m), L.LENGTH, L.YAW, L.PITCH, out, m["name"], shaded=True)
 
 
 if __name__ == "__main__":

@@ -1,39 +1,40 @@
 """The Game Boy's and Game Boy Color's measurements, shared by game_boy_print.py (which draws their printing and their
-screens), game_boy_video.py (which draws their cards' videos) and game_boy.py (which builds them). Plain Python:
-Blender's Python imports it too.
+screens), game_boy_video.py (which draws their cards' videos), game_boy_shell.py (their cases) and game_boy.py (which
+builds them). Plain Python: Blender's Python imports it too.
 
 Two handhelds, standing up and facing the viewer in handheld.py's frame: millimetres, x from the middle (left to
-right), z up from the bottom edge, y back from the face (0) to the shell's back (DEPTH).
+right), z up from the bottom edge, y back from the face (0) to the back (DEPTH).
 
-- `gb`: the original Game Boy, DMG-01 (1989), in its warm grey: 90 x 148 x 32 mm (Nintendo's size; the shell is 30 deep,
-  the label panel and the battery cover stand off its back). Measured from straight photographs of its face, back and
-  ends on Wikimedia Commons ("Nintendo Game Boy DMG-01-0242" to "-0247", the face at 18.2 pixels a millimetre) and
-  Evan-Amos's "Game-Boy-Original" for the lens's printing: the lens set into the face with its big bottom right
-  corner, the window onto the LCD (47 x 42.3 mm, 160 x 144 pixels), DOT MATRIX WITH STEREO SOUND between magenta and navy
-  stripes, the BATTERY light; Nintendo GAME BOY; the black D-pad, the magenta B and A, the grey rubber SELECT and START
-  slanting, the six speaker slots, PHONES; the power switch on the top's left with OFF-ON on the strip above the face;
-  the volume wheel and EXT. CONNECTOR in the right end, the contrast wheel and DC 6V in the left; on the back the
-  cartridge's open bay at the top, the label panel and its screws, the ribbed band and the battery cover.
-- `gbc`: a Game Boy Color, CGB-001 (1998), in Dandelion: 78 x 133.5 x 27.4 mm (Nintendo's). Measured from a straight
-  photograph of a yellow one ("Game-Boy-Color-Yellow", 15.2 pixels a millimetre) and a flatbed scan of a green one: the
-  black lens with its bowed bottom edge, the window onto the TFT (44.6 x 38.1 mm: its pixels are a little wider than they
-  are tall), the POWER light and its arcs, GAME BOY COLOR; COMM. over the infrared port; the Nintendo racetrack; the dark
-  D-pad, B and A with their letters, SELECT and START, the speaker's holes; the power switch on the top's left, the
-  volume wheel and the link port in the left end; on the back the cartridge's bay and the batteries' bulge.
+- `gb`: the original Game Boy, DMG-01 (1989), 90 x 148 x 32 mm (Nintendo's size). The plan is a straight photograph's
+  (Commons, "Nintendo Game Boy DMG-01-0246": only measured) and Evan-Amos's "Game-Boy-FL", "-FR" and "Game-Boy-Original"
+  (public domain): patches of the straight one were found in the others and in three more of its set, and one adjustment
+  solved every camera with the face's plane, to about 0.3 mm. Each photograph was then redrawn square on, on the face and
+  on each side: the seam 15 mm back all round, the groove across the face and round the sides under the top strip, the
+  strip's two cuts, the 13 ribs of the back half, the wheels' and sockets' places. Where the two views from the left and
+  the right disagree gives a part's height: B, A and the D-pad stand 1.6 mm off the face, SELECT and START level with it.
+- `gbc`: a Game Boy Color, CGB-001 (1998), in Dandelion, 78 x 133.5 x 27.4 mm (Nintendo's). The plan is off straight
+  photographs of a yellow one and of a purple one ("Game-Boy-Color-Yellow" and "-Purple", public domain), which agree to
+  about 1 mm; the sides, the top and
+  the back are read off Evan-Amos's four of a purple one (public domain): the power switch in the right side, the volume
+  wheel and the link port in the left, four ridges on each, the infrared window at the left of the top. Its face is flat
+  between two lines 26.5 mm either side of the middle and above a bowed one near the foot, and falls away outside them.
 
-Each card has two textures besides its screen's: the print (PRINT_ATLAS, PRINT_REGIONS: the face, the back, the ends,
-the top and the bottom, each seen square on; the D-pad's top and, on the Color, the buttons' letters; and swatches, each
-a block's middle) and the cartridge's (CART_ATLAS, CART_REGIONS: its label side and its other side). A region is (x, y,
-width, height) in pixels.
+Each card has two textures besides its screen's: the print (ATLAS, REGIONS: the face, the back, the ends, the top and
+the bottom, each seen square on; the D-pad's top and the Color's buttons' letters; and swatches, each a block's middle)
+and the cartridge's (CART_ATLAS, CART_REGIONS: its label side and its other side). A region is (x, y, width, height) in
+pixels.
 
-The lens is the card's screen: a `video` material across the whole of it (LENS's box), its texture the lens switched
-off, and its video (game_boy_video.py) the lens through the focused clip, frame for frame: the light, the LCD at two
-video pixels a dot (LCD_PX: where its 320 x 288 block is in the video's VIDEO pixels), the lens's printing round it.
+The lens is the card's screen: a `video` material across the whole of it (the lens's box), its window sunk to the LCD
+behind it; its texture the lens switched off, and its video (game_boy_video.py) the lens through the focused clip, frame
+for frame: the light, the LCD at two video pixels a dot (LCD_PX: where its 320 x 288 block is in the video's VIDEO
+pixels), the lens's printing round it.
 
 The focused clip's timing (TIMING, frames at FPS) is shared by game_boy.py and game_boy_video.py.
 """
 
 import math
+import os
+import re
 
 FPS = 30
 LENGTH = 300                      # 10 s
@@ -62,68 +63,83 @@ def rounded_rect(x0, x1, z0, z1, radii, bow=0.0, n=8):
     if bow:
         # The bottom edge, from the bottom left corner's end to the bottom right's start, sagging bow at its middle.
         a, b = x0 + bl, x1 - br
-        sag = [(a + (b - a) * k / 8, z0 - bow * math.sin(math.pi * k / 8)) for k in range(1, 8)]
+        sag = [(a + (b - a) * k / 12, z0 - bow * math.sin(math.pi * k / 12)) for k in range(1, 12)]
         pts = pts + sag
     return pts
 
 
+# Where each view of a console is in its print atlas.
+VIEWS = dict(back=(600, 4, 276, 454), right=(884, 4, 134, 592), left=(600, 466, 98, 454), top=(706, 604, 306, 109),
+             bottom=(706, 722, 306, 109), dpad=(706, 840, 124, 124), btn_a=(838, 840, 80, 80), btn_b=(926, 840, 80, 80))
+
 MODELS = {
     "gb": dict(
         name="Game Boy",
-        width=90.0, height=148.0, depth=30.0,
-        corners=(4.0, 20.0, 3.0, 3.0),            # bottom left, bottom right, top right, top left
-        round=(1.8, 2.5),                         # the face's edge and the back's, rounded over
-        # The lens: its box and corners; set this deep into a recess this much wider than it.
-        lens=dict(rect=(-38.2, 38.2, 77.9, 136.1), radii=(2.5, 8.5, 2.5, 2.5), bow=0.0, front=0.25, recess=0.8, gap=0.3),
-        window=(-24.6, 24.6, 83.4, 129.7),        # the dark frame round the LCD, on the lens
-        led=dict(at=(-32.0, 113.9), r=1.25),
-        dpad=dict(at=(-25.8, 46.9), arm=22.4, width=8.0, out=2.8),
-        buttons=dict(b=(18.9, 44.9), a=(33.6, 51.5), r=5.0, out=3.0),
-        pills=dict(select=(-11.7, 25.1), start=(3.6, 25.1), size=(13.0, 3.6), slant=22.5, out=1.5),
-        speaker=dict(first=(15.6, 9.4), step=(4.38, 2.48), count=6, length=13.7, width=1.7, slant=-59.8, deep=2.0),
-        switch=dict(x=-29.4, y=(2.6, 6.6), size=(5.0, 2.2), travel=6.0),     # its OFF place; y its front and back
-        wheels=[dict(side=1, z=97.6, r=6.5, out=1.2, y=(9.0, 13.0)), dict(side=-1, z=103.0, r=6.5, out=1.2, y=(9.0, 13.0))],
-        bay=dict(x=(-30.0, 30.0), z0=119.0, deep=9.0),                       # the cartridge's open bay, from the back
-        panel=dict(rect=(-35.0, 35.0, 76.0, 119.0), out=1.2),                # the label panel standing off the back
-        cover=dict(rect=(-32.0, 32.0, 2.0, 63.0), out=0.8, tab=(-9.0, 9.0, 62.0, 75.0)),
+        width=90.0, height=148.0, depth=30.0,     # to the back's flat: the label panel stands off it
+        corners=(4.5, 21.3, 5.0, 5.0),            # bottom left, bottom right, top right, top left
+        # The edges: how far in the face's rounding starts and how far back it goes; wider round the big corner; the back's.
+        edge=dict(front=3.0, deep=3.0, corner=7.5, back=9.0),
+        seam=15.0,
+        groove=dict(z=140.4, half=0.65, deep=0.8, cuts=38.2),               # under the top strip, and the strip's two cuts
+        ribs=dict(z=(25.2, 76.4), count=13, deep=0.9),
+        # The lens: its box and corners, its front's height off the face, the recess round it, the LCD behind it.
+        lens=dict(rect=(-38.06, 38.07, 78.4, 135.9), radii=(2.5, 11.0, 2.5, 2.5), bow=0.0, up=0.0, recess=1.9, gap=0.3,
+                  lcd=1.7),
+        window=(-24.3, 23.9, 85.1, 128.7),
+        led=dict(at=(-32.4, 113.8), r=1.2),
+        dpad=dict(at=(-26.1, 47.5), arm=21.2, width=7.7, out=1.6, hole=(11.25, 4.2), dimple=2.7),
+        buttons=dict(b=(18.6, 46.0), a=(33.0, 52.7), r=5.3, hole=5.85, out=1.7),
+        pills=dict(select=(-12.0, 25.8), start=(3.2, 25.8), size=(11.0, 3.5), slant=24.0, out=0.1, dish=(1.3, 0.8)),
+        speaker=dict(first=(14.95, 9.65), step=(4.43, 2.45), count=6, length=14.0, width=1.75, slant=-66.3, deep=1.5),
+        switch=dict(x=-34.0, y=(17.5, 21.5), size=(5.0, 2.0), travel=6.0),   # its OFF place; y its front and back
+        wheels=[dict(side=1, z=98.5, r=7.0, out=0.7, y=(15.4, 19.6)), dict(side=-1, z=102.2, r=7.0, out=0.3, y=(8.0, 11.0))],
+        bay=dict(x=(-30.0, 30.0), z0=121.0, deep=9.2),                       # the cartridge's open bay, from the back
+        panel=dict(rect=(-34.7, 34.7, 77.4, 120.9), out=0.8),                # the label panel standing off the back
+        cover=dict(rect=(-31.6, 31.6, 4.2, 65.3), tab=(-8.6, 8.6, 65.3, 77.0)),
+        racetracks=dict(power=(-25.7, 144.0, 17.2, 3.7), phones=(-4.3, 4.8, 14.1, 3.8)),
         cart=dict(kind="dmg", size=(57.0, 65.0, 8.0), protrudes=1.0, back=0.5),
-        colours=dict(case="#C9C4BF", lens="#5D5C66", frame="#1F2025", lcd_off="#8E9660", led_off="#4A2324",
-                     led_lit="#FF3424", navy="#2C2A8C", magenta="#9A1E5C", stripe_navy="#2D2F8C", ab="#A8195E",
-                     dpad="#1B1B1E", rubber="#8B878E", slot="#3C3A38", cart="#A3A1A6", wheel="#4A484C", port="#2A2A2E",
-                     gap="#2E2D33", screw="#8F8B88", sticker="#D9D7DE"),
+        colours=dict(case="#DDDAC9", lens="#7F7D88", wall="#8C8B90", lcd_off="#8E9660", led_off="#43282A",
+                     led_lit="#FF3424", navy="#30308E", magenta="#A0205E", stripe_navy="#2D2F8C", ab="#A41C5C",
+                     dpad="#1F2022", rubber="#97949B", slot="#1A1A1B", cart="#A3A1A6", wheel="#2C2B2F", port="#2A2A2E",
+                     gap="#9A98A0", sticker="#C9CAD6"),
         # The video: the lens's box at two video pixels a dot; the LCD's 320 x 288 block in it.
-        video=(520, 396), lcd_px=(100, 57, 320, 288),
-        print_regions=dict(face=(0, 0, 450, 740), back=(458, 0, 270, 444), right=(736, 0, 90, 444),
-                           left=(834, 0, 90, 444), top=(458, 452, 270, 90), bottom=(458, 550, 270, 90),
-                           dpad=(736, 452, 180, 180)),
+        video=(518, 392), lcd_px=(98, 54, 320, 288),
+        print_regions=dict(VIEWS, face=(4, 4, 584, 960)),
         made_up=("Kaleidrop (Europe)", "megadrive"),
         code="DMG-KDP-EUR",
     ),
     "gbc": dict(
         name="Game Boy Color",
-        width=78.0, height=133.5, depth=24.0,
-        corners=(12.0, 12.0, 3.6, 3.6),
-        round=(3.0, 3.0),
-        lens=dict(rect=(-34.05, 34.05, 68.3, 128.0), radii=(9.0, 9.0, 2.0, 2.0), bow=2.5, front=0.25, recess=0.8,
-                  gap=0.25),
-        window=(-22.3, 22.3, 82.0, 120.1),
-        led=dict(at=(-31.0, 108.6), r=0.7),
-        dpad=dict(at=(-22.8, 47.1), arm=19.0, width=6.6, out=2.6),
-        buttons=dict(b=(13.5, 44.9), a=(27.8, 49.4), r=4.7, out=2.6),
-        pills=dict(select=(-6.0, 25.0), start=(5.6, 25.0), size=(6.9, 2.7), slant=0.0, out=1.4),
-        speaker=dict(at=(25.5, 17.5), r=8.6, pitch=2.3, hole=0.55),
-        switch=dict(x=-26.0, y=(8.0, 12.0), size=(6.0, 1.8), travel=5.0),
-        wheels=[dict(side=-1, z=78.3, r=6.0, out=1.1, y=(9.0, 12.6))],
-        bay=dict(x=(-29.5, 29.5), z0=113.0, deep=9.0),
-        bulge=dict(rect=(-32.0, 32.0, 5.0, 72.0), out=3.4, r=7.0),             # the batteries' bulge on the back
-        cart=dict(kind="dmg", size=(57.0, 65.0, 8.0), protrudes=4.0, back=0.5),
-        colours=dict(case="#F2C232", lens="#0D0F14", frame="#2A2C33", lcd_off="#9EA096", led_off="#3C1C1E",
-                     led_lit="#FF3A30", logo="#646A76", emboss="#D9A81E", dark="#26272D", slot="#3A2E10",
-                     cart="#26272B", wheel="#3A3B40", port="#24252A", gap="#8C7020", screw="#B8B4AE"),
-        video=(488, 452), lcd_px=(84, 60, 320, 288),
-        print_regions=dict(face=(0, 0, 420, 718), back=(458, 0, 252, 432), right=(736, 0, 78, 432),
-                           left=(834, 0, 78, 432), top=(458, 452, 252, 78), bottom=(458, 550, 252, 78),
-                           dpad=(736, 452, 180, 180), btn_a=(924, 452, 80, 80), btn_b=(924, 540, 80, 80)),
+        width=78.0, height=133.5, depth=21.4,
+        corners=(10.0, 10.0, 4.0, 4.0), bow=2.6,
+        edge=dict(front=2.6, deep=2.8, corner=2.6, back=8.4),
+        seam=12.0,
+        # The face: flat between the two lines (across either side of the middle) and above the bowed one (from side to
+        # middle), falling this far outside them by its edge.
+        face=dict(across=26.5, foot=(15.4, 13.0), r=4.0, fall=1.5),
+        ridges=dict(z=(108.3, 112.4, 116.5, 120.6), out=0.7, half=1.0),
+        lens=dict(rect=(-34.1, 34.1, 66.9, 127.6), radii=(3.8, 3.8, 1.8, 1.8), bow=2.0, up=0.35, recess=2.2, gap=0.25,
+                  lcd=1.4),
+        window=(-22.6, 22.4, 80.6, 120.3),
+        led=dict(at=(-31.2, 108.3), r=0.95),
+        dpad=dict(at=(-22.8, 45.7), arm=18.6, width=6.5, out=1.5, hole=(9.85, 3.75), dimple=1.9),
+        buttons=dict(b=(13.3, 43.0), a=(27.5, 47.7), r=4.4, hole=4.85, out=1.7),
+        pills=dict(select=(-6.0, 23.2), start=(5.5, 23.2), size=(6.9, 2.7), slant=0.0, out=0.5, dish=(1.0, 0.5)),
+        speaker=dict(at=(25.6, 15.5), r=8.6, pitch=2.3, hole=0.55),
+        # In the right side: its z when OFF, how far it slides up; the slot it slides in.
+        switch=dict(z=93.5, y=(8.4, 11.4), size=(6.0, 1.1), travel=5.0, slot=(88.8, 103.8)),
+        wheels=[dict(side=-1, z=86.0, r=6.0, out=0.9, y=(7.4, 10.6))],
+        port=dict(z=(95.0, 105.6), y=(7.0, 14.0), out=1.3),
+        window_ir=dict(x=(-30.0, -17.0), y=(2.9, 8.6)),
+        bay=dict(x=(-30.0, 30.0), z0=113.0, deep=8.6),
+        bulge=dict(rect=(-31.0, 31.0, 9.0, 70.0), out=6.0, r=6.0),             # the batteries' bulge on the back
+        rails=dict(x=(30.5, 35.5), z=(70.0, 113.0), out=1.2),                  # the shoulders either side of the bay's foot
+        cart=dict(kind="dmg", size=(57.0, 65.0, 8.0), protrudes=4.0, back=0.4),
+        colours=dict(case="#F9CA30", lens="#14161B", wall="#6A6C70", frame="#2A2C33", lcd_off="#9EA096", led_off="#4A2326",
+                     led_lit="#FF3A30", logo="#8E9CA8", dark="#1E1F23", slot="#33280C", cart="#26272B", wheel="#2E2F34",
+                     port="#24252A", gap="#8A6E1C"),
+        video=(488, 452), lcd_px=(84, 58, 320, 288),
+        print_regions=dict(VIEWS, face=(4, 4, 562, 960)),
         made_up=("Ghoulish Gus (Europe)", "megadrive"),
         code="DMG-GHG-EUR",
     ),
@@ -131,14 +147,27 @@ MODELS = {
 
 # Plain colours: blocks of the print atlas, each SWATCH pixels square, named by their middles.
 SWATCH = 32
-SWATCH_NAMES = ("case", "lens", "frame", "gap", "dark", "ab", "rubber", "slot", "wheel", "port", "cart", "cart_edge",
+SWATCH_NAMES = ("case", "lens", "wall", "gap", "dark", "ab", "rubber", "slot", "wheel", "port", "deep", "cart", "cart_edge",
                 "metal")
-SWATCHES = {name: (472 + SWATCH * (k % 17), 662 + SWATCH * (k // 17)) for k, name in enumerate(SWATCH_NAMES)}
+SWATCHES = {name: (24 + 40 * k, 996) for k, name in enumerate(SWATCH_NAMES)}
 
 # The cartridge: the Game Boy's (57 x 65 x 8 mm, its corner cut), its label side seen looking at it (the console's
 # back), and its other side.
 CART_REGIONS = dict(label=(0, 0, 440, 502), front=(452, 0, 300, 342))
 CART_SWATCHES = {"cart": (800, 40), "edge": (850, 40), "pins": (900, 40)}
+
+# ---- How it stands, and the light baked into its plastic -------------------------------------------------------------
+YAW = -24.0          # degrees about the vertical: its right end comes towards the viewer, as in Evan-Amos's portrait of it
+PITCH = 8.0          # degrees about the horizontal: seen a little from above
+LAMPS = (((-0.42, -0.74, 0.52), 0.50, 1.3), ((0.10, -0.10, 0.99), 0.30, 1.4), ((0.90, -0.42, 0.10), 0.10, 1.0),
+         ((0.0, 0.95, 0.31), 0.24, 1.0))                                             # the last for its back, when it's turned round
+AMBIENT, LEVEL = 0.46, 1.14
+
+
+def plastic(n):
+    """How much of its colour the case shows where it faces n, one of the card's own directions."""
+    return min(1.0, LEVEL * (AMBIENT + sum(power * max(0.0, sum(p * q for p, q in zip(n, lamp))) ** sharp
+                                           for lamp, power, sharp in LAMPS)))
 
 
 def lens_outline(kind, grow=0.0):
@@ -146,14 +175,6 @@ def lens_outline(kind, grow=0.0):
     x0, x1, z0, z1 = lens["rect"]
     return rounded_rect(x0 - grow, x1 + grow, z0 - grow + lens["bow"], z1 + grow, [r + grow for r in lens["radii"]],
                         bow=lens["bow"])
-
-
-def body_outline(kind):
-    """The face's outline; the Color's bottom edge bows down 1.5 mm, to z = 0 at its middle."""
-    m = MODELS[kind]
-    w, h = m["width"], m["height"]
-    bow = 1.5 if kind == "gbc" else 0.0
-    return rounded_rect(-w / 2, w / 2, bow, h, m["corners"], bow=bow, n=6)
 
 
 def cart_outline(size, inset=0.0):
@@ -164,6 +185,14 @@ def cart_outline(size, inset=0.0):
     return ([(x0 + 1.0, z0), (x1 - 1.0, z0)] + _arc(x1 - 1.0, z0 + 1.0, 1.0, -90.0, 0.0, 3)[1:]
             + [(x1, z1 - 1.0)] + _arc(x1 - 1.0, z1 - 1.0, 1.0, 0.0, 90.0, 3)[1:]
             + [(x0 + cut, z1), (x0, z1 - cut)] + _arc(x0 + 1.0, z0 + 1.0, 1.0, 180.0, 270.0, 3)[:-1])
+
+
+def lettering(name):
+    """A word of the consoles' own, from game_boy_lettering.svg: its outlines, (x, z) in millimetres on the face."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "game_boy_lettering.svg")
+    with open(path, encoding="utf-8") as f:
+        drawn = re.search(rf'<path id="{name}"[^>]* d="([^"]+)"', f.read()).group(1)
+    return [[(float(x), -float(y)) for x, y in (p.split(",") for p in part.split())] for part in drawn.replace("z", "").split("M")[1:]]
 
 
 # ---- The focused clip's timing (frames) ------------------------------------------------------------------------------
