@@ -187,7 +187,7 @@ video = "videos/switch2.mp4"                  # drawn by tools/console-models/sw
 model = "models/systems/3do.glb"               # built by tools/console-models/threedo.py: a Panasonic FZ-1, its controller plugged in in front of it; its focused clip lights READY red, slides the tray out, drops a CD in, takes it in while ACCESS flickers green, plays the pad, and later ejects the CD
 
 [systems.vectrex]
-model = "models/systems/vectrex.glb"           # built by tools/console-models/vectrex.py: MB's Vectrex with its controller in front of it, the power-on screen drawn in lines; its focused clip slides a cartridge into its side, rocks the joystick and fires the buttons while the tube plays a made-up vector game, then takes the cartridge out again
+model = "models/systems/vectrex.glb"           # built by tools/console-models/vectrex.py: MB's Vectrex with its controller resting on the edge of its bay, plugged in, the power-on screen drawn in lines; its focused clip slides a cartridge into its side, rocks the joystick and fires the buttons while the tube plays a made-up vector game, then takes the cartridge out again
 video = "videos/vectrex.mp4"                   # drawn by tools/console-models/vectrex_video.py: the tube through the clip (the power-on screen, the game's overlay sliding in, the game through it, the overlay sliding out, the power-on screen coming back), played on the glass's video material
 
 [systems.atarist]
