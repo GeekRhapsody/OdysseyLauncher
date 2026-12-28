@@ -4,8 +4,8 @@
 `plus4_print.png`, laid out as plus4_layout.PRINT_REGIONS says: the Plus/4 from above (the keys' tops and legends, the
 function keys', the cursor keys' arrows, the Commodore logo with its rainbow and plus/4, the fins, the power light), the
 1531 from above (its silver plate, the lid's window, the keys' names, commodore, the counter), the cassette's label (a
-made-up game, Odyssey), and swatches; the television's front (zx_spectrum_print.py's) and its swatches where
-zx_spectrum_layout.py puts them. `plus4_media.png`: the screens, the TED's picture in its border (the start-up screen,
+made-up game, Odyssey), and swatches; the television's front (portable_tv_print.py's) and its swatches where
+portable_tv_layout.py puts them. `plus4_media.png`: the screens, the TED's picture in its border (the start-up screen,
 LOAD and PRESS PLAY ON TAPE, SEARCHING, FOUND ODYSSEY and LOADING, the title, two moments of the game), drawn in its
 character cells as the VIC-20's are. Run it with the system Python (Pillow):
 
@@ -21,12 +21,12 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plus4_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
 from vic20_print import cbm_logo, chars  # noqa: E402
 from windows_pc_print import Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 KEY = rgb(L.COLOURS["key"])

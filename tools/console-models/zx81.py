@@ -1,9 +1,9 @@
 """The console theme's ZX81 system model (godot/themes/console/models/systems/zx81.glb): a ZX81 plugged into the
-portable television the ZX Spectrum's card has, its inverse K cursor on the screen.
+portable television the ZX Spectrum's card had, its inverse K cursor on the screen.
 
 Built in Blender from the real computer's proportions (zx81_layout.py has the measurements, taken from photographs):
 its side outline extruded across its width, the top sloping down to the ridge, and in front of the ridge, lower, the
-flat membrane keyboard. Behind it stands zx_spectrum.py's television. The printing is two textures drawn by
+flat membrane keyboard. Behind it stands portable_tv.py's television. The printing is two textures drawn by
 zx81_print.py: the computer's top seen from above (planar-mapped onto every face facing up: the name, ZX81, the
 membrane's keys and keywords) with the television's front; and the screens (the glass at rest shows the K cursor).
 
@@ -32,12 +32,12 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import portable_tv_layout as SL  # noqa: E402
 import zx81_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
 from amiga import curved, paint, rounded, solid  # noqa: E402
 from clip import HIDDEN, Pose, ease_in, key, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, export, join, material, prism_x, triangles  # noqa: E402
-from zx_spectrum import atlas_uv, television  # noqa: E402
+from portable_tv import atlas_uv, television  # noqa: E402
 
 TILT_YAW = -28.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 22.0    # degrees about the horizontal: the top tips up towards the viewer

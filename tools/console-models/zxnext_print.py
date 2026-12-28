@@ -4,8 +4,8 @@
 `zxnext_print.png`, laid out as zxnext_layout.PRINT_REGIONS says: the Next from above (its keys' tops and legends: the
 main one large, its keyword over it, the colours' names on the digits; sinclair moulded in gloss and ZX Spectrum Next in
 red; the bands right of the keys and the four stripes in their grooves; the vents), the right end (the stripes running
-down it), the left end (RESET, DRIVE, SD and NMI), and swatches; the television's front (zx_spectrum_print.py's) and
-its swatches where zx_spectrum_layout.py puts them. `zxnext_media.png`: the screens, the Next's 256 x 192 paper in its
+down it), the left end (RESET, DRIVE, SD and NMI), and swatches; the television's front (portable_tv_print.py's) and
+its swatches where portable_tv_layout.py puts them. `zxnext_media.png`: the screens, the Next's 256 x 192 paper in its
 black border: the start-up menu, the browser with a made-up game chosen, the game's title and two moments of it in the
 Next's 256 colours (3 bits of red and green, 2 of blue). The game is tools/made-up-games's (made up: no real game's
 art). Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow,
@@ -21,12 +21,12 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import portable_tv_layout as SL  # noqa: E402
 import screens_print as S  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
 import zxnext_layout as L  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 KEY = rgb(L.COLOURS["key"])

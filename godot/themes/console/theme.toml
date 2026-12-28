@@ -352,7 +352,8 @@ model = "models/systems/tanodragon.glb"        # built by tools/console-models/d
 model = "models/systems/oric.glb"              # built by tools/console-models/oric.py: an Oric Atmos and a cassette recorder in front of the ZX Spectrum's television; its focused clip puts a cassette in the recorder, types CLOAD"" and presses PLAY, loads the game and plays it on the arrow keys, then takes the cassette out
 
 [systems.zxspectrum]
-model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K and a portable television; its focused clip types LOAD "" and loads a game from tape, stripes and all
+model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K in front of a small portable television; its focused clip types LOAD "" and loads a game (Springheel Sam) from tape, plays it for a moment, then switches off and on again
+video = "videos/zxspectrum.mp4"               # drawn by tools/console-models/zx_spectrum_video.py: the television's picture through the clip, the tape's stripes and the loading screen coming in included, played on the glass's video material
 
 [systems.zxnext]
 model = "models/systems/zxnext.glb"           # built by tools/console-models/zxnext.py: the ZX Spectrum Next, its stripes round its right end, in front of the ZX Spectrum's television; its focused clip opens the browser, loads a made-up game and plays it on the arrows and SPACE, then presses RESET

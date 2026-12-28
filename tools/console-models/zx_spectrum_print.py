@@ -1,344 +1,260 @@
 """The ZX Spectrum's and its television's printing, for the console theme's ZX Spectrum model
 (tools/console-models/zx_spectrum.py).
 
-Draws its two atlases, their regions as zx_spectrum_layout.py places them. zx_spectrum_print.png: the computer's top
-seen from above, in millimetres as the model's planar UVs map it (the black plate's red and green keywords and the
-colours' names, the grey-blue key tops with their letters and keywords, the hump's embossed name and ZX Spectrum, the
-rainbow across the corner), the television's front (its badge, the controls' legends, the speaker's slots) and the
-swatches small parts take their colour from. zx_spectrum_media.png: the screen at rest, the copyright message on
-white, 320 x 256 pixels with its border; the paper's states while a game loads, at the Spectrum's 256 x 192 pixels
-(LOAD typed, then LOAD "", blank, the header's name, the loading screen's bitmap a third and two thirds in, all of it
-in black and white, then in colour); and the border's states, each a column of its stripes (the pilot tone's red and
-cyan, the data's blue and yellow, each twice, and black). The game, Odyssey, is made up. Run it with the system
-Python (Pillow):
+Draws its one atlas, zx_spectrum_print.png, its regions as zx_spectrum_layout.py places them: `top`, the computer from
+above in millimetres, its ends unfolded, as the model's UVs map it (the black plate with its words and the flash, which
+runs on down the right end; the keys' tops; the hump, grained, with the moulded sinclair and ZX Spectrum); the
+television's front; the computer's back, with the words over its openings; the television's wood grain; and the swatches.
+The legends' places are the photographs'; their type is Arial Bold, close to the real one, sinclair is the real logo
+(sinclair_logo.svg, public domain). It also keeps the television's first frame, zx_spectrum_screen.png, for the glass's
+still. Run it with the system Python (Pillow, numpy; and ImageMagick for the logo):
 
-    python tools/console-models/zx_spectrum_print.py <out folder>
-
-It writes zx_spectrum_print.png and zx_spectrum_media.png there.
+    python tools/console-models/zx_spectrum_print.py artifacts/made-up-games <out folder>
 """
 
 import math
 import os
-import random
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zx_spectrum_layout as L  # noqa: E402
+import zx_spectrum_screens as screens  # noqa: E402
+from dreamcast_print import mask  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
 
-# The Spectrum's colours, ink and paper: black, blue, red, magenta, green, cyan, yellow, white; bright ones too.
-NORMAL = [(0, 0, 0), (0, 0, 215), (215, 0, 0), (215, 0, 215), (0, 215, 0), (0, 215, 215), (215, 215, 0), (215, 215, 215)]
-BRIGHT = [(0, 0, 0), (0, 0, 255), (255, 0, 0), (255, 0, 255), (0, 255, 0), (0, 255, 255), (255, 255, 0), (255, 255, 255)]
-BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE = range(8)
-WORD_COLOURS = {"BLUE": (60, 110, 255), "RED": (235, 50, 40), "MAGENTA": (200, 60, 200), "GREEN": (60, 190, 70),
-                "CYAN": (40, 190, 230), "YELLOW": (240, 210, 40), "WHITE": (240, 240, 240)}
-RED_WORD, GREEN_WORD, KEY_WORD = (230, 46, 38), (62, 196, 72), (236, 238, 240)
+BOLD = "arialbd.ttf"
+CONDENSED = 0.955                               # the real words' width against Arial Bold's, measured on eleven of them
 
 
-def top_point(x, y):
-    """A point of the computer's top (x from its middle, y back from its front) in the top region's millimetres."""
-    return x + L.WIDTH / 2, L.DEPTH - y
+# ---- Words -------------------------------------------------------------------------------------------------------------
+
+def words(reg, text, x, y, capitals, fill, anchor="l", across=CONDENSED, face=BOLD, width=None):
+    """A line of type by its capitals' height: its left end, middle or right end at x, its baseline at y (both in the
+    region's units, down from its top), squeezed across, or to a width."""
+    size = 400
+    font = ImageFont.truetype(FONTS + face, size)
+    x0, y0, x1, y1 = font.getbbox(text, anchor="ls")
+    tall = -font.getbbox("H", anchor="ls")[1]
+    pad = 8
+    piece = Image.new("L", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), 0)
+    ImageDraw.Draw(piece).text((pad - x0, pad - y0), text, font=font, fill=255, anchor="ls")
+    ky = capitals / tall * reg.sy
+    kx = width / (x1 - x0) * reg.sx if width else capitals / tall * across * reg.sx
+    w, h = max(1, round(piece.width * kx)), max(1, round(piece.height * ky))
+    piece = piece.resize((w, h), Image.LANCZOS)
+    px, py = reg.p(x, y)
+    left = px - {"l": pad * kx, "m": w / 2, "r": w - pad * kx}[anchor]
+    ink = fill if isinstance(fill, tuple) else rgb(fill)
+    reg.img.paste(ink + (255,), (round(left), round(py - (pad - y0) * ky)), piece)
 
 
-# ---- The computer's top ----------------------------------------------------------------------------------------------
+def arrow(reg, x, y, way, fill):
+    """One of the cursor keys' outlined arrows over 5 to 8, its middle at (x, y)."""
+    dx, dy = {"<": (-1, 0), ">": (1, 0), "^": (0, -1), "v": (0, 1)}[way]
+    long = 2.1 if dx else 1.0
+    shape = [(1.0, 0.0), (0.05, 1.0), (0.05, 0.45), (-1.0, 0.45), (-1.0, -0.45), (0.05, -0.45), (0.05, -1.0)]
+    points = [(x + a * long * dx - b * 0.95 * dy * (2.0 if dy else 1), y + a * long * dy + b * 0.95 * dx) for a, b in shape]
+    reg.line(points + points[:2], rgb(fill), 0.32)
 
-def key_top(reg, key, rect):
-    name, row, letter, keyword, green, red = key
-    x0, y0, x1, y1 = rect
-    (a, b), (c, e) = top_point(x0, y1), top_point(x1, y0)
-    reg.rect_(a, b, c, e, rgb(L.COLOURS["key"]), r=L.KEY["radius"])
-    reg.rect_(a + 0.8, b + 0.6, c - 0.8, e - 1.2, shade(rgb(L.COLOURS["key"]), 0.06), r=L.KEY["radius"] - 0.6)
-    if "\n" in letter:                                            # CAPS SHIFT, SYMBOL SHIFT, BREAK SPACE
-        top, bottom = letter.split("\n")
-        colour = RED_WORD if name == "symbol_shift" else KEY_WORD
-        reg.text(top, "arialbd.ttf", 2.6, (a + c) / 2, b + 3.6, colour)
-        reg.text(bottom, "arialbd.ttf", 2.6 if name != "space" else 3.4, (a + c) / 2, b + 7.6, colour)
+
+# ---- The computer's top ------------------------------------------------------------------------------------------------
+
+def at(x, y):
+    """A point of the computer, seen from above, in the region's millimetres."""
+    return x + L.TOP_WIDTH / 2, L.DEPTH - y
+
+
+def flash(reg):
+    f = L.FLASH
+    for k, colour in enumerate(L.COLOURS["flash"]):
+        a = f["x"] + k * f["width"]
+        reg.poly([at(a + f["slope"] * y + d, y) for y, d in ((0, 0), (0, f["width"]), (L.DEPTH, f["width"]), (L.DEPTH, 0))],
+                 rgb(colour))
+
+
+def legends(reg):
+    """The words on the plate round the keys, and the colours' names over the digits."""
+    c = L.COLOURS
+    for colour, x, y, row in L.WORDS:
+        row = ["~", "|", "\\", "{", "}", "CIRCLE", "VAL $", "SCREEN $", "ATTR"] if row.startswith("~") else row.split("|")
+        for k, word in enumerate(row):
+            words(reg, word.replace(" $", "\u2009$"), *at(x + k * L.WORD_PITCH, y), L.CAPITALS, c[colour])
+    for word, x in L.EDIT_WORDS:
+        px, py = at(x, L.EDITS_AT)
+        if len(word) == 1:
+            arrow(reg, px + 2.2, py - 0.9, word, c["white"])
+        else:
+            words(reg, word.replace(" ", "\u2009"), px, py, L.CAPITALS, c["white"])
+    for name, x in L.COLOUR_WORDS:
+        px, py = at(x, L.COLOURS_AT)
+        if name == "BLACK":
+            reg.rect_(px - 1.2, py - 2.5, px + 9.9, py + 0.5, rgb(c["white"]))
+            words(reg, name, px, py, 1.9, (20, 20, 22), face="arial.ttf", width=8.7)
+        else:
+            words(reg, name, px, py, L.CAPITALS, c[name.lower()])
+
+
+def key_top(reg, name, x, y, w):
+    """A key's top: its hole's edge in the plate, its colour, and its legends."""
+    c, d = L.COLOURS, L.KEY["depth"]
+    a, b = at(x, y)
+    face, edge, white, red = rgb(c["key"]), shade(rgb(c["key"]), -0.18), rgb(c["white"]), shade(rgb(c["red"]), 0.06)
+    reg.rect_(a - w / 2 - 0.65, b - d / 2 - 0.65, a + w / 2 + 0.65, b + d / 2 + 0.6, shade(rgb(c["plate"]), 0.10), r=2.3)
+    reg.rect_(a - w / 2 - 0.45, b - d / 2 - 0.45, a + w / 2 + 0.45, b + d / 2 + 0.45, (6, 6, 7), r=2.1)
+    reg.rect_(a - w / 2, b - d / 2, a + w / 2, b + d / 2, edge, r=L.KEY["radius"])
+    reg.rect_(a - w / 2 + 0.7, b - d / 2 + 0.6, a + w / 2 - 0.7, b + d / 2 - 0.8, face, r=1.3)
+    if name in L.WIDE:
+        lines = dict(enter=[("ENTER", 1.0, 2.0, white)], caps_shift=[("CAPS", -0.35, 2.75, white), ("SHIFT", 3.05, 2.75, white)],
+                     symbol_shift=[("SYMBOL", -0.4, 2.05, red), ("SHIFT", 2.7, 2.05, red)],
+                     space=[("BREAK", -0.85, 1.95, white), ("SPACE", 3.0, 2.95, white)])[name]
+        for text, down, tall, ink in lines:
+            words(reg, text, a, b + down, tall, ink, "m")
         return
-    if name == "enter":
-        reg.text("ENTER", "arialbd.ttf", 2.8, (a + c) / 2, (b + e) / 2, KEY_WORD)
+    symbol = L.SYMBOLS[name.upper()]
+    if name.isdigit():
+        words(reg, name, a - 5.6, b + 1.3, 3.55, white)
+        if name == "0":                                                                       # its zero is crossed through
+            reg.line([(a - 5.0, b + 0.5), (a - 3.6, b - 1.45)], white, 0.42)
+        if name in L.BLOCKS:
+            reg.rect_(a + 0.95, b - 4.0, a + 3.9, b - 1.6, white)
+            for q, on in enumerate(L.BLOCKS[name]):
+                if on == "0":
+                    x0, y0 = a + 1.2 + 1.225 * (q % 2), b - 3.75 + 0.95 * (q // 2)
+                    reg.rect_(x0, y0, x0 + 1.225, y0 + 0.95, face)
+        words(reg, symbol, a + 2.4, b + 3.4 if symbol != "_" else b + 1.4, 2.1, red, "m",
+              width=3.6 if symbol == "_" else None)
         return
-    reg.text(letter, "arialbd.ttf", 5.0, a + 3.2, b + 3.6, KEY_WORD)
-    if keyword:
-        reg.text(keyword, "arialbd.ttf", 2.0, c - 1.2, e - 2.6, KEY_WORD, anchor="rm")
-    if row == 1:                                                  # a block graphic and a red symbol
-        reg.rect_(c - 5.2, b + 1.6, c - 1.6, b + 5.2, (240, 240, 240))
-        reg.rect_(c - 5.2, b + 3.4, c - 3.4, b + 5.2, rgb(L.COLOURS["key"]))
-        reg.text("!@#$%&'()_"["1234567890".index(letter)], "arialbd.ttf", 2.4, c - 3.4, e - 2.8, RED_WORD)
-    else:
-        reg.text("<=" if letter == "Q" else "*", "arialbd.ttf", 2.2, c - 2.4, b + 2.8, RED_WORD)
+    words(reg, name.upper(), a - 6.15, b + 0.05, 3.6, white)
+    words(reg, L.KEYWORDS[name.upper()], a + 4.95, b + 3.35, L.CAPITALS, white, "r")
+    small = len(symbol) > 1 and symbol.isalpha()
+    words(reg, symbol, a + 4.75, b - (0.95 if small else 0.55 if symbol != "," else 0.9), 1.7 if small else 2.35, red, "r")
 
 
-def plate_words(reg, key, rect, index):
-    """The words printed on the plate round a key: green above it (or a digit's function and colour), red below."""
-    name, row, letter, keyword, green, red = key
-    x0, y0, x1, y1 = rect
-    (a, top), (_, bottom) = top_point(x0, y1), top_point(x0, y0)
-    if row == 1:
-        colour = L.COLOUR_NAMES[index]
-        if colour == "BLACK":
-            reg.rect_(a + 0.5, top - 6.9, a + 10.5, top - 4.3, (236, 236, 236))
-            reg.text(colour, "arialbd.ttf", 2.0, a + 5.5, top - 5.6, (0, 0, 0))
-        elif colour:
-            reg.text(colour, "arialbd.ttf", 2.0, a + 1.0, top - 5.6, WORD_COLOURS[colour], anchor="lm")
-        if green:
-            reg.text(green, "arialbd.ttf", 2.0, a + 1.0, top - 2.6, KEY_WORD, anchor="lm")
-    elif green:
-        reg.text(green, "arialbd.ttf", 2.1, a + 1.0, top - 2.3, GREEN_WORD, anchor="lm")
-    if red:
-        reg.text(red, "arialbd.ttf", 2.1, a + 1.0, bottom + 2.5, RED_WORD, anchor="lm")
+def grain(image, box, amount, seed):
+    """A moulded plastic's fine grain over part of a region, the same on every run."""
+    piece = image.crop(box)
+    rng = np.random.default_rng(seed)
+    noise = Image.fromarray((rng.random((piece.height // 2 + 1, piece.width // 2 + 1)) * 255).astype(np.uint8))
+    noise = np.asarray(noise.resize(piece.size, Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.0)), float) - 127.5
+    pixels = np.asarray(piece.convert("RGB"), float) + noise[..., None] * amount / 40
+    image.paste(Image.fromarray(pixels.clip(0, 255).astype(np.uint8)).convert("RGBA"), box[:2])
 
 
-def sinclair_logo(reg, x, y, height, colour):
-    """The hump's embossed name: lower-case letters drawn as horizontal bars, as the Sinclair logo is."""
-    font = ImageFont.truetype(FONTS + "arialbd.ttf", max(1, round(height * 1.9 * reg.sx)))
-    mask = Image.new("L", reg.img.size, 0)
-    ImageDraw.Draw(mask).text(reg.p(x, y), "sinclair", font=font, fill=255, anchor="ls")
-    bars = Image.new("L", reg.img.size, 0)
-    db = ImageDraw.Draw(bars)
-    step = max(2, round(height / 4.6 * reg.sy))
-    for row in range(0, reg.img.size[1], step):
-        db.rectangle([0, row, reg.img.size[0], row + step * 0.55], fill=255)
-    reg.img.paste(colour, (0, 0), ImageChops.multiply(mask, bars))
-
-
-def rainbow(reg):
-    """The four stripes across the corner, from the front edge up to the right end."""
-    r = L.RAINBOW
-    for k, colour in enumerate(r["colours"]):
-        x0 = r["front_x"] + k * r["width"] / math.sin(math.atan(r["slope"]))
-        dx = r["width"] / math.sin(math.atan(r["slope"]))
-        far = L.WIDTH / 2 + 5
-        points = [(x0, -1.0), (x0 + dx, -1.0), (far, (far - x0 - dx) * r["slope"]), (far, (far - x0) * r["slope"])]
-        reg.poly([top_point(x, y) for x, y in points], rgb(colour))
+def hump(reg):
+    """The hump, back from the slope's foot: grained, the moulded name in smooth relief, ZX Spectrum printed."""
+    c = rgb(L.COLOURS["case"])
+    foot = L.slope_y(L.plate_z(L.SLOPE_AT[0]))
+    reg.rect_(0, 0, L.TOP_WIDTH, L.DEPTH - foot, c)
+    grain(reg.img, (0, 0, reg.img.width, round(reg.p(0, L.DEPTH - foot)[1])), 7, 48)
+    x, y, w = L.SINCLAIR
+    wide = round(w * reg.sx)
+    logo = mask("sinclair_logo.svg", round(wide * 519.3 / 3840)).resize((wide, round(w * 519.3 / 3840 * reg.sy)), Image.LANCZOS)
+    px, py = reg.p(*at(x, y))
+    left, top = round(px), round(py) - logo.height
+    for dx, dy, ink in ((0.24, 0.24, shade(c, -0.55)), (-0.2, -0.2, shade(c, 0.34)), (0, 0, shade(c, 0.17))):
+        reg.img.paste(ink + (255,), (round(left + dx * reg.sx), round(top + dy * reg.sy)), logo)
+    for word, a, b in L.NAME:
+        words(reg, word, *at(a, L.NAME_AT[0]), L.NAME_AT[1], (238, 240, 242), width=b - a)
 
 
 def top():
-    reg = Region(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH, rgb(L.COLOURS["plate"]))
-    # The hump, behind the step: matte black, the embossed name, ZX Spectrum.
-    _, step = top_point(0, L.STEP[0])
-    reg.rect_(0, 0, L.WIDTH, step, rgb(L.COLOURS["case"]))
-    sinclair_logo(reg, *top_point(-112.0, 112.5), 15.0, (34, 34, 38))
-    reg.text("ZX Spectrum", "arialbi.ttf", 6.2, *top_point(-110.0, 107.0), (236, 238, 240), anchor="lm")
-    rainbow(reg)
-    counts = {}
-    for key, rect in L.keys_with_rects():
-        row = key[1]
-        index = counts.get(row, 0)
-        counts[row] = index + 1
-        plate_words(reg, key, rect, index)
-    for key, rect in L.keys_with_rects():
-        key_top(reg, key, rect)
+    reg = Region(L.REGIONS["top"], L.TOP_WIDTH, L.DEPTH + 4.2, rgb(L.COLOURS["plate"]))
+    flash(reg)
+    legends(reg)
+    for name, (x, y, w) in L.keys().items():
+        key_top(reg, name, x, y, w)
+    hump(reg)
     return reg
 
 
-def tv_front():
-    """The television's front, seen from in front: the black bezel, the badge under the screen, the speaker's slots
-    and the controls' legends."""
-    tv = L.TV
-    w, h = tv["width"], tv["height"]
-    reg = Region(L.PRINT_REGIONS["tv"], w, h, rgb(L.COLOURS["bezel"]))
+# ---- The computer's back -----------------------------------------------------------------------------------------------
 
-    def at(x, z):
+def back():
+    """The back seen from behind: its left is the computer's right."""
+    tall = 34.0
+    reg = Region(L.REGIONS["back"], L.WIDTH, tall, rgb(L.COLOURS["case"]))
+    reg.rect_(0, tall - 12.75, L.WIDTH, tall - 12.45, shade(rgb(L.COLOURS["case"]), -0.35))      # where the shells meet
+    for text, x, z in L.PORT_WORDS:
+        words(reg, text, L.WIDTH / 2 - x, tall - z, 2.5, (150, 46, 36), "m", across=1.05)
+    return reg
+
+
+# ---- The television ----------------------------------------------------------------------------------------------------
+
+def television():
+    """Its front at its full size: the grey frame, the dark mask, the red line and the strip of controls."""
+    T, c = L.TV, L.COLOURS
+    w, h = T["width"], T["height"]
+    grey = tuple(round(v * k) for v, k in zip(rgb(c["frame"]), screens.NEUTRAL))                # as the picture is
+    reg = Region(L.REGIONS["tv"], w, h, grey)
+
+    def p(x, z):
         return x + w / 2, h - z
-    s = tv["screen"]
-    reg.text("ODYSSEY", "arialbd.ttf", 9.0, *at(s["x"], s["z"] - s["opening"][1] / 2 - 14.0), (200, 204, 210))
-    reg.text("COLOUR TELEVISION", "arial.ttf", 3.6, *at(s["x"], s["z"] - s["opening"][1] / 2 - 24.0), (150, 154, 160))
-    x0, x1 = tv["controls"]["x"]
-    for k in range(9):                                            # the speaker's slots, top right
-        z = h - 32.0 - k * 4.6
-        reg.rect_(*at(x0 + 4.0, z), *at(x1 - 4.0, z - 2.2), (6, 6, 8), r=1.0)
-    for k, (bx, bz) in enumerate(tv["buttons"]):
-        reg.text(str(k + 1), "arialbd.ttf", 3.6, *at(bx - tv["button"][0] / 2 - 2.6, bz), (200, 204, 210), anchor="rm")
-    reg.text("CHANNEL", "arialbd.ttf", 3.0, *at((x0 + x1) / 2, tv["buttons"][0][1] + 14.0), (150, 154, 160))
-    reg.text("VOLUME", "arialbd.ttf", 3.0, *at((x0 + x1) / 2, tv["knob"]["z"] + tv["knob"]["r"] + 5.0), (150, 154, 160))
-    reg.text("POWER", "arialbd.ttf", 3.0, *at(tv["power"]["x"] - 6.0, tv["power"]["z"] + 9.0), (150, 154, 160))
-    reg.circle(*at(tv["power"]["x"] + 12.0, tv["power"]["z"] + 9.0), 1.6, (255, 40, 30))
+
+    def panel(x0, x1, z0, z1, colour, r=0.0):
+        a, b = p(x0, z1)
+        reg.rect_(a, b, a + x1 - x0, b + z1 - z0, colour, r=r)
+    half, z0, z1 = T["mask"]
+    panel(-half - 1.6, half + 1.6, z0 - 1.6, z1 + 1.6, shade(grey, -0.45))
+    panel(-half, half, z0, z1, rgb(c["mask"]))
+    panel(-190, 190, T["line"] - 2.6, T["line"] + 1.0, (46, 44, 44))
+    panel(-172, 172, T["line"] - 0.6, T["line"] + 0.7, rgb(c["red"]))
+    panel(-165.5, -133.5, 15.0, 44.0, shade(grey, -0.10), r=2.0)
+    panel(-131.5, T["keypad"][0] - 2.0, 15.0, 44.0, shade(grey, 0.07), r=2.0)
+    x0, x1, z0, z1 = T["keypad"]
+    panel(x0, x1, z0, z1, (34, 33, 33))
+    first, step = T["keys_x"]
+    for row, z in enumerate(T["keys_z"]):
+        for k in range(5):
+            panel(first + step * k - 5.2, first + step * k + 5.2, z - 2.4, z + 2.4, (78, 77, 75), r=1.6)
+            words(reg, str((row * 5 + k + 1) % 10), *p(first + step * k, z + 3.4), 3.0, (190, 188, 184), "m")
+    panel(*T["window"], z0 + 3.0, z1 - 3.0, (14, 9, 9), r=1.0)                                  # the channel's window, blank
+    for z, way in ((37.5, 1), (23.5, -1)):
+        x = T["rocker"]
+        reg.poly([p(x - 8.0, z - 3.4 * way), p(x + 8.0, z - 3.4 * way), p(x, z + 3.8 * way)], (96, 94, 92))
     return reg
 
 
-def print_atlas():
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), rgb(L.COLOURS["plate"]))
-    top().paste(image)
-    tv_front().paste(image)
+def wood():
+    """The cabinet's printed wood: fine grain running up it, a few darker streaks."""
+    _, _, w, h = L.REGIONS["wood"]
+    rng = np.random.default_rng(14848)
+    across = np.zeros(w)
+    for cells, amount in ((9, 0.16), (24, 0.24), (70, 0.30), (170, 0.24)):
+        across += np.interp(np.arange(w), np.linspace(0, w, cells + 1), rng.random(cells + 1) - 0.5) * amount
+    y, x = np.mgrid[0:h, 0:w]
+    sway = 5.0 * np.sin(y / 97.0 + 1.0) + 3.0 * np.sin(y / 41.0 + x / 150.0)
+    tone = np.interp((x + sway) % w, np.arange(w), across)
+    pixels = np.array(rgb(L.COLOURS["wood"]), float) * (1 + 0.75 * tone)[..., None]
+    return Image.fromarray(pixels.clip(0, 255).astype(np.uint8))
+
+
+# ---- The atlas ---------------------------------------------------------------------------------------------------------
+
+def atlas():
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), rgb(L.COLOURS["case"]))
+    for drawn in (top(), back(), television()):
+        drawn.paste(image)
+    image.paste(wood(), L.REGIONS["wood"][:2])
     d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(L.COLOURS["bezel"])), ("silver", rgb(L.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = L.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
+    for name, (x, y) in L.SWATCHES.items():
+        colour = rgb(L.COLOURS[name])
+        d.rectangle([x - 30, y - 30, x + 30, y + 30], fill=shade(colour, -0.2) if name == "key" else colour)     # its sides
     return image
 
 
-# ---- The screens -----------------------------------------------------------------------------------------------------
-
-FONT = ImageFont.truetype(FONTS + "consolab.ttf", 10)
-
-
-def chars(img, col, row, text, ink=BLACK, paper=WHITE, inverse=False):
-    """Text in the Spectrum's character cells, 8 x 8 pixels each, from column col of row row of the paper."""
-    d = ImageDraw.Draw(img)
-    d.fontmode = "1"
-    fg, bg = (NORMAL[paper], NORMAL[ink]) if inverse else (NORMAL[ink], NORMAL[paper])
-    for k, ch in enumerate(text):
-        x, y = (col + k) * 8, row * 8
-        d.rectangle([x, y, x + 7, y + 7], fill=bg)
-        d.text((x + 4, y + 4), ch, font=FONT, fill=fg, anchor="mm")
-
-
-def paper(lines=()):
-    img = Image.new("RGB", (256, 192), NORMAL[WHITE])
-    for col, row, text, inverse in lines:
-        chars(img, col, row, text, inverse=inverse)
-    return img
-
-
-def loading_screen():
-    """Odyssey's loading screen, 256 x 192, drawn in 8 x 8 cells of one ink and one paper each (so its colours clash
-    as the Spectrum's do): a night sky, a ringed planet, the ship, the title, a ground of bright tiles. Returns the
-    bitmap (ink pixels set) and the cells' attributes."""
-    ink_pixels = Image.new("1", (256, 192), 0)
-    d = ImageDraw.Draw(ink_pixels)
-    attributes = [[(WHITE, BLACK, False)] * 32 for _ in range(24)]   # (ink, paper, bright)
-    rng = random.Random(48)
-    for _ in range(70):                                           # stars
-        d.point((rng.randrange(256), rng.randrange(120)), fill=1)
-    d.ellipse([168, 40, 232, 104], fill=1)                        # the planet, its shadowed side clear
-    d.ellipse([180, 44, 240, 104], fill=0)
-    d.arc([140, 62, 252, 86], 160, 380, fill=1, width=2)
-    d.polygon([(110, 88), (62, 74), (72, 88), (62, 102)], fill=1)  # the ship
-    d.polygon([(76, 82), (52, 62), (62, 84)], fill=1)
-    d.polygon([(76, 94), (52, 114), (62, 92)], fill=1)
-    for k in range(3):
-        d.line([(16 + k * 6, 84 + k * 4), (50, 84 + k * 4)], fill=1)
-    font = ImageFont.truetype(FONTS + "ariblk.ttf", 26)
-    d.text((128, 22), "ODYSSEY", font=font, fill=1, anchor="mm")
-    for y in range(136, 192):                                    # the ground: tiles narrowing to the horizon
-        for x in range(256):
-            z = 600.0 / (y - 120)
-            if (int((x - 128) * z / 60.0 + 40) + int(z)) % 2:
-                d.point((x, y), fill=1)
-    for row in range(24):
-        for col in range(32):
-            if row < 6:
-                attributes[row][col] = (YELLOW, BLUE, True)          # the title on blue
-            elif row < 16:
-                attributes[row][col] = (CYAN if col < 18 else RED, BLACK, col >= 18)
-            else:
-                attributes[row][col] = (MAGENTA, BLUE, row % 2 == 0)
-    for col in range(8, 14):                                      # the ship's flame
-        attributes[11][col] = (YELLOW, BLACK, True)
-    chars_mask = Image.new("1", (256, 192), 0)
-    dc = ImageDraw.Draw(chars_mask)
-    dc.fontmode = "1"
-    for k, ch in enumerate("PRESS ANY KEY"):
-        dc.text(((9 + k) * 8 + 4, 22 * 8 + 4), ch, font=FONT, fill=1, anchor="mm")
-    for col in range(9, 22):
-        attributes[22][col] = (WHITE, BLACK, True)
-    for y in range(176, 184):                                     # the message's row: its own cells
-        for x in range(72, 176):
-            ink_pixels.putpixel((x, y), chars_mask.getpixel((x, y)))
-    return ink_pixels, attributes
-
-
-def screen_bitmap(ink_pixels, lines):
-    """The bitmap in black and white, the pixel lines loaded so far (the Spectrum loads a third at a time, each
-    character row's first pixel line, then its second, and so on)."""
-    img = Image.new("RGB", (256, 192), NORMAL[WHITE])
-    for y in range(192):
-        third, line, row = y // 64, y % 8, (y % 64) // 8
-        order = third * 64 + line * 8 + row
-        if order < lines:
-            for x in range(256):
-                if ink_pixels.getpixel((x, y)):
-                    img.putpixel((x, y), NORMAL[BLACK])
-    return img
-
-
-def coloured(ink_pixels, attributes):
-    img = Image.new("RGB", (256, 192))
-    for y in range(192):
-        for x in range(256):
-            ink, paper_colour, bright = attributes[y // 8][x // 8]
-            palette = BRIGHT if bright else NORMAL
-            img.putpixel((x, y), palette[ink] if ink_pixels.getpixel((x, y)) else palette[paper_colour])
-    return img
-
-
-def border_column(kind, phase):
-    """A column of the border's stripes, 16 x 256: the pilot tone's broad red and cyan, the data's thin blue and
-    yellow, or plain black."""
-    img = Image.new("RGB", (16, 256), NORMAL[BLACK])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(phase + 7)
-    y = -phase * 5
-    while y < 256:
-        if kind == "pilot":
-            d.rectangle([0, y, 15, y + 9], fill=NORMAL[RED])
-            d.rectangle([0, y + 10, 15, y + 19], fill=NORMAL[CYAN])
-            y += 20
-        elif kind == "data":
-            a, b = rng.choice((2, 2, 4)), rng.choice((2, 4, 4))
-            d.rectangle([0, y, 15, y + a - 1], fill=NORMAL[BLUE])
-            d.rectangle([0, y + a, 15, y + a + b - 1], fill=NORMAL[YELLOW])
-            y += a + b
-        else:
-            break
-    return img
-
-
-def glass():
-    """The screen at rest: the white border round the paper, the copyright message on its last line."""
-    img = Image.new("RGB", L.GLASS_PX, NORMAL[WHITE])
-    img.paste(paper([(0, 23, "© 1982 Sinclair Research Ltd", False)]), (32, 32))
-    return img
-
-
-def bled(img, n=4):
-    """img with n pixels round it repeating its edge, so filtering at the region's edge sees its own colours."""
-    w, h = img.size
-    out = img.resize((w + 2 * n, h + 2 * n), Image.NEAREST)
-    out.paste(img.crop((0, 0, w, 1)).resize((w, n)), (n, 0))
-    out.paste(img.crop((0, h - 1, w, h)).resize((w, n)), (n, h + n))
-    out.paste(img.crop((0, 0, 1, h)).resize((n, h)), (0, n))
-    out.paste(img.crop((w - 1, 0, w, h)).resize((n, h)), (w + n, n))
-    out.paste(img, (n, n))
-    return out
-
-
-def media_atlas():
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (24, 24, 24))
-    ink_pixels, attributes = loading_screen()
-    papers = {
-        "load": paper([(0, 22, "LOAD ", False), (5, 22, "L", True)]),
-        "load2": paper([(0, 22, 'LOAD ""', False), (7, 22, "L", True)]),
-        "blank": paper(),
-        "header": paper([(0, 0, "Program: ODYSSEY", False)]),
-        "third1": screen_bitmap(ink_pixels, 64 + 24),
-        "third2": screen_bitmap(ink_pixels, 128 + 40),
-        "mono": screen_bitmap(ink_pixels, 192),
-        "colour": coloured(ink_pixels, attributes),
-    }
-    x, y, w, h = L.MEDIA_REGIONS["glass"]
-    image.paste(glass(), (x, y))
-    for name, img in papers.items():
-        x, y, w, h = L.MEDIA_REGIONS[name]
-        image.paste(bled(img), (x - 4, y - 4))
-    for name, kind, phase in (("pilot_a", "pilot", 0), ("pilot_b", "pilot", 1), ("data_a", "data", 0),
-                              ("data_b", "data", 1), ("black", "black", 0)):
-        x, y, w, h = L.MEDIA_REGIONS[name]
-        image.paste(border_column(kind, phase), (x, y))
-    return image
-
-
-def main(out):
+def main(made_up_dir, out):
     os.makedirs(out, exist_ok=True)
-    for name, image in (("zx_spectrum_print.png", print_atlas()), ("zx_spectrum_media.png", media_atlas())):
+    still = screens.Screens(made_up_dir).frame(0)
+    for name, image in (("zx_spectrum_print.png", atlas()), ("zx_spectrum_screen.png", still)):
         path = os.path.join(out, name)
         image.save(path, optimize=True)
         print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])

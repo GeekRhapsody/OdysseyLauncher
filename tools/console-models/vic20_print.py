@@ -3,7 +3,7 @@
 Draws its two atlases, their regions as vic20_layout.py places them. vic20_print.png: the computer seen from above, in
 millimetres as the model's planar UVs map it (each key's top in its colour with its legends, the badge with commodore
 and the gold VIC 20 plate, the power light, the ribs along the back); the cartridge's label (a made-up game, Odyssey);
-the television's front (zx_spectrum_print.py's, where its layout puts it) and the swatches small parts take their
+the television's front (portable_tv_print.py's, where its layout puts it) and the swatches small parts take their
 colour from. vic20_media.png: the glass's screens, the VIC's 176 x 184 pixels in the middle of its border (the
 screen it starts on, CBM BASIC V2, 3583 BYTES FREE and READY. in blue on white inside the cyan border; the title
 screen of Odyssey) and a black swatch. Run it with the system Python (Pillow):
@@ -20,12 +20,12 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import portable_tv_layout as SL  # noqa: E402
 import vic20_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 KEY = rgb(L.COLOURS["key"])

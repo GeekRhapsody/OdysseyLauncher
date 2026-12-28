@@ -1,10 +1,10 @@
 """The console theme's Acorn Electron system model (godot/themes/console/models/systems/electron.glb): an Acorn
-Electron with a Plus 1 on its back, in front of the portable television the ZX Spectrum's card has.
+Electron with a Plus 1 on its back, in front of the portable television the ZX Spectrum's card had.
 
 Built in Blender (electron_layout.py has the measurements, taken from photographs). The computer is its side outline (a
 wedge, its top sloping up to the back) extruded across its width, the keys' opening cut into its top; its 56 keys stand
 in the opening in the slope's frame, each tapering to its printed top. The Plus 1 is a box on its back, its two slots
-cut into its top, the second under its cover. Behind it stands zx_spectrum.py's television. The printing is one texture
+cut into its top, the second under its cover. Behind it stands portable_tv.py's television. The printing is one texture
 (electron_print.py's), planar-mapped from above onto every face facing up.
 
 A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
@@ -31,12 +31,12 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import electron_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
 from amiga import curved, paint, solid  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
 from mega_drive_cartridge import (bevel, boolean, box, export, join, material, prism_x,  # noqa: E402
                                   triangles)
-from zx_spectrum import television  # noqa: E402
+from portable_tv import television  # noqa: E402
 
 TILT_YAW = -24.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 20.0    # degrees about the horizontal: the top tips up towards the viewer

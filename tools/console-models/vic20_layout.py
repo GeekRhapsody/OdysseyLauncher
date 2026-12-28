@@ -2,7 +2,7 @@
 it). Plain Python: Blender's Python imports it too.
 
 The VIC-20 (1981), 403 x 204 x 72 mm (Carleton University's and Museum Wales's records), a cartridge in its expansion
-port, behind it zx_spectrum.py's portable television (TV, its front's middle at TV_AT). Millimetres: x from the
+port, behind it portable_tv.py's portable television (TV, its front's middle at TV_AT). Millimetres: x from the
 computer's middle (left to right), y back from its front, z up from the table. The rest was measured from
 Evan-Amos's photographs on Wikimedia Commons (the computer from its front corners) and the Tietokonemuseo's (with its
 cartridges and datasette), scaled by its width and by its keys' 19.05 mm pitch.
@@ -19,7 +19,7 @@ across, s up the slope from its front edge, h off it), and top_point() maps a po
 
 Two textures. `print` (ATLAS square, REGIONS): `top` (the computer seen from above: the key tops and legends, the
 badge, the power light, the ribs; planar-mapped onto every face facing up), `label` (the cartridge's: a made-up game,
-Odyssey), and swatches; the television's front is drawn where zx_spectrum_layout.py's PRINT_REGIONS["tv"] puts it,
+Odyssey), and swatches; the television's front is drawn where portable_tv_layout.py's PRINT_REGIONS["tv"] puts it,
 and its swatches where its PRINT_SWATCHES do, as television() maps them. `media` (MEDIA_REGIONS): the glass's screens
 (`boot`, at rest: CBM BASIC V2 and READY.; `title`, the game's), each the glass's whole area, the border round the
 VIC's 176 x 184 pixels.

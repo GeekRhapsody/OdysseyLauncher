@@ -3,7 +3,7 @@ electron.py (which builds it). Plain Python: Blender's Python imports it too.
 
 The Acorn Electron (1983), 340 mm wide, 160 deep and 65 high (a retro computing database's figures), a Plus 1 on its
 back (340 x 90 x 50, as the period's pages give it) with a ROM cartridge going into its slot, in front of the portable
-television the ZX Spectrum's card has (zx_spectrum.py's, its front's middle at TV_AT). Millimetres: x from the
+television the ZX Spectrum's card had (portable_tv.py's, its front's middle at TV_AT). Millimetres: x from the
 computer's middle (left to right), y back from its front, z up from the table. The rest was measured from photographs of
 Electrons on Wikimedia Commons (from above with a Plus 1 on, from the front corners), scaled by its width and by its
 keys' 19.05 mm pitch.
@@ -18,7 +18,7 @@ from its front edge, h off it), and top_point() maps a point of that frame to th
 
 One texture (ATLAS square, REGIONS): `top` (the computer and the Plus 1 seen from above: the key tops and legends, the
 band; planar-mapped onto every face facing up), `label` (the cartridge's), the screens (`boot`, `title`, `game_1`,
-`game_2`), and swatches; the television's front drawn where zx_spectrum_layout.py's PRINT_REGIONS["tv"] puts it and its
+`game_2`), and swatches; the television's front drawn where portable_tv_layout.py's PRINT_REGIONS["tv"] puts it and its
 swatches where its PRINT_SWATCHES do, as television() maps them. A region is (x, y, width, height) in pixels.
 """
 

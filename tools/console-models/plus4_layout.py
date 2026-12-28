@@ -4,7 +4,7 @@ plus4.py (which builds it). Plain Python: Blender's Python imports it too.
 The Commodore Plus/4 (1984), 336 mm wide, 206 deep and 60 high (a museum's 335 x 205 x 57 mm, which its 19.05 mm key
 pitch confirms in a photograph straight down on it), its 1531 Datassette at its right (205 x 172 x 46, measured from a
 photograph of one straight down, scaled by its piano keys), in front of the portable television the ZX Spectrum's card
-has (zx_spectrum.py's, its front's middle at TV_AT), a cassette with a made-up game, Odyssey, going into the Datassette.
+has (portable_tv.py's, its front's middle at TV_AT), a cassette with a made-up game, Odyssey, going into the Datassette.
 Millimetres: x from the Plus/4's middle (left to right), y back from its front, z up from the table. Measured from
 photographs on Wikimedia Commons (straight down on it, its sides and back straight on, from the front left; the 1531
 straight down and from the front).
@@ -22,7 +22,7 @@ off it), and deck_point() maps a point of that frame to the model's (y, z).
 
 Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the Plus/4 from above: the keys' tops and legends, the logo,
 the fins' dark), `deck` (the 1531 from above: the plate, the lid's window, the keys' names, the counter), `cassette`
-(its label), and swatches; the television's front where zx_spectrum_layout.py's PRINT_REGIONS["tv"] puts it and its
+(its label), and swatches; the television's front where portable_tv_layout.py's PRINT_REGIONS["tv"] puts it and its
 swatches where its PRINT_SWATCHES do, as television() maps them. `media` (MEDIA_REGIONS): the screens, the TED's 320 x
 200 picture in its border (the start-up screen, PRESS PLAY ON TAPE, SEARCHING, FOUND ODYSSEY, the title, two moments of
 the game). A region is (x, y, width, height) in pixels.
