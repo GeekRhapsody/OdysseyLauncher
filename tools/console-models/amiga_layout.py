@@ -1,191 +1,230 @@
-"""The Amiga 500 and its Commodore 1084S monitor: the measurements shared by amiga_print.py (which draws their printing,
-the glass's still and the screens of its video), amiga_video.py (which draws the video) and amiga.py (which builds
-them). Plain Python: Blender's Python imports it too.
+"""The Amiga card's measurements, shared by amiga_print.py (which draws its printing, the glass's still and the screens of
+its video), amiga_video.py (which draws the video), and amiga_computer.py and amiga_monitor.py (which build the machines
+for amiga.py). Plain Python: Blender's Python imports it too.
 
-Millimetres. The computer: x from its middle (left to right), y back from its front edge, z up from the table. It's
-474 x 330 x 62 mm: a wedge whose keyboard deck rises from a low front edge to a step, behind which the raised back
-(the AMIGA lettering, nine vent grooves) rounds over into the comb of fins along its back edge, with the floppy drive
-in its right end. The monitor stands behind it, its front MONITOR["at"]: 357 x 330 mm, its hood shortened from the
-real 378 mm to 302 (the launcher fits a card's largest side, so the set's depth would draw it smaller than the other
-cards). The rest was measured from photographs on Wikimedia Commons (front views of the set, a top view, views of each
-end and of the back, and a 1084S from the side), scaled by the computer's width.
+The set: an Amiga 500 (the first version, with the square Commodore badge, its keys the UK layout) in front of a
+Commodore 1084S monitor, the one with the door under its bezel. Everything is measured from photographs whose cameras
+were solved with the machines' own points:
 
-The keyboard is the UK one. Its keys are laid out in units of U from the main block's left edge (KEYS_X0) and in rows
-from the front (row 5, the space bar's) to the back (row 1, the digits'), with the function keys behind them as row 0.
-The deck is a plane at SLOPE: a key stands on it in the slope's frame (x across, s up the slope from the deck's front
-edge, h off it), and deck_point() maps a point of that frame to the model's (y, z).
+- The Amiga 500: Bill Bertram's of it with its monitor (Wikimedia Commons, CC BY-SA 2.5) and three of the Big Book of
+  Amiga Hardware's (from above, and square to each end), solved together, scaled by its keys' 19.05 mm pitch, which makes
+  it 470 mm wide, 320 deep and 61 high. Its back is from AMIGA500-3.jpg (Commons, public domain).
+- The 1084S: three of the 1084 and the 1084S-P, which share their mouldings (Commons, CC BY-SA 4.0, and the CRT Database),
+  solved together, scaled to its 350 mm. A museum's photograph of the two together (Commons, CC BY 3.0) has it at the
+  same size beside the computer, within 1%. Its tube stands 20 mm in, 7 less than the real one's, and the picture low in
+  it, so that the wall above doesn't hide the picture's top from where the launcher looks.
 
-Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the computer's top seen from above: the key tops and their
-legends, the badge and lights, the AMIGA lettering; planar-mapped onto every face facing up), `badge` (the monitor's),
-`disk_top` and `disk_bottom` (the floppy's two sides, as seen looking at each, its shutter to the left), and swatches
-for plain parts. A region is (x, y, width, height) in pixels. And the glass's own, amiga_screen.png (VIDEO_PX):
-Kickstart 1.3's hand holding a disk, the still of the model's `video` material, and the first and last frame of the
-card's video (amiga_video.py), which the launcher plays on the glass while the card is focused. Each of the video's
-frames is the glass's whole width and height, the Amiga's 320 x 256 picture in its middle (RASTER, 4:3).
+Millimetres. The computer: x from its middle (left to right), y back from its front edge, z up from the table. Its deck is
+a plane at SLOPE: a place on it is (x, s, h), s up the slope from y = 0 and h off it (deck_point). A Key's top leans its
+own way in each row (TOPS). The monitor: x from its middle, y back from its chin's front, z from the table; its front above
+the chin leans back by LEAN, and a place on it is (x, v), v up it from its foot, FRONT. It stands at AT.
+
+The words are amiga_lettering.svg (`outlines`). Everything printed is one texture (ATLAS square, REGIONS, SWATCHES). The
+other is the glass's own, amiga_screen.png (VIDEO_PX): Kickstart 1.3's hand holding a disk, the still of the model's `video`
+material, and the first and last frame of the card's video (amiga_video.py), which the launcher plays on the glass while
+the card is focused. Each of the video's frames is the glass's whole width and height, the Amiga's 320 x 256 picture in its
+middle (RASTER, 4:3).
 
 The `focused` clip's timing, in frames at FPS, is here so that the video follows the clip (amiga.py) frame for frame:
 the launcher starts the video with the clip, and again each time the clip loops.
 """
 
 import math
+import os
+import re
+from collections import namedtuple
 
-ATLAS = 1024
+# ---- The computer ----------------------------------------------------------------------------------------------------
 
-# -- The computer ----------------------------------------------------------------------------------------------------
+WIDTH, DEPTH, HEIGHT = 470.0, 320.5, 60.6
+DECK, SLOPE = 12.9, math.atan(0.2809)           # the deck's height at y = 0, and its slope
+CREASE = (142.1, 52.8)                          # where the deck turns steeper, (y, z)
+CREST = (168.3, 60.6)                           # and the top of that, before the raised back
+SEAM = [(0.0, 8.8), (141.2, 41.5), (149.6, 26.4), (DEPTH, 27.0)]       # the line round it, (y, z)
 
-WIDTH, DEPTH = 474.0, 330.0
-DECK = ((6.0, 23.0), (179.0, 39.0))     # the keyboard deck's front and back edges, (y, z)
-SLOPE = math.atan2(DECK[1][1] - DECK[0][1], DECK[1][0] - DECK[0][0])
-TOP_Z = 61.5                            # the raised back's top
-STEP_Y = 186.0                          # where the step up from the deck meets it
-FINS = dict(y=300.0, z=44.0)            # the top rounds over from y to the back edge, down to z there
+# Its full width's side outline: up its back, over the ledge, the wall up to the crest, down the deck, the round nose, and
+# back along its underside.
+SHELL = [(319.6, 16.6), (DEPTH, 27.0), (319.6, 38.0), (181.0, 37.3), (169.8, 60.4), CREST, CREASE, (9.0, 15.4),
+         (4.0, 13.8), (1.2, 11.6), (0.0, 8.8), (0.6, 6.9), (2.4, 5.0), (5.8, 3.4), (10.3, 3.5), (142.5, 31.4), (151.7, 15.6)]
+# The raised back, its sides a little in from the shell's; the comb behind it; the base under the shell.
+BACK = dict(half=231.0, profile=[(160.0, 40.0), (294.0, 36.0), (293.0, 38.5), (286.0, 56.8), (284.4, 58.1), (192.0, 58.4),
+                                 (169.0, 60.45), (160.0, 57.0)])
+FINS = dict(half=226.8, profile=[(280.0, 36.0), (317.8, 36.0), (317.6, 38.0), (312.8, 53.6), (311.0, 54.9), (280.0, 54.9)],
+            count=75, pitch=6.0, gap=3.0, start=287.5)
+BASE = [(0.0, 220.0, 10.0, 310.3), (15.5, 229.5, 50.0, 316.6), (31.0, 230.0, 100.0, 146.0)]   # (z, half its width, y0, y1)
 
+GROOVES = dict(y=[221.4 + 6.16 * k for k in range(9)], width=2.9, end=218.9,   # the vents: open at the left end
+               slits=[(-229.0, -200.5), (-197.5, -169.5), (-165.8, -135.5), (-132.0, -102.0), (-98.8, -68.0), (-65.2, -35.0),
+                      (-32.0, -2.4), (0.7, 30.2), (34.0, 63.2)])   # where all but the last are cut through
+LETTERS = dict(x=112.3, y=203.6)                # AMIGA's top left corner, in relief on the raised back
+BADGE = dict(x=(201.7, 215.9), y=(149.1, 162.9))
+LIGHTS = dict(x=(200.8, 216.6), power=136.1, drive=128.4, tall=1.8, words=199.0)
 
-def profile():
-    """The computer's side outline, (y, z), anticlockwise seen from its right end."""
-    fy, fz = FINS["y"], FINS["z"]
-    back = [(fy + (DEPTH - fy) * math.sin(math.radians(a)), fz + (TOP_Z - fz) * math.cos(math.radians(a)))
-            for a in range(90, -1, -10)]
-    front = [(6.0 - 6.0 * math.sin(math.radians(a)), 17.0 + 6.0 * math.cos(math.radians(a))) for a in range(0, 91, 15)]
-    return ([(2.5, 0.0), (DEPTH - 2.5, 0.0), (DEPTH, 2.5)] + back + [(STEP_Y, TOP_Z), DECK[1], DECK[0]]
-            + front[1:] + [(0.0, 2.5)])
+# Its right end: the drive's slot in the raised back's wall, the hollow above it for the fingers, the scoop in the ledge
+# under it, and the eject button in its gap; each (y0, y1, z0, z1).
+SLOT = (182.5, 278.6, 36.6, 42.8)
+FINGERS = dict(y=(213.4, 247.3), deep=4.0)
+SCOOP = dict(y=(218.0, 246.0), z=(29.2, 40.0), lip=33.4, deep=5.5)
+EJECT_BUTTON = (262.2, 278.4, 24.8, 30.2, 1.3)         # and how far it stands out
+PORT = (79.5, 217.5, 0.0, 12.8)                 # the expansion port's opening, in its left end
+# The back's openings, each (from its left end seen from behind, z, kind, its word)
+BACK_PORTS = [(104.0, 16.5, "d9", "1 JOYSTICK"), (140.7, 16.5, "d9", "2 JOYSTICK"), (169.7, 17.5, "red", "R AUDIO"),
+              (185.6, 17.5, "red", "L AUDIO"), (225.0, 16.5, "d23", "DISK DRIVE"), (283.6, 16.5, "d25", "SERIAL PORT"),
+              (344.4, 16.5, "d25", "PARALLEL PORT"), (370.0, 19.5, "power", "POWER"), (413.5, 16.5, "d23", "RGB VIDEO"),
+              (441.8, 17.5, "red", "MONO")]
 
 
 def deck_point(s, h):
-    """The model's (y, z) of the point s up the deck's slope from its front edge and h off it."""
+    """(y, z) of the point s up the deck and h off it."""
     c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return DECK[0][0] + s * c - h * k, DECK[0][1] + s * k + h * c
+    return s * c - h * k, DECK + s * k + h * c
 
 
-GROOVES = dict(x=(-211.0, 181.0), y=[222.0 + 8.4 * k for k in range(9)], width=2.4, depth=2.0)
-FIN_GAPS = dict(x=[-228.0 + 5.6 * k for k in range(82)], width=2.6, y=(297.0, 340.0), z=(41.0, 70.0))
-DRIVE = dict(recess=(190.0, 300.0, 22.0, 48.0, 1.2),   # the drive's panel in the right end: y0, y1, z0, z1, depth
-             slot=(197.0, 293.0, 31.5, 38.5, 22.0),
-             eject=(276.0, 290.0, 24.5, 29.0, 2.0))    # the eject button, standing out of the panel
+# The keyboard: rows from the front (5, the space bar's) to the back (1, the digits'), and the function keys' (0). FEET: the
+# front of each row's keys, up the slope; TOPS: their tops, from their front edge to their back, (s from the foot, h).
+U = 19.05                                       # a key's pitch
+FEET = {5: 23.8, 4: 42.8, 3: 61.9, 2: 80.9, 1: 100.0, 0: 127.6}
+TOPS = {5: ((4.4, 8.3), (15.6, 5.8)), 4: ((3.6, 8.1), (16.0, 6.0)), 3: ((3.4, 7.6), (16.2, 5.8)),
+        2: ((3.4, 7.5), (16.4, 6.3)), 1: ((3.4, 8.4), (16.8, 7.8)), 0: ((4.0, 7.9), (16.6, 7.2))}
+WELL, SKIRT = 8.4, 4.8                          # the wells' depth, and how far into them the keys' skirts go
+PRESS = 3.0                                     # how far a key goes down
+MAIN, F_LEFT, F_RIGHT, EDIT, PAD = -224.1, -196.3, -67.7, 81.7, 148.4      # each block's left edge
 
-# The keyboard: KEYS_X0 is the main block's left edge, U a key's pitch, GAP between two keys. A key stands from the
-# well's floor (WELL below the deck) to its top, KEY_HEIGHT above the deck, tapering by KEY_INSET on every side.
-U, GAP = 18.2, 0.9
-KEYS_X0 = -220.5
-ROW_S = {5: 20.0, 4: 38.2, 3: 56.4, 2: 74.6, 1: 92.8}  # each row's front edge, up the slope
-FROW = (117.5, 16.0)                                   # the function keys' row: its front edge and depth
-WELL, KEY_HEIGHT, KEY_INSET = 3.0, 9.0, 2.2
+Key = namedtuple("Key", "name x row w dark top front rows", defaults=(1,))
 
 
-def kx(u):
-    return KEYS_X0 + u * U
+def _line(row, x, entries):
+    """A row's keys from x: each (name, its width in units, whether it's dark, its top's legend, its front's)."""
+    keys = []
+    for name, w, dark, top, *front in entries:
+        keys.append(Key(name, x, row, w, dark, top, front[0] if front else ""))
+        x += w * U
+    return keys
 
 
-def key_rect(xu, row, wu, rows=1):
-    """A key's base, (x0, s0, x1, s1) in the slope's frame."""
-    if row == 0:
-        s0, s1 = FROW[0], FROW[0] + FROW[1]
-    else:
-        s0, s1 = ROW_S[row + rows - 1], ROW_S[row] + U
-    return kx(xu) + GAP / 2, s0 + GAP / 2, kx(xu + wu) - GAP / 2, s1 - GAP / 2
+def _light(names, legends):
+    return [(name, 1, False, legend) for name, legend in zip(names, legends)]
 
 
-def _row(names, x0, row, colour, legends):
-    return [(n, x0 + i, row, 1.0, colour, legend) for i, (n, legend) in enumerate(zip(names, legends))]
+def keyboard():
+    """Every key. A legend's line break splits its upper and lower characters."""
+    digits = ["!\n1", '"\n2', "£\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n=", "¦\n\\"]
+    keys = _line(0, MAIN, [("esc", 1, True, "Esc")])
+    keys += _line(0, F_LEFT, [(f"f{k}", 1.25, True, f"F{k}") for k in range(1, 6)])
+    keys += _line(0, F_RIGHT, [(f"f{k}", 1.25, True, f"F{k}") for k in range(6, 11)])
+    names = [f"d{k}" for k in "1234567890"] + ["minus", "equals", "backslash"]
+    keys += _line(1, MAIN, [("grave", 1.5, True, "~\n`")] + _light(names, digits) + [("backspace", 1, True, "left")])
+    keys += _line(2, MAIN, [("tab", 2, True, "tab")] + _light("qwertyuiop", "QWERTYUIOP") + _light(["lbracket", "rbracket"],
+                                                                                              ["{\n[", "}\n]"]))
+    keys += _line(3, MAIN, [("ctrl", 1.25, True, "Ctrl"), ("caps", 1, True, "caps")] + _light("asdfghjkl", "ASDFGHJKL")
+                  + _light(["semicolon", "hash"], [":\n;", "@\n#"]))
+    keys += _line(4, MAIN, [("lshift", 2.75, True, "shift")] + _light("zxcvbnm", "ZXCVBNM")
+                  + _light(["comma", "period", "slash"], ["<\n,", ">\n.", "?\n/"]) + [("rshift", 2.75, True, "shift")])
+    keys += _line(5, MAIN + 0.75 * U, [("lalt", 1.25, True, "Alt"), ("lamiga", 1.25, True, "amiga"), ("space", 9, False, ""),
+                                       ("ramiga", 1.25, True, "amiga_line"), ("ralt", 1.25, True, "Alt")])
+    keys += _line(1, EDIT, [("del", 1.5, True, "Del"), ("help", 1.5, True, "Help")])
+    keys += _line(3, EDIT + U, [("up", 1, False, "up")])
+    keys += _line(4, EDIT, _light(["left", "down", "right"], ["left", "down", "right"]))
+    keys += _line(1, PAD, [("np_lpar", 1, True, "(", "Num L"), ("np_rpar", 1, True, ")", "Scr L"), ("np_slash", 1, True, "/"),
+                           ("np_star", 1, True, "*", "Prt Sc")])
+    keys += _line(2, PAD, [("np7", 1, False, "7", "Home"), ("np8", 1, False, "8", "up"), ("np9", 1, False, "9", "Pg Up"),
+                           ("np_minus", 1, True, "-")])
+    keys += _line(3, PAD, [("np4", 1, False, "4", "left"), ("np5", 1, False, "5"), ("np6", 1, False, "6", "right"),
+                           ("np_plus", 1, True, "+")])
+    keys += _line(4, PAD, [("np1", 1, False, "1", "End"), ("np2", 1, False, "2", "down"), ("np3", 1, False, "3", "Pg Dn")])
+    keys += _line(5, PAD, [("np0", 2, False, "0", "Ins"), ("np_dot", 1, False, ".", "Del")])
+    return keys + [Key("np_enter", PAD + 3 * U, 5, 1, True, "enter", "", 2)]
 
 
-# (name, x in units, row, width in units, "light" or "dark", legend[, rows]): a legend's line break splits its upper and
-# lower characters.
-KEYS = (
-    [("esc", 0.0, 0, 1.1, "dark", "Esc")]
-    + [(f"f{k + 1}", 1.9 + 1.25 * k, 0, 1.25, "dark", f"F{k + 1}") for k in range(5)]
-    + [(f"f{k + 6}", 8.65 + 1.25 * k, 0, 1.25, "dark", f"F{k + 6}") for k in range(5)]
-    + [("grave", 0.0, 1, 1.5, "dark", "~\n`")]
-    + _row([f"d{k}" for k in "1234567890"], 1.5, 1, "light", ["!\n1", '"\n2', "£\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8",
-                                                              "(\n9", ")\n0"])
-    + _row(["minus", "equals", "backslash"], 11.5, 1, "light", ["_\n-", "+\n=", "|\n\\"])
-    + [("backspace", 14.5, 1, 1.5, "dark", "←")]
-    + [("tab", 0.0, 2, 1.5, "dark", "⇥")]
-    + _row(list("qwertyuiop"), 1.5, 2, "light", list("QWERTYUIOP"))
-    + _row(["lbracket", "rbracket"], 11.5, 2, "light", ["{\n[", "}\n]"])
-    + [("return_top", 13.6, 2, 2.4, "dark", "↵")]
-    + [("ctrl", 0.0, 3, 1.0, "dark", "Ctrl"), ("caps", 1.0, 3, 1.0, "dark", "Caps\nLock")]
-    + _row(list("asdfghjkl"), 2.0, 3, "light", list("ASDFGHJKL"))
-    + _row(["semicolon", "quote", "hash"], 11.0, 3, "light", [":\n;", "@\n'", "~\n#"])
-    + [("return_bottom", 14.1, 3, 1.9, "dark", "")]
-    + [("lshift", 0.0, 4, 2.5, "dark", "⇧")]
-    + _row(list("zxcvbnm"), 2.5, 4, "light", list("ZXCVBNM"))
-    + _row(["comma", "period", "slash"], 9.5, 4, "light", ["<\n,", ">\n.", "?\n/"])
-    + [("rshift", 12.5, 4, 3.5, "dark", "⇧")]
-    + [("lalt", 0.4, 5, 1.4, "dark", "Alt"), ("lamiga", 1.8, 5, 1.4, "dark", "A"), ("space", 3.2, 5, 9.2, "light", ""),
-       ("ramiga", 12.4, 5, 1.4, "dark", "A"), ("ralt", 13.8, 5, 1.4, "dark", "Alt")]
-    + [("del", 16.4, 1, 1.5, "dark", "Del"), ("help", 17.9, 1, 1.5, "dark", "Help")]
-    + [("up", 17.6, 3, 1.0, "light", "↑"), ("left", 16.6, 4, 1.0, "light", "←"), ("down", 17.6, 4, 1.0, "light", "↓"),
-       ("right", 18.6, 4, 1.0, "light", "→")]
-    + _row(["np_lpar", "np_rpar", "np_slash", "np_star"], 20.0, 1, "dark", ["(", ")", "/", "*"])
-    + _row(["np7", "np8", "np9"], 20.0, 2, "light", ["7\nHome", "8\n↑", "9\nPg Up"])
-    + [("np_minus", 23.0, 2, 1.0, "dark", "-")]
-    + _row(["np4", "np5", "np6"], 20.0, 3, "light", ["4\n←", "5", "6\n→"])
-    + [("np_plus", 23.0, 3, 1.0, "dark", "+")]
-    + _row(["np1", "np2", "np3"], 20.0, 4, "light", ["1\nEnd", "2\n↓", "3\nPg Dn"])
-    + [("np_enter", 23.0, 4, 1.0, "dark", "Enter", 2)]
-    + [("np0", 20.0, 5, 2.0, "light", "0\nIns"), ("np_dot", 22.0, 5, 1.0, "light", ".\nDel")]
-)
+# Return's L, over two rows: where its foot, its upper part and its right side are, in units from MAIN.
+RETURN = (13.25, 14.0, 15.5)
 
 
 def wells():
-    """The wells the keys stand in, each an (x, s) outline: the main block (its bottom row ends short), the function
-    keys in three groups, Del and Help, the cursor keys' T, and the numeric pad."""
-    m = 1.0
-    s5, s4, s3, s1 = ROW_S[5] - m, ROW_S[4], ROW_S[3], ROW_S[1] + U + m
-    f0, f1 = FROW[0] - m, FROW[0] + FROW[1] + m
+    """The wells the keys stand in, each an (x, s) outline."""
+    m, end = 1.3, U + 1.0
 
-    def rect(x0, x1, a, b):
-        return [(x0, a), (x1, a), (x1, b), (x0, b)]
-    return [
-        [(kx(0) - m, s5), (kx(15.2) + m, s5), (kx(15.2) + m, s4), (kx(16) + m, s4), (kx(16) + m, s1), (kx(0) - m, s1)],
-        rect(kx(0) - m, kx(1.1) + m, f0, f1),
-        rect(kx(1.9) - m, kx(8.15) + m, f0, f1),
-        rect(kx(8.65) - m, kx(14.9) + m, f0, f1),
-        rect(kx(16.4) - m, kx(19.4) + m, ROW_S[1] - m, s1),
-        [(kx(16.6) - m, s4 - m), (kx(19.6) + m, s4 - m), (kx(19.6) + m, s3), (kx(18.6) + m, s3),
-         (kx(18.6) + m, ROW_S[3] + U + m), (kx(17.6) - m, ROW_S[3] + U + m), (kx(17.6) - m, s3), (kx(16.6) - m, s3)],
-        rect(kx(20) - m, kx(24) + m, s5, s1),
-    ]
+    def block(x0, x1, front, back):
+        a, b = FEET[front] - m, FEET[back] + end
+        return [(x0 - m, a), (x1 + m, a), (x1 + m, b), (x0 - m, b)]
+    x = lambda u: MAIN + u * U  # noqa: E731
+    s5, s4, back = FEET[5] - m, FEET[4] - m, FEET[1] + end
+    up = FEET[3] - m
+    return [[(x(0.75) - m, s5), (x(14.75) + m, s5), (x(14.75) + m, s4), (x(15.5) + m, s4), (x(15.5) + m, back), (x(0) - m, back),
+             (x(0) - m, s4), (x(0.75) - m, s4)],
+            block(MAIN, MAIN + U, 0, 0), block(F_LEFT, F_LEFT + 6.25 * U, 0, 0), block(F_RIGHT, F_RIGHT + 6.25 * U, 0, 0),
+            block(EDIT, EDIT + 3 * U, 1, 1), block(PAD, PAD + 4 * U, 5, 1),
+            [(EDIT - m, s4), (EDIT + 3 * U + m, s4), (EDIT + 3 * U + m, up), (EDIT + 2 * U + m, up),
+             (EDIT + 2 * U + m, FEET[3] + end), (EDIT + U - m, FEET[3] + end), (EDIT + U - m, up), (EDIT - m, up)]]
 
 
-# The printing on the deck, in the top's (x, y): the Commodore badge, and the power and drive lights' bars.
-BADGE = dict(x=185.0, y=158.0, size=13.0)
-LIGHTS = dict(x=(181.0, 196.0), power=133.5, drive=127.5, width=1.8)  # their bars' x, each one's y, their width
-LETTERING = dict(x=186.0, y=201.0, height=13.5)                       # AMIGA: its right edge and middle
+# ---- The monitor -----------------------------------------------------------------------------------------------------
 
-# -- The monitor -----------------------------------------------------------------------------------------------------
-
+LEAN = math.radians(4.74)                       # its front leans back
+FRONT = (3.7, 53.0)                             # the foot of that, behind the chin, (y, z)
 MONITOR = dict(
-    at=(-8.0, 334.0),                   # its front's middle, in the computer's (x, y)
-    width=357.0,
-    # Its side outline, (y back from its front, z): the front's full height, a step, then the hood sloping down to
-    # the back.
-    profile=[(3.0, 0.0), (296.0, 0.0), (302.0, 6.0), (302.0, 236.0), (206.0, 314.0), (198.0, 314.0), (192.0, 330.0),
-             (4.0, 330.0), (0.0, 326.0), (0.0, 3.0)],
-    bezel=dict(x=170.5, z=(58.0, 322.0), depth=2.5),          # the bezel's panel, sunk into the front
-    seams=(56.0, 8.0),                                        # the control flap's top and bottom, below it
-    opening=dict(z=202.0, outer=(277.0, 196.0, 14.0), inner=(262.0, 186.0, 9.0), depth=18.5),
-    glass=dict(size=(268.0, 192.0), bulge=7.0),               # the glass, from the opening's inner edge to its middle
-    badge=dict(x=(-160.0, -98.0), z=(79.0, 91.0)),
-    vents=dict(y=(184.0, 284.0), z=[24.0 + 6.0 * k for k in range(14)], height=2.6),  # the grilles in its sides
-)
+    half=175.0, chin=(25.5, 51.2),              # half its width; its chin's heights
+    # The seam behind its front, the front's top edge, then its case's sections back: (y, half its width at its foot and at
+    # its top, its foot's and its top's heights).
+    joint=74.4, top=(25.9, 321.2),
+    case=[(74.0, 174.9, 174.9, 11.8, 322.7), (179.8, 174.4, 157.5, 19.5, 311.4), (185.2, 174.4, 157.0, 20.0, 296.3),
+          (328.7, 173.0, 173.0, 37.2, 238.4), (334.0, 173.0, 173.0, 42.0, 235.7)],
+    hump=[(325.0, 104.0, 57.0, 206.0), (350.0, 100.0, 58.0, 204.0), (386.0, 87.0, 62.0, 189.0)],   # (y, half, z0, z1)
+    foot=(45.0, 291.0, 150.0),                  # what it stands on: y0, y1, half its width
+    bezel=dict(half=167.8, v=(-0.4, 256.0), gap=2.4, deep=6.0, face=0.05),   # the bezel's place in the front; the gap round it
+    opening=dict(half=146.0, v=(16.8, 236.8), r=4.0),                      # the opening, sloping in to the tube's
+    tube=dict(size=(275.0, 201.8), v=127.2, r=7.0, swell=6.0, deep=20.0),
+    glass=dict(size=(305.6, 212.3), v=118.2, bulge=9.0),                   # the picture low in the tube, clear of the wall above
+    door=(-56.2, 118.0), button=(118.0, 143.4),                            # the controls' door and the power button, in the chin
+    plate=(-166.9, -124.4, 29.8, 40.4),                                    # 1084S
+    logo=(-29.0, 28.6, 35.6), light=(125.0, 131.2, 44.6, 47.4),            # Commodore; the power light, (x0, x1, z0, z1)
+    grille=dict(y=(222.0, 331.0), z=[96.6 + 4.7 * k for k in range(16)]))  # the slots in its sides
 
-# -- The floppy disk -------------------------------------------------------------------------------------------------
+
+# ---- The floppy and the set ------------------------------------------------------------------------------------------
 
 DISK = dict(length=94.0, width=90.0, thickness=3.3)   # its shutter's edge first: length along x, width along y
-SEAT = (WIDTH / 2 - DISK["length"] / 2 - 8.0, (DRIVE["slot"][0] + DRIVE["slot"][1]) / 2,
-        (DRIVE["slot"][2] + DRIVE["slot"][3]) / 2)    # its middle, in the drive
+SEAT = (WIDTH / 2 - DISK["length"] / 2 - 12.0, (SLOT[0] + SLOT[1]) / 2, (SLOT[2] + SLOT[3]) / 2)   # its middle, in the drive
+AT = (0.0, 346.0)                               # the monitor's chin's front's middle, in the computer's (x, y)
 
-# -- The atlases -----------------------------------------------------------------------------------------------------
+# ---- The printing ----------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#D8D1BE", key_light="#DEDACC", key_dark="#A29D8E", top_light="#ECE9DE", top_dark="#B3AE9F",
-               bezel="#C6BFAD", dark="#1B1A18", disk="#24439C")
+COLOURS = dict(case="#C5BE9D", light="#CCC7AE", dark="#9A9271", light_side="#BDB79D", dark_side="#8A8264", well="#8A806A",
+               ink="#24221F", monitor="#CAC3A8", bezel="#A09B7B", gap="#3A362D", black="#141312", badge="#8D8784",
+               mark="#E4E3DE", red="#FF3B45", unlit="#4A423F", green="#4CF26A", steel="#A9A7A2",
+               gold="#C9B878", blue="#23366B", disk="#24439C")
+ATLAS = 2048
+REGIONS = dict(top=(4, 4, 2000, 1364), chin=(4, 1380, 1120, 176), right=(4, 1564, 1120, 212), back=(4, 1784, 1120, 146),
+               left=(4, 1938, 560, 106), fronts=(572, 1938, 544, 80), rear=(1132, 1380, 330, 306), side=(1470, 1380, 330, 306),
+               disk_top=(1132, 1694, 330, 316), disk_bottom=(1470, 1694, 220, 210),
+               bezel=(1704, 1700, 336, 258))
+FRONT_CELL = (68, 40)                           # a key's front's cell, pixels, a unit's width by FRONT_TALL
+FRONT_TALL = 11.0                               # millimetres down from its top's front edge
+SWATCHES = {name: (1822 + 40 * (k % 5), 1396 + 40 * (k // 5)) for k, name in enumerate(COLOURS)}
 
-PRINT_REGIONS = dict(top=(0, 0, 1024, 713), badge=(0, 722, 400, 78), disk_top=(112, 806, 220, 210),
-                     disk_bottom=(340, 806, 220, 210))
-PRINT_SWATCHES = dict(bezel=(16, 836), lit=(48, 836), black=(80, 836), edge=(16, 868))  # each a 24 x 24 block's
-                                                                                       # middle, in pixels
+
+def front_cells():
+    """The keys whose fronts have a legend, each with its cell in REGIONS["fronts"], (x, y, w, h) pixels."""
+    fx, fy, fw, _ = REGIONS["fronts"]
+    w, h = FRONT_CELL
+    names = [key.name for key in keyboard() if key.front]
+    across = fw // w
+    return {name: (fx + w * (k % across), fy + h * (k // across), w, h) for k, name in enumerate(names)}
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_PATHS = {}
+
+
+def outlines(name):
+    """A word's or sign's loops, [(x, down)], from amiga_lettering.svg."""
+    if not _PATHS:
+        with open(os.path.join(HERE, "amiga_lettering.svg"), encoding="utf-8") as f:
+            for key, d in re.findall(r'<path id="([^"]+)" d="([^"]*)"', f.read()):
+                _PATHS[key] = [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()]
+                               for loop in d.split("z") if loop.strip()]
+    return _PATHS[name]
+
 
 # The video's frames and the glass's still: the glass's proportions, even sides for H.264, about a video pixel to each
 # of the Amiga's (more than the details screen shows of the glass at 1080p, and minified little in the grid, where the
@@ -209,7 +248,7 @@ UP = ((196, 206), (240, 250))    # the cursor keys held: the ship climbs and div
 DOWN = ((214, 228), (262, 276))
 FIRE = (202, 222, 236, 256, 282)  # SPACE: a laser each, each meeting an enemy
 EJECT = 292                  # the eject button: the floppy pops out (DISK_OUT), the game playing on from memory
-DISK_OUT = (294, 300, 308, 318)  # pops out; drawn out; lifted; gone
+DISK_OUT = (294, 300, 307, 313, 320)  # pops out; drawn out level, clear of the drive; lifted; gone
 RESET = (318, 334)           # Ctrl, then each Amiga key, goes down three frames apart; all three let go together
 BLACK = 326                  # the reset, all three down: the screen black
 HAND = 338                   # Kickstart's hand again, the first frame
