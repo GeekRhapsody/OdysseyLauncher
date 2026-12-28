@@ -1828,6 +1828,7 @@ name = "Browser Games"
 description = "Games played on a web page, from small free ones on itch.io to full 3D games made with Three.js, Unity or Godot. Each is an internet shortcut, opened full screen in the launcher's own browser, which starts the game and shows only the game."
 extensions = [".url"]
 emulator = "odyssey-browser"
+web_page = true                      # details and pictures from each game's own page, not from [scraping]'s providers
 
 [systems.wii]
 name = "Wii"

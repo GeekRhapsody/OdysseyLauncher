@@ -281,6 +281,13 @@ public sealed partial class LibraryService : ILibrary, IPlayHistory, IDisposable
             return true;
         }, cancellationToken);
 
+    public Task SetBrowserOptionsAsync(GameKey game, Launching.BrowserGameOptions options, CancellationToken cancellationToken) =>
+        _writer.RunAsync(c =>
+        {
+            LibraryStore.SetBrowserOptions(c, game, options);
+            return true;
+        }, cancellationToken);
+
     public Task SetGameTemplateAsync(GameKey game, string? templateId, CancellationToken cancellationToken)
     {
         var id = string.IsNullOrWhiteSpace(templateId) ? null : templateId.Trim();

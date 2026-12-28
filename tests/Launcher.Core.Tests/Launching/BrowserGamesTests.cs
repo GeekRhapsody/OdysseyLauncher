@@ -115,6 +115,21 @@ public sealed class BrowserGamesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_game_s_own_options_are_kept_and_told_to_the_browser()
+    {
+        await Launch();
+        Assert.DoesNotContain(FakeEmulator.ReadLog(Log).Args, a => a is "--whole-page" or "--cursor");
+
+        await _library.SetBrowserOptionsAsync(_key, new BrowserGameOptions(WholePage: true, CursorOn: true), Ct);
+        Assert.Equal(new BrowserGameOptions(true, true), (await _library.GetGameAsync(_key, Ct))!.Browser);
+        await Launch();
+        Assert.Subset(FakeEmulator.ReadLog(Log).Args.ToHashSet(), new HashSet<string> { "--whole-page", "--cursor" });
+
+        await _library.SetBrowserOptionsAsync(_key, BrowserGameOptions.Default, Ct);
+        Assert.Equal(BrowserGameOptions.Default, (await _library.GetGameAsync(_key, Ct))!.Browser);
+    }
+
+    [Fact]
     public async Task A_save_folder_on_a_drive_that_isn_t_there_doesn_t_stop_a_browser_game()
     {
         var missing = OperatingSystem.IsWindows() ? "Q:/no-such-drive/saves" : "/no-such-folder/saves";

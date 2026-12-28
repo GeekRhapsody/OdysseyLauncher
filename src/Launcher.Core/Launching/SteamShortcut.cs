@@ -57,7 +57,7 @@ public static class SteamShortcut
     public static uint? ParseAppId(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return Url(text) is { } url ? AppIdOf(url) : null;
+        return InternetShortcut.Url(text) is { } url ? AppIdOf(url) : null;
     }
 
     /// <summary>
@@ -97,28 +97,6 @@ public static class SteamShortcut
             return uint.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var appId) && appId != 0
                 ? appId
                 : null;
-        }
-
-        return null;
-    }
-
-    private static string? Url(string text)
-    {
-        var inSection = false;
-        foreach (var raw in text.Split('\n'))
-        {
-            var line = raw.Trim();
-            if (line.StartsWith('['))
-            {
-                inSection = line.Equals("[InternetShortcut]", StringComparison.OrdinalIgnoreCase);
-                continue;
-            }
-
-            var equals = line.IndexOf('=', StringComparison.Ordinal);
-            if (inSection && equals > 0 && line.AsSpan(0, equals).Trim().Equals("URL", StringComparison.OrdinalIgnoreCase))
-            {
-                return line[(equals + 1)..].Trim();
-            }
         }
 
         return null;

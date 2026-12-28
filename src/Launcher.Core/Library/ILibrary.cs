@@ -100,6 +100,9 @@ public sealed record GameDetails(
     /// for its system's.
     /// </summary>
     public string? ShaderOverride { get; init; }
+
+    /// <summary>How it's played when it's on a web page (2026-12-28; A5 "Browser games").</summary>
+    public Launching.BrowserGameOptions Browser { get; init; } = Launching.BrowserGameOptions.Default;
 }
 
 /// <summary>A game's last scrape (<c>scrape_state</c>, M4). Null on <see cref="GameDetails"/> means never scraped.</summary>
@@ -312,6 +315,9 @@ public interface ILibrary
 
     /// <summary>The shader RetroArch uses for this game (a <see cref="Launching.RetroArchShaders"/> value). Null goes back to the system's.</summary>
     Task SetShaderOverrideAsync(GameKey game, string? shader, CancellationToken cancellationToken);
+
+    /// <summary>How a game on a web page is played (A5 "Browser games").</summary>
+    Task SetBrowserOptionsAsync(GameKey game, Launching.BrowserGameOptions options, CancellationToken cancellationToken);
 
     /// <summary>The template the game shows (a template id in the active theme, else the base theme); null = its system's.</summary>
     Task SetGameTemplateAsync(GameKey game, string? templateId, CancellationToken cancellationToken);

@@ -1467,7 +1467,7 @@ This checks what the fake emulator can't: a real sign-in, and what a real RetroA
 
 ## Browser games
 
-This checks what the tests can't: a real pad, the real pointer and the foreground (ARCHITECTURE.md A5, "Browser games"; about 45 minutes). You need Windows 11, an Xbox-style pad and two profiles.
+This checks what the tests can't: a real pad, the real pointer and the foreground (ARCHITECTURE.md A5, "Browser games"; about 45 minutes, and 15 for steps 11 to 14, phase 2's). You need Windows 11, an Xbox-style pad and two profiles.
 
 1. **Three games.** In the ROM folder's `webgames` folder, make internet shortcuts to `https://sirtanta.github.io/ironbound-releases/play/`, `https://one-screw-short.itch.io/paint-happens` and `https://opengame.io/@jmarston/meltaway` (drag each address from a browser into the folder). Rescan: Browser Games shows with three games. Look at its card in the Console, Slab and Classic View themes.
 2. **Play.** Launch each. "Starting…" shows, then only the game, full screen, with sound, and no pointer over it. Paint Happens starts with no "Run game" click. Meltaway's first load takes about a minute, with its own loading screen.
@@ -1479,3 +1479,7 @@ This checks what the tests can't: a real pad, the real pointer and the foregroun
 8. **What can't work.** A shortcut to `steam://rungameid/10` in the folder: the launcher says it has no web address. With the network off, a game shows the browser's own error page, and View and Menu quit it.
 9. **The release.** After the first release with it, check for updates in the version before: once updated, step 2 works.
 10. **On the Steam Deck**, handheld and docked at 4K: Paint Happens plays smoothly. If it doesn't at 4K, note how it does with the screen at 1080p.
+11. **Add a game from the launcher.** Copy a game's address in your browser, then Settings > Library > Add a browser game, Paste, Done. "Reading…" shows, then the game's name to accept or change. It's in Browser Games a moment later, with its picture and details once its page is read. Add the same address again: the launcher says it's there already.
+12. **An address it can't read.** Add `https://www.newgrounds.com/` and any game's path: it says the page couldn't be read, and still offers a name. The game is added, without a picture.
+13. **The games you had.** Browser Games' page (Menu in its games) > Scraping > Scrape this system: it says each game is looked up on its own web page. Afterwards those whose page has a picture have a cover, and none has another game's.
+14. **A game's options.** On a game played with the mouse, X > Options > Start with the cursor on: the pointer is there as soon as the game shows, and View and the right stick still turn it off. Turn on Show the whole page: the page shows as it would in a browser. Turn both off again.

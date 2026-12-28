@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using Launcher.Core.Config;
 using Launcher.Core.Library;
+using Launcher.Core.Scraping;
 
 namespace Launcher.App.Screens;
 
@@ -60,7 +61,7 @@ public static class DetailsFormatter
             : config.FindSystem(game.Key.SystemId) is { } system ? NameOf(system.Emulator) : null);
         Add(rows, "Title", game.TitleOverride is null ? null : "Yours");
         Add(rows, "Metadata", metadata?.Source is { } source
-            ? source == "user" ? "Yours" : string.Join(" and ", Array.ConvertAll(source.Split(','), Settings.ScrapingPage.NameOf))
+            ? source == "user" ? "Yours" : source == ScraperIds.WebPage ? "From its web page" : string.Join(" and ", Array.ConvertAll(source.Split(','), Settings.ScrapingPage.NameOf))
             : null);
         Add(rows, "Scraped", game.Scrape switch
         {
@@ -195,6 +196,13 @@ public static class DetailsFormatter
             system.GamesSort is not null || system.GamesSortOrder is not null));
         Add(rows, "System model", cardModel);
         Add(rows, "Game template", gamesModel);
+
+        if (system.WebPage)
+        {
+            Add(rows, "Details and art", "From each game's own web page");
+            Add(rows, "Id", system.Id);
+            return rows;
+        }
 
         Add(rows, "ScreenScraper", system.ScreenScraperId is { } ss ? string.Create(Uk, $"System {ss}") : "Not on ScreenScraper");
         Add(rows, "IGDB", system.IgdbPlatforms is { Count: > 0 } platforms

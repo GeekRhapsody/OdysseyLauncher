@@ -26,6 +26,9 @@ internal sealed class GameView(HostWindow window, Options options)
 
     public event Action<string>? Failed;
 
+    /// <summary>The first time the page shows the game, or itself.</summary>
+    public event Action? GameShown;
+
     /// <summary>The game is at its place and size, or the page is shown as it is.</summary>
     public event Action? GameSettled;
 
@@ -78,12 +81,16 @@ internal sealed class GameView(HostWindow window, Options options)
         _controller?.CoreWebView2.Reload();
     }
 
-    public void CursorChanged(bool on)
+    /// <param name="say">Say so on the screen.</param>
+    public void CursorChanged(bool on, bool say)
     {
         Log.Write("Cursor " + (on ? "on" : "off"));
         _cursorOn = on;
         SendCursor();
-        Toast(on ? "Cursor on: A clicks, X right-clicks, right stick scrolls" : "Cursor off", 2500);
+        if (say)
+        {
+            Toast(on ? "Cursor on: A clicks, X right-clicks, right stick scrolls" : "Cursor off", 2500);
+        }
     }
 
     /// <summary>Sends the page a mouse event the browser treats as the player's own. At the page's own coordinates.</summary>
@@ -225,6 +232,7 @@ internal sealed class GameView(HostWindow window, Options options)
                     break;
                 case "shown" when !_hinted:
                     _hinted = true;
+                    GameShown?.Invoke();
                     Toast(Hint, 6000);
                     break;
                 case "settled":

@@ -18,19 +18,28 @@ internal sealed class Session
         SynchronizationContext.SetSynchronizationContext(_window);
         _view = new GameView(_window, options);
         IPointer pointer = options.Offscreen is null ? new SystemPointer(_window.Bounds) : new PagePointer(_window, _view);
+        var cursor = new PadCursor(pointer, _window.Height);
         _pads = new PadLoop(
             options.PadScript is { } script ? script.Read : new XInputPads().Read,
-            () => _window.IsActive, new PadCursor(pointer, _window.Height));
+            () => _window.IsActive, cursor);
 
         // From the pad's thread to this one, which the browser belongs to.
         _pads.QuitAsked += () => OnWindow(() => Quit("the pad"));
         _pads.ReloadAsked += () => OnWindow(_view.Reload);
-        _pads.CursorToggled += on => OnWindow(() => _view.CursorChanged(on));
+        _pads.CursorToggled += on => OnWindow(() => _view.CursorChanged(on, say: true));
         _window.Focused += _view.Focus;
         _window.CloseAsked += () => Quit("Windows");
         _view.QuitAsked += Quit;
         _view.Failed += reason => Fail(reason);
         _view.GameSettled += () => options.PadScript?.Start();
+        if (options.CursorOn)
+        {
+            _view.GameShown += () =>
+            {
+                cursor.IsOn = true;
+                _view.CursorChanged(true, say: false);
+            };
+        }
 
         if (options.Offscreen is null)
         {

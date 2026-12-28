@@ -22,6 +22,15 @@ public class DebugOptionsTests
     }
 
     [Fact]
+    public void Adding_a_browser_game_can_start_with_its_address_typed()
+    {
+        var result = DebugOptions.Parse(["--open=browser-game", "--open-path=https://games.example/frogs"]);
+
+        Assert.True(result.IsValid, string.Join("; ", result.Errors));
+        Assert.Equal(("browser-game", "https://games.example/frogs"), (result.Options.Open, result.Options.OpenPath));
+    }
+
+    [Fact]
     public void The_power_menu_can_be_opened_and_driven()
     {
         var result = DebugOptions.Parse(["--open=power", "--nav-script=power,last"]);
@@ -182,6 +191,7 @@ public class DebugOptionsTests
         [
             (["--open=everything"], "doesn't know 'everything'"),
             ([$"--open-path={absolute}"], "--open-path needs --open=folder-picker"),
+            (["--open=browser-game", "--open-path=example.com/game"], "needs an absolute path"),
             (["--open=folder-picker", "--open-path=relative"], "needs an absolute path"),
         ];
 

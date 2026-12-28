@@ -6,12 +6,13 @@ namespace Launcher.Browser;
 /// <param name="Url">The page to open.</param>
 /// <param name="Profile">The browser's own folder: saves, cookies and cache.</param>
 /// <param name="WholePage">Show the page as it is, without looking for the game on it.</param>
+/// <param name="CursorOn">Turn the cursor on once the game has settled.</param>
 /// <param name="BrowserAutoplay">Leave sound to the browser's own rule: none until the player presses something.</param>
 /// <param name="Offscreen">Testing: run out of sight at this size, muted, never touching the real mouse or the focus.</param>
 /// <param name="DebugPort">Testing, in Debug builds only, as other programs can drive the page through it: the DevTools protocol's port, or 0.</param>
 /// <param name="PadScript">Testing: a <see cref="Browser.PadScript"/> played instead of the real pads, once the game has settled.</param>
 internal sealed record Options(
-    string Url, string Profile, string LogFile, bool WholePage, bool BrowserAutoplay, (int Width, int Height)? Offscreen,
+    string Url, string Profile, string LogFile, bool WholePage, bool CursorOn, bool BrowserAutoplay, (int Width, int Height)? Offscreen,
     int DebugPort, PadScript? PadScript)
 {
     /// <summary>For a run by hand: the launcher gives both of them (Launcher.Core's <c>OdysseyBrowser.Prepare</c>).</summary>
@@ -33,6 +34,7 @@ internal sealed record Options(
                 Path.GetFullPath(Value(args, "--profile") ?? Path.Combine(DataFolder, "browser", "shared")),
                 LogFileOf(args),
                 args.Contains("--whole-page"),
+                args.Contains("--cursor"),
                 args.Contains("--browser-autoplay"),
                 size is null ? null : (size[0], size[1]),
 #if DEBUG

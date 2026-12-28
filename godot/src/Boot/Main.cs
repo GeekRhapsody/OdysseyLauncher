@@ -1091,6 +1091,15 @@ public partial class Main : Node3D
                 settings.Open();
                 GetTree().CreateTimer(0).Timeout += () => _ui!.Push(new ThemeDownloaderPage(settings));
                 break;
+            case "browser-game":
+                settings.Open();
+                GetTree().CreateTimer(0).Timeout += () =>
+                {
+                    var library = new LibraryPage(settings);
+                    _ui!.Push(library);
+                    library.AddBrowserGame(_options.OpenPath ?? string.Empty);
+                };
+                break;
             case "update":
                 // About's "Check for updates" pressed: with --update-feed, from a local folder, so nothing is fetched.
                 settings.Open();

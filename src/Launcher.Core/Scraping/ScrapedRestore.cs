@@ -29,7 +29,7 @@ internal static class ScrapedRestore
         }
 
         // Providers in config order, then any others that left responses behind.
-        var providers = config.Settings.Scraping.ProviderOrder.Concat(ConfigLoader.Scrapers).Distinct(StringComparer.Ordinal).ToList();
+        var providers = config.Settings.Scraping.ProviderOrder.Concat(ConfigLoader.Scrapers).Append(ScraperIds.WebPage).Distinct(StringComparer.Ordinal).ToList();
         var folders = new HashSet<(string Provider, string System)>();
         foreach (var provider in providers)
         {
@@ -110,6 +110,7 @@ internal static class ScrapedRestore
         ScraperIds.Steam => SteamStoreScraper.Supplies,
         ScraperIds.LaunchBox => LaunchBoxScraper.Supplies,
         ScraperIds.Romm => Romm.RommScraper.Supplies,
+        ScraperIds.WebPage => WebPageScraper.Supplies,
         _ => new ScraperCapabilities(new HashSet<MetadataField>(), new HashSet<string>()),
     };
 }

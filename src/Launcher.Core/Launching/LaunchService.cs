@@ -678,7 +678,7 @@ public sealed class LaunchService
         // Also with no player: the browser's default folder isn't the launcher's.
         if (kind == ProfileSaves.OdysseyBrowser)
         {
-            return (OdysseyBrowser.Prepare(dataDir, player is { ManageSaves: true } ? player.Id : null), null);
+            return (OdysseyBrowser.Prepare(dataDir, player is { ManageSaves: true } ? player.Id : null, game.Browser), null);
         }
 
         if (player is not { } profile)

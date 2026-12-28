@@ -130,7 +130,7 @@ public static class ScrapedResponses
     public static int Delete(string dataDir, GameKey game)
     {
         var deleted = 0;
-        foreach (var provider in ConfigLoader.Scrapers)
+        foreach (var provider in ConfigLoader.Scrapers.Append(ScraperIds.WebPage))
         {
             var path = FullPath(dataDir, provider, game);
             if (File.Exists(path))
@@ -164,6 +164,7 @@ public static class ScrapedResponses
             ScraperIds.Steam => SteamStoreScraper.Parse(scrape.Response),
             ScraperIds.LaunchBox => LaunchBoxScraper.Parse(scrape.Response, settings),
             ScraperIds.Romm => Romm.RommScraper.Parse(scrape.Response, server),
+            ScraperIds.WebPage => WebPageScraper.Parse(scrape.Response),
             _ => null,
         };
     }

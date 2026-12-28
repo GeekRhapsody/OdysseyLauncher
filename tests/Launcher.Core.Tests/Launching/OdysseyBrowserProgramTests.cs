@@ -47,6 +47,25 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
         Assert.Equal("320,180", pages.Clicked); // the canvas's middle, by the game's own measure, in spite of the zoom
     }
 
+    /// <summary>A game's own options: the page left as it is, and the cursor on without a button.</summary>
+    [Fact]
+    public async Task It_can_show_the_whole_page_with_the_cursor_on_from_the_start()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "A Windows program.");
+        using var pages = new Pages();
+        var log = _dir.Combine("logs", "browser.log");
+
+        var exitCode = await Run(
+            $"http://localhost:{pages.Port}/", $"--profile={_dir.Combine("profile")}", $"--log={log}", "--offscreen=1280x720", "--whole-page", "--cursor",
+            "--pad-script=wait:500;a:100;wait:500;view+r3:100;wait:200;view+menu:1200");
+
+        Assert.SkipWhen(exitCode == ExitCode.NoWebView2, "WebView2 isn't on this computer.");
+        var said = await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain("pressing", said, StringComparison.Ordinal);
+        string[] steps = ["showing the whole page", "Cursor on", "left down at 640,360", "Cursor off", "Quit, asked by the pad"];
+        Assert.True(steps.Select(s => said.IndexOf(s, StringComparison.Ordinal)).Aggregate((-1, true), (last, at) => (at, last.Item2 && at > last.Item1)).Item2, said);
+    }
+
     [Fact]
     public async Task It_says_by_its_exit_code_why_it_couldn_t_start()
     {

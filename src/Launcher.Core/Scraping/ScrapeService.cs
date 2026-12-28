@@ -22,7 +22,7 @@ namespace Launcher.Core.Scraping;
 /// </para>
 /// Events are raised on worker threads.
 /// </summary>
-public sealed class ScrapeService : IDisposable
+public sealed partial class ScrapeService : IDisposable
 {
     /// <summary>
     /// The batch kind of a game scraped with the match the user chose (<see cref="ScrapeGameWithMatchAsync"/>): a game's
@@ -102,6 +102,7 @@ public sealed class ScrapeService : IDisposable
                 new SteamGridDbScraper(http, options.Accounts, _log, accountsFile),
                 new SteamStoreScraper(http, settings, _log),
                 new LaunchBoxScraper(LaunchBox, http, settings, _log),
+                new WebPageScraper(http, settings),
                 new Romm.RommScraper(_library, http, options.Retry, _log,
                     options.HttpHandler is { } handler ? _ => new HttpClient(handler, disposeHandler: false) : null),
             }.ToDictionary(s => s.Id, StringComparer.Ordinal);
@@ -128,9 +129,10 @@ public sealed class ScrapeService : IDisposable
     public LaunchBoxDatabase? LaunchBox { get; }
 
     /// <summary>Every provider's state, in config order first.</summary>
-    public IReadOnlyList<ProviderStatus> GetProviders()
+    /// <param name="systemId">The system to be scraped, when its games are looked up elsewhere (<c>web_page</c>); null for any.</param>
+    public IReadOnlyList<ProviderStatus> GetProviders(string? systemId = null)
     {
-        var order = _library.Config.Settings.Scraping.ProviderOrder;
+        var order = OrderOf(systemId is null ? null : _library.Config.FindSystem(systemId));
         return order.Concat(_scrapers.Keys).Distinct(StringComparer.Ordinal)
             .Where(_scrapers.ContainsKey)
             .Select(id =>
@@ -243,13 +245,13 @@ public sealed class ScrapeService : IDisposable
 
         var search = term?.Trim() ?? TitleMatcher.SearchTerm(context.TitleOverride ?? context.FileTitle);
         var settings = _library.Config.Settings.Scraping;
-        var order = settings.ProviderOrder;
+        var order = OrderOf(system);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
 
         // The file's query, hashed as a scrape hashes it (once, then kept), shared by the providers.
         var file = term is null ? FileQueryAsync(context, system, settings, linked.Token) : null;
-        var searches = order.Concat(ConfigLoader.Scrapers).Concat(_scrapers.Keys).Distinct(StringComparer.Ordinal)
-            .Where(_scrapers.ContainsKey)
+        var searches = order.Concat(settings.ProviderOrder).Concat(ConfigLoader.Scrapers).Concat(_scrapers.Keys).Distinct(StringComparer.Ordinal)
+            .Where(id => _scrapers.ContainsKey(id) && (id != ScraperIds.WebPage || system.WebPage))
             .Select(id => SearchProviderAsync(_scrapers[id], order.Contains(id), context, system, search, settings.MinMatch, file, linked.Token))
             .ToList();
         var providers = await Task.WhenAll(searches).ConfigureAwait(false);
@@ -336,7 +338,7 @@ public sealed class ScrapeService : IDisposable
     {
         var hashes = await HashAsync(context, system, [ScraperIds.ScreenScraper], settings, cancellationToken).ConfigureAwait(false);
         return new ScrapeQuery(context.Key, system, Path.GetFileName(context.RelPath), TitleMatcher.SearchTerm(context.FileTitle),
-            context.SizeBytes, hashes, new HashSet<string>(StringComparer.Ordinal)) { RommId = context.RommId };
+            context.SizeBytes, hashes, new HashSet<string>(StringComparer.Ordinal)) { RommId = context.RommId, RomPath = context.RomPath };
     }
 
     /// <param name="minMatch">The similarity a title hit needs to be listed, in percent (<see cref="ScrapingSettings.MinMatch"/>); the file's own hit is always listed.</param>
@@ -761,11 +763,12 @@ public sealed class ScrapeService : IDisposable
         string kind, string? target, int priority, Func<Microsoft.Data.Sqlite.SqliteConnection, List<GameKey>> select, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var notices = SkippedNotices();
+        var pages = AsksWebPages(target);
+        var notices = pages ? [] : SkippedNotices();
 
         // A game with a chosen match is scraped even if no configured provider can be: the chosen one may be outside the
-        // order. A RomM batch needs RomM alone.
-        IEnumerable<string> needed = kind == RommKind ? [ScraperIds.Romm] : _library.Config.Settings.Scraping.ProviderOrder;
+        // order. A RomM batch needs RomM alone, a browser games' one their pages.
+        IEnumerable<string> needed = kind == RommKind ? [ScraperIds.Romm] : pages ? [ScraperIds.WebPage] : _library.Config.Settings.Scraping.ProviderOrder;
         if (kind != ManualKind && !needed.Any(id => _scrapers.TryGetValue(id, out var s) && s.Unavailable is null))
         {
             // Nothing could be scraped: say why instead of failing every game.
@@ -829,8 +832,8 @@ public sealed class ScrapeService : IDisposable
                     generation = _generation;
                 }
 
-                // Once a batch needs the configured providers: a RomM batch alone prepares none of them (ScreenScraper's
-                // account check, LaunchBox's 110 MB download), as it asks RomM alone.
+                // Once a batch needs the configured providers: a RomM batch or a browser games' one prepares none of them
+                // (ScreenScraper's account check, LaunchBox's 110 MB download), as it asks RomM or their pages alone.
                 if (!prepared && await NeedsProvidersAsync(token).ConfigureAwait(false))
                 {
                     await PrepareProvidersAsync(token).ConfigureAwait(false);
@@ -975,7 +978,7 @@ public sealed class ScrapeService : IDisposable
 
         var info = await _library.ReadAsync(c => ScrapeStore.GetBatch(c, batchId), CancellationToken.None).ConfigureAwait(false);
         var queue = _notices.GetOrAdd(batchId, _ => new ConcurrentQueue<ProviderNotice>());
-        if (queue.IsEmpty)
+        if (queue.IsEmpty && !AsksWebPages(info?.Target))
         {
             // A resumed batch: work out what's skipped now.
             foreach (var notice in SkippedNotices())
@@ -1059,9 +1062,9 @@ public sealed class ScrapeService : IDisposable
         return Math.Clamp(most, 1, Math.Max(1, _options.MaxWorkers));
     }
 
-    /// <summary>Whether a batch waiting in the queue asks the configured providers: any but a RomM batch.</summary>
+    /// <summary>Whether a batch waiting in the queue asks the configured providers: any but a RomM or a browser games' batch.</summary>
     private async Task<bool> NeedsProvidersAsync(CancellationToken cancellationToken) =>
-        (await _library.ReadAsync(ScrapeStore.UnfinishedBatches, cancellationToken).ConfigureAwait(false)).Any(b => b.Kind != RommKind);
+        (await _library.ReadAsync(ScrapeStore.UnfinishedBatches, cancellationToken).ConfigureAwait(false)).Any(b => b.Kind != RommKind && !AsksWebPages(b.Target));
 
     private async Task PrepareProvidersAsync(CancellationToken cancellationToken)
     {
@@ -1163,8 +1166,8 @@ public sealed class ScrapeService : IDisposable
         }
 
         // The game's manual matches first, the latest choice first (the user chose those games), then the configured
-        // order; RomM alone in a RomM batch.
-        var order = (batchKind == RommKind ? [ScraperIds.Romm] : context.ManualOrder.Concat(settings.ProviderOrder))
+        // order, or a browser game's own page instead of it; RomM alone in a RomM batch.
+        var order = (batchKind == RommKind ? [ScraperIds.Romm] : context.ManualOrder.Concat(OrderOf(system)))
             .Distinct(StringComparer.Ordinal).Where(_scrapers.ContainsKey).ToList();
         var hashes = await HashAsync(context, system, order, settings, cancellationToken).ConfigureAwait(false);
 
@@ -1178,7 +1181,7 @@ public sealed class ScrapeService : IDisposable
         }, cancellationToken).ConfigureAwait(false);
         var merge = new ScrapeMerge(wanted);
         var query = new ScrapeQuery(key, system, Path.GetFileName(context.RelPath), TitleMatcher.SearchTerm(context.FileTitle),
-            context.SizeBytes, hashes, wanted) { RommId = context.RommId };
+            context.SizeBytes, hashes, wanted) { RommId = context.RommId, RomPath = context.RomPath };
 
         var log = new List<ProviderLog>();
         var found = new List<string>();

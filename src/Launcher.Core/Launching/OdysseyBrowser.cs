@@ -21,12 +21,25 @@ public static class OdysseyBrowser
     /// The browser makes the folder.
     /// </summary>
     /// <param name="profileId">The player, or null for a player whose saves aren't managed, or none.</param>
-    public static SaveSetup Prepare(string dataDir, string? profileId)
+    /// <param name="options">How the game is played.</param>
+    public static SaveSetup Prepare(string dataDir, string? profileId, BrowserGameOptions options)
     {
         ArgumentNullException.ThrowIfNull(dataDir);
+        ArgumentNullException.ThrowIfNull(options);
         var root = Path.Combine(dataDir, "browser");
         var folder = profileId is null ? Path.Combine(root, "shared") : Path.Combine(root, "profiles", profileId);
-        return new SaveSetup(folder, [$"--profile={folder}", $"--log={Path.Combine(dataDir, "logs", "browser.log")}"], []);
+        var arguments = new List<string> { $"--profile={folder}", $"--log={Path.Combine(dataDir, "logs", "browser.log")}" };
+        if (options.WholePage)
+        {
+            arguments.Add("--whole-page");
+        }
+
+        if (options.CursorOn)
+        {
+            arguments.Add("--cursor");
+        }
+
+        return new SaveSetup(folder, arguments, []);
     }
 
     /// <summary>Why it couldn't start the game, for the user; null for a code that says no more than that it failed.</summary>

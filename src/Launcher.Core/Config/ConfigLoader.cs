@@ -58,7 +58,7 @@ public sealed partial class ConfigLoader : IConfigLoader
     private static readonly string[] SystemKeys =
     [
         "enabled", "name", "manufacturer", "year", "description", "aliases", "extensions", "emulator", "alt_emulators",
-        "game_model", "screenscraper_id", "igdb_platforms", "launchbox_platforms", "steam_store", "rom_dirs", "recursive", "exclude",
+        "game_model", "screenscraper_id", "igdb_platforms", "launchbox_platforms", "steam_store", "web_page", "rom_dirs", "recursive", "exclude",
         "games_layout", "games_columns", "games_rows", "games_sort", "games_sort_order", "auto_configure_controllers", "swap_ab_xy",
         "group", "memory_card", "show_remote", "profile_picker", "romm_sync", "shader",
     ];

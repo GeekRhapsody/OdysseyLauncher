@@ -103,6 +103,7 @@ button_icons = "automatic"
 size = "medium"
 
 [scraping]
+# Browser Games are looked up on their own web pages alone (web_page in systems.toml); the rest is for every other game.
 # Every game is looked up with `provider` first; each `fallback` provider, in order, then fills in the fields
 # and media still missing. Providers are "screenscraper", "launchbox" (LaunchBox's Games DB, with no credentials: its
 # whole database, about 110 MB, is downloaded the first time it's needed and checked for a newer one weekly; only for

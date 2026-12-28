@@ -1060,7 +1060,9 @@ public sealed partial class SystemPage : GamesViewPanel
             text.Append(CultureInfo.InvariantCulture, $" {GameMediaPanel.SlotName(wanted)}s aren't in your media to scrape, though, so none is downloaded: turn them on in Settings > Scraping > Media to scrape.");
         }
 
-        text.Append("\n\nThey'll be looked up with ").Append(string.Join(", then ", usable.Select(p => p.DisplayName))).Append('.');
+        text.Append("\n\nThey'll be looked up ").Append(usable[0].Id == ScraperIds.WebPage
+            ? "on each game's own web page"
+            : "with " + string.Join(", then ", usable.Select(p => p.DisplayName))).Append('.');
         foreach (var skipped in providers.Where(p => p.InOrder && p.State != ProviderState.Ready))
         {
             text.Append(' ').Append(ScrapingPage.SkippedNote(skipped));
