@@ -118,7 +118,8 @@ model = "models/systems/windows.glb"          # built by tools/console-models/wi
 video = "videos/windows.mp4"                  # drawn by tools/console-models/windows_pc_video.py: the screen through the clip (the desktop, Wyrmspire's splash, title and loading screen, its play and its pause menu, the desktop again), played on the glass's video material
 
 [systems.desktop]
-model = "models/systems/desktop.glb"           # built by tools/console-models/desktop.py: Desktop Apps has no hardware, so an unbranded laptop showing a made-up desktop of shortcuts; its focused clip double-clicks the game's shortcut, plays it in its window, then closes it
+model = "models/systems/desktop.glb"          # built by tools/console-models/desktop.py: Desktop Apps has no hardware, so an unbranded aluminium laptop, measured from a real one; its focused clip dips the touchpad as the pointer double-clicks the game's shortcut and closes its window, and presses the space bar and the arrow keys as it's played
+video = "videos/desktop.mp4"                  # drawn by tools/console-models/desktop_video.py: the screen through the clip (a made-up desktop of shortcuts, Odyssey in its window, its title and its play, the desktop again), played on the glass's video material
 
 [systems.pc]
 model = "models/systems/pc.glb"                # built by tools/console-models/computer.py (pc_layout.py): the IBM PC 5150, its 5151 display on it and its Model F keyboard; its focused clip opens drive A's latch, slides in a disk (a made-up game) and shuts it, loads from DOS's prompt and plays the game in green on the keypad's arrows, then takes the disk out

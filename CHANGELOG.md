@@ -19,6 +19,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Desktop Apps laptop has been remade from the measurements of a real one. It's larger, its screen shows a desktop of big shortcuts, and while it's focused a made-up game opens from its shortcut and plays smoothly as the keys go down.
 - The Console theme's Windows gaming PC has been remade from the measurements of real parts. The tower, monitor, keyboard and mouse now stand close together, so they're all larger, and you can see the lit fans and memory through the glass.
 - The Console theme's Amstrad CPC has been remade to match the real one, including its lettering, its cassette deck and the shape of its monitor. The case is a lighter grey, so it stands out from the background, and a cassette with a readable label now slides into the deck.
 - The Console theme's MSX has been remade to match the real one, including its silver and black back and the white lettering on its keys. It now stands in front of its Philips monitor, which shows MSX BASIC and a made-up game played from a cartridge.
