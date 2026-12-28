@@ -489,7 +489,7 @@ model = "models/systems/supergrafx.glb"        # built by tools/console-models/s
 model = "models/systems/pcenginecd.glb"        # built by tools/console-models/pcenginecd.py: a PC Engine Duo (the PC Engine with the Super CD-ROM² built in) and its pad, plugged in in front of it; its focused clip opens the lid, slides a CD in, switches on, flickers BUSY as it loads and plays the pad, then takes the CD out
 
 [systems.pcfx]
-model = "models/systems/pcfx.glb"              # built by tools/console-models/pcfx.py: NEC's PC-FX, the tower, and its pad; its focused clip swings the CD lid up, drops a disc onto the spindle and shuts it, lights POWER and BUSY and plays on the pad, then takes the disc out
+model = "models/systems/pcfx.glb"              # built by tools/console-models/pcfx.py: NEC's PC-FX, the tower, and its pad, plugged in in front of it; its focused clip opens the lid, slides a CD in under it and shuts it, presses the power button, lights POWER, flickers BUSY as it loads and plays the pad, then takes the CD out
 
 [systems.psx]
 model = "models/systems/psx.glb"                # built by tools/console-models/psx.py, turned to a three-quarter view; its focused clip opens the lid, drops a disc in, and later ejects it
