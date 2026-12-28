@@ -71,7 +71,7 @@ public sealed class LaunchAchievementsTests : IAsyncLifetime
     }
 
     /// <summary>Ana is signed in unless <paramref name="signedIn"/> is false; Ben only shows his progress; Cat has no account.</summary>
-    private AppConfig Load(string current, bool signedIn = true, string saves = "retroarch")
+    private AppConfig Load(string current, bool signedIn = true, string saves = "retroarch", bool managed = false)
     {
         var result = new ConfigLoader().Load(new ConfigSources
         {
@@ -84,7 +84,7 @@ public sealed class LaunchAchievementsTests : IAsyncLifetime
                 current = "{current}"
                 [profiles.ana]
                 retroachievements = "AnaPlays"
-                manage_saves = false
+                manage_saves = {(managed ? "true" : "false")}
                 [profiles.ben]
                 retroachievements = "BenPlays"
                 [profiles.cat]
@@ -356,12 +356,151 @@ public sealed class LaunchAchievementsTests : IAsyncLifetime
         Assert.Equal(Own, await File.ReadAllTextAsync(_main, Ct));
     }
 
+    // ---- PPSSPP: options, and a token file of its own ---------------------------------------------------
+
+    private const string PpssppOwn = "\uFEFF[General]\nFirstRun = False\n\n[Achievements]\nAchievementsEnable = False\nAchievementsChallengeMode = True\nAchievementsUserName = Owner\n";
+
+    /// <summary>The PSP folder of PPSSPP's own memory stick, or of a profile's (whose system here isn't called <c>psp</c>).</summary>
+    private string PspFile(string file, string? profile = null) => profile is null
+        ? _dir.Combine(OperatingSystem.IsWindows() ? "Emulators/Fake/memstick" : "roaming/ppsspp", "PSP", "SYSTEM", file)
+        : _dir.Combine("data", "saves", profile, "megadrive", "PSP", "SYSTEM", file);
+
+    /// <summary>PPSSPP's own settings and, unless it's null, its own token.</summary>
+    private void PpssppSettings(string? token)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(PspFile("ppsspp.ini"))!);
+        File.WriteAllText(PspFile("ppsspp.ini"), PpssppOwn);
+        if (token is not null)
+        {
+            File.WriteAllText(PspFile(LaunchAchievements.PpssppTokenFile), token);
+        }
+    }
+
+    private static string? ReadIfThere(string file) => File.Exists(file) ? File.ReadAllText(file) : null;
+
+    [Theory]
+    [InlineData("ownToken")]
+    [InlineData(null)]
+    public async Task PPSSPP_plays_as_the_player_on_its_own_memory_stick_and_is_put_back(string? own)
+    {
+        PpssppSettings(own);
+        var ini = PspFile("ppsspp.ini");
+        var token = PspFile(LaunchAchievements.PpssppTokenFile);
+        var before = await File.ReadAllBytesAsync(ini, Ct);
+        string? duringIni = null, duringToken = null;
+        _launcher.Starting += (_, _) => (duringIni, duringToken) = (File.ReadAllText(ini), File.ReadAllText(token));
+
+        var outcome = await LaunchAsync(Load("ana", saves: "ppsspp"));
+
+        // The token is the whole file, with no line end, as PPSSPP reads it.
+        Assert.Equal(AnaToken, duringToken);
+        Assert.Contains("AchievementsUserName=AnaPlays\n", duringIni, StringComparison.Ordinal);
+        Assert.Contains("AchievementsEnable = False\n", duringIni, StringComparison.Ordinal);
+        Assert.Contains("--enable-config-bool=AchievementsEnable", _started[0].Plan.Arguments);
+        Assert.DoesNotContain(_started[0].Plan.Arguments, a => a.Contains(AnaToken, StringComparison.Ordinal) || a.Contains("ChallengeMode", StringComparison.Ordinal));
+        Assert.Null(outcome.SavesProblem);
+        Assert.Equal(before, await File.ReadAllBytesAsync(ini, Ct));
+        Assert.Equal(own, ReadIfThere(token));
+        AssertNoTokenLeft();
+    }
+
+    [Fact]
+    public async Task A_first_launch_copies_PPSSPP_s_settings_into_the_player_s_memory_stick_before_their_account_goes_in()
+    {
+        PpssppSettings("ownToken");
+        string? during = null, token = null;
+        _launcher.Starting += (_, _) => (during, token) = (File.ReadAllText(PspFile("ppsspp.ini", "ana")), File.ReadAllText(PspFile(LaunchAchievements.PpssppTokenFile, "ana")));
+
+        await LaunchAsync(Load("ana", saves: "ppsspp", managed: true));
+
+        Assert.Contains("FirstRun = False", during, StringComparison.Ordinal);
+        Assert.Contains("AchievementsUserName=AnaPlays", during, StringComparison.Ordinal);
+        Assert.Equal(AnaToken, token);
+        var arguments = _started[0].Plan.Arguments;
+        Assert.StartsWith("--memstick=", arguments[0], StringComparison.Ordinal);
+        Assert.Equal("--enable-config-bool=AchievementsEnable", arguments[1]);
+        Assert.Equal(PpssppOwn.TrimStart('\uFEFF'), await File.ReadAllTextAsync(PspFile("ppsspp.ini", "ana"), Ct));
+        Assert.Equal("ownToken", ReadIfThere(PspFile(LaunchAchievements.PpssppTokenFile, "ana")));
+        Assert.Equal("ownToken", ReadIfThere(PspFile(LaunchAchievements.PpssppTokenFile)));
+        AssertNoTokenLeft();
+    }
+
+    [Fact]
+    public async Task A_player_who_isn_t_signed_in_plays_PPSSPP_with_achievements_off_and_none_of_its_files_changed()
+    {
+        PpssppSettings("ownToken");
+        string? during = null;
+        _launcher.Starting += (_, _) => during = File.ReadAllText(PspFile("ppsspp.ini", "cat"));
+
+        await LaunchAsync(Load("cat", saves: "ppsspp"));
+
+        Assert.Contains("--disable-config-bool=AchievementsEnable", _started[0].Plan.Arguments);
+        Assert.Equal(PpssppOwn.TrimStart('\uFEFF'), during);
+        Assert.False(File.Exists(Original));
+    }
+
+    [Fact]
+    public async Task An_account_left_in_PPSSPP_is_put_back_before_another_player_s_first_launch_copies_its_settings()
+    {
+        PpssppSettings(null);
+        var context = new SaveContext(string.Empty, _exe, _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
+        LaunchAchievements.Prepare("ppsspp", new AchievementChange(true, new RaSignIn("AnaPlays", AnaToken), false), context);
+        Assert.Equal(AnaToken, ReadIfThere(PspFile(LaunchAchievements.PpssppTokenFile)));
+
+        await LaunchAsync(Load("cat", saves: "ppsspp"));
+
+        Assert.True(File.Exists(PspFile("ppsspp.ini", "cat")));
+        Assert.Null(ReadIfThere(PspFile(LaunchAchievements.PpssppTokenFile, "cat")));
+        AssertNoTokenLeft();
+    }
+
+    [Fact]
+    public async Task An_account_left_in_a_deleted_player_s_memory_stick_doesn_t_stop_the_next_sign_in()
+    {
+        var folder = _dir.Combine("data", "saves", "dan", "psp");
+        var context = new SaveContext(folder, _exe, _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
+        Directory.CreateDirectory(Path.Combine(folder, "SYSTEM"));
+        File.WriteAllText(Path.Combine(folder, "SYSTEM", LaunchAchievements.PpssppTokenFile), "danToken");
+        LaunchAchievements.Prepare("ppsspp", new AchievementChange(true, new RaSignIn("AnaPlays", AnaToken), false), context);
+        Directory.Delete(folder, recursive: true);
+
+        await LaunchAsync(Load("ana"));
+
+        Assert.Equal("as AnaPlays", _started[0].Achievements);
+        Assert.Null(_started[0].AchievementsError);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_PPSSPP_game_started_from_a_savestate_has_hardcore_mode_off_by_an_option(bool signedIn)
+    {
+        PpssppSettings(null);
+
+        await LaunchAsync(Load("ben", signedIn, "ppsspp"), state: SyncedStates.ForPpssppSlot(_dir.Combine("data", "saves", "ben", "megadrive"), "2", "ULUS10041_1.00_2.ppst")!);
+
+        var arguments = _started[0].Plan.Arguments;
+        Assert.Contains("--disable-config-bool=AchievementsChallengeMode", arguments);
+        Assert.Equal(signedIn, arguments.Contains("--disable-config-bool=AchievementsEnable"));
+        Assert.Contains(arguments, a => a.StartsWith("--state=", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PPSSPP_s_options_go_after_Flathub_s_own()
+    {
+        var context = new SaveContext(_dir.Combine("saves", "psp"), _exe, _dir.Combine("data"), _dir.Combine("roaming"), _dir.Path);
+        var setup = LaunchAchievements.Prepare("ppsspp", new AchievementChange(true, null, true), context);
+
+        Assert.Equal(["run", "--filesystem=x", "org.ppsspp.PPSSPP", "--memstick=x", "--disable-config-bool=AchievementsEnable", "--disable-config-bool=AchievementsChallengeMode", "game.iso"],
+            setup.AddTo(["run", "--filesystem=x", "org.ppsspp.PPSSPP", "--memstick=x", "game.iso"]));
+    }
+
     /// <summary>No file of the launcher's or the emulator's has the player's token once the game has ended: a backup neither.</summary>
     private void AssertNoTokenLeft()
     {
-        foreach (var file in new[] { _dir.Combine("data"), _dir.Combine("Emulators") }.SelectMany(f => Directory.EnumerateFiles(f, "*", SearchOption.AllDirectories)))
+        foreach (var file in new[] { _dir.Combine("data"), _dir.Combine("Emulators"), _dir.Combine("roaming") }.Where(Directory.Exists).SelectMany(f => Directory.EnumerateFiles(f, "*", SearchOption.AllDirectories)))
         {
-            if (Path.GetExtension(file) is ".ini" or ".cfg" or ".json" or ".odyssey-backup" or ".odyssey-tmp" or ".saving")
+            if (Path.GetExtension(file) is ".ini" or ".cfg" or ".dat" or ".json" or ".odyssey-backup" or ".odyssey-tmp" or ".saving")
             {
                 Assert.DoesNotContain(AnaToken, File.ReadAllText(file), StringComparison.Ordinal);
             }

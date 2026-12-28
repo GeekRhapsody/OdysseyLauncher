@@ -426,6 +426,8 @@ public sealed class LaunchService
             return Fail(game, plan, LaunchFailure.Saves, refused);
         }
 
+        // Before the saves: a profile's first launch of PPSSPP copies its settings, which may still have a player's account.
+        var accountLeft = PutBackAchievements();
         var (saves, savesError) = RedirectSaves(game, plan, card, profiles, player, state);
         if (savesError is not null)
         {
@@ -460,7 +462,7 @@ public sealed class LaunchService
             plan = plan with { Arguments = shader.AddTo(plan.Arguments) };
         }
 
-        var (account, achievements, achievementsError) = SetUpAchievements(plan, profiles, player, state is not null);
+        var (account, achievements, achievementsError) = SetUpAchievements(plan, profiles, player, state is not null, saves?.Folder, accountLeft);
         if (account is not null)
         {
             plan = plan with { Arguments = account.AddTo(plan.Arguments) };
@@ -783,7 +785,9 @@ public sealed class LaunchService
     /// emulator's own is left alone while no profile is signed in. A game started from a savestate has hardcore mode off
     /// either way. A failure is reported, and the game still launches.
     /// </summary>
-    private (LaunchAchievements? Setup, string? Whose, string? Error) SetUpAchievements(LaunchPlan plan, ProfileSettings profiles, Profile? player, bool fromState)
+    /// <param name="folder">The profile's save folder, when the launch uses it.</param>
+    /// <param name="left">Why an earlier launch's account couldn't be put back: it would be taken for the emulator's own.</param>
+    private (LaunchAchievements? Setup, string? Whose, string? Error) SetUpAchievements(LaunchPlan plan, ProfileSettings profiles, Profile? player, bool fromState, string? folder, string? left)
     {
         if (DataDir is not { } dataDir || player is null || plan.RunFile
             || !Config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves is not { } kind || !LaunchAchievements.Supports(kind))
@@ -791,9 +795,13 @@ public sealed class LaunchService
             return (null, null, null);
         }
 
+        if (left is not null)
+        {
+            return (null, null, AccountError(player, emulator, left));
+        }
+
         try
         {
-            LaunchAchievements.PutBackLeft(dataDir);
             var anyone = profiles.List.Any(p => p.RetroAchievements is { SignedIn: true });
             if (!anyone && !fromState)
             {
@@ -801,7 +809,7 @@ public sealed class LaunchService
             }
 
             var signIn = player.RetroAchievements is { SignedIn: true } account && RetroAchievementsToken?.Invoke(player.Id) is { } token ? new RaSignIn(account.Name, token) : null;
-            var setup = LaunchAchievements.Prepare(kind, new AchievementChange(anyone, signIn, fromState), new SaveContext(string.Empty, plan.Executable, dataDir, ApplicationData, HomeDir)
+            var setup = LaunchAchievements.Prepare(kind, new AchievementChange(anyone, signIn, fromState), new SaveContext(folder ?? string.Empty, plan.Executable, dataDir, ApplicationData, HomeDir)
             {
                 WorkingDirectory = plan.WorkingDirectory,
                 LocalApplicationData = LocalApplicationData,
@@ -810,7 +818,28 @@ public sealed class LaunchService
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return (null, null, $"{player.Name} couldn't be signed in to RetroAchievements, so {emulator.Name} uses its own account: {e.Message}");
+            return (null, null, AccountError(player, emulator, e.Message));
+        }
+    }
+
+    private static string AccountError(Profile player, EmulatorConfig emulator, string why) =>
+        $"{player.Name} couldn't be signed in to RetroAchievements, so {emulator.Name} uses its own account: {why}";
+
+    /// <summary>Puts back the account a launch never did, the launcher having closed during its game. Returns why it couldn't, or null.</summary>
+    private string? PutBackAchievements()
+    {
+        try
+        {
+            if (DataDir is { } dataDir)
+            {
+                LaunchAchievements.PutBackLeft(dataDir);
+            }
+
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return e.Message;
         }
     }
 

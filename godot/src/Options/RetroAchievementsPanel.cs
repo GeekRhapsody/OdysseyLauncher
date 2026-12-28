@@ -239,7 +239,7 @@ public sealed partial class RetroAchievementsPanel : ListPanel
 
         if (_player?.RetroAchievements is { SignedIn: false })
         {
-            AddRow("Sign in to unlock achievements", "In the games you play here in RetroArch, PCSX2 and Dolphin", activated: () => RetroAchievementsAccount.Open(_options.Settings, this, _player)).Opens = true;
+            AddRow("Sign in to unlock achievements", "In RetroArch, PCSX2, Dolphin and PPSSPP", activated: () => RetroAchievementsAccount.Open(_options.Settings, this, _player)).Opens = true;
         }
 
         AddChoice(view.Match);

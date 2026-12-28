@@ -130,6 +130,6 @@ public sealed class StateLoadingTests : IAsyncLifetime
 
         var args = await LaunchArgs("ppsspp", state);
 
-        Assert.Equal([$"--memstick={Folder}", $"--state={Path.GetFullPath(Path.Combine(Folder, state.Paths[0]))}", $"--fake-log={Log}", "--", Rom], args);
+        Assert.Equal([$"--memstick={Folder}", "--disable-config-bool=AchievementsChallengeMode", $"--state={Path.GetFullPath(Path.Combine(Folder, state.Paths[0]))}", $"--fake-log={Log}", "--", Rom], args);
     }
 }

@@ -67,12 +67,12 @@ public static class RetroAchievementsAccount
     {
         null =>
         [
-            new("sign-in", "Sign in", "Shows your progress, and unlocks achievements in RetroArch, PCSX2 and Dolphin"),
+            new("sign-in", "Sign in", "Shows your progress, and unlocks achievements in RetroArch, PCSX2, Dolphin and PPSSPP"),
             new("name", "Only show my progress", "Your username, with no password"),
         ],
         { SignedIn: false } =>
         [
-            new("sign-in", "Sign in", "Unlocks achievements in the games you play in RetroArch, PCSX2 and Dolphin"),
+            new("sign-in", "Sign in", "Unlocks achievements in the games you play in RetroArch, PCSX2, Dolphin and PPSSPP"),
             new("name", "Change the username", $"Now {account.Name}"),
             new("remove", "Remove the account", "Its achievements stay on RetroAchievements"),
         ],

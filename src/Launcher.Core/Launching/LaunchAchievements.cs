@@ -20,8 +20,9 @@ public sealed record AchievementChange(bool SetAccount, RaSignIn? Account, bool 
 
 /// <summary>
 /// The RetroAchievements account an emulator plays with (docs/ARCHITECTURE.md A5, "RetroAchievements"): the playing
-/// profile's for one launch, and the emulator's own put back after. RetroArch gets it in an appended config, PCSX2 and
-/// Dolphin in their own, as they have no option for it but the command line, which any program can read. What was there is
+/// profile's for one launch, and the emulator's own put back after. RetroArch gets it in an appended config, PCSX2,
+/// Dolphin and PPSSPP in their own, as they have no option for it but the command line, which any program can read
+/// (PPSSPP's switches achievements and hardcore mode, which it then doesn't save). What was there is
 /// kept on disk while the game runs, so a launcher that closed meanwhile puts it back at the next launch: the account
 /// left can't be told from the emulator's own, a player's token being the same everywhere. Reads and writes files: never
 /// on the main thread.
@@ -40,18 +41,25 @@ public sealed class LaunchAchievements
     /// <summary>Where PCSX2 keeps its token, beside <c>PCSX2.ini</c>: it moves one it finds there into this file.</summary>
     public const string Pcsx2SecretsFile = "secrets.ini";
 
+    /// <summary>PPSSPP's token, a file of nothing else, beside <c>ppsspp.ini</c>.</summary>
+    public const string PpssppTokenFile = "ppsspp_retroachievements.dat";
+
     private const string Section = "Achievements";
 
     private readonly string _folder;
-    private readonly IReadOnlyList<ConfigGuard> _guards;
-    private readonly bool _appends;
+    private readonly IReadOnlyList<Kept> _kept;
 
-    private LaunchAchievements(string folder, IReadOnlyList<ConfigGuard> guards, bool appends)
+    private LaunchAchievements(string folder, IReadOnlyList<Kept> kept)
     {
         _folder = folder;
-        _guards = guards;
-        _appends = appends;
+        _kept = kept;
     }
+
+    /// <summary>Whether RetroArch's appended config was written.</summary>
+    private bool Appends { get; init; }
+
+    /// <summary>PPSSPP's options for the launch.</summary>
+    private IReadOnlyList<string> Options { get; init; } = [];
 
     /// <summary>An emulator's keys, in its file and section, for the account and hardcore mode.</summary>
     /// <param name="Moved">Another file and the keys the emulator may write there itself.</param>
@@ -62,10 +70,11 @@ public sealed class LaunchAchievements
     }
 
     /// <summary>Whether the launcher signs players in to an emulator with these <c>saves</c>.</summary>
-    public static bool Supports(string? saves) => saves is ProfileSaves.RetroArch or ProfileSaves.Pcsx2 or ProfileSaves.Dolphin;
+    public static bool Supports(string? saves) => saves is ProfileSaves.RetroArch or ProfileSaves.Pcsx2 or ProfileSaves.Dolphin or ProfileSaves.Ppsspp;
 
     /// <summary>Makes <paramref name="change"/> for one launch.</summary>
     /// <param name="kind">The emulator's <c>saves</c>, one that <see cref="Supports"/> takes.</param>
+    /// <param name="context">Its folder is the profile's when the launch uses it, already made; else empty.</param>
     /// <exception cref="IOException">The emulator's config couldn't be read or written.</exception>
     public static LaunchAchievements Prepare(string kind, AchievementChange change, SaveContext context)
     {
@@ -73,32 +82,83 @@ public sealed class LaunchAchievements
         ArgumentNullException.ThrowIfNull(context);
         var folder = Folder(context.DataDir);
         Directory.CreateDirectory(folder);
-        var settings = SettingsOf(kind, context);
-        var values = Values(settings, change);
-        var guards = Guard(settings, values);
-        Kept[] original = [.. guards.Select(g => new Kept(g.File, g.Section, g.Original))];
-        File.WriteAllBytes(Path.Combine(folder, OriginalFile), JsonSerializer.SerializeToUtf8Bytes(original, LaunchAchievementsJson.Default.KeptArray));
-
-        var made = new LaunchAchievements(folder, guards, appends: kind == ProfileSaves.RetroArch);
-        if (made._appends)
+        if (kind == ProfileSaves.Ppsspp)
         {
-            File.WriteAllText(Path.Combine(folder, AppendFile), string.Concat(values.Select(v => $"{v.Key} = \"{v.Value}\"\n")));
-            return made;
+            return PreparePpsspp(change, context, folder);
         }
 
+        var settings = SettingsOf(kind, context);
+        var values = Values(settings, change);
+        var made = new LaunchAchievements(folder, Guard(settings, values)) { Appends = kind == ProfileSaves.RetroArch };
+        made.Change(() =>
+        {
+            if (made.Appends)
+            {
+                File.WriteAllText(Path.Combine(folder, AppendFile), string.Concat(values.Select(v => $"{v.Key} = \"{v.Value}\"\n")));
+                return;
+            }
+
+            SetIni(settings.File, values);
+        });
+        return made;
+    }
+
+    /// <summary>
+    /// PPSSPP's options win over a game's own settings too, and it doesn't save them, so only the account is in its files:
+    /// those of the profile's memory stick, or of its own when the player's saves aren't managed.
+    /// </summary>
+    private static LaunchAchievements PreparePpsspp(AchievementChange change, SaveContext context, string folder)
+    {
+        List<string> options = [];
+        if (change.SetAccount)
+        {
+            options.Add($"--{(change.Account is null ? "disable" : "enable")}-config-bool=AchievementsEnable");
+        }
+
+        if (change.HardcoreOff)
+        {
+            options.Add("--disable-config-bool=AchievementsChallengeMode");
+        }
+
+        if (change is not { SetAccount: true, Account: { } account })
+        {
+            return new LaunchAchievements(folder, []) { Options = options };
+        }
+
+        const string Username = "AchievementsUserName";
+        var system = Path.Combine(ProfileSaves.PpssppPspFolder(context.Folder.Length > 0 ? context.Folder : ProfileSaves.PpssppMemstick(context)), "SYSTEM");
+        Directory.CreateDirectory(system);
+        var ini = Path.Combine(system, "ppsspp.ini");
+        var token = Path.Combine(system, PpssppTokenFile);
+        var made = new LaunchAchievements(folder, [Kept.Of(ConfigGuard.Record(ini, [Username], section: Section)), Kept.Whole(token)]) { Options = options };
+        made.Change(() =>
+        {
+            SetIni(ini, [(Username, account.Username)]);
+            File.WriteAllText(token, account.Token);
+        });
+        return made;
+    }
+
+    /// <summary>Makes the launch's changes once what they replace is on disk; one that fails leaves none of them.</summary>
+    private void Change(Action write)
+    {
+        File.WriteAllBytes(Path.Combine(_folder, OriginalFile), JsonSerializer.SerializeToUtf8Bytes([.. _kept], LaunchAchievementsJson.Default.KeptArray));
         try
         {
-            var ini = IniText.Load(settings.File);
-            values.ForEach(v => ini.Set(Section, v.Key, v.Value));
-            ini.Save(settings.File, keepBackup: false);
-            return made;
+            write();
         }
         catch
         {
-            // Nothing was changed, so there's nothing for the next launch to put back.
-            File.Delete(Path.Combine(folder, OriginalFile));
+            PutBack();
             throw;
         }
+    }
+
+    private static void SetIni(string file, List<(string Key, string Value)> values)
+    {
+        var ini = IniText.Load(file);
+        values.ForEach(v => ini.Set(Section, v.Key, v.Value));
+        ini.Save(file, keepBackup: false);
     }
 
     /// <summary>
@@ -124,12 +184,26 @@ public sealed class LaunchAchievements
             // Cut short as it was written, so the game never started: there's nothing to put back.
         }
 
-        new LaunchAchievements(folder, [.. (original ?? []).Select(k => ConfigGuard.Of(k.File, k.Section, k.Lines))], appends: true).PutBack();
+        new LaunchAchievements(folder, original ?? []).PutBack();
     }
 
-    /// <summary><paramref name="arguments"/> with RetroArch's appended config joining any other (<see cref="ProfileSaves.WithAppended"/>); as they are for the others.</summary>
-    public IReadOnlyList<string> AddTo(IReadOnlyList<string> arguments) =>
-        _appends ? ProfileSaves.WithAppended(arguments, Path.Combine(_folder, AppendFile)) : arguments;
+    /// <summary>
+    /// <paramref name="arguments"/> with RetroArch's appended config joining any other (<see cref="ProfileSaves.WithAppended"/>),
+    /// or PPSSPP's options after its memory stick's, which <c>flatpak run</c> and its own options may come before; as they
+    /// are for the others.
+    /// </summary>
+    public IReadOnlyList<string> AddTo(IReadOnlyList<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        if (Appends)
+        {
+            return ProfileSaves.WithAppended(arguments, Path.Combine(_folder, AppendFile));
+        }
+
+        var result = arguments.ToList();
+        result.InsertRange(result.FindIndex(a => a.StartsWith("--memstick=", StringComparison.Ordinal)) + 1, Options);
+        return result;
+    }
 
     /// <summary>Puts the emulator's own settings back and deletes the launch's. Returns why it couldn't, for the user, or null: the next launch tries again.</summary>
     public string? Restore()
@@ -149,9 +223,9 @@ public sealed class LaunchAchievements
     {
         // The launch's token first: it goes even when the emulator's files can't be written.
         File.Delete(Path.Combine(_folder, AppendFile));
-        foreach (var guard in _guards)
+        foreach (var kept in _kept)
         {
-            guard.Restore();
+            kept.PutBack();
         }
 
         File.Delete(Path.Combine(_folder, OriginalFile));
@@ -203,18 +277,45 @@ public sealed class LaunchAchievements
     }
 
     /// <summary>The keys the launch sets, and those the emulator may write elsewhere for them.</summary>
-    private static ConfigGuard[] Guard(Settings settings, List<(string Key, string Value)> values)
+    private static Kept[] Guard(Settings settings, List<(string Key, string Value)> values)
     {
-        var own = ConfigGuard.Record(settings.File, [.. values.Select(v => v.Key)], section: settings.Section);
+        var own = Kept.Of(ConfigGuard.Record(settings.File, [.. values.Select(v => v.Key)], section: settings.Section));
         return settings.Moved is { } moved && values.Exists(v => v.Key == settings.Token)
-            ? [own, ConfigGuard.Record(moved.File, moved.Keys, section: settings.Section)]
+            ? [own, Kept.Of(ConfigGuard.Record(moved.File, moved.Keys, section: settings.Section))]
             : [own];
     }
 
     private static string Folder(string dataDir) => Path.Combine(dataDir, "profiles");
 
-    /// <summary>A file's lines as they were, null for a key that wasn't there.</summary>
-    internal sealed record Kept(string File, string? Section, IReadOnlyDictionary<string, string?> Lines);
+    /// <summary>What an emulator's file said before the launch.</summary>
+    /// <param name="Lines">Its lines, null for a key that wasn't there; null itself for a file kept whole.</param>
+    /// <param name="Content">A file kept whole, in base64 (as bytes, the generated JSON would write none as an empty file); null when there was none.</param>
+    internal sealed record Kept(string File, string? Section, IReadOnlyDictionary<string, string?>? Lines, string? Content = null)
+    {
+        public static Kept Of(ConfigGuard guard) => new(guard.File, guard.Section, guard.Original);
+
+        public static Kept Whole(string file) => new(file, null, null, System.IO.File.Exists(file) ? Convert.ToBase64String(System.IO.File.ReadAllBytes(file)) : null);
+
+        public void PutBack()
+        {
+            if (Lines is not null)
+            {
+                ConfigGuard.Of(File, Section, Lines).Restore();
+            }
+            else if (!Directory.Exists(Path.GetDirectoryName(File)))
+            {
+                // Its folder went with the profile, and the token with it.
+            }
+            else if (Content is not null)
+            {
+                System.IO.File.WriteAllBytes(File, Convert.FromBase64String(Content));
+            }
+            else if (System.IO.File.Exists(File))
+            {
+                System.IO.File.Delete(File);
+            }
+        }
+    }
 }
 
 [JsonSerializable(typeof(LaunchAchievements.Kept[]))]
