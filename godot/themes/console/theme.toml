@@ -448,7 +448,7 @@ model = "models/systems/openbor.glb"           # a beat 'em up's oil drum with a
 model = "models/systems/ports.glb"             # a cargo ship carrying a container with a gamepad on it; its clip rocks it on the swell while its crane swings the container out
 
 [systems.amigacd32]
-model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32 and its pad; its focused clip swings the lid up, drops a CD in, plays the pad's coloured buttons, and later takes the CD out
+model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32, its gamepad plugged in; its focused clip swings the lid up, slides a CD in, lights its lights, plays the pad, and later takes the CD out
 
 [systems.apple2]
 model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives and a Monitor II; its focused clip boots a game from a floppy, its title screen arriving in hi-res's line order, then resets
