@@ -309,7 +309,7 @@ video = "videos/c64.mp4"                      # drawn by tools/console-models/co
 model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² with its two joysticks plugged in; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
 
 [systems.amstradcpc]
-model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 and its CTM644 monitor; its focused clip loads a game from tape
+model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 in front of its CTM644 monitor; its focused clip loads a game from tape
 video = "videos/amstradcpc.mp4"               # drawn by tools/console-models/amstrad_cpc_video.py: the screen through the clip, played on the glass's video material
 
 [systems.gx4000]

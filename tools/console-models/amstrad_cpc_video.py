@@ -9,7 +9,7 @@ loads at a steady rate, a pixel row of every character row at a time, as the CPC
 (its grid rolling, its stars twinkling, PRESS FIRE blinking) while the tape is ejected; and when the cassette is out
 the computer resets to the boot screen, which is also the first frame, so the loop is seamless.
 
-Each frame is the glass as amstrad_cpc_print.py draws it, at VIDEO_PX, piped to ffmpeg as raw RGB and encoded as
+Each frame is the glass as amstrad_cpc_screens.py draws it, at VIDEO_PX, piped to ffmpeg as raw RGB and encoded as
 H.264 4:2:0 (High profile: Media Foundation decodes it; it can't decode 4:4:4) with a key frame every second, no
 sound. Run from the repo root (ffmpeg on the PATH):
 
@@ -22,7 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amstrad_cpc_layout as L  # noqa: E402
-import amstrad_cpc_print as P  # noqa: E402
+import amstrad_cpc_screens as P  # noqa: E402
 
 COMMAND = 'run"'
 TYPED = 84                 # the first of RUN"'s characters, once the door has shut (DOOR_SHUT)

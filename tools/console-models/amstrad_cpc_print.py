@@ -1,443 +1,414 @@
-"""The Amstrad CPC 464's printing, for the console theme's Amstrad CPC model (amstrad_cpc.py). amstrad_cpc_layout.py has
-the measurements and where each part is in the atlases.
+"""The Amstrad CPC card's printing, for the console theme's Amstrad CPC model (tools/console-models/amstrad_cpc.py).
+amstrad_cpc_layout.py has the measurements and where each part is in the atlas.
 
 Writes two images into a folder:
-- cpc_print.png: the keyboard unit's top seen square on (the navy panel round the main keys with the AMSTRAD and
-  CPC 464 printing and the power light, the numeric pad's surround, the datacorder's outline, its panel's
-  MONITOR / TAPE / COMPUTER diagram, the door's smoked plastic with its tape scale and red DATACORDER band, every key's
-  top and legend), a cassette's two sides (a made-up game, Odyssey, on its labels: side B is seen from below, under
-  the open door), a reel's hub, and the monitor's band under its screen.
-- cpc_screen.png: the CTM644's glass showing BASIC 1.0's boot screen: the texture of the model's `video` material,
-  shown while its video doesn't play.
+- cpc_print.png: the CPC 464 seen square onto its deck, in two halves (each key's top with its legend, the name's strip, the vents,
+  the counter, the datacorder's door, its panel and its keys), its back and its two ends with their sockets and controls; a
+  cassette (a made-up game, Odyssey) and a hub; the monitor's strip of controls and its top with the handle; swatches. AMSTRAD is the
+  badge's own lettering (gx4000_lettering.svg, traced from public domain photographs); CPC 464 is drawn as strokes over one of the
+  Bibliotheque nationale de France's, public domain too; the rest is Arial.
+- cpc_screen.png: the CTM644's glass showing BASIC 1.0's boot screen: the still of the model's `video` material, and the first
+  and last frame of its video (amstrad_cpc_screens.py draws it).
 
-The screens' drawing (the CPC's text screens, the game's title and its loading, the glass) is shared with
-amstrad_cpc_video.py, which draws the card's video with it.
-
-The game, Odyssey, and its picture are made up. Run it with the system Python (Pillow):
+Run it with the system Python (Pillow, numpy):
 
     python tools/console-models/amstrad_cpc_print.py <out folder>
 """
 
 import math
 import os
-import random
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amstrad_cpc_layout as L  # noqa: E402
-from windows_pc_print import FONTS, Region, mix  # noqa: E402
+import amstrad_cpc_screens as S  # noqa: E402
+import msx_print  # noqa: E402
+from atari_st_print import tone  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-CASE = (54, 56, 58)
-NAVY = (40, 46, 72)
-PAD = (40, 42, 45)
-SMOKE = (30, 32, 36)
-WHITE = (238, 238, 232)
-KEY_TOPS = {"dark": (46, 48, 52), "green": (60, 172, 76), "red": (226, 46, 38), "blue": (50, 100, 196)}
-MONITOR = (58, 60, 62)
-
-
-def y(s):
-    """The top region's y (down from the slope's back edge) for s up the slope."""
-    return L.SLOPE_LENGTH - s
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+WHITE, CASE = C["white"], C["case"]
 
 
-def legend(reg, x0, s0, x1, s1, text):
-    """A key's legend on its top (x0, s0, x1, s1): characters at its top left, words in its middle."""
-    lines = text.split("\n")
-    w, h = x1 - x0, s1 - s0
-    if text in ("↑", "←", "→", "↓"):
-        cx, cy, a = (x0 + x1) / 2, y((s0 + s1) / 2), min(w, h) * 0.3
-        turn = {"↑": 0, "→": 90, "↓": 180, "←": 270}[text]
-        shape = [(0, -a), (a * 0.75, -a * 0.1), (a * 0.28, -a * 0.1), (a * 0.28, a), (-a * 0.28, a),
-                 (-a * 0.28, -a * 0.1), (-a * 0.75, -a * 0.1)]
-        c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-        reg.poly([(cx + px * c - py * s, cy + px * s + py * c) for px, py in shape], WHITE)
-    elif all(len(line) == 1 for line in lines):
-        size = 4.4 if len(lines) == 1 else 3.4
-        for k, line in enumerate(lines):
-            reg.text(line, "arialbd.ttf", size, x0 + 1.6, y(s1) + 1.2 + k * h * 0.46, WHITE, anchor="lt")
+class View(msx_print.View):
+    """A region of the model's faces, drawn in the layout's millimetres, over the window the layout gives it."""
+
+    def __init__(self, name, ground):
+        x0, x1, y0, y1 = L.WINDOWS[name]
+        Region.__init__(self, L.REGIONS[name], x1 - x0, y1 - y0, ground)
+        self.at = lambda x, y: (x - x0, y1 - y)
+
+    def frame(self, x0, x1, y0, y1, width, colour):
+        """A box's outline, inside its edges."""
+        for box in ((x0, x1, y0, y0 + width), (x0, x1, y1 - width, y1), (x0, x0 + width, y0, y1), (x1 - width, x1, y0, y1)):
+            self.fill(*box, colour)
+
+    def amstrad(self, box, colour, line=0.0):
+        """The badge's AMSTRAD in a box (x0, x1, y0, y1): solid, or only its letters' outlines, line thick."""
+        x0, x1, y0, y1 = box
+        loops = L.outlines("amstrad")
+        xs, ys = [x for loop in loops for x, _ in loop], [y for loop in loops for _, y in loop]
+        wide, tall = (x1 - x0) / (max(xs) - min(xs)), (y1 - y0) / (max(ys) - min(ys))
+        mask = Image.new("L", self.img.size, 0)
+        for loop in loops:
+            points = [self.p(*self.at(x0 + (x - min(xs)) * wide, y1 - (y - min(ys)) * tall)) for x, y in loop]
+            one = Image.new("L", self.img.size, 0)
+            if line:
+                ImageDraw.Draw(one).line(points + points[:2], fill=255, width=round(line * self.sx), joint="curve")
+                mask = ImageChops.lighter(mask, one)
+            else:
+                ImageDraw.Draw(one).polygon(points, fill=255)
+                mask = ImageChops.difference(mask, one)
+        self.img.paste(colour + (255,), (0, 0), mask)
+
+    def embossed(self, text, size, x, y, colour, anchor="ms"):
+        """Words moulded in the plastic, their upper edges catching the light."""
+        self.words(text, size, x, y - 0.14, tone(0.74, colour), anchor)
+        self.words(text, size, x, y + 0.1, tone(1.22, colour), anchor)
+
+
+# ---- The keys --------------------------------------------------------------------------------------------------------
+
+def arrow(view, x, y, name, long, colour):
+    """An arrow with a solid head, its middle at (x, y)."""
+    turn = {"right": (1, 0), "left": (-1, 0), "up": (0, 1), "down": (0, -1)}[name]
+    at = lambda a, b: (x + a * turn[0] - b * turn[1], y + a * turn[1] + b * turn[0])  # noqa: E731
+    view.stroke([at(-long / 2, 0), at(long * 0.1, 0)], 0.8, colour)
+    view.shape([at(long * 0.02, 1.35), at(long / 2, 0), at(long * 0.02, -1.35)], colour)
+
+
+def slashed(view, text, size, x, y, bold):
+    """A character, a nought with the CPC's stroke through it."""
+    view.words(text, size, x, y, WHITE, "ms", bold)
+    if text == "0":
+        view.stroke([(x - 0.17 * size, y + 0.1 * size), (x + 0.17 * size, y + 0.62 * size)], 0.45, WHITE)
+
+
+def legend(view, key, x, y):
+    """A key's legend about its top's middle."""
+    text = key.legend
+    if text in ("up", "down", "left", "right"):
+        arrow(view, x, y, text, 5.8, WHITE)
+    elif text == "£\n↑":
+        view.words("£", 4.4, x, y + 1.1, WHITE, "ms", 0.14)
+        arrow(view, x, y - 2.6, "up", 3.8, WHITE)
+    elif text == ".":
+        view.dot(x, y - 0.4, 0.75, WHITE)
+    elif len(text) == 1:
+        size = 7.6 if key.name[:3] != "pad" else 7.2
+        slashed(view, text, size, x, y - 0.36 * size, 0.2)
+    elif len(text) == 3 and "\n" in text:
+        upper, lower = text.split("\n")
+        slashed(view, upper, 5.0, x, y + 1.0, 0.16)
+        slashed(view, lower, 5.0, x, y - 4.4, 0.16)
     else:
-        size = 2.4 if len(lines) == 1 else 2.0
+        lines = text.split("\n")
         for k, line in enumerate(lines):
-            cy = y((s0 + s1) / 2) + (k - (len(lines) - 1) / 2) * size * 1.25
-            reg.text(line, "arialbd.ttf", size, (x0 + x1) / 2, cy, WHITE)
+            view.words(line, 3.5, x, y - 1.2 + ((len(lines) - 1) / 2 - k) * 3.9, WHITE, "ms", 0.14)
 
 
-def deck_symbol(reg, name, cx, cy):
-    """The datacorder keys' symbols, over their names."""
-    a = 1.4
-    if name == "rec":
-        reg.circle(cx, cy, a * 0.8, fill=WHITE)
-    elif name in ("play", "ffwd", "rew"):
-        flip = -1 if name == "rew" else 1
-        for k in range(1 if name == "play" else 2):
-            ox = cx + flip * (k - (0 if name == "play" else 0.5)) * a * 1.4
-            reg.poly([(ox - flip * a * 0.7, cy - a), (ox + flip * a * 0.7, cy), (ox - flip * a * 0.7, cy + a)], WHITE)
-    elif name == "eject":
-        reg.rect_(cx - a * 1.9, cy - a * 0.7, cx - a * 0.5, cy + a * 0.7, WHITE)
-        reg.poly([(cx + a * 0.4, cy + a * 0.5), (cx + a * 1.2, cy - a * 0.7), (cx + a * 2.0, cy + a * 0.5)], WHITE)
-    elif name == "pause":
-        reg.rect_(cx - a * 0.8, cy - a, cx - a * 0.25, cy + a, WHITE)
-        reg.rect_(cx + a * 0.25, cy - a, cx + a * 0.8, cy + a, WHITE)
+def cap(view, box, colour):
+    """A key's top, its moulded edge catching the light."""
+    x0, x1, y0, y1 = box
+    view.fill(x0 - 2.0, x1 + 2.0, y0 - 2.0, y1 + 2.0, tone(0.92, colour))
+    view.fill(x0, x1, y0, y1, tone(1.2, colour), r=1.2)
+    view.fill(x0 + 0.35, x1 - 0.35, y0 + 0.35, y1 - 0.35, colour, r=1.0)
 
 
-def key_top(reg, x0, s0, x1, s1, colour, text, r=1.2):
-    top = KEY_TOPS[colour]
-    reg.rect_(x0, y(s1), x1, y(s0), mix(top, (0, 0, 0), 0.25), r=r)
-    reg.rect_(x0 + 0.3, y(s1) + 0.3, x1 - 0.3, y(s0) - 0.3, top, r=r)
-    if text:
-        legend(reg, x0, s0, x1, s1, text)
+def keys(view):
+    for key, left in L.ALL_KEYS:
+        box = L.key_top(*L.place(key, left))
+        cap(view, box, C[key.tone])
+        if key.legend:
+            legend(view, key, (box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
+    view.shape(L.ENTER_KEY, C["blue"])
+    view.words("ENTER", 3.5, *L.ENTER_MIDDLE, WHITE, "ms", 0.14)
 
 
-def keyboard(reg):
-    reg.rect_(*_box(L.NAVY), mix(NAVY, (110, 130, 190), 0.35), r=3)
-    reg.rect_(*_box(L.NAVY, 0.6), NAVY, r=2.6)
-    # The panel catches the screen's blue towards its back (as in the photographs).
-    glow = reg.layer()
-    gd = ImageDraw.Draw(glow)
-    for k in range(24):
-        t = k / 23
-        gd.ellipse(reg.box(120 + 60 * t, y(128) - 20 + 10 * t, 330 - 40 * t, y(70) + 10 - 14 * t),
-                   fill=(70, 100, 220, 5))
-    mask = Image.new("L", glow.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle(reg.box(*_box(L.NAVY, 0.6)), radius=2.6 * reg.sx, fill=255)
-    glow.putalpha(ImageChops.multiply(glow.getchannel("A"), mask))
-    reg.over(glow)
+def piano(view):
+    """The datacorder's keys: their symbols and their names."""
+    k = L.PIANO_KEY
+    x0, x1, y0, y1 = k["top"]
+    symbols = {"play": (1,), "rew": (-1, -1), "ff": (1, 1)}
+    names = dict(rec="REC", play="PLAY", rew="REW", ff="F.F.", eject="STOP\nEJECT", pause="PAUSE")
+    for n, name in enumerate(L.PIANO):
+        at = k["x"] + n * k["pitch"]
+        cap(view, (at + x0, at + x1, y0, y1), C["red" if name == "rec" else "piano"])
+        x, y = at + (x0 + x1) / 2, (y0 + y1) / 2
+        if name == "rec":
+            view.dot(x, y + 2.7, 1.1, WHITE)
+        for i, way in enumerate(symbols.get(name, ())):
+            cx = x + (i - (len(symbols[name]) - 1) / 2) * 2.5
+            view.shape([(cx - way * 1.3, y + 4.0), (cx + way * 1.3, y + 2.7), (cx - way * 1.3, y + 1.4)], WHITE)
+        lines = names[name].split("\n")
+        for i, line in enumerate(lines):
+            view.words(line, 4.1, x, y + (-3.2 if name in ("rec",) + tuple(symbols) else -1.4) + ((len(lines) - 1) / 2 - i) * 3.6, WHITE, "ms", 0.14)
 
-    # AMSTRAD (bold italic, its stripes), CPC 464 and its colour bars, the power light.
-    reg.text("AMSTRAD", "arialbi.ttf", 7.4, 52, y(117.5), WHITE, anchor="lm")
+
+# ---- The deck --------------------------------------------------------------------------------------------------------
+
+def cpc_464(view):
+    """CPC 464, over the photograph's strokes."""
+    c = [(4.4, 5.6), (4.4, 7.2), (1.0, 7.2), (0.4, 6.6), (0.4, 1.0), (1.0, 0.4), (4.4, 0.4), (4.4, 2.0)]
+    p = [[(1.6, 0.4), (1.6, 7.2)], [(0.4, 7.2), (4.6, 7.2), (5.2, 6.6), (5.2, 4.4), (4.6, 3.8), (1.6, 3.8)], [(0.4, 0.4), (2.4, 0.4)]]
+    four = [(3.8, 0.4), (3.8, 7.2), (0.4, 2.2), (4.8, 2.2)]
+    six = [(4.4, 5.6), (4.4, 6.6), (3.8, 7.2), (1.0, 7.2), (0.4, 6.6), (0.4, 1.0), (1.0, 0.4), (3.8, 0.4), (4.4, 1.0), (4.4, 3.4), (3.8, 4.0), (0.4, 4.0)]
+    for x, lines in ((-43.0, [c]), (-37.6, p), (-31.6, [c]), (-24.8, [four]), (-19.0, [six]), (-13.7, [four])):
+        for line in lines:
+            view.draw.line([view.p(*view.at(x + a, 120.0 + b)) for a, b in line], fill=WHITE, width=view.width(0.85), joint="curve")
+
+
+def name_strip(view):
+    x0, x1, y0, y1 = L.STRIP
+    view.fill(x0, x1, y0, y1, tone(0.72, CASE))
+    view.fill(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, tone(1.05, CASE))
+    view.amstrad(L.AMSTRAD, WHITE)
+    for name, text in (("computer", "64k COLOUR PERSONAL COMPUTER"), ("colour", "COLOUR"), ("on", "ON")):
+        a, b, foot, tall = L.WORDS[name]
+        view.fitted(text, tall, a, b, foot, WHITE)
+    cpc_464(view)
+    a, b, c, d = L.BLOCKS
+    view.fill(a, b, c, d, WHITE, r=0.4)
+    for k, colour in enumerate((C["bar_red"], (86, 172, 78), (78, 138, 214))):
+        for row in (0, 1):
+            view.fill(a + 0.9 + 6.45 * k, a + 6.85 + 6.45 * k, c + 1.0 + 2.75 * row, c + 3.3 + 2.75 * row, colour, r=0.5)
+
+
+def vents(view):
+    v = L.VENTS
+    for k in range(v["count"]):
+        x = v["first"] + v["pitch"] * k
+        view.fill(x - v["wide"] / 2, x + v["wide"] / 2, v["y"], 170.0, C["well"])
+        view.fill(x - v["wide"] / 2, x + v["wide"] / 2, v["y"], v["y"] + 0.6, tone(0.7, CASE))
+
+
+def counter(view):
+    x0, x1, y0, y1 = L.COUNTER
+    view.fill(x0, x1, y0, y1, tone(0.55, CASE))
+    view.fill(x0 + 3.4, x0 + 13.8, y0 + 1.9, y1 - 1.7, (14, 14, 15))
     for k in range(3):
-        reg.rect_(52, y(113.4) + k * 0.9, 96, y(113.4) + k * 0.9 + 0.35, NAVY)
-    reg.text("CPC 464", "arialbi.ttf", 7.0, 232, y(118.5), (96, 120, 236), anchor="lm")
-    reg.text("COLOUR PERSONAL COMPUTER", "arialbd.ttf", 1.7, 233, y(112.6), (150, 160, 200), anchor="lm")
-    for k, c in enumerate(((226, 52, 44), (60, 176, 80), (58, 104, 220))):
-        reg.rect_(268 + k * 6.5, y(121), 273 + k * 6.5, y(115.5), c)
-    reg.rect_(318, y(120.5), 326, y(116.5), (40, 8, 6), r=0.8)
-    reg.rect_(318.6, y(119.9), 325.4, y(117.1), (236, 48, 40), r=0.6)
-    reg.text("ON", "arialbd.ttf", 1.6, 322, y(113.5), (150, 160, 200))
-
-    reg.rect_(*_box(L.PAD), mix(PAD, (0, 0, 0), 0.3), r=2.5)
-    reg.rect_(*_box(L.PAD, 0.6), PAD, r=2.0)
-
-    for _name, x, row, w, rows, colour, text in L.KEYS:
-        x0, s0, x1, s1 = L.key_rect(x, row, w, rows)
-        key_top(reg, x0 + L.TOP_INSET, s0 + L.TOP_INSET, x1 - L.TOP_INSET, s1 - L.TOP_INSET, colour, text)
+        view.words("0", 3.9, x0 + 5.3 + 3.3 * k, y0 + 2.6, WHITE, "ms", 0.05)
+    view.fill(x0 + 19.6, x0 + 24.2, y0 + 1.4, y1 - 1.0, C["well"])
+    for text, x in (("COUNTER", x0 + 8.4), ("RESET", x0 + 21.8)):
+        view.embossed(text, 2.7, x, 144.0, CASE)
 
 
-def datacorder(reg):
-    reg.rect_(*_box(L.DECK), mix(CASE, (0, 0, 0), 0.35), r=2.0)
-    reg.rect_(*_box(L.DECK, 0.7), mix(CASE, (0, 0, 0), 0.08), r=1.6)
-    x0, s0, x1, s1, _ = L.SLOT
-    reg.rect_(x0, y(s1), x1, y(s0), (16, 16, 18), r=1.0)
-
-    # The panel between the keys and the door: the leads' diagram.
-    px0, ps0, px1, ps1 = L.PANEL
-    reg.rect_(px0, y(ps1), px1, y(ps0), (40, 42, 45), r=1.0)
-    top = y(ps1)
-    green, red = (64, 176, 78), (222, 54, 48)
-    reg.rect_(px0 + 8, top + 4.6, px0 + 56, top + 9.0, green)
-    reg.text("MONITOR", "arialbd.ttf", 2.6, px0 + 32, top + 6.8, WHITE)
-    reg.rect_(px0 + 8, top + 10.6, px0 + 56, top + 15.0, red)
-    reg.text("TAPE", "arialbd.ttf", 2.6, px0 + 32, top + 12.8, WHITE)
-    reg.rect_(px0 + 8, top + 16.6, px0 + 56, top + 21.0, None, outline=WHITE, width=0.45)
-    reg.text("COMPUTER", "arialbd.ttf", 2.6, px0 + 32, top + 18.8, WHITE)
-    reg.line([(px0 + 56, top + 12.8), (px0 + 68, top + 12.8), (px0 + 72, top + 18.8), (px0 + 76, top + 18.8)], red, 0.45)
-    reg.line([(px0 + 56, top + 18.8), (px0 + 70, top + 18.8)], WHITE, 0.45)
-    reg.line([(px0 + 56, top + 6.8), (px0 + 112, top + 6.8)], (90, 92, 96), 0.35)
-    reg.rect_(px0 + 86, top + 3.0, px0 + 100, top + 11.4, mix(green, WHITE, 0.25), r=0.4)
-    reg.rect_(px0 + 86.6, top + 3.6, px0 + 99.4, top + 10.8, green, r=0.3)
-    reg.rect_(px0 + 76, top + 16.0, px0 + 120, top + 21.6, None, outline=WHITE, width=0.45)
-    reg.rect_(px0 + 108, top + 16.9, px0 + 119.1, top + 20.7, red)
-    reg.rect_(px0 + 78, top + 18.2, px0 + 106, top + 19.4, None, outline=WHITE, width=0.3)
-
-    # The door: smoked plastic, its edge catching the light, the red band near its front and the tape scale.
-    dx0, ds0, dx1, ds1, _ = L.DOOR
-    reg.rect_(dx0, y(ds1), dx1, y(ds0), (70, 72, 78), r=1.4)
-    reg.rect_(dx0 + 0.8, y(ds1) + 0.8, dx1 - 0.8, y(ds0) - 0.8, SMOKE, r=1.0)
-    sheen = reg.layer()
-    ImageDraw.Draw(sheen).polygon([reg.p(dx0 + 10, y(ds1) + 1), reg.p(dx0 + 40, y(ds1) + 1),
-                                   reg.p(dx0 + 22, y(ds0) - 1), reg.p(dx0 - 8, y(ds0) - 1)], fill=(255, 255, 255, 14))
-    reg.over(sheen)
-    reg.rect_(dx0 + 9, y(65.5), dx1 - 9, y(58.5), (212, 46, 40))
-    reg.text("MICRO COMPUTER SOFTWARE DATACORDER", "arialbd.ttf", 2.5, (dx0 + dx1) / 2, y(62), (60, 10, 8))
-    sy = y(73.5)
-    reg.line([(452, sy - 1.6), (452, sy), (522, sy), (522, sy - 1.6)], WHITE, 0.4)
-    for k in range(15):
-        x = 456 + k * 4.4
-        reg.line([(x, sy), (x, sy - (2.2 if k % 5 == 2 else 1.2))], WHITE, 0.35)
-    wx0, ws0, wx1, ws1 = L.WINDOW
-    reg.rect_(wx0 - 1.2, y(ws1) - 1.2, wx1 + 1.2, y(ws0) + 1.2, (66, 68, 74), r=1.4)
-    reg.rect_(wx0, y(ws1), wx1, y(ws0), (12, 12, 14), r=1.0)
-
-    # The slide switch behind the door, and the datacorder's keys.
-    x0, s0, x1, s1, _ = L.SLIDER
-    reg.rect_(x0 - 2, y(s1) - 1, x1 + 2, y(s0) + 1, (24, 24, 26), r=1.0)
-    left, pitch, width, front, back, _ = L.DECK_KEY
-    for k, (name, colour, text) in enumerate(L.DECK_KEYS):
-        kx0 = left + k * pitch
-        key_top(reg, kx0 + 0.8, front + 0.8, kx0 + width - 0.8, back - 0.8, colour, "", r=0.8)
-        cx = kx0 + width / 2
-        deck_symbol(reg, name, cx, y(back - 4.4))
-        for j, line in enumerate(text.split("\n")):
-            reg.text(line, "arialbd.ttf", 2.0, cx, y(back - 9.2) + j * 2.4, WHITE)
+def door(view):
+    """The door: its clear window, the opening behind that, the tape's scale and the red band."""
+    (x0, x1), (y0, y1), (c0, c1) = L.DOOR["x"], L.DOOR["y"], L.WINDOW["clear"]
+    a, b, c, d = L.WINDOW["hole"]
+    view.fill(x0 - 1.4, x1 + 1.4, y0 - 1.4, 131.0, C["well"])
+    view.fill(x0, x1, y0, y1, CASE)
+    view.frame(x0 + 0.7, x1 - 0.7, y0 + 0.9, c0 - 0.3, 0.35, tone(0.6, CASE))
+    view.fill(x0, x1, c0, c1, C["smoke"])
+    view.shape([(x0 + 62.0, c1), (x1, c1), (x1, c0), (x0 + 30.0, c0)], tone(1.12, C["smoke"]))                # the window's sheen
+    view.fill(x0, x1, c0 - 0.25, c0 + 0.35, tone(1.5, C["smoke"]))
+    view.frame(a - 0.5, b + 0.5, c - 0.5, d + 0.5, 0.6, tone(0.6, C["smoke"]))
+    view.stroke([(182.8, 84.0), (182.8, 77.0), (224.7, 77.0), (224.7, 84.0)], 0.45, WHITE)
+    for x in (182.8, 224.7):
+        view.stroke([(x - 2.0, 80.4), (x + 2.0, 80.4)], 0.45, WHITE)
+    for x, foot, top in ((193.8, 77.0, 83.6), (203.7, 74.2, 83.6), (213.8, 77.0, 83.6)):
+        view.stroke([(x, foot), (x, top)], 0.45, WHITE)
+    for k in (1, 2, 3, 4, 6, 7, 8, 9):
+        view.stroke([(193.8 + 2.0 * k, 77.0), (193.8 + 2.0 * k, 79.2)], 0.4, WHITE)
+    view.fill(160.9, 245.2, 59.9, 66.0, C["bar_red"])
+    view.fitted("MICRO COMPUTER SOFTWARE DATACORDER", 3.0, 163.4, 242.8, 61.5, (64, 22, 20), "arialbd.ttf")
 
 
-def _box(rect, inset=0.0):
-    x0, s0, x1, s1 = rect
-    return x0 + inset, y(s1) + inset, x1 - inset, y(s0) - inset
+def panel(view):
+    """The panel between the door and the keys: what feeds what."""
+    x0, x1, y0, y1 = L.PANEL
+    red, green = C["bar_red"], C["bar_green"]
+    view.frame(x0, x1, y0, y1, 0.5, tone(0.62, CASE))
+    view.fill(192.5, 195.2, 51.6, 54.8, C["well"])
+    view.fill(153.0, 188.3, 43.7, 48.7, green)
+    view.fill(153.0, 188.3, 35.2, 40.3, red)
+    view.frame(152.9, 188.1, 26.8, 32.0, 0.45, WHITE)
+    for text, y, colour in (("MONITOR", 44.7, WHITE), ("TAPE", 36.2, (70, 24, 22)), ("COMPUTER", 27.9, WHITE)):
+        view.words(text, 4.4, 170.6, y, colour, "ms", 0.06)
+    view.stroke([(188.3, 46.2), (222.6, 46.2)], 0.4, green)
+    view.stroke([(237.4, 46.2), (244.6, 46.2), (244.6, 35.4)], 0.4, green)
+    view.stroke([(188.3, 37.8), (199.1, 37.8), (199.1, 32.3), (209.7, 32.3)], 0.45, red)
+    view.stroke([(188.1, 29.4), (209.7, 29.4)], 0.45, WHITE)
+    view.fill(222.5, 237.5, 37.9, 48.4, WHITE)
+    view.fill(223.0, 237.0, 38.4, 47.9, green)
+    view.frame(209.6, 251.6, 26.4, 35.3, 0.45, WHITE)
+    view.frame(212.5, 237.5, 28.4, 31.3, 0.4, WHITE)
+    view.fill(239.7, 249.7, 28.3, 33.4, red)
 
 
-def top(atlas):
-    reg = Region(L.REGIONS["top"], L.WIDTH, L.SLOPE_LENGTH, CASE + (255,))
-    keyboard(reg)
-    datacorder(reg)
-    reg.paste(atlas)
+def half(name):
+    """One half of the deck, seen square on; what the other holds falls outside it."""
+    view = View(name, CASE)
+    view.fill(-284.0, 284.0, 0.0, 1.6, tone(1.14, CASE))                          # the front edge catches the light
+    vents(view)
+    if name == "left":
+        name_strip(view)
+    else:
+        for draw in (counter, door, panel, piano):
+            draw(view)
+    keys(view)
+    return view
 
 
-def cassette(atlas, side):
-    """
-    A side of the cassette, as it lies in the datacorder: side A its top, the back edge at the image's top and the
-    tape's opening at the bottom; side B its bottom, seen from below (as the open door shows it), the tape's opening at
-    the top. Each label reads upright: the title's sunset band above the hubs on A, below them on B.
-    """
-    w, d, _ = L.CASSETTE
-    flip = side == "B"
-    yy = (lambda v: d - v) if flip else (lambda v: v)
-    reg = Region(L.REGIONS["cassette_b" if flip else "cassette"], w, d, (34, 34, 38, 255))
-    reg.rect_(1.2, 1.2, w - 1.2, d - 1.2, None, outline=(52, 52, 58), width=0.5)
-    # The label: a sunset band with the title, a cream field round the window, the side.
-    label = (yy(46), yy(3.5)) if flip else (3.5, 46)
-    band = 44.5 if flip else 3.5
-    reg.rect_(6, label[0], w - 6, label[1], (238, 232, 214), r=2.0)
-    for k, c in enumerate(((44, 18, 92), (128, 24, 120), (214, 40, 110), (246, 110, 40), (250, 196, 60))):
-        reg.rect_(6, band + k * 3.0, w - 6, band + 3.0 + k * 3.0, c)
-    reg.text("ODYSSEY", "arialbi.ttf", 7.6, w / 2, band + 6.1, (255, 246, 190))
-    words = label[0] + 3.4 if flip else label[1] - 4.5
-    reg.text("AMSTRAD CPC 464", "arialbd.ttf", 2.3, w - 9, words, (60, 50, 70), anchor="rm")
-    reg.text("SIDE " + side, "arialbd.ttf", 3.2, 10, words, (60, 50, 70), anchor="lm")
-    hy = yy(L.HUBS_FROM_TOP)
-    hubs = (w / 2 - L.SPINDLES[0], w / 2 + L.SPINDLES[0])
-    reg.rect_(hubs[0] - 9.5, hy - 8.5, hubs[1] + 9.5, hy + 8.5, (226, 220, 202), r=8.5)
-    # The window between the hubs: the tape wound round each, the left reel fuller.
-    win = reg.layer()
-    wd = ImageDraw.Draw(win)
-    wd.rounded_rectangle(reg.box(hubs[0] + 6.5, hy - 6.5, hubs[1] - 6.5, hy + 6.5), radius=1.5 * reg.sx, fill=(58, 52, 50, 255))
-    for cx, r in ((hubs[0], 16.5), (hubs[1], 11.0)):
-        wd.ellipse(reg.box(cx - r, hy - r, cx + r, hy + r), fill=(92, 52, 30, 255))
-    mask = Image.new("L", win.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle(reg.box(hubs[0] + 6.5, hy - 6.5, hubs[1] - 6.5, hy + 6.5), radius=1.5 * reg.sx, fill=255)
-    win.putalpha(ImageChops.multiply(win.getchannel("A"), mask))
-    reg.over(win)
-    for cx in hubs:
-        reg.circle(cx, hy, L.HUB + 1.4, fill=(34, 34, 38))
-        reg.circle(cx, hy, L.HUB + 1.4, outline=(120, 116, 104), width=0.4)
-    # The tape's edge: the raised trapezoid, its holes, and the five screws.
-    reg.poly([(14, yy(d - 1.2)), (20, yy(50)), (w - 20, yy(50)), (w - 14, yy(d - 1.2))], (44, 44, 50))
-    for x in (30, 42, w / 2, w - 42, w - 30):
-        reg.circle(x, yy(d - 6.5), 1.3 if x in (30, w - 30) else 1.9, fill=(14, 14, 16))
-    for x, v in ((4, 4), (w - 4, 4), (4, d - 4), (w - 4, d - 4), (w / 2, 50.5)):
-        reg.circle(x, yy(v), 1.3, fill=(80, 80, 86))
-        reg.line([(x - 0.8, yy(v)), (x + 0.8, yy(v))], (30, 30, 34), 0.3)
-    reg.paste(atlas)
+# ---- Its back and its ends -------------------------------------------------------------------------------------------
+
+def back():
+    """The back, seen from behind: the slots over its top edge and along its foot, the loudspeaker's, and its sockets."""
+    view, s, dark = View("back", CASE), L.SOCKETS, C["well"]
+    v, y, flip = L.VENTS, L.SKIRT["y"][1], lambda x: -x  # noqa: E731
+    view.fill(-300.0, 300.0, 0.0, L.seam(y), C["base"])
+    for k in range(v["count"]):
+        x = flip(v["first"] + v["pitch"] * k)
+        view.fill(x - v["wide"] / 2, x + v["wide"] / 2, 56.0, 70.0, dark)
+        view.fill(x - v["wide"] / 2, x + v["wide"] / 2, 2.0, 14.6, dark)
+    view.fill(-300.0, 300.0, L.seam(y) - 0.5, L.seam(y) + 0.4, tone(0.7, CASE))
+    for k in range(7):
+        view.fill(-206.0 + 6.0 * k, -203.0 + 6.0 * k, 37.0, 56.0, dark)
+    for name in ("floppy", "printer"):
+        x0, x1, z0, z1 = s[name]
+        view.fill(flip(x1), flip(x0), z0 - 7.0, z1, dark, r=1.0)
+        view.fill(flip(x1) + 2.0, flip(x0) - 2.0, z0 + 4.4, z0 + 6.0, (120, 138, 104))
+    (mx, mz), (px, pz) = s["monitor"], s["power"]
+    view.dot(flip(mx), mz, 7.8, dark)
+    view.dot(flip(mx), mz, 6.6, (58, 59, 61))
+    view.fill(flip(px) - 5.6, flip(px) + 5.6, pz - 6.4, pz + 6.0, dark)
+    view.dot(flip(px), pz, 1.6, C["metal"])
+    for text, x, z in (("FLOPPY DISC", sum(s["floppy"][:2]) / 2, 38.0), ("PRINTER", sum(s["printer"][:2]) / 2, 38.0), ("MONITOR", mx, 48.0),
+                       ("5V DC", px, 43.0)):
+        view.embossed(text, 3.2, flip(x), z, CASE)
+    return view
 
 
-def hub(atlas):
-    r = L.HUB
-    reg = Region(L.REGIONS["hub"], 2 * r, 2 * r, (34, 34, 38, 255))
-    reg.circle(r, r, r, fill=(236, 234, 226))
-    reg.circle(r, r, r * 0.62, fill=(34, 34, 38))
+def end_right():
+    """The right end: the volume's wheel and the power switch."""
+    view = View("end_right", CASE)
+    view.fill(57.6, 79.6, 17.6, 24.6, C["well"])
+    view.shape([(58.4, 18.6), (78.8, 21.4), (78.8, 24.2), (58.4, 21.4)], (74, 75, 77))
+    for k in range(17):
+        view.fill(59.0 + 1.2 * k, 59.4 + 1.2 * k, 18.8 + 0.16 * k, 21.4 + 0.16 * k, C["well"])
+    view.fill(100.8, 115.2, 24.0, 31.6, C["well"])
+    view.fill(101.8, 108.2, 24.8, 30.8, (66, 67, 69))
+    for text, x, z in (("VOLUME", 68.6, 30.4), ("POWER", 108.0, 38.4), ("OFF", 103.6, 34.4), ("ON", 112.8, 35.4)):
+        view.embossed(text, 3.1, x, z, CASE)
+    return view
+
+
+def end_left():
+    """The left end: the joystick's socket (USER PORTS) and the headphones' (I/O)."""
+    view = View("end_left", CASE)
+    turned = lambda y: -y  # noqa: E731
+    view.fill(turned(74.0), turned(53.0), 15.0, 27.6, C["well"], r=1.0)
+    for row, z, count in ((0, 23.4, 5), (1, 20.6, 4)):
+        for k in range(count):
+            view.dot(turned(63.5) + 2.7 * (k - (count - 1) / 2), z, 0.6, C["metal"])
+    view.dot(turned(113.4), 23.0, 4.2, C["well"])
+    view.dot(turned(113.4), 23.0, 3.3, C["metal"])
+    view.dot(turned(113.4), 23.0, 1.8, C["well"])
+    view.embossed("USER PORTS (I/O)", 3.1, turned(86.0), 32.0, CASE)
+    return view
+
+
+# ---- The cassette ----------------------------------------------------------------------------------------------------
+
+def cassette():
+    """The cassette's side A, its tape's edge at the foot: a sunset band with the game's title, and its window."""
+    w, d, _ = L.CASSETTE["size"]
+    c, hub, shell = L.CASSETTE, L.CASSETTE["hubs"] / 2, C["shell"]
+    view = View("cassette", shell)
+    top, middle = d / 2, d / 2 - c["from_top"]
+    view.frame(-w / 2 + 1.2, w / 2 - 1.2, -top + 1.2, top - 1.2, 0.5, tone(1.5, shell))
+    view.fill(-w / 2 + 5.0, w / 2 - 5.0, top - 45.5, top - 3.0, (238, 232, 214), r=2.0)
+    for k, colour in enumerate(((44, 18, 92), (128, 24, 120), (214, 40, 110), (246, 110, 40), (250, 196, 60))):
+        view.fill(-w / 2 + 5.0, w / 2 - 5.0, top - 6.6 - 3.4 * k, top - 3.0 - 3.4 * k, colour, r=1.0 if k == 0 else 0.0)
+    view.words("ODYSSEY", 13.4, 0.0, top - 16.2, (255, 246, 190), "ms", 0.55)
+    view.words("AMSTRAD CPC 464", 3.0, w / 2 - 8.0, top - 43.4, (60, 50, 70), "rs", 0.1)
+    view.words("SIDE A", 3.4, -w / 2 + 8.0, top - 43.4, (60, 50, 70), "ls", 0.12)
+    view.fill(-hub - 9.0, hub + 9.0, middle - 8.0, middle + 8.0, (214, 206, 186), r=8.0)
+    view.fill(-hub + 7.5, hub - 7.5, middle - 5.6, middle + 5.6, (58, 52, 50), r=1.0)
+    view.fill(-hub + 7.5, -hub + 15.5, middle - 5.4, middle + 5.4, (92, 52, 30))
+    view.fill(hub - 10.0, hub - 7.5, middle - 5.4, middle + 5.4, (92, 52, 30))
+    for x in (-hub, hub):
+        view.dot(x, middle, c["hub"] + 1.2, shell)
+    for x, r in ((-20.0, 1.3), (-9.0, 1.9), (9.0, 1.9), (20.0, 1.3)):
+        view.dot(x, -top + 6.0, r, (14, 14, 16))
+    for x, y in ((-46.5, top - 3.6), (46.5, top - 3.6), (-46.5, 3.6 - top), (46.5, 3.6 - top)):
+        view.dot(x, y, 1.2, (92, 92, 98))
+    return view
+
+
+def hub():
+    r, white = L.CASSETTE["hub"], C["hub"]
+    view = View("hub", white)
+    view.dot(0.0, 0.0, r * 0.64, C["shell"])
     for k in range(6):                                   # the teeth that grip the spindle
-        a = math.radians(k * 60)
-        c, s = math.cos(a), math.sin(a)
-        pts = [(-0.7, r * 0.3), (0.7, r * 0.3), (0.7, r * 0.66), (-0.7, r * 0.66)]
-        reg.poly([(r + px * c - py * s, r + px * s + py * c) for px, py in pts], (236, 234, 226))
-    reg.circle(r, r, r * 0.08 + 0.4, fill=(236, 234, 226))
-    reg.paste(atlas)
+        a = math.radians(60 * k)
+        view.stroke([(r * p * math.cos(a), r * p * math.sin(a)) for p in (0.42, 0.7)], 1.3, white)
+    return view
 
 
-def strip(atlas):
-    mon = L.MONITOR
-    w, h = mon["width"] - 16.0, mon["strip"][1]
-    reg = Region(L.REGIONS["strip"], w, h, MONITOR + (255,))
-    reg.text("power", "arial.ttf", 3.0, w - 26, h / 2, (150, 152, 156), anchor="rm")
-    reg.rect_(w - 22, h / 2 - 2.5, w - 10, h / 2 + 2.5, (34, 35, 37), r=0.8)
-    reg.rect_(w - 21.4, h / 2 - 1.9, w - 10.6, h / 2 + 1.9, (64, 66, 69), r=0.6)
-    reg.text("AMSTRAD", "arialbi.ttf", 3.2, 10, h / 2, (120, 122, 126), anchor="lm")
-    reg.text("CTM644 COLOUR MONITOR", "arialbd.ttf", 2.0, 40, h / 2, (110, 112, 116), anchor="lm")
-    reg.paste(atlas)
+# ---- The monitor -----------------------------------------------------------------------------------------------------
+
+def chin():
+    """The strip under its screen: AMSTRAD's outlined badge, its name, the 12 V socket and the power button."""
+    m, ground = L.MONITOR, C["frame"]
+    view = View("chin", ground)
+    for z in m["lines"]:
+        view.fill(-172.0, 172.0, z - 0.5, z + 0.5, tone(0.62, ground))
+    view.fill(-170.0, -90.0, 21.6, 40.0, tone(0.94, ground))
+    view.amstrad(m["badge"], WHITE, 0.62)
+    a, b, foot = m["name"]
+    view.fitted("CTM 644", 3.9, a, b, foot, WHITE, "arialbd.ttf")
+    view.fitted("Colour  Monitor", 1.9, a + 1.4, b - 1.4, foot - 2.9, WHITE, "arialbd.ttf")
+    x, z = m["jack"]
+    view.fill(x - 5.0, x + 5.0, z - 6.0, z, tone(0.72, ground))
+    view.dot(x, z, 5.0, tone(0.72, ground))
+    view.dot(x, z, 3.7, C["well"])
+    view.dot(x, z, 1.0, C["metal"])
+    view.words("12V DC", 2.9, x, z - 9.2, WHITE, "ms", 0.12)
+    for at in (9.5, 144.5):
+        view.fill(at - 0.4, at + 0.4, 21.0, m["lines"][1], tone(0.66, ground))
+    x, z = m["power"]
+    view.words("power", 4.2, x - 1.0, z + 7.0, WHITE, "ms", 0.12)
+    view.fill(x - 5.0, x + 5.0, z - 5.0, z + 5.0, tone(0.5, ground))
+    view.fill(x - 4.2, x + 3.2, z - 4.2, z + 4.2, tone(1.1, ground))
+    return view
 
 
-def print_atlas(out):
-    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    top(atlas)
-    cassette(atlas, "A")
-    cassette(atlas, "B")
-    hub(atlas)
-    strip(atlas)
-    atlas.save(out, optimize=True)
+def lid():
+    """The monitor's top: its joint with the front, and the carrying handle let into it."""
+    h, ground = L.MONITOR["handle"], C["monitor"]
+    (y0, y1), line, inner = h["y"], h["line"], h["inner"]
+    view = View("lid", ground)
+    dark = tone(0.6, ground)
+    view.fill(-180.0, 180.0, *L.MONITOR["groove"], tone(0.5, ground))
+    for a, b in h["slots"]:
+        view.fill(a, b, y0, y1, C["well"])
+        x, side = (a + b) / 2, 1 if a < 0 else -1
+        view.stroke([(x, y0 + 0.6), (x + side * 11.0, y0 + 0.6), (side * -inner + side * 6.0, line), (0.0, line)], 1.0, dark)
+    return view
 
 
-# -- The screens -----------------------------------------------------------------------------------------------------
-# The CPC's 40 x 25 characters of 8 x 8 pixels (mode 1), its firmware's colours, and its mode 0 picture (160 x 200
-# pixels, twice as wide as they're tall).
-
-BLUE, YELLOW, BLACK = (30, 58, 226), (240, 242, 104), (0, 0, 0)
-BOOT = [" Amstrad 64K Microcomputer  (v1)", "", " ©1984 Amstrad Consumer Electronics plc",
-        "           and Locomotive Software Ltd.", "", " BASIC 1.0", "", "Ready"]
-PRESS = BOOT + ['run"', "Press PLAY then any key:"]
-LOADING = PRESS + ["Loading ODYSSEY block 1"]
-SCREEN_BYTES = 16384   # the CPC's screen memory: eight blocks of 2048, each one pixel row of all 25 character rows
+def print_atlas():
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
+    for view in (half("left"), half("right"), back(), end_right(), end_left(), cassette(), hub(), chin(), lid()):
+        view.place(image)
+    d = ImageDraw.Draw(image)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 18, y - 18, x + 17, y + 17], fill=C[name])
+    return image
 
 
-def text_screen(lines, cursor=None):
-    """A 320 x 200 mode 1 screen: lines from the top, the cursor (a solid block) at (column, row) if there is one."""
-    font = ImageFont.truetype(FONTS + "lucon.ttf", 9)
-    ink = Image.new("1", (320, 200), 0)
-    d = ImageDraw.Draw(ink)
-    d.fontmode = "1"
-    for row, line in enumerate(lines):
-        for col, ch in enumerate(line):
-            d.text((col * 8, row * 8), ch, font=font, fill=1)
-    ink = ImageChops.lighter(ink, ImageChops.offset(ink, 1, 0))   # the CPC's characters have two-pixel strokes
-    if cursor is not None:
-        col, row = cursor
-        ImageDraw.Draw(ink).rectangle([col * 8, row * 8, col * 8 + 7, row * 8 + 7], fill=1)
-    screen = Image.new("RGB", (320, 200), BLUE)
-    screen.paste(Image.new("RGB", (320, 200), YELLOW), (0, 0), ink.convert("L"))
-    return screen, BLUE
-
-
-# The CPC's 27 colours are every mix of three levels of red, green and blue.
-def cpc(r, g, b):
-    return tuple((0, 128, 255)[c] for c in (r, g, b))
-
-
-def small_text(img, text, y, colour):
-    """A line of mode 1 characters, halved to mode 0's wide pixels, centred at row y of a 160 x 200 picture."""
-    line = Image.new("1", (320, 8), 0)
-    d = ImageDraw.Draw(line)
-    d.fontmode = "1"
-    d.text((160, 4), text, font=ImageFont.truetype(FONTS + "lucon.ttf", 9), fill=1, anchor="mm")
-    line = ImageChops.lighter(line, ImageChops.offset(line, 1, 0)).resize((160, 8), Image.NEAREST)
-    img.paste(Image.new("RGB", (160, 8), colour), (0, y), line.convert("L"))
-
-
-def picture(t=0.0, prompt=False):
-    """
-    The game's title in mode 0: a sun setting behind mountains over a grid, stars, and the title. t (seconds) runs it:
-    the grid's lines roll towards the viewer and the stars twinkle; prompt adds a blinking PRESS FIRE.
-    """
-    img = Image.new("RGB", (160, 200), cpc(0, 0, 0))
-    d = ImageDraw.Draw(img)
-    bands = [(0, cpc(0, 0, 0)), (40, cpc(0, 0, 1)), (70, cpc(1, 0, 1)), (92, cpc(2, 0, 1)), (108, cpc(2, 1, 0)),
-             (118, cpc(2, 2, 1)), (124, None)]
-    for (y0, c0), (y1, c1) in zip(bands, bands[1:]):
-        d.rectangle([0, y0, 159, y1 - 1], fill=c0)
-        if c1 is not None:                           # a dithered seam between bands
-            for x in range(0, 160, 2):
-                d.point((x + (y1 // 2) % 2, y1 - 2), fill=c1)
-                d.point((x + 1 - (y1 // 2) % 2, y1 - 1), fill=c1)
-    rng = random.Random(464)
-    for k in range(60):
-        x, yy = rng.randrange(160), rng.randrange(4, 66)
-        bright = rng.random() < 0.6
-        phase = rng.random()
-        if t > 0 and (t * 1.7 + phase) % 1.0 < 0.18:   # each star dims for a moment now and then
-            continue
-        d.point((x, yy), fill=cpc(2, 2, 2) if bright else cpc(1, 2, 2))
-    # The sun: bands of yellow to red, cut by widening gaps towards its foot.
-    cx, cy, r = 80, 102, 34
-    for yy in range(cy - r, cy + 1):
-        half = int(round(2 * math.sqrt(max(0, r * r - (yy - cy) ** 2))) / 2)
-        f = (yy - (cy - r)) / r
-        gap = yy > cy - 14 and (yy - (cy - 14)) % 6 < 1 + (yy - (cy - 14)) // 6
-        if not gap:
-            c = cpc(2, 2, 1) if f < 0.35 else cpc(2, 2, 0) if f < 0.6 else cpc(2, 1, 0) if f < 0.82 else cpc(2, 0, 1)
-            d.line([(cx - half, yy), (cx + half, yy)], fill=c)
-    # The mountains, then the grid: its lines roll down towards the viewer, two a second.
-    ridge = [(0, 112), (12, 100), (22, 106), (36, 88), (50, 104), (60, 98), (70, 110), (92, 108), (104, 92),
-             (118, 104), (128, 96), (142, 108), (152, 100), (160, 106), (160, 126), (0, 126)]
-    d.polygon(ridge, fill=cpc(0, 0, 1))
-    d.line(ridge[:-2], fill=cpc(1, 0, 2))
-    d.rectangle([0, 126, 159, 199], fill=cpc(0, 0, 0))
-    roll = (t * 2.0) % 1.0
-    for k in range(8):
-        yy = 126 + int(round(74 * ((k + roll) / 8) ** 1.8))
-        if yy < 200:
-            d.line([(0, yy), (159, yy)], fill=cpc(2, 0, 2))
-    d.line([(0, 126), (159, 126)], fill=cpc(2, 1, 2))
-    for k in range(-10, 11):
-        d.line([(80 + k * 4, 126), (80 + k * 26, 199)], fill=cpc(2, 0, 2))
-    # The title, chunky: drawn at twice the width, then halved, so its pixels are mode 0's.
-    title = Image.new("1", (320, 40), 0)
-    td = ImageDraw.Draw(title)
-    td.fontmode = "1"
-    td.text((160, 20), "ODYSSEY", font=ImageFont.truetype(FONTS + "arialbi.ttf", 34), fill=1, anchor="mm")
-    title = title.resize((160, 40), Image.NEAREST)
-    shadow = ImageChops.offset(title, 1, 2)
-    img.paste(Image.new("RGB", (160, 40), cpc(2, 0, 0)), (0, 10), shadow.convert("L"))
-    outline = title.filter(ImageFilter.MaxFilter(3))
-    img.paste(Image.new("RGB", (160, 40), cpc(0, 2, 2)), (0, 10), ImageChops.subtract(outline, title).convert("L"))
-    img.paste(Image.new("RGB", (160, 40), cpc(2, 2, 1)), (0, 10), title.convert("L"))
-    if prompt and t % 1.0 < 0.6:
-        small_text(img, "PRESS FIRE", 168, cpc(2, 2, 2))
-    small_text(img, "(C) 1985 ODYSSEY SOFTWARE", 190, cpc(1, 2, 2))
-    return img.resize((320, 200), Image.NEAREST)
-
-
-def loading(full, loaded, under=None):
-    """
-    The picture as it loads into the screen memory, loaded bytes of SCREEN_BYTES in: a block of 2048 holds one pixel
-    row of every character row, left to right and top to bottom, so it fills like a venetian blind. Under the rows not
-    loaded yet is under (black by default).
-    """
-    part = under.copy() if under is not None else Image.new("RGB", (320, 200), BLACK)
-    for yy in range(200):
-        start = (yy % 8) * 2048 + (yy // 8) * 80          # 80 bytes a pixel row: 160 mode 0 pixels, 2 to a byte
-        done = max(0, min(80, loaded - start))
-        if done:
-            part.paste(full.crop((0, yy, done * 4, yy + 1)), (0, yy))
-    return part
-
-
-def glass(paper, border, size):
-    """The glass at size (pixels): its lit raster the border's colour round the paper, a vignette and a sheen."""
-    cw, ch = size
-    gw, gh = L.GLASS
-    rw, rh = L.RASTER
-    image = Image.new("RGB", (cw, ch), (18, 20, 22))
-    x0, y0 = round((gw - rw) / 2 / gw * cw), round((gh - rh) / 2 / gh * ch)
-    pw, ph = round(rw / gw * cw), round(rh / gh * ch)
-    raster = Image.new("RGB", (pw, ph), border)
-    qw, qh = round(pw * L.PAPER[0]), round(ph * L.PAPER[1])
-    raster.paste(paper.resize((qw, qh), Image.NEAREST), ((pw - qw) // 2, (ph - qh) // 2))
-    raster = raster.filter(ImageFilter.GaussianBlur(0.6 * cw / 1024))          # a CRT's soft dots
-    mask = Image.new("L", (pw, ph), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, pw - 1, ph - 1], radius=pw * 0.035, fill=255)
-    image.paste(raster, (x0, y0), mask.filter(ImageFilter.GaussianBlur(1.5 * cw / 1024)))
-    vignette = Image.new("L", (cw, ch), 0)
-    ImageDraw.Draw(vignette).rounded_rectangle([x0 + pw * 0.05, y0 + ph * 0.06, x0 + pw * 0.95, y0 + ph * 0.94],
-                                               radius=pw * 0.14, fill=255)
-    vignette = vignette.filter(ImageFilter.GaussianBlur(pw * 0.07))
-    image = Image.composite(image, Image.blend(image, Image.new("RGB", (cw, ch), (0, 0, 0)), 0.35), vignette)
-    sheen = Image.new("L", (cw, ch), 0)
-    ImageDraw.Draw(sheen).ellipse([-cw * 0.3, -ch * 0.6, cw * 0.75, ch * 0.42], fill=24)
-    sheen = sheen.filter(ImageFilter.GaussianBlur(cw * 0.08))
-    return Image.composite(Image.new("RGB", (cw, ch), (255, 255, 255)), image, sheen)
-
-
-def boot_glass(size):
-    """The boot screen on the glass: the video's first and last frames, and the still shown when no video plays."""
-    return glass(*text_screen(BOOT, (0, 8)), size)
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    for name, image in (("cpc_print.png", print_atlas()), ("cpc_screen.png", S.boot_glass(L.SCREEN_PX))):
+        path = os.path.join(out, name)
+        image.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":
-    folder = os.path.abspath(sys.argv[1])
-    os.makedirs(folder, exist_ok=True)
-    print_atlas(os.path.join(folder, "cpc_print.png"))
-    boot_glass(L.SCREEN_PX).save(os.path.join(folder, "cpc_screen.png"), optimize=True)
-    print("Amstrad CPC 464: print and screen")
-
-
+    main(sys.argv[1])
