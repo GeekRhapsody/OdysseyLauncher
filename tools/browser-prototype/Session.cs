@@ -1,0 +1,103 @@
+using static Launcher.Browser.NativeMethods;
+
+namespace Launcher.Browser;
+
+/// <summary>One play: the window, the page and the pad, until the player quits.</summary>
+internal sealed class Session
+{
+    private readonly HostWindow _window;
+    private readonly GameView _view;
+    private readonly PadLoop _pads;
+    private int _exitCode;
+    private bool _quitting;
+
+    private Session(Options options)
+    {
+        _window = new HostWindow(options.Offscreen);
+        SynchronizationContext.SetSynchronizationContext(_window);
+        _view = new GameView(_window, options);
+        IPointer pointer = options.Offscreen is null ? new SystemPointer(_window.Bounds) : new PagePointer(_window, _view);
+        _pads = new PadLoop(
+            options.PadScript is { } script ? script.Read : new XInputPads().Read,
+            () => _window.IsActive, new PadCursor(pointer, _window.Height));
+
+        // From the pad's thread to this one, which the browser belongs to.
+        _pads.QuitAsked += () => OnWindow(() => Quit("the pad"));
+        _pads.ReloadAsked += () => OnWindow(_view.Reload);
+        _pads.CursorToggled += on => OnWindow(() => _view.CursorChanged(on));
+        _window.Focused += _view.Focus;
+        _window.CloseAsked += () => Quit("Windows");
+        _view.QuitAsked += Quit;
+        _view.Failed += Fail;
+        _view.GameShown += () => options.PadScript?.Start();
+
+        if (options.Offscreen is null)
+        {
+            pointer.Show(false);
+        }
+    }
+
+    /// <summary>Runs until the player quits, on this thread; the exit code.</summary>
+    public static int Run(Options options)
+    {
+        try
+        {
+            var session = new Session(options);
+            session._window.Show();
+            session.Start();
+            HostWindow.RunLoop();
+            session._pads.Dispose();
+            return session._exitCode;
+        }
+        catch (Exception e)
+        {
+            Log.Write("Failed: " + e);
+            return 1;
+        }
+    }
+
+    private async void Start()
+    {
+        try
+        {
+            // A pad isn't input to Windows, which would turn the screen off or start the screen saver mid-game.
+            SetThreadExecutionState(EsContinuous | EsDisplayRequired | EsSystemRequired);
+            _pads.Start();
+            await _view.OpenAsync();
+        }
+        catch (Exception e)
+        {
+            Fail(e.ToString());
+        }
+    }
+
+    private void OnWindow(Action action) => _window.Post(static state => ((Action)state!)(), action);
+
+    private void Fail(string reason)
+    {
+        Log.Write("Failed: " + reason);
+        _exitCode = 1;
+        _window.Close();
+    }
+
+    private async void Quit(string by)
+    {
+        if (_quitting)
+        {
+            return;
+        }
+
+        _quitting = true;
+        Log.Write("Quit, asked by " + by);
+        try
+        {
+            await _view.CloseAsync();
+        }
+        catch (Exception e)
+        {
+            Log.Write("Closing the page failed: " + e);
+        }
+
+        _window.Close();
+    }
+}
