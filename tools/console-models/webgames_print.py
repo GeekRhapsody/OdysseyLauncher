@@ -1,5 +1,5 @@
-"""Browser Games' atlas for webgames.py: the game in the browser's window, Whirligig Karts, one of
-tools/made-up-games's (made up: no real game's art), from its painting, and under it a row of swatches, a plain colour
+"""Browser Games' atlas for webgames.py: the game in the browser's window, Bolt & Bramble, a platformer
+of tools/made-up-games's (made up: no real game's art), from its painting, and under it a row of swatches, a plain colour
 each. The card's script reads the sizes and the swatches' places from here. Run with the system Python (Pillow), from the
 repo root:
 
@@ -25,10 +25,10 @@ def swatch(name):
 def main():
     from PIL import Image, ImageDraw, ImageOps          # Blender's Python, which imports the layout, has no Pillow
     made_up, out = sys.argv[1], sys.argv[2]
-    painting = glob.glob(os.path.join(made_up, "paintings", "whirligig-karts", "screen-*.png"))[0]
+    painting = glob.glob(os.path.join(made_up, "paintings", "bolt-and-bramble", "screen-*.png"))[0]
     os.makedirs(out, exist_ok=True)
     atlas = Image.new("RGB", SIZE)
-    atlas.paste(ImageOps.fit(Image.open(painting).convert("RGB"), PICTURE, Image.LANCZOS, centering=(0.5, 0.6)))
+    atlas.paste(ImageOps.fit(Image.open(painting).convert("RGB"), PICTURE, Image.LANCZOS, centering=(0.5, 0.5)))
     draw = ImageDraw.Draw(atlas)
     for k, colour in enumerate(COLOURS.values()):
         draw.rectangle([k * SWATCH, PICTURE[1], (k + 1) * SWATCH - 1, SIZE[1]], fill=colour)

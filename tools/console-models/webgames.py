@@ -2,7 +2,7 @@
 no hardware, so a browser's window made solid, a game in its page and a pointer in front.
 
 The `focused` clip is what the system does: the pointer clicks the page's play button, and the game leaps out of the
-window, over its bars, to be all there is; it races a while, then drops back into its page.
+window, over its bars, to be all there is; it hops about a while, as its frog does, then drops back into its page.
 
 A node tree through card.finish(): the window (its frame, the bar with its three buttons, a tab and an address, `</>`
 raised on its back), and the game, its play button and the pointer as the moving parts. Simple geometry, no browser's
@@ -23,7 +23,7 @@ from mathutils import Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from amiga import paint, rounded  # noqa: E402
 from card import finish, smoothed  # noqa: E402
-from clip import HIDDEN, Pose, bump, phase, smooth, wobble  # noqa: E402
+from clip import HIDDEN, Pose, bump, hop, phase, smooth, wobble  # noqa: E402
 from emblems import TILT_PITCH, TILT_YAW, about, disc, lettering, plate  # noqa: E402
 from mega_drive_cartridge import join, material  # noqa: E402
 from webgames_print import PICTURE, SIZE, swatch  # noqa: E402
@@ -96,11 +96,12 @@ def timeline(f):
     gone = smooth(phase(f, 46, 54)) * (1 - smooth(phase(f, 142, 152)))
     out = smooth(phase(f, 50, 68)) * (1 - smooth(phase(f, 128, 146)))
     leap = 0.16 * out + wobble(f, 66, 0.05, 12.0, 7.0) - wobble(f, 146, 0.03, 10.0, 5.0)
-    racing = out * smooth(phase(f, 68, 80)) * (1 - smooth(phase(f, 118, 128)))
+    hops = hop(f, 74, 92, 26.0) + hop(f, 92, 110, 26.0) + hop(f, 110, 126, 18.0)
+    leaning = 5.0 * (bump(f, 74, 92) - bump(f, 92, 110) + 0.6 * bump(f, 110, 126))
     tip = (0.0 - REST[0], PLAY["front"] - 8.0 - REST[1], GAME["cz"] - REST[2])
     return {
-        "game": Pose(y=-62.0 * out, z=10.0 * out, scale=1.0 + leap, roll=4.0 * racing * math.sin((f - 68) / 7.0),
-                     spin=7.0 * racing * math.sin((f - 68) / 7.0 + 0.6)),
+        "game": Pose(y=-62.0 * out, z=10.0 * out + hops, scale=1.0 + leap, roll=leaning,
+                     squash=wobble(f, 92, 0.08, 8.0, 3.0) + wobble(f, 110, 0.08, 8.0, 3.0)),
         "play": Pose(y=6.0 * click, scale=HIDDEN + (1 - HIDDEN) * (1 - gone)),
         "pointer": Pose(x=tip[0] * there, y=tip[1] * there + 7.0 * click, z=tip[2] * there,
                         scale=HIDDEN + (1 - HIDDEN) * (1 - gone)),
