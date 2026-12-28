@@ -194,7 +194,7 @@ video = "videos/vectrex.mp4"                   # drawn by tools/console-models/v
 model = "models/systems/atarist.glb"           # built by tools/console-models/atari_st.py: a 520STFM, its SC1224 showing GEM's desktop, and its mouse; its focused clip slides a floppy in, double-clicks its way to the game, and ejects it
 
 [systems.channelf]
-model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, and its two controllers; its focused clip slides a Videocart into the slot past its door, presses RESET and 1 and plays on a controller's knob, then ejects the Videocart
+model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, its two controllers in front of it on their cords; its focused clip slides a Videocart in under the lid past the door, presses RESET and 1, plays on a controller's knob, then presses Press to Eject and takes the Videocart out
 
 [systems.atari2600]
 model = "models/systems/atari2600.glb"         # built by tools/console-models/atari_2600.py: the four-switch woody, its CX40 joystick plugged in in front of it; its focused clip shows a cartridge's label, turns it over and drops it in, flips POWER, pushes SELECT and RESET and waggles the stick, then switches off and takes the cartridge out
