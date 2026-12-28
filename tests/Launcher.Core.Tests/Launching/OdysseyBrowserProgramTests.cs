@@ -39,9 +39,11 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
         Assert.SkipWhen(exitCode == ExitCode.NoWebView2, "WebView2 isn't on this computer.");
         var said = await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken);
         Assert.True(exitCode == ExitCode.Quit, said);
-        Assert.Contains("pressing \"Run game\"", said, StringComparison.Ordinal);
-        Assert.Contains("fitted 640x360, zoom 2.00", said, StringComparison.Ordinal);
-        Assert.Contains("Quit, asked by the pad", said, StringComparison.Ordinal);
+        foreach (var step in new[] { "pressing \"Run game\"", "fitted 640x360, zoom 2.00", "Quit, asked by the pad" })
+        {
+            Assert.True(said.Contains(step, StringComparison.Ordinal), $"Not in the log: {step}\n{said}");
+        }
+
         Assert.Equal("320,180", pages.Clicked); // the canvas's middle, by the game's own measure, in spite of the zoom
     }
 
@@ -122,34 +124,50 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
 
         public void Dispose() => _listener.Dispose();
 
+        /// <summary>
+        /// Each connection on its own: a browser opens spare ones it sends nothing on, and one of those mustn't hold up the
+        /// page.
+        /// </summary>
         private async Task ServeAsync()
         {
             try
             {
                 while (true)
                 {
-                    using var client = await _listener.AcceptTcpClientAsync();
-                    await using var stream = client.GetStream();
-                    using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
-                    var path = (await reader.ReadLineAsync())?.Split(' ').ElementAtOrDefault(1) ?? string.Empty;
-                    if (path.StartsWith("/clicked?", StringComparison.Ordinal))
-                    {
-                        Clicked = path["/clicked?".Length..];
-                    }
-
-                    var body = Encoding.UTF8.GetBytes(path switch
-                    {
-                        "/" => Page.Replace("PORT", $"{Port}", StringComparison.Ordinal),
-                        "/game" => Game,
-                        _ => string.Empty,
-                    });
-                    await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
-                    await stream.WriteAsync(body);
+                    _ = AnswerAsync(await _listener.AcceptTcpClientAsync());
                 }
             }
-            catch (Exception e) when (e is ObjectDisposedException or SocketException or IOException)
+            catch (Exception e) when (e is ObjectDisposedException or SocketException)
             {
                 // The test is over.
+            }
+        }
+
+        private async Task AnswerAsync(TcpClient client)
+        {
+            using var closing = client;
+            try
+            {
+                await using var stream = client.GetStream();
+                using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+                var path = (await reader.ReadLineAsync())?.Split(' ').ElementAtOrDefault(1) ?? string.Empty;
+                if (path.StartsWith("/clicked?", StringComparison.Ordinal))
+                {
+                    Clicked = path["/clicked?".Length..];
+                }
+
+                var body = Encoding.UTF8.GetBytes(path switch
+                {
+                    "/" => Page.Replace("PORT", $"{Port}", StringComparison.Ordinal),
+                    "/game" => Game,
+                    _ => string.Empty,
+                });
+                await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"));
+                await stream.WriteAsync(body);
+            }
+            catch (IOException)
+            {
+                // The browser closed the connection first.
             }
         }
     }
