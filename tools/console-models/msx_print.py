@@ -1,123 +1,436 @@
-"""The Philips VG-8020's printing, for the console theme's MSX model (tools/console-models/msx.py).
+"""The MSX card's printing, for the console theme's MSX model (tools/console-models/msx.py). msx_layout.py has the measurements and
+where each part is in the atlas.
 
-Draws its atlas, its regions as msx_layout.py places them, each in millimetres as the model's planar UVs map it: the
-whole top seen from above (each key's top in its colour with its legend, the cursor keys' red arrows, the raised
-back's silver with Philips's shield, PHILIPS, the memory's lettering, the MSX badge, the rule and the lights' windows,
-and the black lid with VG-8020 HOME COMPUTER in red); the joystick recess's back face (its two ports, HAND CONTROL);
-the cartridge's label (a made-up game, Odyssey); the power switch's face; and the swatches small parts take their
-colour from. Run it with the system Python (Pillow):
+Writes two images into a folder:
+- msx_print.png: the VG-8020 seen from above (each key's top with its legend, the cursor keys' arrows, the silver back's words
+  and its two lights' windows, the black lid's), its front with the joystick ports, its two ends, its back with its vents and
+  sockets, its power switch; the cartridge's front (a made-up game, Odyssey); the monitor's strip of controls and its back;
+  swatches. PHILIPS and MSX are the real ones (msx_lettering.svg); VG-8020 is drawn as strokes after the badge; the rest is Arial.
+- msx_screen.png: the glass at VIDEO_PX showing MSX BASIC: the still of the model's `video` material, and the first and last frame
+  of its video (msx_screens.py draws it).
+
+Run it with the system Python (Pillow, numpy):
 
     python tools/console-models/msx_print.py <out folder>
-
-It writes msx_print.png there.
 """
 
 import math
 import os
+import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import atari_st_print  # noqa: E402
 import msx_layout as L  # noqa: E402
-from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+import msx_screens as S  # noqa: E402
+from atari_st_print import arc, tone  # noqa: E402
+from psp_print import ship  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from windows_pc_print import FONTS, Region, gradient  # noqa: E402
 
-DECK = rgb(L.COLOURS["deck"])
-SILVER = rgb(L.COLOURS["silver"])
-BLACK = rgb(L.COLOURS["black"])
-RED = (226, 44, 44)
-ARROW = (232, 52, 40)
-INK = (34, 34, 36)
-DARK_LEGEND = (36, 36, 38)
-LIGHT_LEGEND = (236, 236, 232)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+WHITE, INK, SILVER = C["white"], C["ink"], C["silver"]
 
 
-def top_point(x, y):
-    """A point of the top (x from the middle, y back from the front) in the top region's millimetres."""
-    return x + L.WIDTH / 2, L.DEPTH - y
+class View(atari_st_print.View):
+    """A region of the model's faces, drawn in millimetres: x from x0, and y up from y0, its foot."""
+
+    def __init__(self, name, x0, x1, y0, y1, ground):
+        Region.__init__(self, L.REGIONS[name], x1 - x0, y1 - y0, ground)
+        self.at = lambda x, y: (x - x0, y1 - y)
+
+    def lettering(self, name, ends, foot, top, colour):
+        """One of the real words between its ends across, from its foot to its top; a counter takes away from its letter."""
+        loops = L.outlines(name)
+        wide = max(x for loop in loops for x, _ in loop)
+        mask = Image.new("L", self.img.size, 0)
+        for loop in loops:
+            one = Image.new("L", self.img.size, 0)
+            points = [(ends[0] + x / wide * (ends[1] - ends[0]), top - down / 10 * (top - foot)) for x, down in loop]
+            ImageDraw.Draw(one).polygon([self.p(*self.at(*p)) for p in points], fill=255)
+            mask = ImageChops.difference(mask, one)
+        self.img.paste(colour + (255,), (0, 0), mask)
+
+    def fitted(self, text, tall, x0, x1, y, colour, font="arial.ttf"):
+        """Text `tall` high (its capitals), squeezed or stretched to run from x0 to x1, its foot at y."""
+        face = ImageFont.truetype(FONTS + font, max(8, round(tall / 0.716 * self.sy)))
+        a, b, c, d = face.getbbox(text, anchor="ls")
+        word = Image.new("L", (c - a + 2, d - b + 2), 0)
+        ImageDraw.Draw(word).text((1 - a, 1 - b), text, font=face, fill=255, anchor="ls")
+        (px, py), wide = self.p(*self.at(x0, y)), round((x1 - x0) * self.sx)
+        word = word.resize((max(1, wide), word.height), Image.LANCZOS)
+        self.img.paste(colour + (255,), (round(px), round(py + b - 1)), word)
 
 
-def slope_top(points, h=L.KEY_HEIGHT):
-    """An (x, s) outline on the deck, raised h off it (to the keys' tops), in the top region's millimetres."""
-    return [top_point(x, L.deck_point(s, h)[0]) for x, s in points]
+# ---- The keys --------------------------------------------------------------------------------------------------------
+
+def shaft(view, x, y, k, width, colour):
+    """An arrow up, its middle at (x, y), k high."""
+    view.stroke([(x, y - k / 2), (x, y + k / 2 - 0.6)], width, colour)
+    view.shape([(x - 0.26 * k, y + 0.14 * k), (x + 0.26 * k, y + 0.14 * k), (x, y + 0.56 * k)], colour)
 
 
-# ---- The keys ----------------------------------------------------------------------------------------------------------
-
-def key_face(reg, outline, colour, h=L.KEY_HEIGHT):
-    """A key's top, h off the deck: its colour, a slightly lighter middle (the dished face)."""
-    fill = rgb(L.COLOURS["top_light" if colour == "light" else "top_dark"])
-    top = slope_top(L.inset(outline, L.KEY_INSET), h)
-    reg.poly(slope_top(L.inset(outline, L.KEY_INSET - 0.6), h), fill)
-    reg.poly(slope_top(L.inset(outline, L.KEY_INSET + 1.0), h), shade(fill, 0.06))
-    xs, ys = [p[0] for p in top], [p[1] for p in top]
-    return min(xs), min(ys), max(xs), max(ys)
+def leftwards(view, x, y, k, width, colour):
+    view.stroke([(x - k / 2 + 0.5, y), (x + k / 2, y)], width, colour)
+    view.shape([(x - 0.12 * k, y + 0.24 * k), (x - 0.12 * k, y - 0.24 * k), (x - 0.56 * k, y)], colour)
 
 
-def legend(reg, name, text, colour, box):
-    x0, y0, x1, y1 = box
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    ink = DARK_LEGEND if colour == "light" else LIGHT_LEGEND
-    lines = text.split("\n")
-    if colour == "light":
-        if len(lines) == 1:
-            reg.text(text, "arial.ttf", 4.6, cx, cy + 0.2, ink)
+def legend(view, key, x, y0, y1):
+    """A key's legend, its middle across at x, on its top from y0 to y1."""
+    text, middle = key.legend, (y0 + y1) / 2
+    if text == "shift":
+        shaft(view, x, middle, 5.4, 0.8, WHITE)
+    elif text == "caps":
+        view.stroke(arc(x, middle, 3.6, 3.6, 0, 360, 28), 0.55, WHITE)
+        shaft(view, x, middle, 4.6, 0.7, WHITE)
+    elif text == "accents":
+        for dx, dy, word in ((-2.4, 1.6, "´"), (2.4, 1.6, "¨"), (-2.4, -3.2, "`"), (2.4, -3.2, "^")):
+            view.words(word, 5.0, x + dx, middle + dy - 1.8, WHITE, "ms", 0.15)
+    elif text.startswith("BS"):
+        view.words("BS", 3.4, x, middle + 1.2, WHITE, "ms", 0.15)
+        leftwards(view, x, middle - 2.2, 5.4, 0.7, WHITE)
+    elif key.tone == "light":
+        if "\n" in text:
+            upper, lower = text.split("\n")
+            view.words(upper, 4.3, x, middle + 1.5, WHITE, "ms", 0.12)
+            view.words(lower, 4.6, x, middle - 3.7, WHITE, "ms", 0.12)
         else:
-            for k, line in enumerate(lines):
-                reg.text(line, "arial.ttf", 3.0, cx, cy - 2.1 + 4.2 * k, ink)
-        return
-    font = "seguisym.ttf" if not text.isascii() else "arial.ttf"
-    if text in ("↑", "⇧"):
-        reg.text(text, "seguisym.ttf", 4.4, cx, cy, ink)
-        if text == "⇧":
-            reg.circle(cx, cy, 2.9, outline=ink, width=0.35)
-        return
-    size = 2.5 if max(len(line) for line in lines) > 3 else 2.8
-    if name in ("f1", "f2", "f3", "f4", "f5", "select", "stop"):
-        size = 2.9
-    for k, line in enumerate(lines):
-        reg.text(line, "seguisym.ttf" if not line.isascii() else font, size,
-                 cx, cy + (k - (len(lines) - 1) / 2) * (size + 0.9), ink)
+            view.words(text, 5.6, x, middle - 1.9, WHITE, "ms", 0.18)
+    else:
+        lines, size = text.split("\n"), 3.3 if "\n" in text or len(text) > 3 else 3.6
+        for k, line in enumerate(lines):
+            view.words(line, size, x, middle - 1.2 + ((len(lines) - 1) / 2 - k) * 4.4, WHITE, "ms", 0.16)
 
 
-def arrow(reg, cx, cy, direction, s):
-    """A cursor key's red arrow: a broad head on a short stem, pointing its way, s long."""
-    shape = [(0.0, -0.5), (0.5, 0.02), (0.2, 0.02), (0.2, 0.5), (-0.2, 0.5), (-0.2, 0.02), (-0.5, 0.02)]   # up
-    turn = {"up": 0, "right": 90, "down": 180, "left": 270}[direction]
-    c, k = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-    reg.poly([(cx + s * (x * c - y * k), cy + s * (x * k + y * c)) for x, y in shape], ARROW)
+def cap(view, box, colour):
+    """A key's top: a little lighter in its hollow, its front edge catching the light."""
+    x0, x1, y0, y1 = box
+    view.fill(x0 - 3.0, x1 + 3.0, y0 - 4.6, y1 + 4.0, tone(0.94, colour))
+    view.fill(x0, x1, y0, y1, colour, r=1.2)
+    view.fill(x0 + 0.8, x1 - 0.8, y0 + 0.5, y0 + 1.3, tone(1.12, colour), r=0.4)
 
 
-def keys(reg):
-    for name, xu, row, wu, colour, text in L.KEYS:
-        x0, s0, x1, s1 = L.key_rect(xu, row, wu)
-        box = key_face(reg, [(x0, s0), (x1, s0), (x1, s1), (x0, s1)], colour)
-        if text:
-            legend(reg, name, text, colour, box)
-    x0, y0, x1, y1 = key_face(reg, L.return_outline(), "dark")
-    lx = (L.kx(L.RETURN["bottom"][0]) + L.kx(L.RETURN["bottom"][1])) / 2
-    _, ly = top_point(0.0, L.deck_point(L.ROW_S[3] + L.U * 0.5, L.KEY_HEIGHT)[0])
-    reg.text("RETURN", "arial.ttf", 2.4, top_point(lx, 0.0)[0], ly - 1.6, LIGHT_LEGEND)
-    reg.text("↵", "seguisym.ttf", 4.0, top_point(lx, 0.0)[0], ly + 1.8, LIGHT_LEGEND)
-
-    # The cursor keys round their square, the square a dark plug.
-    for name in ("up", "down", "left", "right"):
-        outline = L.cursor_outline(name)
-        key_face(reg, outline, "dark", L.CURSOR["height"])
-        cx = sum(x for x, _ in outline) / 4
-        cs = sum(s for _, s in outline) / 4
-        ax, ay = top_point(cx, L.deck_point(cs, L.CURSOR["height"])[0])
-        arrow(reg, ax, ay, name, 5.4)
-    mx, ms = L.cursor_middle()
-    iw, idp = L.CURSOR["inner"]
-    square = [(mx - iw / 2, ms - idp / 2), (mx + iw / 2, ms - idp / 2), (mx + iw / 2, ms + idp / 2),
-              (mx - iw / 2, ms + idp / 2)]
-    reg.poly(slope_top(L.inset(square, 1.4), L.CURSOR["height"] - 2.0), shade(DECK, 0.05))
+def key_tops(view):
+    flat = lambda s: s * math.cos(L.SLOPE)  # noqa: E731
+    for key in L.KEYS:
+        x0, x1, s0, s1 = L.key_top(*L.place(key))
+        cap(view, (x0, x1, flat(s0), flat(s1)), C[key.tone])
+        if key.legend:
+            legend(view, key, (x0 + x1) / 2, flat(s0), flat(s1))
+    a, b, c, d = (L.MAIN + u * L.U for u in L.RETURN)
+    foot, step, back = L.FEET[3], L.FEET[2], L.FEET[2] + L.U
+    view.fill(a, d, flat(step), flat(back), tone(0.94, C["dark"]))
+    view.fill(b, d, flat(foot), flat(step), tone(0.94, C["dark"]))
+    cap(view, (c + L.INSET["side"], d - L.INSET["side"], flat(foot + L.INSET["front"]), flat(back - L.INSET["back"])), C["dark"])
+    x, y = 95.8, flat(foot + 11.5)
+    view.words("RETURN", 2.7, x, y, WHITE, "ms", 0.12)
+    view.stroke([(x + 5.0, y - 1.8), (x + 5.0, y - 4.4), (x - 3.4, y - 4.4)], 0.55, WHITE)
+    view.shape([(x - 2.6, y - 3.2), (x - 2.6, y - 5.6), (x - 5.4, y - 4.4)], WHITE)
 
 
-# ---- The raised back -------------------------------------------------------------------------------------------------
+ARROW = [(0.0, 0.5), (0.5, -0.02), (0.24, -0.02), (0.24, -0.5), (-0.24, -0.5), (-0.24, -0.02), (-0.5, -0.02)]
+
+
+def cursor_block(view):
+    """The four cursor keys' tops, their red arrows, and the plug between them."""
+    flat = math.cos(L.SLOPE)
+    x0, x1, s0, s1 = L.CURSOR["well"]
+    view.fill(x0, x1, s0 * flat, s1 * flat, C["dark"])
+    a0, a1, b0, b1 = L.CURSOR["square"]
+    view.fill(a0, a1, b0 * flat, b1 * flat, tone(0.9, C["deck"]))
+    for name, x, s, (ux, uy) in (("up", (a0 + a1) / 2, 86.2, (0, 1)), ("down", (a0 + a1) / 2, 47.8, (0, -1)),
+                                 ("left", 129.4, 67.0, (-1, 0)), ("right", 166.3, 67.0, (1, 0))):
+        view.shape([(x + L.ARROW * (p * uy + q * ux), s * flat + L.ARROW * 0.86 * (q * uy - p * ux)) for p, q in ARROW], C["arrow"])
+
+
+# ---- The back's top --------------------------------------------------------------------------------------------------
+
+# VG-8020's figures, square with cut corners as the badge's are: strokes in a cell 1 wide and 1 high.
+FIGURES = {
+    "V": [[(0.02, 0.94), (0.42, 0.06), (0.98, 0.94)]],
+    "G": [[(0.96, 0.94), (0.16, 0.94), (0.05, 0.8), (0.05, 0.2), (0.16, 0.06), (0.95, 0.06), (0.95, 0.5), (0.55, 0.5)]],
+    "8": [[(0.14, 0.94), (0.86, 0.94), (0.92, 0.84), (0.92, 0.62), (0.82, 0.52), (0.18, 0.52), (0.08, 0.62), (0.08, 0.84), (0.14, 0.94)],
+          [(0.18, 0.52), (0.05, 0.4), (0.05, 0.18), (0.14, 0.06), (0.86, 0.06), (0.95, 0.18), (0.95, 0.4), (0.82, 0.52)]],
+    "0": [[(0.16, 0.94), (0.84, 0.94), (0.95, 0.82), (0.95, 0.18), (0.84, 0.06), (0.16, 0.06), (0.05, 0.18), (0.05, 0.82), (0.16, 0.94)]],
+    "2": [[(0.06, 0.7), (0.06, 0.84), (0.16, 0.94), (0.84, 0.94), (0.95, 0.84), (0.95, 0.62), (0.84, 0.52), (0.16, 0.5), (0.05, 0.38), (0.05, 0.06),
+           (0.96, 0.06)]],
+}
+
+
+def model_name(view):
+    """The lid's red words: VG-8020 over its rule, HOME COMPUTER under it."""
+    (x0, x1), (y0, y1), red = L.MODEL["ends"], L.MODEL["y"], C["red"]
+    at, wide = x0, (x1 - x0 - 4.4 - 5 * 0.95) / 6
+    for letter in "VG-8020":
+        if letter == "-":
+            view.fill(at + 0.5, at + 2.6, (y0 + y1) / 2 - 0.65, (y0 + y1) / 2 + 0.65, red)
+            at += 3.5
+            continue
+        for line in FIGURES[letter]:
+            view.stroke([(at + wide * x, y0 + (y1 - y0) * y) for x, y in line], 1.25, red)
+        at += wide + 1.05
+    a, b, y = L.MODEL["rule"]
+    view.fill(a, b, y - 0.3, y + 0.3, red)
+    for y, word, wide in L.MODEL["words"]:
+        view.fitted(word, 3.0, x1 - wide, x1, y, red)
+
+
+def crest(view):
+    """Philips's shield, in outline: its band, and in its circle the waves and the stars."""
+    (x0, x1), (y0, y1), grey = L.SHIELD["x"], L.SHIELD["y"], (96, 98, 102)
+    cx, r = (x0 + x1) / 2, (x1 - x0) / 2
+    view.stroke([(x0, y1), (x1, y1), (x1, y0 + r)] + arc(cx, y0 + r, r, r, 0, -180, 14) + [(x0, y1)], 0.42, grey)
+    view.lettering("philips", (x0 + 0.9, x1 - 0.9), y1 - 2.5, y1 - 0.9, grey)
+    view.stroke(arc(cx, y0 + r, r - 0.7, r - 0.7, 0, 360, 24), 0.3, grey)
+    for k in (-0.6, 0.6):
+        view.stroke([(cx + r * 0.86 * t / 6, y0 + r + k + 0.55 * math.sin(t / 6 * math.pi)) for t in range(-6, 7)], 0.35, grey)
+    for x, y in ((-1.8, 2.2), (-0.4, 2.7), (0.6, -2.9), (1.9, -2.1)):
+        view.stroke([(cx + x - 0.5, y0 + r + y), (cx + x + 0.5, y0 + r + y)], 0.28, grey)
+        view.stroke([(cx + x, y0 + r + y - 0.5), (cx + x, y0 + r + y + 0.5)], 0.28, grey)
+
+
+def silver_back(view):
+    rng = random.Random(8020)
+    y0, y1 = L.LID["y"][0] - 1.0, L.DEPTH
+    for k in range(75):                                     # the paint's grain, and the light falling off towards its front
+        y = y0 + (y1 - y0) * k / 75
+        view.fill(-L.HALF, L.HALF, y, y + (y1 - y0) / 75 + 0.1, tone(0.91 + 0.11 * k / 74 + rng.uniform(-0.006, 0.006), SILVER))
+    view.lettering("philips", L.PHILIPS["ends"], *L.PHILIPS["y"], INK)
+    crest(view)
+    x, tall = L.MEMORY["x"], L.MEMORY["height"]
+    for y, first, second in L.MEMORY["lines"]:
+        if second:
+            view.fitted(first, tall, x, x + 7.6, y, INK, "arialbd.ttf")
+            view.fitted(second, tall, x + 9.0, x + 17.4, y, INK)
+        else:
+            view.fitted(first, tall, x, x + 41.4, y, INK)
+    (a, b), y = L.RULE["x"], L.RULE["y"]
+    view.fill(a, b, y - 0.22, y + 0.22, tone(0.45, SILVER))
+    (a, b), (c, d) = L.BADGE["x"], L.BADGE["y"]
+    view.fill(a, b, c, d, INK)
+    view.lettering("msx", (a + 1.1, b - 1.1), c + 0.95, d - 0.95, (236, 236, 236))
+    w, h = L.LIGHTS["size"]
+    for name, colour in (("power", C["off_red"]), ("caps", C["off_green"])):
+        x, y = L.LIGHTS[name]
+        view.fill(x - w / 2 - 0.4, x + w / 2 + 0.4, y - h / 2 - 0.4, y + h / 2 + 0.4, tone(0.5, SILVER))
+        view.fill(x - w / 2, x + w / 2, y - h / 2, y + h / 2, colour)
+        half = 5.3 if name == "power" else 4.4
+        view.fitted(name.upper(), L.LIGHTS["names"][1], x - half, x + half, L.LIGHTS["names"][0], INK)
+
+
+def top():
+    """The computer from above."""
+    view = View("top", -L.HALF, L.HALF, 0.0, L.DEPTH, C["deck"])
+    key_tops(view)
+    cursor_block(view)
+    silver_back(view)
+    x0, x1 = L.LID["x"]
+    view.fill(x0 - 0.8, x1 + 0.8, L.LID["y"][0] - 1.0, L.DEPTH, C["lid"])
+    model_name(view)
+    return view
+
+
+# ---- Its front, its ends and its back --------------------------------------------------------------------------------
+
+def shells(view, back, front):
+    """The case's colours seen from its side: the dark deck to one side of its joint with the back (in the view's own x), the silver
+    to the other, the base under both and the groove between."""
+    view.fill(*front, L.SEAM, 80.0, C["deck"])
+    view.fill(*back, L.SEAM, 80.0, SILVER)
+    view.fill(-999.0, 999.0, -10.0, L.SEAM, C["base"])
+    view.fill(-999.0, 999.0, L.SEAM - 0.9, L.SEAM + 0.2, tone(0.62, C["base"]))
+
+
+def nose():
+    """The front: the groove, and the joystick ports in their place, with HAND CONTROL under them."""
+    base = C["base"]
+    view = View("nose", -L.HALF, L.HALF, 0.0, 42.0, C["deck"])
+    view.fill(-L.HALF, L.HALF, 0.0, L.SEAM, base)
+    view.fill(-L.HALF, L.HALF, L.SEAM - 1.0, L.SEAM + 0.2, tone(0.6, base))
+    first, second, (z0, z1) = L.PORTS
+    for x0, x1 in (first, second):
+        view.fill(x0 - 0.8, x1 + 0.8, z0 - 0.8, z1 + 0.6, C["black"])
+        cx = (x0 + x1) / 2
+        view.shape([(cx - 8.2, z1 - 0.6), (cx + 8.2, z1 - 0.6), (cx + 7.0, z0 + 1.0), (cx - 7.0, z0 + 1.0)], (44, 45, 48))
+        for row, pins in ((z1 - 2.8, 5), (z0 + 3.0, 4)):
+            for k in range(pins):
+                view.dot(cx + 2.6 * (k - (pins - 1) / 2), row, 0.5, C["metal"])
+    middle = (first[0] + second[1]) / 2
+    for shift, k in ((-0.18, 1.12), (0.0, 0.84)):
+        view.words("1    HAND CONTROL    2", 3.0, middle, 6.6 + shift, tone(k, base), "ms")
+    return view
+
+
+def end(name, turned):
+    """One of the case's ends; turned: seen with its front to the right."""
+    y = (lambda v: L.DEPTH - v) if turned else (lambda v: v)
+    view = View(name, 0.0, L.DEPTH, 0.0, 63.0, C["deck"])
+    joint = 144.5
+    shells(view, sorted((y(joint), y(L.DEPTH))), sorted((y(0.0), y(joint))))
+    return view
+
+
+def din(view, x, z):
+    """A round eight-pin socket."""
+    view.dot(x, z, 9.4, (24, 24, 27))
+    view.dot(x, z, 7.2, (40, 40, 44))
+    view.dot(x, z, 6.4, (16, 16, 18))
+    for k in range(8):
+        a = math.radians(-54 + 41 * k)
+        view.dot(x + 4.0 * math.cos(a), z + 4.0 * math.sin(a), 0.75, C["metal"])
+
+
+def back():
+    """The back, seen from behind: the vents and the mains inlet, and the sockets in the base's own colour under the silver."""
+    base = C["base"]
+    view = View("back", -L.HALF, L.HALF, 0.0, 63.0, SILVER)
+    flip = lambda x: -x  # noqa: E731
+    view.fill(-L.HALF, L.HALF, 0.0, L.SEAM, base)
+    view.fill(-L.HALF, L.HALF, L.SEAM - 0.9, L.SEAM + 0.2, tone(0.6, base))
+    view.fill(flip(63.0), flip(-179.0), 0.0, 34.0, base)
+    view.fill(flip(63.0), flip(-179.0), 33.6, 34.4, tone(0.6, base))
+    (x0, x1), (z0, z1), count = L.VENTS["x"], L.VENTS["z"], L.VENTS["count"]
+    for k in range(count):
+        x = flip(x1) + (x1 - x0) * k / (count - 1)
+        view.fill(x - 1.1, x + 1.1, z0, z1, tone(0.6, SILVER))
+        view.fill(x + 0.5, x + 1.1, z0, z1, tone(0.8, SILVER))
+    view.fill(flip(183.0), flip(162.5), 23.4, 34.0, C["black"], r=4.6)
+    for x in (176.5, 169.0):
+        view.dot(flip(x), 30.0, 1.1, C["metal"])
+    view.fill(flip(51.0), flip(43.6), 14.2, 22.8, C["black"])
+    view.fill(flip(32.0), flip(-7.0), 15.4, 31.0, C["metal"])
+    view.fill(flip(27.4), flip(-2.4), 16.6, 29.8, C["blue"], r=2.0)
+    view.fill(flip(22.6), flip(2.4), 20.4, 26.0, (24, 34, 70))
+    for k in range(7):
+        view.fill(flip(20.6 - 2.7 * k) - 0.7, flip(20.6 - 2.7 * k) + 0.7, 21.2, 25.2, (204, 190, 140))
+    for x in (-24.6, -119.6):
+        din(view, flip(x), 25.2)
+    view.dot(flip(-161.4), 23.4, 6.6, (40, 40, 44))
+    view.dot(flip(-161.4), 23.4, 5.2, C["metal"])
+    view.dot(flip(-161.4), 23.4, 1.6, (30, 30, 34))
+    for x, words in ((47.3, "RESET"), (12.5, "PRINTER"), (-24.6, "RECORDER"), (-119.6, "MONITOR"), (-161.4, "TV")):
+        view.words(words, 3.0, flip(x), 6.8, tone(0.86, base), "ms")
+    return view
+
+
+def rocker():
+    """The power switch: a ring for off, a bar for on."""
+    y0, y1, z0, z1 = L.SWITCH["rocker"]
+    view = View("rocker", y0, y1, z0, z1, C["rocker"])
+    middle = (z0 + z1) / 2
+    view.dot(y0 + 2.8, middle, 1.5, WHITE)
+    view.dot(y0 + 2.8, middle, 0.95, C["rocker"])
+    view.fill(y1 - 3.1, y1 - 2.5, middle - 1.5, middle + 1.5, WHITE)
+    return view
+
+
+# ---- The cartridge ---------------------------------------------------------------------------------------------------
+
+def cartridge():
+    """The cartridge's front: the ribs of its grip, and its label, Odyssey's."""
+    w, _, h = L.CART["size"]
+    shell = C["cart"]
+    view = View("cart", 0.0, w, 0.0, h, shell)
+    for k in range(8):
+        z = h - 8.0 - 5.0 * k
+        view.fill(2.6, 11.4, z - 0.9, z, tone(0.55, shell))
+        view.fill(2.6, 11.4, z, z + 0.6, tone(1.5, shell))
+    x0, x1, z0, z1 = L.CART["label"]
+    art = Image.new("RGB", (905, 635), (238, 236, 228))
+    d = ImageDraw.Draw(art)
+    art.paste(gradient((845, 440), [(0.0, (12, 14, 46)), (0.6, (62, 30, 120)), (1.0, (236, 110, 70))]).convert("RGB"), (30, 120))
+    rng = random.Random(3)
+    for _ in range(60):
+        x, y = rng.randrange(40, 865), rng.randrange(125, 400)
+        d.ellipse([x, y, x + 3, y + 3], fill=(236, 236, 255))
+    d.ellipse([560, 180, 820, 440], fill=(214, 92, 176))
+    d.pieslice([560, 180, 820, 440], -60, 120, fill=(150, 52, 140))
+    ship(d, 270, 330, 6.4, (255, 255, 255), (255, 80, 60))
+    big, small, tiny = (ImageFont.truetype(FONTS + name, size) for name, size in (("ariblk.ttf", 104), ("arialbd.ttf", 34), ("arial.ttf", 30)))
+    d.text((452, 62), "ODYSSEY", font=big, fill=(214, 44, 40), anchor="mm")
+    d.text((40, 598), "GAME CARTRIDGE", font=small, fill=(40, 40, 60), anchor="lm")
+    d.text((866, 598), "FOR MSX COMPUTERS", font=tiny, fill=(40, 40, 60), anchor="rm")
+    a, b = view.p(*view.at(x0, z1)), view.p(*view.at(x1, z0))
+    size = (round(b[0] - a[0]), round(b[1] - a[1]))
+    view.img.paste(art.resize(size, Image.LANCZOS), (round(a[0]), round(a[1])))
+    return view
+
+
+# ---- The monitor -----------------------------------------------------------------------------------------------------
+
+def chin():
+    """The strip under its screen: PHILIPS on its plate, the door over the controls with New Media Systems on it, and the power
+    switch under its green light."""
+    m, ground = L.MONITOR, C["chin"]
+    z0, z1 = m["chin"]["z"]
+    view = View("chin", -m["half"], m["half"], z0, z1, ground)
+    (a, b), (c, d) = m["plate"]["x"], m["plate"]["z"]
+    view.fill(a, b, c, d, (16, 16, 18))
+    view.lettering("philips", (a + 4.4, b - 4.4), c + 2.0, d - 1.9, WHITE)
+    for x in m["door"] + m["power"][1:]:
+        view.fill(x - 0.5, x + 0.5, z0, z1, tone(0.45, ground))
+    view.words("New Media Systems", 4.4, 95.0, 28.4, C["arrow"], "rs", 0.05)
+    view.fill(97.6, 108.0, 28.4, 36.6, C["arrow"])
+    view.dot(102.8, 36.6, 1.7, ground)
+    view.dot(97.4, 32.4, 1.7, C["arrow"])
+    x, z = m["light"]
+    view.fill(x - 3.2, x + 3.2, z - 1.2, z + 1.2, tone(0.5, ground))
+    view.fill(x - 2.7, x + 2.7, z - 0.8, z + 0.8, C["lit_green"])
+    view.words("POWER", 2.8, x, 32.0, WHITE, "ms", 0.06)
+    view.dot(x, 26.8, 1.9, WHITE)
+    view.dot(x, 26.8, 1.45, ground)
+    view.fill(x - 0.25, x + 0.25, 26.0, 28.0, WHITE)
+    return view
+
+
+def rear():
+    """The monitor from behind: its vents, the raised box with its labels, and its sockets."""
+    m, ground = L.MONITOR, C["frame"]
+    half, tall = m["half"], m["case"][0][2]
+    view = View("rear", -half, half, 0.0, tall, ground)
+    dark, k = tone(0.45, ground), 5.6
+    for x0, x1, z0, z1 in ((-120.0, 120.0, 276.0, 296.0), (-150.0, 150.0, 222.0, 246.0), (-75.0, 75.0, 182.0, 206.0)):
+        for n in range(int((x1 - x0) / k)):
+            view.fill(x0 + k * n, x0 + k * n + 2.6, z0, z1, dark)
+    for w, a, b, colour in ((90.0, 74.0, 216.0, 0.8), (88.6, 75.4, 214.6, 1.06)):
+        view.fill(-w, w, a, b, tone(colour, ground))
+    for n in range(26):
+        view.fill(-75.0 + k * n, -72.4 + k * n, 184.0, 206.0, dark)
+    view.fill(-32.0, 30.0, 118.0, 172.0, (168, 172, 178))
+    view.fill(-22.0, 20.0, 90.0, 116.0, (196, 194, 180))
+    view.fill(-146.0, 146.0, 38.0, 69.0, tone(0.72, ground))
+    view.fill(-136.0, -110.0, 41.0, 66.0, (20, 20, 22))
+    for x in (-90.0, -75.0):
+        view.dot(x, 53.0, 5.0, C["metal"])
+        view.dot(x, 53.0, 2.4, (24, 24, 26))
+    view.dot(-52.0, 53.0, 9.0, tone(0.9, ground))
+    view.fill(-14.0, 36.0, 45.0, 61.0, (20, 20, 22), r=2.0)
+    for x in (72.0, 90.0, 126.0):
+        view.dot(x, 53.0, 4.2, C["metal"])
+    return view
+
+
+def print_atlas():
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["deck"])
+    for view in (top(), nose(), end("right", False), end("left", True), back(), chin(), rear(), cartridge(), rocker()):
+        view.place(image)
+    d = ImageDraw.Draw(image)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 18, y - 18, x + 17, y + 17], fill=C[name])
+    return image
+
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    for name, image in (("msx_print.png", print_atlas()), ("msx_screen.png", S.glass_image(S.basic()))):
+        path = os.path.join(out, name)
+        image.save(path, optimize=True)
+        print(path)
+
+
+# ---- The marks msx2_print.py borrows ---------------------------------------------------------------------------------
 
 def shield(reg, x, y, h, colour):
     """Philips's shield, h tall, its middle at (x, y): its outline, three waves across it, four stars round them."""
@@ -145,126 +458,6 @@ def msx_badge(reg, x0, y0, x1, y1):
     f = ImageFont.truetype(FONTS + "ariblk.ttf", max(1, round((y1 - y0) * 0.86 * reg.sx)))
     d.text(reg.p((x0 + x1) / 2, (y0 + y1) / 2 + 0.1), "MSX", font=f, fill=(240, 240, 240, 255), anchor="mm")
     reg.over(layer.transform(layer.size, Image.AFFINE, (1, 0.18, -0.18 * reg.p(0, (y0 + y1) / 2)[1], 0, 1, 0)))
-
-
-def window(reg, x, y, colour):
-    w, d = L.LIGHTS["size"]
-    reg.rect_(x - w / 2 - 0.3, y - d / 2 - 0.3, x + w / 2 + 0.3, y + d / 2 + 0.3, shade(SILVER, -0.45), r=0.3)
-    reg.rect_(x - w / 2, y - d / 2, x + w / 2, y + d / 2, colour, r=0.2)
-
-
-def raised_back(reg):
-    (bx0, by), (bx1, _) = top_point(-L.WIDTH / 2, L.DEPTH), top_point(L.WIDTH / 2, 0.0)
-    _, by1 = top_point(0.0, L.BACK_Y)
-    reg.rect_(bx0, by, bx1, by1, SILVER)
-    for k in range(60):                                   # a faint brushed grain along it
-        y = by + (by1 - by) * (k + 0.5) / 60
-        reg.line([(bx0, y), (bx1, y)], shade(SILVER, 0.05 if k % 2 else -0.04), 0.25)
-
-    shield(reg, *top_point(L.SHIELD["x"], L.SHIELD["y"]), L.SHIELD["height"], (126, 128, 130))
-    px, py = top_point(L.PHILIPS["x"], L.PHILIPS["y"])
-    reg.text("PHILIPS", "arialbd.ttf", L.PHILIPS["height"] * 1.38, px, py, INK, anchor="lm")
-    for line, y in zip(L.LETTERING["lines"], L.LETTERING["y"]):
-        lx, ly = top_point(L.LETTERING["x"], y)
-        reg.text(line, "arial.ttf", L.LETTERING["height"] * 1.3, lx, ly, INK, anchor="lm")
-    (mx0, my0), (mx1, my1) = top_point(L.MSX_BADGE["x"][0], L.MSX_BADGE["y"][1]), top_point(L.MSX_BADGE["x"][1],
-                                                                                              L.MSX_BADGE["y"][0])
-    msx_badge(reg, mx0, my0, mx1, my1)
-    (rx0, ry), (rx1, _) = top_point(L.RULE["x"][0], L.RULE["y"]), top_point(L.RULE["x"][1], L.RULE["y"])
-    reg.line([(rx0, ry), (rx1, ry)], INK, 0.3)
-    for name, colour in (("power", (92, 24, 22)), ("caps", (24, 70, 32))):
-        x, y = top_point(*L.LIGHTS[name])
-        window(reg, x, y, colour)
-        reg.text(name.upper(), "arial.ttf", 1.9, x, top_point(0.0, L.LIGHTS["names"])[1], INK)
-
-    # The lid: black, VG-8020 HOME COMPUTER in red at its front right, a red rule along under it.
-    (lx0, ly0), (lx1, ly1) = top_point(L.LID["x"][0], L.DEPTH), top_point(L.LID["x"][1], L.BACK_Y)
-    reg.rect_(lx0, ly0, lx1, ly1, BLACK)
-    sheen = reg.layer()
-    ImageDraw.Draw(sheen).polygon([reg.p(lx0 + 10, ly0), reg.p(lx0 + 40, ly0), reg.p(lx0 + 22, ly1), reg.p(lx0 - 8, ly1)],
-                                  fill=(255, 255, 255, 14))
-    reg.over(sheen)
-    p = L.LID_PRINT
-    tx, ty = top_point(p["x"], p["y"])
-    layer = reg.layer()
-    f = ImageFont.truetype(FONTS + "arialbd.ttf", max(1, round(p["height"] * 1.38 * reg.sx)))
-    ImageDraw.Draw(layer).text(reg.p(tx, ty), "VG-8020", font=f, fill=RED + (255,), anchor="rm")
-    reg.over(layer.transform(layer.size, Image.AFFINE, (1, 0.16, -0.16 * reg.p(0, ty)[1], 0, 1, 0)))
-    (ax, ay), (cx, _) = top_point(p["rule"][0], p["rule"][1]), top_point(p["x"], p["rule"][1])
-    reg.line([(ax, ay), (cx, ay)], RED, 0.35)
-    for word, y in zip(("HOME", "COMPUTER"), p["lines"]):
-        reg.text(word, "arial.ttf", p["small"] * 1.3, tx, top_point(0.0, y)[1], RED, anchor="rm")
-
-
-def top():
-    reg = Region(L.REGIONS["top"], L.WIDTH, L.DEPTH, DECK)
-    raised_back(reg)
-    keys(reg)
-    return reg
-
-
-# ---- The joystick ports, the label, the switch -------------------------------------------------------------------------
-
-def ports():
-    (x0, x1), (z0, z1) = L.PORTS["x"], L.PORTS["z"]
-    w, h = x1 - x0, z1 - z0
-    base = rgb(L.COLOURS["base"])
-    reg = Region(L.REGIONS["ports"], w, h, shade(base, -0.08))
-    pw, ph = L.PORTS["port"]
-    cy = z1 - L.PORTS["port_z"]
-    for k, x in enumerate(L.PORTS["at"]):
-        cx = x - x0
-        reg.rect_(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2, (30, 30, 32), r=0.6)
-        shell = [(cx - 8.2, cy - 3.6), (cx + 8.2, cy - 3.6), (cx + 6.9, cy + 3.6), (cx - 6.9, cy + 3.6)]
-        reg.poly(shell, (96, 96, 100))
-        reg.poly([(px + (0.6 if px < cx else -0.6), py + (0.5 if py < cy else -0.5)) for px, py in shell], (14, 14, 16))
-        for j in range(5):
-            reg.circle(cx - 5.4 + 2.7 * j, cy - 1.3, 0.55, (176, 160, 110))
-        for j in range(4):
-            reg.circle(cx - 4.05 + 2.7 * j, cy + 1.4, 0.55, (176, 160, 110))
-        reg.text(str(k + 1), "arial.ttf", 2.6, cx - 16.0 if k == 0 else cx + 16.0, h - 4.0, shade(base, -0.45))
-    reg.text("HAND CONTROL", "arial.ttf", 2.6, w / 2, h - 4.0, shade(base, -0.45))
-    return reg
-
-
-def label():
-    lw, lh = L.CART["label"]
-    reg = Region(L.REGIONS["label"], lw, lh, (244, 242, 236))
-    art = space((660, 520))
-    d = ImageDraw.Draw(art)
-    ship(d, 230, 300, 3.2, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(2.0, 16.0, lw - 2.0, lh - 2.0)
-    reg.img.paste(art.convert("RGB").resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 14.0, (206, 34, 40))
-    reg.text("ODYSSEY", "arialbi.ttf", 9.6, lw / 2, 7.4, (255, 250, 236))
-    msx_badge(reg, lw - 16.0, lh - 9.0, lw - 4.0, lh - 4.0)
-    reg.text("ROM", "arialbd.ttf", 3.2, 6.0, lh - 6.5, (255, 255, 255), anchor="lm")
-    return reg
-
-
-def rocker():
-    w, h = L.SWITCH["y"][1] - L.SWITCH["y"][0], L.SWITCH["z"][1] - L.SWITCH["z"][0]
-    reg = Region(L.REGIONS["rocker"], w, h, (14, 14, 16))
-    reg.rect_(1.6, 1.6, w - 1.6, h - 1.6, (30, 30, 33), r=0.8)
-    reg.rect_(w / 2 - 0.15, 2.0, w / 2 + 0.15, h - 2.0, (10, 10, 12))
-    reg.circle(4.0, h / 2, 1.2, outline=(214, 214, 214), width=0.35)
-    reg.rect_(w - 4.2, h / 2 - 1.4, w - 3.8, h / 2 + 1.4, (214, 214, 214))
-    return reg
-
-
-def main(out):
-    os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), DECK)
-    for reg in (top(), ports(), label(), rocker()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("red", (255, 64, 48)), ("green", (96, 255, 120)), ("black", BLACK), ("red_off", (92, 24, 22)),
-                         ("green_off", (24, 70, 32))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "msx_print.png")
-    image.save(path, optimize=True)
-    print(path)
 
 
 if __name__ == "__main__":

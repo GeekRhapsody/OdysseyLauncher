@@ -19,6 +19,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's MSX has been remade to match the real one, including its silver and black back and the white lettering on its keys. It now stands in front of its Philips monitor, which shows MSX BASIC and a made-up game played from a cartridge.
 - The Console theme's Atari ST has been remade to match the real one, including its grey case and its slanted function keys. It's also larger, and its screen now moves smoothly through the desktop and a made-up game played with the mouse.
 - The Console theme's Amiga has been remade to match the real one, including the two colours of its keys and the lettering on its case. The Amiga 500 and its monitor's screen are also larger.
 - The Console theme's Channel F has been remade to match the real one, including its sloping walnut sides and its two controllers with their triangular knobs. It's also larger, and its black lid no longer disappears into the background.
