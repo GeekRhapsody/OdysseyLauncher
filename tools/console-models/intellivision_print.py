@@ -113,7 +113,7 @@ def wood():
 
 
 def cap(a, b, half, bow):
-    """A key's gold cap: a square whose sides bow out."""
+    """A key's cap: a square whose sides bow out."""
     steps = 8
     side = [(-half + 2 * half * k / steps, half + bow * (1 - (2 * k / steps - 1) ** 2)) for k in range(steps)]
     turns = ((1, 0, 0, 1), (0, 1, -1, 0), (-1, 0, 0, -1), (0, -1, 1, 0))
@@ -121,18 +121,18 @@ def cap(a, b, half, bow):
 
 
 def pad():
-    """A controller's face, up its length: the key plate, each key's black square and domed gold cap."""
+    """A controller's face, up its length: the key plate, each key's black square and domed cap."""
     view = View("pad", C["case"])
     across = lambda a, b: (b, -a)  # noqa: E731
     (ha, hb), k = L.KEY_PLATE["half"], L.KEYS
-    view.rect(-hb, hb, -ha, ha, C["gold"])
+    view.rect(-hb, hb, -ha, ha, C["key"])
     for name, a, b in L.key_middles():
         x, y = across(a, b)
         view.rect(x - k["block"], x + k["block"], y - k["block"], y + k["block"], C["block"], 2.0)
-        view.poly(cap(x, y, k["cap"] - 0.5, 0.7), shade(C["gold"], -0.08))
-        view.disc(x - 0.35, y + 0.35, 4.6, shade(C["gold"], -0.24))
-        view.disc(x + 0.25, y - 0.25, 4.6, shade(C["gold"], 0.30))
-        view.disc(x, y, 4.35, shade(C["gold"], 0.06))
+        view.poly(cap(x, y, k["cap"] - 0.5, 0.7), shade(C["key"], -0.08))
+        view.disc(x - 0.35, y + 0.35, 4.6, shade(C["key"], -0.24))
+        view.disc(x + 0.25, y - 0.25, 4.6, shade(C["key"], 0.30))
+        view.disc(x, y, 4.35, shade(C["key"], 0.06))
         word = Image.new("L", view.reg.img.size, 0)
         for loop in L.outlines("key_" + name):
             one = Image.new("L", word.size, 0)
@@ -143,8 +143,8 @@ def pad():
 
 
 def disc():
-    """The gold disc, spun: the light on it falls in wedges."""
-    view = View("disc", C["gold"])
+    """The disc, spun metal paler than the plates: the light on it falls in wedges."""
+    view = View("disc", C["disc"])
     xs, ys = view.grid()
     turn, out = np.arctan2(ys, xs), np.hypot(xs, ys)
     rings = gaussian_filter(np.random.default_rng(16).normal(0.0, 1.0, 2000), 3.0)

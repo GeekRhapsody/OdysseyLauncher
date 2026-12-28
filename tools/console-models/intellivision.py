@@ -210,7 +210,7 @@ def surround(m):
 
 
 def disc(m):
-    """The gold disc, its origin at its foot in its collar."""
+    """The metal disc, its origin at its foot in its collar."""
     r, h = L.DISC["r"], L.DISC["top"] - 1.0
     part = tint(smoothed(lathe("disc", [(r - 1.2, 0.9), (r, 1.3), (r, h - 0.5), (r - 0.5, h)], m["case"], 40), 30.0), m["case"], "dark")
     ring = [((r - 0.5) * math.cos(2 * math.pi * k / 40), (r - 0.5) * math.sin(2 * math.pi * k / 40), h) for k in range(40)]

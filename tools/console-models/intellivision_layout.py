@@ -42,7 +42,7 @@ SLOT = dict(y=37.6, z=(8.0, 31.0), deep=78.0)
 # A controller in its own frame: a across (to the 3's side), b up to its cord from the middle of its keys, c up from its face.
 PAD = dict(half=34.3, b=(-91.4, 56.6), thick=12.6, at=96.4)                 # at: the docked one's keys' middle, from the console's
 PAD_ROWS = ((-12.6, 2.6, -2.6), (-10.0, 2.0, -3.4), (-9.6, 0.0, -5.6), (-4.4, 0.0, -4.6), (-1.5, 0.4, -2.0), (-0.4, 1.2, -0.4), (0.0, 2.6, 1.6))   # c, how far in its sides and its disc's end are
-KEYS = dict(across=15.45, along=15.42, block=6.6, cap=5.4)                  # half a key's black square and its gold cap
+KEYS = dict(across=15.45, along=15.42, block=6.6, cap=5.4)                  # half a key's black square and its cap
 KEY_PLATE = dict(half=(24.0, 32.4), r=3.0, c=0.9)
 BEZEL = ((29.8, 37.0, 8.0, -0.4), (29.8, 37.0, 8.0, 1.2), (29.0, 36.2, 7.4, 3.2), (27.8, 35.0, 6.6, 4.2), (26.6, 34.2, 5.6, 4.0), (24.0, 32.4, 3.0, 0.9))   # half its width and length, corner, c
 DISC = dict(b=-65.4, r=17.6, top=3.9,
@@ -78,8 +78,8 @@ def outlines(name):
     return [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z") if loop]
 
 
-COLOURS = dict(case="#5B4A39", gold="#EACA8E", line="#4A3B28", ink="#33291F", grey="#8F7C62", dark="#0E0B09", deep="#241E1A", gap="#625240", floor="#4D3F31", base="#3D3E3C", gloss="#35302D",
-               block="#2B2723", cord="#303032", core="#1E1E20", cart="#38332F", wood="#8A5429", woodDark="#432613", woodLight="#AE7440", white="#EDE6DA", red="#B5342A",
+COLOURS = dict(case="#5B4A39", gold="#E5C895", line="#4A3B28", ink="#33291F", grey="#8F7C62", dark="#0E0B09", deep="#241E1A", gap="#625240", floor="#4D3F31", base="#3D3E3C", gloss="#35302D",
+               disc="#D4C4A1", key="#C5B692", block="#2B2723", cord="#303032", core="#1E1E20", cart="#38332F", wood="#6D4429", woodDark="#311D12", woodLight="#94633E", white="#EDE6DA", red="#B5342A",
                button="#23211F", switch="#4B423A")
 
 ATLAS = 2048
