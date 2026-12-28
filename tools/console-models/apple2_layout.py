@@ -1,156 +1,207 @@
-"""The Apple IIe, its two Disk II drives and its Monitor II: the measurements shared by apple2_print.py (which draws
-their printing) and apple2.py (which builds them). Plain Python: Blender's Python imports it too.
+"""The Apple II card's measurements, shared by apple2_print.py (which draws its printing), apple2_screens.py and
+apple2_video.py (which draw the monitor's picture), and apple2_computer.py and apple2_devices.py (which build the machines
+for apple2.py). Plain Python: Blender's Python imports it too.
 
-Millimetres: x from the computer's middle (left to right), y back from its front edge, z up from the table. The IIe is
-392 x 448 x 108 mm: a wedge whose sloping top runs from its low front edge (undercut beneath) up to the flat top over
-its back two thirds, the keyboard in a well in the slope, RESET in a recess of its own at its right, the lid's front
-sloping down to the keyboard with the apple //e badge on it, and a comb of vent slots in each side. On its lid stand
-the two Disk II drives side by side, and on them the Monitor II, its depth cut from about 330 mm to 262 (the launcher
-fits a card's largest side, so the set's depth would draw it smaller than the other cards). Measured from photographs:
-the Bibliotheque nationale de France's set of an IIe and its drive (from above, in front, each side, the drive from
-above), a front view of the set on Wikimedia Commons, and close views of the US keyboard; scaled by the keys' 19.05 mm
-pitch.
+The set: an Apple IIe (the Enhanced one, UK layout), two Disk II drives on its lid and a Monitor II on them. Everything is
+measured from photographs whose cameras were solved with the machines' own points:
 
-The keyboard is the US one. Its keys are laid out in units of U from the main block's left edge (KEYS_X0), in rows
-from the front (row 5, the space bar's) to the back (row 1, the digits'). The top slopes at SLOPE: a key stands on it
-in the slope's frame (x across, s up the slope from the front edge, h off it), and slope_point() maps a point of that
-frame to the model's (y, z).
+- The computer: the Bibliotheque nationale de France's five (Wikimedia Commons, public domain: from above, in front, behind
+  and each end), solved together (medians 0.2 to 1.7 pixels of 1,920). Scaled between its keys' 19.05 mm pitch and Museums
+  Victoria's 383 mm across, which are 0.6% apart: 112.7 mm high. The UK keys' legends and the power light's window are from
+  four more photographs on Commons (CC BY and CC BY-SA, only measured).
+- A drive: two of the library's and one from the front (medians 0.7 to 3.0), scaled to 155.6 mm across, the size an owner
+  and a museum give; its flap's two positions from the library's photographs of it open, shut and with a disk half in.
+- The monitor: seven (Apple Rescue of Denver's and the CRT Database's, medians 0.6 to 2.3 of 800 to 1,325).
+- The stack: a photograph of them all on Commons (Mystere Martin's, CC BY-SA, medians 1.3 to 4.2 of 2,048), which gives the
+  monitor 377 mm across against the computer's 385, and where each stands.
 
-Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the computer's top in front of the drives seen from
-above: the key tops and legends, the power light, the badge; planar-mapped onto every face facing up), `drive1` and
-`drive2` (the drives' front panels), `strip` (the monitor's control strip), and swatches. `media` (MEDIA_REGIONS):
-the screens, each the glass's whole width and height, green on black (`banner`, the screen at rest: Apple //e at its
-top; `pass2` and `pass5`, Odyssey's title screen part loaded, the hi-res lines in the order they arrive; `title`, the
-whole of it), the floppy's label side, and swatches. A region is (x, y, width, height) in pixels.
+Millimetres. The computer: x from its middle (left to right), y back from its front edge, z up from the table. Its deck is a
+plane at SLOPE: a place on it is (x, s, h), s up the slope from y = 0 and h off it. A Key's top leans its own way in each
+row (TOPS). A drive: x from its middle, y back from its front, z up from its case's underside. The monitor: the same, from
+its front's foot. They stand at DRIVE["at"] and MONITOR["at"].
+
+The words are apple2_lettering.svg's (`outlines`). Everything printed is one texture (ATLAS square, REGIONS, SWATCHES). The
+glass's still, at VIDEO_PX, is a second one. The clip's timing is at the end.
 """
 
 import math
+import os
+import re
+from collections import namedtuple
 
-ATLAS = 1024
+# ---- The computer ----------------------------------------------------------------------------------------------------
 
-# -- The computer ----------------------------------------------------------------------------------------------------
-
-WIDTH, DEPTH, HEIGHT = 392.0, 448.0, 108.0
-TIP = (0.0, 53.0)                     # the front edge's top
-FLAT_Y = 247.0                        # where the sloping top meets the flat top
-SLOPE = math.atan2(HEIGHT - TIP[1], FLAT_Y - TIP[0])
-UNDERCUT = (52.0, 4.0)                # the undercut runs back from under the front edge to here, (y, z)
-PLATE = 4.0                           # the dark base plate under it
-
-
-def profile():
-    """The computer's side outline, (y, z), anticlockwise seen from its right end."""
-    return [(UNDERCUT[0] + 4.0, 0.0), (DEPTH - 3.0, 0.0), (DEPTH, 3.0), (DEPTH, HEIGHT - 4.0), (DEPTH - 4.0, HEIGHT),
-            (FLAT_Y, HEIGHT), (TIP[0] + 2.0, TIP[1] + 0.45), (TIP[0], TIP[1] - 2.0), UNDERCUT]
-
-
-def slope_point(s, h):
-    """The model's (y, z) of the point s up the top's slope from the front edge and h off it."""
-    c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return TIP[0] + s * c - h * k, TIP[1] + s * k + h * c
+HEIGHT, DEPTH = 112.7, 457.0
+HALF = (190.4, 192.8)                           # half its width, at its front and at its back
+CORNERS = (21.0, 17.0)                          # its corners' radii seen from above, the front's and the back's
+CHAMFER = (5.0, 7.0)                            # its top edges' slant: in, and down
+DECK, RISE = 58.6, 0.22                         # the deck's height at y = 0, and its rise
+SLOPE = math.atan(RISE)
+CREST, VALLEY, STEP, FOLD = 134.0, (143.0, 161.3), 166.1, 236.9     # along y: the deck's end, the channel before the lid, the
+#                                                 lid's slope's foot, and where the lid levels
+VALLEY_Z, STEP_Z = (85.8, 90.1), 97.0
+UNDERCUT = (63.2, 7.8, 48.0)                    # the case's underside: level from this y back, at this height; its front's height
+PLATE = 1.6                                     # the metal base under it
 
 
-SEAMS = dict(lid_front=139.0, lid_fold=243.0, lid_x=154.3)   # the lid's front edge and fold, along y; its sides, x
-BADGE = dict(x=(-141.5, -53.1), split=-79.8, y=(168.4, 192.0))  # apple and //e, side by side, on the lid's slope
-VENTS = dict(y=[252.0 + 10.6 * k for k in range(18)], width=4.2, z=(66.0, HEIGHT + 5.0), inset=12.0)
-
-# The keyboard: KEYS_X0 is the main block's left edge, U a key's pitch, GAP between two keys. A key stands from the
-# well's floor (WELL below the top) to its top, KEY_HEIGHT above it, tapering by KEY_INSET on every side.
-U, GAP = 19.05, 1.0
-KEYS_X0 = -140.0
-ROW_S = {5: 19.5, 4: 38.55, 3: 57.6, 2: 76.65, 1: 95.7}    # each row's front edge, up the slope
-WELL, KEY_HEIGHT, KEY_INSET = 4.0, 10.0, 2.4
-RESET = dict(x=(141.9, 158.3), s=(93.6, 108.9), well=(138.5, 161.7, 90.5, 112.0))
+def top_z(y):
+    """The height of the computer's top at y."""
+    knots = [(0.0, DECK), (CREST, DECK + RISE * CREST), (VALLEY[0], VALLEY_Z[0]), (VALLEY[1], VALLEY_Z[1]), (STEP, STEP_Z),
+             (FOLD, HEIGHT), (DEPTH + 50.0, HEIGHT)]
+    for (y0, z0), (y1, z1) in zip(knots, knots[1:]):
+        if y <= y1:
+            return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+    return HEIGHT
 
 
-def kx(u):
-    return KEYS_X0 + u * U
+def foot_z(y):
+    """The height of the case's lower edge at y."""
+    back, low, high = UNDERCUT
+    return low if y >= back else low + (high - low) * (back - y) / back
 
 
-def key_rect(xu, row, wu):
-    """A key's base, (x0, s0, x1, s1) in the slope's frame."""
-    s0, s1 = ROW_S[row], ROW_S[row] + U
-    return kx(xu) + GAP / 2, s0 + GAP / 2, kx(xu + wu) - GAP / 2, s1 - GAP / 2
+LID = dict(x=((143.9, 149.6), (161.3, 149.8), (166.1, 150.8), (236.9, 150.8), (432.2, 149.8), (457.0, 149.0)), front=143.9)     # (y, x)
+PANEL = dict(half=170.5, y=(256.0, 433.0), r=8.0)                 # the shallow panel let into its flat top
+RECESS = dict(x=(-167.8, 167.6), y=(20.6, 116.6), r=6.0)          # and the one round its keyboard
+VENTS = dict(first=254.0, last=430.4, count=18, width=4.6, foot=77.7, reach=13.8)    # each side's slots; how far they run in over the top
+BADGE = dict(apple=(-139.85, -77.85), model=(-75.7, -51.2), y=(179.25, 203.95), r=2.0)
+WORDS = dict(rainbow=((-135.4, -118.7), (181.45, 201.5)), apple=((-120.61, -82.5), (185.36, 197.32)),
+             iie=((-71.57, -57.45), (187.35, 197.37)))            # each one's ends across, and its foot and top, y
+
+# The back: what each opening is, its middle x and z seen from behind, left to right.
+BACK_PANEL = dict(x=(-150.0, 150.0), z=(9.0, 86.0))
+POWER_PANEL = dict(x=(77.0, 149.0), z=(9.0, 55.0))
+
+# ---- The keyboard ----------------------------------------------------------------------------------------------------
+
+U = 19.05                                       # a key's pitch
+MAIN = -138.6                                   # the block's left edge
+FEET = {5: 22.6, 4: 41.7, 3: 60.7, 2: 79.8, 1: 98.8}              # each row's front edge, up the slope
+WELL = dict(x=(-139.2, 139.4), s=(22.4, 120.4), deep=11.0)
+RESET = dict(x=(143.6, 160.0), s=(101.4, 118.0), well=(142.4, 161.6, 100.0, 120.2), deep=5.8)
+SIDE = 3.0                                      # how far a key's sides lean in, foot to top
+# Each row's top, in its key's own frame: (its front's distance from the foot's front, its height), and the same for its back.
+TOPS = {5: ((1.6, 9.2), (14.4, 8.2)), 4: ((1.8, 10.4), (14.8, 7.6)), 3: ((1.8, 9.8), (14.8, 8.6)), 2: ((1.8, 9.6), (14.8, 8.8)),
+        1: ((1.8, 9.8), (14.8, 9.2))}
+SKIRT = 7.4                                     # how far a key's foot is under the deck
+
+Key = namedtuple("Key", "name x row w legend")  # x: its left edge, w: its width in units
 
 
-def _row(names, x0, row, legends):
-    return [(n, x0 + i, row, 1.0, legend) for i, (n, legend) in enumerate(zip(names, legends))]
+def _row(row, start, items):
+    keys, x = [], MAIN + start * U
+    for name, w, legend in items:
+        keys.append(Key(name, x, row, w, legend))
+        x += w * U
+    return keys
 
 
-# (name, x in units, row, width in units, legend): a legend's line break splits its upper and lower characters. The
-# power light stands in the bottom row like a key, lit.
-KEYS = (
-    [("esc", 0.0, 1, 1.0, "Esc")]
-    + _row([f"d{k}" for k in "1234567890"] + ["minus", "equals"], 1.0, 1,
-           ["!\n1", "@\n2", "#\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n="])
-    + [("delete", 13.0, 1, 1.5, "Delete")]
-    + [("tab", 0.0, 2, 1.5, "Tab")]
-    + _row(list("qwertyuiop") + ["lbracket", "rbracket", "backslash"], 1.5, 2,
-           list("QWERTYUIOP") + ["{\n[", "}\n]", "|\n\\"])
-    + [("control", 0.0, 3, 1.75, "Control")]
-    + _row(list("asdfghjkl") + ["semicolon", "quote"], 1.75, 3, list("ASDFGHJKL") + [":\n;", '"\n\''])
-    + [("return", 12.75, 3, 1.75, "Return")]
-    + [("lshift", 0.0, 4, 2.25, "Shift")]
-    + _row(list("zxcvbnm") + ["comma", "period", "slash"], 2.25, 4, list("ZXCVBNM") + ["<\n,", ">\n.", "?\n/"])
-    + [("rshift", 12.25, 4, 2.25, "Shift")]
-    + [("caps", 0.0, 5, 1.25, "Caps\nLock"), ("grave", 1.25, 5, 1.0, "~\n`"), ("light", 2.25, 5, 1.0, ""),
-       ("open_apple", 3.25, 5, 1.0, "open"), ("space", 4.25, 5, 5.25, ""), ("solid_apple", 9.5, 5, 1.0, "solid")]
-    + _row(["left", "right", "down", "up"], 10.5, 5, ["←", "→", "↓", "↑"])
-)
+RETURN = (13.5, 13.75, 14.5)                    # Return's left edges, in its upper row and its lower, and its right edge, in units
+LIGHT = Key("light", MAIN + 2 * U, 5, 1.0, "Enhanced")            # the power light's window, among the keys
 
 
-def well():
-    """The keyboard's well, an (x, s) outline."""
-    m = 1.6
-    s5, s1 = ROW_S[5] - m, ROW_S[1] + U + m
-    return [(kx(0) - m, s5), (kx(14.5) + m, s5), (kx(14.5) + m, s1), (kx(0) - m, s1)]
+def keyboard():
+    """Every key but Return and Reset."""
+    pairs = lambda text: [("k" + p[-1], 1.0, p[:-1] + "\n" + p[-1]) for p in text.split()]  # noqa: E731
+    letters = lambda text: [(c.lower(), 1.0, c) for c in text]  # noqa: E731
+    return (_row(1, 0.0, [("esc", 1.0, "Esc")] + pairs("!1 @2 £#3 $4 %5 ^6 &7 *8 (9 )0 _- +=") + [("delete", 1.5, "Del")])
+            + _row(2, 0.0, [("tab", 1.5, "tab")] + letters("QWERTYUIOP") + pairs("{[ }]"))
+            + _row(3, 0.0, [("control", 1.75, "Ctrl")] + letters("ASDFGHJKL") + pairs(":; \"' ~`"))
+            + _row(4, 0.0, [("lshift", 1.25, "shift")] + pairs("|\\") + letters("ZXCVBNM") + pairs("<, >. ?/") + [("rshift", 2.25, "shift")])
+            + _row(5, 0.0, [("caps", 2.0, "caps")])
+            + _row(5, 3.0, [("open_apple", 1.0, "open"), ("space", 5.5, ""), ("solid_apple", 1.0, "solid")]
+                   + [(name, 1.0, name) for name in ("left", "right", "down", "up")]))
 
 
-# -- The Disk II drives ----------------------------------------------------------------------------------------------
+# ---- The Disk II -----------------------------------------------------------------------------------------------------
 
-DRIVE = dict(size=(155.0, 222.0, 87.0), at=(-102.5, 102.5), front=244.0,
-             panel=(147.0, 79.0, 1.5),       # the front panel: w, h (centred), how far it's sunk into the front
-             slot=dict(z=40.0, height=3.2, x=(-64.0, 64.0), depth=150.0),  # z from the panel's bottom
-             door=dict(x=(-17.5, 17.5), z=(42.0, 66.0), thickness=4.5),   # the lever over the slot, open (up)
-             recess=dict(x=(-16.5, 16.5), z=(12.0, 37.0), depth=6.0),     # the finger recess under the slot
-             light=(-43.0, 14.5, 1.6),       # IN USE's light: its x, z from the panel's bottom, radius
-             vents=dict(y=[150.0 + 6.5 * k for k in range(9)], width=2.6, z=(55.0, 92.0)))
-PANEL_Z = HEIGHT + (DRIVE["size"][2] - DRIVE["panel"][1]) / 2   # the panels' bottom edge
+DRIVE = dict(
+    size=(155.6, 222.0, 92.5), at=((-104.6, 247.0), (104.6, 247.0)), feet=3.0,
+    panel=dict(half=75.8, z=(3.4, 91.0), r=2.5, y=1.2),           # its black front, let into the case
+    band=dict(z=(46.5, 61.3), out=-1.6), slot=dict(half=68.5, z=(52.2, 57.8), deep=150.0), lip=(71.0, 49.2, 5.0),
+    gap=dict(x=(-19.9, 19.5), z=(21.9, 85.2), deep=36.0),         # the flap's opening, and the finger's hollow under it
+    ramp=((1.2, 21.9), (4.0, 23.6), (20.0, 52.1)),                # the hollow's floor, (y, z)
+    flap=dict(x=(-19.6, 19.2), z=(46.9, 84.9), thick=2.4),
+    lamp=(-46.8, 26.3, 2.7), hole=4.2,                            # IN USE's light: its middle and its radius, and its hole's
+    vents=dict(first=113.0, last=195.9, count=9, width=3.6, foot=64.0, reach=14.0),
+    panels=((-53.5, 53.0, 113.0, 197.0), (-53.5, 53.0, 16.0, 94.0)))             # the two let into its top: x and y
+FLAP_IN, FLAP_DOWN = 30.0, 2.8                  # open, it lies level: how far in its top edge has gone, and how far down
+DRIVE_WORDS = dict(disk_ii=((-70.54, -43.39), (8.93, 16.84)), rainbow=((37.0, 58.3), (10.1, 36.3)), number=(-71.0, -59.4, 75.2, 77.8),
+                   digit=(-55.4, -53.2, 73.4, 80.8), use=(-70.3, -60.7, 24.4, 27.2), arrow=(-57.9, -53.5, 23.6, 28.4), patch=(-75.6, -47.0, 62.0))
 
-# -- The monitor -----------------------------------------------------------------------------------------------------
+# ---- The Monitor II --------------------------------------------------------------------------------------------------
 
 MONITOR = dict(
-    at=(0.0, 238.0),                 # its front's middle, in the computer's (x, y), standing on the drives
-    width=396.0,
-    profile=[(0.0, 0.0), (262.0, 0.0), (262.0, 236.0), (230.0, 292.0), (0.0, 292.0)],   # (y back, z)
-    strip=39.0,                      # the control strip down its right side, its width
-    bezel=dict(x=(-178.0, 144.0), z=(20.0, 256.0), depth=3.0),   # the screen's surround, sunk into the front
-    opening=dict(x=-17.0, z=138.0, outer=(300.0, 214.0, 14.0), inner=(268.0, 196.0, 10.0), depth=24.0),
-    glass=dict(size=(264.0, 192.0), bulge=8.0),
-)
+    at=(0.0, 254.0), half=188.4, tall=275.0, r=3.0,               # its front's middle, in the computer's (x, y)
+    front=27.2, case=((134.4, 275.0), (198.0, 143.2), (204.9, 9.0)), low=3.0,    # the front's depth; behind it, (y, z) down its back
+    window=dict(x=(-171.4, 135.8), z=(18.2, 257.0), deep=30.0),   # the opening the screen's surround stands in
+    surround=dict(gap=2.6, out=6.0, slant=8.0),                   # how far off its edges, how far out, and its rim's slant
+    opening=dict(x=(-156.0, 122.0), z=(31.0, 240.0)), tube=dict(x=-19.5, z=136.0, size=(252.0, 193.0), r=20.0, swell=6.0, deep=19.0),
+    glass=dict(size=(262.0, 203.0), bulge=10.0),
+    strip=154.9, notch=dict(x=(162.6, 182.0), z=266.4, deep=9.0), light=(166.6, 174.4, 268.0, 273.6),
+    signs=((172.0, 253.5), (172.0, 134.5)), badge=(164.6, 180.0, 13.0, 28.4),
+    knob=dict(y=(9.0, 26.0), z=(123.0, 145.0), out=1.6),
+    housing=dict(x=(-142.7, 86.8), z=(100.6, 181.8), y=307.0))    # the box standing out of its back
 
-# -- The floppy ------------------------------------------------------------------------------------------------------
+# ---- The floppy ------------------------------------------------------------------------------------------------------
 
-DISK = dict(size=133.0, thickness=1.6)                # a 5.25-inch floppy in its jacket
-SEAT = (DRIVE["at"][0], DRIVE["front"] + 8.0 + DISK["size"] / 2, PANEL_Z + DRIVE["slot"]["z"])   # its middle, in
+DISK = dict(size=133.35, thick=1.6)
+SEAT = (DRIVE["at"][0][0], DRIVE["at"][0][1] + 8.0 + DISK["size"] / 2, HEIGHT + DRIVE["feet"] + 54.4)       # its middle, when it's in
 
-# -- The atlases -----------------------------------------------------------------------------------------------------
+# ---- The printing ----------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#E3DCC4", keys="#A39E8F", bezel="#C5BCA6", dark="#2A2826", top_keys="#AEA99A",
-               drive="#29292B", plate="#5B544A")
+# `front` is the case's colour for the faces towards the viewer: the launcher's lights redden those, so it leans to green, as the
+# drives' blacks and the surround do.
+COLOURS = dict(case="#C6BE9F", front="#C0C79C", key="#99906F", key_side="#898162", well="#6B6450", space="#988D6C", space_side="#857A5C",
+               base="#5E5547", badge="#6A6356", white="#ECEBE6", ink="#33312B", black="#1B1B1D", panel="#25312E", rough="#30332F",
+               ledge="#3A3029", inside="#0E0E10", surround="#969B76", wall="#8F8664", gap="#4A4536", housing="#8F8D78", lens="#D6D8BE",
+               green="#7CFF5A", unlit="#5A1216", red="#FF3A2C", jacket="#1E1E21", metal="#A9A8A2", vent="#6B6656")
+RAINBOW = ("#5DB04A", "#F5C32F", "#EE7F2D", "#DB3B44", "#A64B9E", "#3E9BD8")       # the badge's bands, top to bottom
+BANDS = (3.62, 4.90, 6.17, 7.45, 8.73)          # where they meet, in the lettering's units
+ATLAS = 2048
+TOP_BACK = 250.0                                # where the top's sharp region ends and the lid's starts, y
+REGIONS = dict(top=(4, 4, 1388, 900), rear=(1402, 4, 606, 444), lid=(1402, 458, 580, 312), drive1=(4, 914, 700, 418), drive2=(714, 914, 700, 418),
+               strip=(1424, 780, 116, 830), disk_top=(1552, 780, 300, 300), disk_bottom=(1552, 1090, 300, 300), side=(4, 1342, 1004, 250),
+               drive_side=(1018, 1342, 396, 166), back=(4, 1602, 770, 226), housing=(784, 1602, 352, 124), drive_top=(1146, 1620, 232, 332))
+SWATCHES = {name: (1408 + 44 * (k % 9), 1642 + 44 * (k // 9)) for k, name in enumerate(COLOURS)}
 
-PRINT_REGIONS = dict(top=(0, 0, 1024, 653), drive1=(0, 661, 400, 225), drive2=(408, 661, 400, 225),
-                     strip=(816, 661, 80, 363))
-PRINT_SWATCHES = dict(bezel=(920, 680), dark=(952, 680), lit=(984, 680), plate=(920, 712), green=(952, 712),
-                      drive=(984, 712))
+HERE = os.path.dirname(os.path.abspath(__file__))
+_PATHS = {}
 
-SCREEN_PX = (504, 380)       # a screen's region, the glass's proportions
-RASTER = (448, 336)          # the lit picture in its middle, 4:3; the Apple's 280 x 192 drawn into it
-MEDIA_REGIONS = dict(banner=(0, 0) + SCREEN_PX, pass2=(512, 0) + SCREEN_PX, pass5=(0, 388) + SCREEN_PX,
-                     title=(512, 388) + SCREEN_PX, disk=(0, 776, 240, 240))
-MEDIA_SWATCHES = dict(black=(272, 800), jacket=(304, 800))
 
-# -- The focused clip ------------------------------------------------------------------------------------------------
+def outlines(name):
+    """A word's or the apple's loops, [(x, down)], 10 high, from apple2_lettering.svg."""
+    if not _PATHS:
+        with open(os.path.join(HERE, "apple2_lettering.svg"), encoding="utf-8") as f:
+            for key, d in re.findall(r'<path id="([^"]+)" d="([^"]*)"', f.read()):
+                _PATHS[key] = [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()]
+                               for loop in d.split("z") if loop.strip()]
+    return _PATHS[name]
+
+
+# The video's frames and the glass's still: hi-res's 280 x 192 pixel for pixel, in the dark border the stack's photograph shows round it.
+PICTURE = (280, 192)
+VIDEO_PX = (328, 232)
+PICTURE_AT = (24, 18)
+
+# -- The focused clip, in frames at FPS --------------------------------------------------------------------------------
 
 FPS = 30
-LENGTH = 240                 # 8 s
+LENGTH = 480                     # 16 s
+FLAP_UP = (8, 18)
+DISK_IN = (14, 24, 34, 44, 60)   # the floppy appears in front of drive 1; shows its label; levels at the slot; slides in
+FLAP_SHUT = (62, 71)
+BOOT = 82                        # Control, Open Apple and Reset
+READS = ((92, 160), (372, 392))  # IN USE lit
+CLEAR = 88                       # the screen blank, then the banner again, then hi-res, its lines arriving
+BANNER = 96
+LOADING = (112, 158)
+START = 196                      # the space bar starts the game
+PLAY = 202
+RESET_AGAIN = 360
+QUIT = 366
+FLAP_AGAIN = (392, 402)
+DISK_OUT = (402, 424, 436, 446)  # it slides out; lifts, showing its label; is gone
+FLAP_LAST = (450, 459)
+FIRE = (214, 236, 258, 280, 302, 322, 342)
+STEER = dict(right=((206, 222), (262, 290), (330, 346)), left=((232, 254), (298, 322)))

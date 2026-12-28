@@ -457,7 +457,8 @@ model = "models/systems/ports.glb"             # a cargo ship carrying a contain
 model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32, its gamepad plugged in; its focused clip swings the lid up, slides a CD in, lights its lights, plays the pad, and later takes the CD out
 
 [systems.apple2]
-model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives and a Monitor II; its focused clip boots a game from a floppy, its title screen arriving in hi-res's line order, then resets
+model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives on its lid and a Monitor II on them showing the banner; its focused clip lifts drive 1's flap, slides a floppy in, boots it with Control, Open Apple and Reset, plays the game, resets and takes the floppy out
+video = "videos/apple2.mp4"                    # drawn by tools/console-models/apple2_video.py: the monitor's glass through the clip (the banner, the game's title arriving in hi-res's line order, the game played, the banner again), played on the glass's video material
 
 [systems.apple2gs]
 model = "models/systems/apple2gs.glb"          # built by tools/console-models/apple2gs.py: an Apple IIGS, its AppleColor RGB monitor, 3.5 drive, keyboard and mouse; its focused clip slides a disk in, boots GS/OS to a game's title, presses RETURN and plays, then ejects the disk
