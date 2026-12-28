@@ -171,7 +171,10 @@ public sealed partial class GameOptionsPanel : ListPanel
         var generation = ++_generation;
         var key = _game.Key;
         var options = _options;
-        var romm = RommOnline ? options.Settings.Romm : null;
+
+        // Only the Scraping tab saves to RomM. Where a save would go takes reading the whole catalogue (most of a second for
+        // 32,000 ROMs, longer during a sync), which would hold back what the other tabs' rows show after a press.
+        var romm = _tab == GameTab.Scraping && RommOnline ? options.Settings.Romm : null;
         _ = Task.Run(async () =>
         {
             try
