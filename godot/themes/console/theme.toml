@@ -304,7 +304,7 @@ model = "models/systems/c64.glb"              # built by tools/console-models/co
 video = "videos/c64.mp4"                      # drawn by tools/console-models/commodore_64_video.py: the screen through the clip (the start-up screen, the typing, the loading picture and the game), played on the glass's video material
 
 [systems.odyssey2]
-model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² and its two joysticks; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
+model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² with its two joysticks plugged in; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
 
 [systems.amstradcpc]
 model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 and its CTM644 monitor; its focused clip loads a game from tape
