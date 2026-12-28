@@ -18,6 +18,10 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
 {
     private readonly TempDir _dir = new();
 
+    private static string Program => Path.Combine(
+        Path.GetFullPath(typeof(OdysseyBrowserProgramTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "BrowserDir").Value!),
+        "OdysseyBrowser.exe");
+
     public void Dispose() => _dir.Dispose();
 
     /// <summary>
@@ -66,6 +70,33 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
         Assert.True(steps.Select(s => said.IndexOf(s, StringComparison.Ordinal)).Aggregate((-1, true), (last, at) => (at, last.Item2 && at > last.Item1)).Item2, said);
     }
 
+    /// <summary>
+    /// As it's really played, its window in front with the keyboard focus: closing the page gives the focus back to the
+    /// window, which mustn't pass it to the page that's gone (2026-12-28: every quit ended in a crash).
+    /// </summary>
+    [Fact]
+    public async Task It_quits_cleanly_with_the_focus_in_the_game()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "A Windows program.");
+        using var pages = new Pages();
+        using var desktop = new HiddenDesktop();
+        var log = _dir.Combine("logs", "browser.log");
+
+        using var browser = desktop.Start(Program, $"http://localhost:{pages.Port}/", $"--profile={_dir.Combine("profile")}", $"--log={log}");
+        for (var i = 0; i < 300 && !browser.HasExited && !(await ReadLog(log)).Contains("fitted 640x360", StringComparison.Ordinal); i++)
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+        }
+
+        desktop.Close("OdysseyBrowser");
+        var exitCode = await ExitCodeOf(browser);
+
+        Assert.SkipWhen(exitCode == ExitCode.NoWebView2, "WebView2 isn't on this computer.");
+        var said = await File.ReadAllTextAsync(log, TestContext.Current.CancellationToken);
+        Assert.Contains("Quit, asked by Windows", said, StringComparison.Ordinal);
+        Assert.True(exitCode == ExitCode.Quit, $"Exit code {exitCode}\n{said}");
+    }
+
     [Fact]
     public async Task It_says_by_its_exit_code_why_it_couldn_t_start()
     {
@@ -80,8 +111,7 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
 
     private static async Task<int> Run(string[] arguments, params (string Name, string Value)[] environment)
     {
-        var folder = typeof(OdysseyBrowserProgramTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "BrowserDir").Value!;
-        var start = new ProcessStartInfo(Path.Combine(Path.GetFullPath(folder), "OdysseyBrowser.exe"));
+        var start = new ProcessStartInfo(Program);
         foreach (var argument in arguments)
         {
             start.ArgumentList.Add(argument);
@@ -93,6 +123,25 @@ public sealed class OdysseyBrowserProgramTests : IDisposable
         }
 
         using var process = Process.Start(start)!;
+        return await ExitCodeOf(process);
+    }
+
+    /// <summary>The log while the browser may still be writing it; empty before there is one.</summary>
+    private static async Task<string> ReadLog(string log)
+    {
+        if (!File.Exists(log))
+        {
+            return string.Empty;
+        }
+
+        await using var file = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(file);
+        return await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>Its exit code once it has ended; it's stopped, browser and all, if it takes a minute.</summary>
+    private static async Task<int> ExitCodeOf(Process process)
+    {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(60));
         try

@@ -111,7 +111,12 @@ internal sealed class GameView(HostWindow window, Options options)
         _controller.CoreWebView2.NavigationCompleted += (_, _) => left.TrySetResult();
         _controller.CoreWebView2.Navigate("about:blank");
         await Task.WhenAny(left.Task, Task.Delay(CloseWait)).ConfigureAwait(true);
-        _controller.Close();
+
+        // As it closes, Windows gives the keyboard focus back to the window, which passes it to the page (Focus): by then
+        // there must be none, as a closed one throws, and an exception in a window's procedure ends the program.
+        var closing = _controller;
+        _controller = null;
+        closing.Close();
     }
 
     private static void Configure(CoreWebView2Settings settings)
