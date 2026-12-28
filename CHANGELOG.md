@@ -19,6 +19,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's SG-1000 has been remade to match the real one, including the lettering on its label. It's also larger on screen.
 - The Console theme's Atari 5200 has been remade to match the real one. Its controller now sits in front, plugged in.
 - The Console theme's Intellivision has been remade to match the real one. One of its controllers now sits in front, on its coiled cord.
 
