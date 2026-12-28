@@ -1940,6 +1940,13 @@ args = ["-cv", "{rom}"]
 name = "Run the game's own file (shortcut, script or program)"
 run_file = true
 
+# Windows only: it's Edge's engine, which Linux hasn't got
+[emulators.odyssey-browser]
+name = "Odyssey Browser"
+executable = "{launcher}/OdysseyBrowser.exe"
+args = ["{rom}"]
+saves = "odyssey-browser"
+
 # Commodore Amiga emulator FS-UAE
 [emulators.fs-uae-amiga]
 name = "FS-UAE · Amiga"

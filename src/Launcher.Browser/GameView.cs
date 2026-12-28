@@ -7,7 +7,7 @@ namespace Launcher.Browser;
 
 /// <summary>
 /// The browser filling the window, and its side of the talk with <c>game-page.js</c>, which finds the game on the page.
-/// Only on the window's thread.
+/// Only on the window's thread, which every await comes back to.
 /// </summary>
 internal sealed class GameView(HostWindow window, Options options)
 {
@@ -26,17 +26,18 @@ internal sealed class GameView(HostWindow window, Options options)
 
     public event Action<string>? Failed;
 
-    /// <summary>The page shows the game, or itself if no game was found on it.</summary>
-    public event Action? GameShown;
+    /// <summary>The game is at its place and size, or the page is shown as it is.</summary>
+    public event Action? GameSettled;
 
     public double Zoom => _controller?.ZoomFactor ?? 1;
 
+    /// <exception cref="WebView2RuntimeNotFoundException">WebView2 isn't on this computer.</exception>
     public async Task OpenAsync()
     {
         var environment = await CoreWebView2Environment.CreateAsync(
-            null, options.Profile, new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = BrowserArguments() });
+            null, options.Profile, new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = BrowserArguments() }).ConfigureAwait(true);
         Log.Write("WebView2 " + environment.BrowserVersionString);
-        _controller = await environment.CreateCoreWebView2ControllerAsync(window.Handle);
+        _controller = await environment.CreateCoreWebView2ControllerAsync(window.Handle).ConfigureAwait(true);
         _controller.DefaultBackgroundColor = Color.Black;
         _controller.Bounds = new Rectangle(0, 0, window.Width, window.Height);
         _controller.AcceleratorKeyPressed += OnKey;
@@ -56,7 +57,7 @@ internal sealed class GameView(HostWindow window, Options options)
                 core.PostWebMessageAsJson("""{"kind":"show"}""");
             }
         };
-        await core.AddScriptToExecuteOnDocumentCreatedAsync(PageScript());
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(PageScript()).ConfigureAwait(true);
 
         Log.Write("Opening " + Log.Address(options.Url));
         core.Navigate(options.Url);
@@ -102,7 +103,7 @@ internal sealed class GameView(HostWindow window, Options options)
         var left = new TaskCompletionSource();
         _controller.CoreWebView2.NavigationCompleted += (_, _) => left.TrySetResult();
         _controller.CoreWebView2.Navigate("about:blank");
-        await Task.WhenAny(left.Task, Task.Delay(CloseWait));
+        await Task.WhenAny(left.Task, Task.Delay(CloseWait)).ConfigureAwait(true);
         _controller.Close();
     }
 
@@ -215,21 +216,19 @@ internal sealed class GameView(HostWindow window, Options options)
             {
                 case "click":
                     var (x, y) = (root.GetProperty("x").GetDouble(), root.GetProperty("y").GetDouble());
-                    await MouseAsync("mouseMoved", x, y);
-                    await MouseAsync("mousePressed", x, y, "left");
-                    await MouseAsync("mouseReleased", x, y, "left");
+                    await MouseAsync("mouseMoved", x, y).ConfigureAwait(true);
+                    await MouseAsync("mousePressed", x, y, "left").ConfigureAwait(true);
+                    await MouseAsync("mouseReleased", x, y, "left").ConfigureAwait(true);
                     break;
                 case "zoom":
                     _controller!.ZoomFactor = Math.Clamp(root.GetProperty("factor").GetDouble(), MinZoom, MaxZoom);
                     break;
-                case "shown":
-                    GameShown?.Invoke();
-                    if (!_hinted)
-                    {
-                        _hinted = true;
-                        Toast(Hint, 6000);
-                    }
-
+                case "shown" when !_hinted:
+                    _hinted = true;
+                    Toast(Hint, 6000);
+                    break;
+                case "settled":
+                    GameSettled?.Invoke();
                     break;
                 case "log" when _pageLogLines++ < MaxPageLogLines:
                     var text = root.GetProperty("text").GetString() ?? string.Empty;

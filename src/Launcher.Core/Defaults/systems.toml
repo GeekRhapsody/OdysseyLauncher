@@ -1821,6 +1821,14 @@ emulator = "retroarch-wasm4"
 screenscraper_id = 262
 launchbox_platforms = ["WASM-4"]
 
+# Games on web pages, a .url file each. Not "browser", nor IGDB's 82: RomM's Browser platform is flash's by that id
+# (docs/ARCHITECTURE.md A5, "Browser games").
+[systems.webgames]
+name = "Browser Games"
+description = "Games played on a web page, from small free ones on itch.io to full 3D games made with Three.js, Unity or Godot. Each is an internet shortcut, opened full screen in the launcher's own browser, which starts the game and shows only the game."
+extensions = [".url"]
+emulator = "odyssey-browser"
+
 [systems.wii]
 name = "Wii"
 manufacturer = "Nintendo"

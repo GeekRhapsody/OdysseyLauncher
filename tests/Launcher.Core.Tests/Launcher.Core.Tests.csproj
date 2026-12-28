@@ -27,6 +27,8 @@
     <ProjectReference Include="..\FakeEmulator\FakeEmulator.csproj" ReferenceOutputAssembly="false" />
     <!-- The update helper, run as a process by the update tests (UpdaterHelper.OutputDir). -->
     <ProjectReference Include="..\..\src\Launcher.Updater\Launcher.Updater.csproj" ReferenceOutputAssembly="false" />
+    <!-- The browser for games on web pages: its classes tested here, and its program run by OdysseyBrowserTests. -->
+    <ProjectReference Include="..\..\src\Launcher.Browser\Launcher.Browser.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -51,6 +53,7 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="FakeEmulatorDir" Value="$(MSBuildThisFileDirectory)..\FakeEmulator\bin\$(Configuration)\net10.0" />
+    <AssemblyMetadata Include="BrowserDir" Value="$(MSBuildThisFileDirectory)..\..\src\Launcher.Browser\bin\$(Configuration)\net10.0" />
     <AssemblyMetadata Include="UpdaterDir" Value="$(MSBuildThisFileDirectory)..\..\src\Launcher.Updater\bin\$(Configuration)\net10.0" />
   </ItemGroup>
 

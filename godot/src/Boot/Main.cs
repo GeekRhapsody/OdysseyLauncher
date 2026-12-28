@@ -142,6 +142,9 @@ public partial class Main : Node3D
         if (OS.HasFeature("editor"))
         {
             Launcher.Core.Launching.Saves.SigilSaves.UseEditorFolder(ProjectSettings.GlobalizePath("res://.godot/mono/temp/bin/Debug"));
+            // Where a build puts OdysseyBrowser.exe, which an export has beside the launcher.
+            Launcher.Core.Config.ConfigSources.UseEditorFolder(
+                Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "src", "Launcher.Browser", "bin", "Debug", "net10.0")));
         }
 
         var options = _options;

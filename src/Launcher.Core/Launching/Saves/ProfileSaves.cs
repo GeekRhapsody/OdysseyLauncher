@@ -80,6 +80,12 @@ public static partial class ProfileSaves
     /// <summary>Mednafen: <c>filesys.path_sav</c> and <c>filesys.path_state</c>, which it saves in mednafen.cfg, so that's guarded.</summary>
     public const string Mednafen = "mednafen";
 
+    /// <summary>
+    /// The launcher's own browser: a folder a player for all browser games, outside the save root, so a launch asks
+    /// <see cref="Launching.OdysseyBrowser.Prepare"/> and never <see cref="Prepare"/>.
+    /// </summary>
+    public const string OdysseyBrowser = "odyssey-browser";
+
     /// <summary>A profile system folder's savestates, for the emulators that keep them apart (not RetroArch).</summary>
     public const string StatesFolder = "states";
 
@@ -99,7 +105,7 @@ public static partial class ProfileSaves
 
     /// <summary>Every kind the launcher knows, for checking a profile's <c>saves</c>.</summary>
     public static IReadOnlyList<string> Kinds { get; } =
-        [RetroArch, Dolphin, Mame, Mednafen, Eden, Pcsx2, Ppsspp, DuckStation, Vita3K, Azahar, Rpcs3, Cemu, Xemu, Xenia];
+        [RetroArch, Dolphin, Mame, Mednafen, Eden, Pcsx2, Ppsspp, DuckStation, Vita3K, Azahar, Rpcs3, Cemu, Xemu, Xenia, OdysseyBrowser];
 
     /// <summary>A profile's folder for a system's saves: <c>&lt;save root&gt;/&lt;profile&gt;/&lt;system&gt;</c>.</summary>
     public static string Folder(string saveRoot, string profileId, string systemId) => Path.Combine(saveRoot, profileId, systemId);

@@ -397,6 +397,9 @@ model = "models/systems/scummvm.glb"           # built by tools/console-models/s
 [systems.tic80]
 model = "models/systems/tic80.glb"             # TIC-80's mascot made solid in its pixels; its clip drops a cartridge into its top and plays a game on its face
 
+[systems.webgames]
+model = "models/systems/webgames.glb"          # built by tools/console-models/webgames.py: games on web pages have no hardware, so a browser's window made solid; its clip clicks the page's play button and the game leaps out of the window
+
 [systems.wasm4]
 model = "models/systems/wasm4.glb"             # WASM-4's emblem made a handheld; its clip picks it up, presses its buttons and turns it round to the game on its back
 

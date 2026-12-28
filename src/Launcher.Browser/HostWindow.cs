@@ -8,7 +8,7 @@ namespace Launcher.Browser;
 /// <summary>
 /// The borderless black window the browser fills, on the screen that has the foreground window (the launcher's), and
 /// its message loop. Awaits on its thread come back to it: it's also the thread's synchronisation context.
-/// Plain Win32, as WinForms can't be compiled ahead of time.
+/// Plain Win32: WinForms would need a Windows-only project, and the solution builds on Linux too.
 /// </summary>
 internal sealed unsafe class HostWindow : SynchronizationContext
 {

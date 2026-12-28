@@ -53,13 +53,18 @@ internal sealed class PadLoop(Func<PadState> read, Func<bool> isActive, PadCurso
             last = now;
 
             // Nothing is held while the player is in another window, which also lets go of the mouse's buttons.
-            var pad = isActive() ? read() : default;
-            Hotkeys(pad, seconds);
-            cursor.Update(pad, seconds);
+            Step(isActive() ? read() : default, seconds);
         }
 
         cursor.Update(default, 0);
         _ = timeEndPeriod(1);
+    }
+
+    /// <summary>One reading of the pad, held for <paramref name="seconds"/> since the last.</summary>
+    internal void Step(in PadState pad, double seconds)
+    {
+        Hotkeys(pad, seconds);
+        cursor.Update(pad, seconds);
     }
 
     private void Hotkeys(in PadState pad, double seconds)

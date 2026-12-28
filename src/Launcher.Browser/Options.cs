@@ -8,16 +8,17 @@ namespace Launcher.Browser;
 /// <param name="WholePage">Show the page as it is, without looking for the game on it.</param>
 /// <param name="BrowserAutoplay">Leave sound to the browser's own rule: none until the player presses something.</param>
 /// <param name="Offscreen">Testing: run out of sight at this size, muted, never touching the real mouse or the focus.</param>
-/// <param name="DebugPort">Testing: the DevTools protocol's port, or 0.</param>
-/// <param name="PadScript">Testing: a <see cref="Browser.PadScript"/> played instead of the real pads.</param>
+/// <param name="DebugPort">Testing, in Debug builds only, as other programs can drive the page through it: the DevTools protocol's port, or 0.</param>
+/// <param name="PadScript">Testing: a <see cref="Browser.PadScript"/> played instead of the real pads, once the game has settled.</param>
 internal sealed record Options(
     string Url, string Profile, string LogFile, bool WholePage, bool BrowserAutoplay, (int Width, int Height)? Offscreen,
     int DebugPort, PadScript? PadScript)
 {
+    /// <summary>For a run by hand: the launcher gives both of them (Launcher.Core's <c>OdysseyBrowser.Prepare</c>).</summary>
     private static readonly string DataFolder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OdysseyBrowserPrototype");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OdysseyLauncher");
 
-    public static string DefaultLogFile { get; } = Path.Combine(DataFolder, "browser.log");
+    public static string LogFileOf(string[] args) => Path.GetFullPath(Value(args, "--log") ?? Path.Combine(DataFolder, "logs", "browser.log"));
 
     public static bool TryParse(string[] args, [NotNullWhen(true)] out Options? options, out string error)
     {
@@ -26,19 +27,20 @@ internal sealed record Options(
         {
             var target = args.SingleOrDefault(arg => !arg.StartsWith("--", StringComparison.Ordinal))
                 ?? throw new FormatException("give a .url file or an address");
-            string? Value(string name) =>
-                args.LastOrDefault(arg => arg.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
-
-            var size = Value("--offscreen")?.Split('x').Select(part => int.Parse(part, CultureInfo.InvariantCulture)).ToArray();
+            var size = Value(args, "--offscreen")?.Split('x').Select(part => int.Parse(part, CultureInfo.InvariantCulture)).ToArray();
             options = new Options(
                 ReadTarget(target),
-                Path.GetFullPath(Value("--profile") ?? Path.Combine(DataFolder, "profile")),
-                Path.GetFullPath(Value("--log") ?? DefaultLogFile),
+                Path.GetFullPath(Value(args, "--profile") ?? Path.Combine(DataFolder, "browser", "shared")),
+                LogFileOf(args),
                 args.Contains("--whole-page"),
                 args.Contains("--browser-autoplay"),
                 size is null ? null : (size[0], size[1]),
-                int.Parse(Value("--debug-port") ?? "0", CultureInfo.InvariantCulture),
-                Value("--pad-script") is { } script ? PadScript.Parse(script) : null);
+#if DEBUG
+                int.Parse(Value(args, "--debug-port") ?? "0", CultureInfo.InvariantCulture),
+#else
+                0,
+#endif
+                Value(args, "--pad-script") is { } script ? PadScript.Parse(script) : null);
             error = string.Empty;
             return true;
         }
@@ -48,6 +50,9 @@ internal sealed record Options(
             return false;
         }
     }
+
+    private static string? Value(string[] args, string name) =>
+        args.LastOrDefault(arg => arg.StartsWith(name + "=", StringComparison.Ordinal))?[(name.Length + 1)..];
 
     /// <summary>The address itself, or the one in an internet shortcut. Web addresses only: a shortcut can hold any scheme.</summary>
     private static string ReadTarget(string target)

@@ -1464,3 +1464,18 @@ This checks what the fake emulator can't: a real sign-in, and what a real RetroA
 8. **The launcher closed.** Start a game, end the launcher from Task Manager, then quit the game. Start the launcher and play any RetroArch game: afterwards `retroarch.cfg` is as in step 1.
 9. **PCSX2 and Dolphin.** With each closed, note `[Achievements]` in PCSX2's `inis/PCSX2.ini` (and whether `inis/secrets.ini` has a `Token`) and in Dolphin's `Config/RetroAchievements.ini`. Play a PS2 game its tab says is supported, and a GameCube one: each greets the player by name, and an unlock shows on their tab. Afterwards the files say what they did. Then a PS2 savestate with PCSX2's hardcore mode on: it loads without asking, and hardcore is on again for the next game.
 10. **PPSSPP** (2.0 or later). In the player's memory stick (their `psp` save folder, `SYSTEM`), note `[Achievements]` in `ppsspp.ini` and whether `ppsspp_retroachievements.dat` is there. Play a PSP game its tab says is supported: it greets the player by name, and an unlock shows on the tab. Afterwards both are as they were, and the controls and settings haven't changed. Play as a second player, who sees their own name, or nothing if they aren't signed in. Then start from a savestate: it loads, and hardcore mode is on again for the next game.
+
+## Browser games
+
+This checks what the tests can't: a real pad, the real pointer and the foreground (ARCHITECTURE.md A5, "Browser games"; about 45 minutes). You need Windows 11, an Xbox-style pad and two profiles.
+
+1. **Three games.** In the ROM folder's `webgames` folder, make internet shortcuts to `https://sirtanta.github.io/ironbound-releases/play/`, `https://one-screw-short.itch.io/paint-happens` and `https://opengame.io/@jmarston/meltaway` (drag each address from a browser into the folder). Rescan: Browser Games shows with three games. Look at its card in the Console, Slab and Classic View themes.
+2. **Play.** Launch each. "Starting…" shows, then only the game, full screen, with sound, and no pointer over it. Paint Happens starts with no "Run game" click. Meltaway's first load takes about a minute, with its own loading screen.
+3. **Quit.** Hold View and Menu for a second: the launcher is back in front, in the same place, and the game counts as played. Alt+F4 does the same.
+4. **The cursor.** In Paint Happens, View and the right stick's press: the pointer is in the middle, and the game ignores the pad. Click a menu with A, scroll with the right stick, and look around in a match with the left stick. The same buttons turn it off, and the pad plays again.
+5. **Reload.** Hold View and the left stick's press for a second: the page loads again.
+6. **Two players.** Get somewhere in Ironbound as one profile, quit, and play it as the other: it starts from the beginning. Back as the first, the progress is there.
+7. **Leave it.** Play with the pad alone for longer than Windows waits to turn the screen off: it stays on.
+8. **What can't work.** A shortcut to `steam://rungameid/10` in the folder: the launcher says it has no web address. With the network off, a game shows the browser's own error page, and View and Menu quit it.
+9. **The release.** After the first release with it, check for updates in the version before: once updated, step 2 works.
+10. **On the Steam Deck**, handheld and docked at 4K: Paint Happens plays smoothly. If it doesn't at 4K, note how it does with the screen at 1080p.

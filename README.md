@@ -67,7 +67,7 @@ Saves sync for RetroArch, Mednafen, PCSX2, DuckStation, PPSSPP, Dolphin, Azahar,
 
 ### Your collection
 
-- 174 systems are built in, from the Channel F to the PlayStation 5, Windows and Steam included.
+- 175 systems are built in, from the Channel F to the PlayStation 5, Windows, Steam and games on web pages included.
 - Multi-disc games, and PS3, PS4 and PS5 game folders, show as one game.
 - Titles are cleaned up from No-Intro and Redump names and sorted naturally.
 - Sort systems by name, maker or year, and games by title, release date, last played, time played or date added.
@@ -221,6 +221,7 @@ The Classic View theme's system logos come from [es-theme-carbon](https://github
 - [Lucide](https://lucide.dev) for the status icons (ISC) and [Kenney](https://kenney.nl)'s Input Prompts for the button icons (CC0).
 - [FFmpeg](https://ffmpeg.org) (LGPL 2.1 or later) and [PDFium](https://pdfium.googlesource.com/pdfium/) (BSD 3-clause and Apache 2.0, built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries)) for videos and manuals in the Linux AppImage, unmodified; the AppImage carries their licences and source details.
 - [sigil](https://github.com/rommapp/argosy-sigil) by the RomM project (MPL-2.0), unmodified, for converting saves between emulators. Its source is at that link, in the release with the same version; its licences are in `licenses/sigil` in the Windows package's data folder and in `usr/share/licenses/sigil` in the AppImage.
+- [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), which plays browser games on Windows. Its SDK's licence (BSD-style) is in `licenses/webview2` in the Windows package.
 - [LibGit2Sharp](https://github.com/libgit2/libgit2sharp) (MIT) and [libgit2](https://libgit2.org) (GPLv2 with a linking exception) for downloading themes.
 - [Ludusavi](https://github.com/mtkennerly/ludusavi)'s manifest, compiled from [PCGamingWiki](https://www.pcgamingwiki.com), for where PC games keep their saves.
 - [libretro](https://www.libretro.com)'s core information and docs (MIT) for the firmware list.

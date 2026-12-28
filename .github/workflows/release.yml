@@ -198,6 +198,12 @@ jobs:
           if (-not $updater) { throw "The export has no OdysseyUpdater.exe: the odyssey_export addon couldn't publish it (see the export's log)." }
           # A Native AOT helper is one file of a few MB; a framework-dependent apphost is about 150 KB and needs .NET.
           if ($updater.Length -lt 1MB) { throw "OdysseyUpdater.exe is only $($updater.Length) bytes: it wasn't published with Native AOT." }
+          # The browser for games on web pages, published by the same addon as one file with its own .NET (about 11 MB).
+          # With no address to open it exits with 2, so this also checks that the trimmed program starts.
+          $browser = Get-Item (Join-Path $out 'OdysseyBrowser.exe') -ErrorAction SilentlyContinue
+          if (-not $browser -or -not (Test-Path (Join-Path $out 'WebView2Loader.dll'))) { throw "The export has no OdysseyBrowser.exe with its WebView2Loader.dll: the odyssey_export addon couldn't publish it (see the export's log)." }
+          $started = Start-Process $browser.FullName -ArgumentList "--log=$env:RUNNER_TEMP\browser.log" -PassThru -Wait
+          if ($started.ExitCode -ne 2) { throw "OdysseyBrowser.exe exited with $($started.ExitCode) instead of 2: it doesn't start." }
           $sigil = Get-ChildItem $out -Recurse -Include sigil.dll, THIRD_PARTY_LICENSES
           if ($sigil.Count -ne 2) { throw 'The Windows export has no sigil.dll with its licences (Launcher.Core.csproj).' }
 

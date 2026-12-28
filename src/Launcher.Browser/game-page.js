@@ -86,17 +86,18 @@
   };
 
   if (!isPage) {
-    // The page can't look into another site's frame, so the frame says how much of itself its game fills.
+    // The page can't look into another site's frame, so the frame says when it has something to show, a game or words
+    // (a loading screen), and how much of itself its game fills. A frame too busy loading to answer says nothing.
     if (window.parent !== window.top) return;
-    let reports = 0;
+    let reports = 0, looks = 0;
     const timer = setInterval(() => {
       const game = biggest(200, 160);
-      if (game) {
-        const box = game.getBoundingClientRect();
-        window.top.postMessage({ odysseyGame: [box.width, box.height, innerWidth, innerHeight] }, '*');
-        reports++;
+      const box = game && game.getBoundingClientRect();
+      if (game) reports++;
+      if (game || (document.body && document.body.innerText.trim())) {
+        window.top.postMessage({ odysseyGame: game ? [box.width, box.height, innerWidth, innerHeight] : [] }, '*');
       }
-      if (reports >= 60) clearInterval(timer);
+      if (reports >= 60 || ++looks >= 180) clearInterval(timer);
     }, 1000);
     return;
   }
@@ -132,12 +133,12 @@
 
   // ---- Showing only the game ----
 
-  const Fills = 0.9, TickMs = 500, GiveUpMs = 10000, SlowPageMs = 6000, RetryClickMs = 3000, MaxClicks = 3;
+  const Fills = 0.9, TickMs = 500, GiveUpMs = 10000, SlowPageMs = 6000, RetryClickMs = 3000, MaxClicks = 3, SilentGameMs = 30000;
   const StartText = /^(run|play|start|launch)( (the )?game)?( now)?!?$/i;
   const sheet = new CSSStyleSheet();
   const began = performance.now();
-  let cover = null, isShown = false;
-  let game = null, itsSize = null, isFitted = false, sameReports = 0, lastReport = '';
+  let cover = null, isShown = false, isSettled = false;
+  let game = null, taken = 0, itsSize = null, isFitted = false, sameReports = 0, lastReport = '';
   let clicks = 0, lastClick = -Infinity, lastFound = null, lastBox = '';
 
   const show = why => {
@@ -146,6 +147,12 @@
     if (cover) cover.remove();
     log(why);
     tell({ kind: 'shown' });
+  };
+
+  // The game is at its place and size for good, which scripted pads wait for.
+  const settle = () => {
+    if (!isSettled) tell({ kind: 'settled' });
+    isSettled = true;
   };
 
   const place = rules => sheet.replaceSync(`
@@ -169,6 +176,7 @@
     const factor = Math.min(innerWidth / width, innerHeight / height);
     log(`fitted ${Math.round(width)}x${Math.round(height)}, zoom ${factor.toFixed(2)}`);
     tell({ kind: 'zoom', factor });
+    settle();
   };
 
   const fillsWindow = box => box.width >= innerWidth * Fills && box.height >= innerHeight * Fills;
@@ -197,8 +205,9 @@
     for (let up = game.parentElement; up && up !== document.documentElement; up = up.parentElement) up.setAttribute('data-odyssey', 'holder');
     if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     if (isCanvas) fit(itsSize); else fill();
-    if (!isCanvas) game.focus({ preventScroll: true });
-    show('only the game is showing');
+    taken = performance.now();
+    if (isCanvas) show('only the game is showing');
+    else game.focus({ preventScroll: true }); // it shows once the frame says it has something to
   };
 
   const release = () => {
@@ -214,13 +223,18 @@
     const report = event.data && event.data.odysseyGame;
     if (!Array.isArray(report)) return;
     event.stopImmediatePropagation();
-    if (!game || isFitted || event.source !== game.contentWindow) return;
+    if (!game || event.source !== game.contentWindow) return;
+    show('only the game is showing');
+    if (isFitted || !report.length) return;
     const [width, height, frameWidth, frameHeight] = report.map(Number);
     if (Math.abs(frameWidth - innerWidth) > 2) return;
     sameReports = lastReport === report.join() ? sameReports + 1 : 0;
     lastReport = report.join();
     if (sameReports !== 3) return;
-    if (width >= frameWidth * Fills || height >= frameHeight * Fills) return log('the game fills the window by itself');
+    if (width >= frameWidth * Fills || height >= frameHeight * Fills) {
+      log('the game fills the window by itself');
+      return settle();
+    }
     fit(fillsWindow({ width: itsSize[0], height: itsSize[1] }) ? [width, height] : itsSize);
   }, true);
 
@@ -240,11 +254,18 @@
     const now = performance.now();
     if (game) {
       if (!game.isConnected) release();
+      else if (now - taken > SilentGameMs) {
+        show('the game has said nothing: showing it as it is');
+        settle();
+      }
       return;
     }
     const found = biggest(400, 300);
     const box = found && found.getBoundingClientRect();
-    if (found && found.tagName === 'CANVAS' && fillsWindow(box)) return show('the page is the game');
+    if (found && found.tagName === 'CANVAS' && fillsWindow(box)) {
+      show('the page is the game');
+      return settle();
+    }
 
     const isLoaded = document.readyState === 'complete' || now - began > SlowPageMs;
     if (isLoaded && clicks < MaxClicks && now - lastClick > RetryClickMs) {
@@ -262,11 +283,17 @@
     const isStill = found === lastFound && size === lastBox;
     [lastFound, lastBox] = [found, size];
     if (found && isLoaded && isStill && now - lastClick > 2 * TickMs) return take(found);
-    if (now - Math.max(began, lastClick) > GiveUpMs) show('no game found: showing the page');
+    if (now - Math.max(began, lastClick) > GiveUpMs) {
+      show('no game found: showing the page');
+      settle();
+    }
   };
 
   if (wholePage) {
-    addEventListener('load', () => show('showing the whole page'));
+    addEventListener('load', () => {
+      show('showing the whole page');
+      settle();
+    });
     return;
   }
   cover = overlay({ inset: '0', background: '#000', 'line-height': '100vh' });

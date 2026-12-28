@@ -1,3 +1,4 @@
+using Microsoft.Web.WebView2.Core;
 using static Launcher.Browser.NativeMethods;
 
 namespace Launcher.Browser;
@@ -28,8 +29,8 @@ internal sealed class Session
         _window.Focused += _view.Focus;
         _window.CloseAsked += () => Quit("Windows");
         _view.QuitAsked += Quit;
-        _view.Failed += Fail;
-        _view.GameShown += () => options.PadScript?.Start();
+        _view.Failed += reason => Fail(reason);
+        _view.GameSettled += () => options.PadScript?.Start();
 
         if (options.Offscreen is null)
         {
@@ -52,7 +53,7 @@ internal sealed class Session
         catch (Exception e)
         {
             Log.Write("Failed: " + e);
-            return 1;
+            return ExitCode.Failed;
         }
     }
 
@@ -63,7 +64,11 @@ internal sealed class Session
             // A pad isn't input to Windows, which would turn the screen off or start the screen saver mid-game.
             SetThreadExecutionState(EsContinuous | EsDisplayRequired | EsSystemRequired);
             _pads.Start();
-            await _view.OpenAsync();
+            await _view.OpenAsync().ConfigureAwait(true);
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            Fail("WebView2 isn't on this computer", ExitCode.NoWebView2);
         }
         catch (Exception e)
         {
@@ -73,10 +78,10 @@ internal sealed class Session
 
     private void OnWindow(Action action) => _window.Post(static state => ((Action)state!)(), action);
 
-    private void Fail(string reason)
+    private void Fail(string reason, int exitCode = ExitCode.Failed)
     {
         Log.Write("Failed: " + reason);
-        _exitCode = 1;
+        _exitCode = exitCode;
         _window.Close();
     }
 
@@ -91,7 +96,7 @@ internal sealed class Session
         Log.Write("Quit, asked by " + by);
         try
         {
-            await _view.CloseAsync();
+            await _view.CloseAsync().ConfigureAwait(true);
         }
         catch (Exception e)
         {
