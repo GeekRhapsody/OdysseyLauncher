@@ -117,13 +117,17 @@ def base():
     return view.reg
 
 
-def brushed(view):
-    """The aluminium's fine grain, the same at each height whatever region it's drawn in."""
+def brushed(view, half, y0, y1):
+    """The aluminium, a sheet half to each side and from y0 to y1: its slow gradient, as photographed (dimmest at the left, brightest past the
+    middle, a little lighter at the back), under its fine grain. Both are the same at each place whatever region it's drawn in."""
     w, h = view.reg.img.size
     grain = np.random.default_rng(52).normal(0.0, 1.0, 1600)
     up = np.linspace(view.y1, view.y0, h) * 6.0 % 1599
     rows = grain[up.astype(int)] * (1 - up % 1) + grain[up.astype(int) + 1] * (up % 1)
-    tone = 1.0 + 0.02 * rows[:, None, None]
+    along = np.linspace(view.x0, view.x1, w) / half
+    across = np.linspace(view.y1, view.y0, h) - (y0 + y1) / 2
+    sheen = 0.945 + 0.088 * np.cos(np.pi * (along[None, :] - 0.55) / 1.55) + 0.05 * across[:, None] / (y1 - y0)
+    tone = (sheen * (1.0 + 0.02 * rows[:, None]))[..., None]
     view.reg.img = Image.fromarray(np.clip(np.ones((h, w, 3)) * C["silver"] * tone, 0, 255).astype(np.uint8)).convert("RGBA")
     view.reg.draw = ImageDraw.Draw(view.reg.img)
 
@@ -150,7 +154,7 @@ def lettering(view, k=1.0, x=0.0, y=0.0):
         (a, b), (c, d) = at(x0, y0), at(x1, y1)
         logo(view, mask, name, a, c, b, d)
     figures(view, mask, lambda u, v: view.p(*at(u, v)))
-    pressed(view, mask)
+    pressed(view, mask, 0.42)
     (a, b), (c, d) = at(BAR[0] - 0.9, BAR[2] - 0.9), at(BAR[1] + 0.9, BAR[3] + 0.7)
     view.box(a, c, b, d, shade(C["silver"], -0.4))
     view.box(a + 0.3 * k, c, b, b + 0.5 * k, shade(C["silver"], 0.5))
@@ -160,7 +164,7 @@ def lettering(view, k=1.0, x=0.0, y=0.0):
 
 def band(name):
     view = View(name, C["silver"])
-    brushed(view)
+    brushed(view, L.END, *L.BAND)
     if name == "letters":
         lettering(view)
     return view.reg
@@ -169,7 +173,7 @@ def band(name):
 def strip():
     """The controller's aluminium strip."""
     view = View("strip", C["silver"])
-    brushed(view)
+    brushed(view, view.x1, view.y0, view.y1)
     lettering(view, SMALL, 74.5, 2.6)
     return view.reg
 

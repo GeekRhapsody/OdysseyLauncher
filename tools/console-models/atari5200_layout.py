@@ -131,7 +131,7 @@ def lit(n):
 
 # Matched to the photographs in the launcher, whose lights are cool: the aluminium and the plastic are warmer here than they show.
 COLOURS = dict(case="#42423F", front="#2D3A3B", side="#41413F", gloss="#2B2B2A", joint="#1E1E1E", seam="#343433", dark="#111112", window="#3A3A38", key="#3C3C3A",
-               knob="#484846", boot="#2F2F2F", cable="#3A3A39", cart="#383837", silver="#CCCBBA", pin="#C9C6BE", orange="#E08A5A", fire="#E2452C",
+               knob="#484846", boot="#2F2F2F", cable="#3A3A39", cart="#383837", silver="#B8B7A8", pin="#C9C6BE", orange="#E08A5A", fire="#E2452C",
                yellow="#F0D93C", green="#4FA57C", red="#D8434B")
 
 ATLAS = 2048
