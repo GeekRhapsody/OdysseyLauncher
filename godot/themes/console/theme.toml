@@ -501,7 +501,8 @@ model = "models/systems/snes.glb"               # built by tools/console-models/
 model = "models/systems/sfc.glb"                # built by tools/console-models/snes.py (sfc): the Super Famicom, the same console and controller as Japan printed them; its focused clip is the same
 
 [systems.gameandwatch]
-model = "models/systems/gameandwatch.glb"      # built by tools/console-models/gameandwatch.py: a Game & Watch Multi Screen in Donkey Kong II's colours, open, a made-up game on its screens; its focused clip plays the game, then shuts with a snap and springs open again
+model = "models/systems/gameandwatch.glb"      # built by tools/console-models/gameandwatch.py: a Game & Watch Multi Screen in Donkey Kong II's colours, open; its focused clip plays a made-up game, then shuts with a snap and springs open again
+video = "videos/gameandwatch.mp4"             # its two screens, the upper over the lower (gameandwatch_video.py)
 
 [systems.sgb]
 model = "models/systems/sgb.glb"               # built by tools/console-models/sgb.py: the Super Game Boy in the European Super Nintendo's slot (snes.py's); its focused clip drops a Game Boy cartridge into it and switches on, then takes the cartridge out

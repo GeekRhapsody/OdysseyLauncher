@@ -1,212 +1,377 @@
-"""The Game & Watch's printing and screens, for the console theme's Game & Watch model
-(tools/console-models/gameandwatch.py).
+"""The Game & Watch's printing, for the console theme's model (tools/console-models/gameandwatch.py).
 
-Draws its atlas, its regions as gameandwatch_layout.py places them, each in millimetres as the model's planar UVs map
-it: the lower half's face (the brown panels, GAME & WATCH, CONTROLLER, the buttons' names and their rings, ALARM and
-ACL, JUMP, the Nintendo plate, the ribbon along its back, its screen at rest showing the clock) and the upper half's
-(the title plate, ODYSSEY, the raised side panels, the screws, its screen at rest); the screens while the game's played,
-three frames each (an LCD's black segments, the ship along the bottom and the rocks falling at the top, over the
-printed backdrop of a made-up game, Odyssey); and the swatches small parts take their colour from. Run it with the
-system Python (Pillow):
+gameandwatch_print.png is laid out as gameandwatch_layout.REGIONS says, each region in the millimetres of its view: the lower half's face (the
+two metal sheets, brown and white with a bare metal line between, GAME & WATCH's badge, the collars round the keys, their names, Nintendo's
+plate), the upper half's (the title, ODYSSEY in place of the real game's), the metal plate on the lid's back (GAME & WATCH, Nintendo and
+MULTI SCREEN as on the real one, over a made-up picture), the underside, the +Control Pad's arrows, a screw's head, the ribbon between the
+halves, and swatches. gameandwatch_still.png is the video's first frame (gameandwatch_video.py), the clock.
+
+GAME & WATCH is Wikimedia Commons' Game_and_watch_logo.svg (gameandwatch_logo.svg) and Nintendo's name nintendo_logo.svg, both public domain as
+text logos; the larger keys' names are traced from a public domain photograph (gameandwatch_lettering.svg). Run it with the system Python (Pillow,
+numpy, ImageMagick):
 
     python tools/console-models/gameandwatch_print.py <out folder>
-
-It writes gameandwatch_print.png there.
 """
 
 import math
 import os
-import random
+import re
 import sys
 
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gameandwatch_layout as L  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import Region  # noqa: E402
+from atari7800_print import margin  # noqa: E402
+from dreamcast_print import mask  # noqa: E402
+from ds_lite_print import View  # noqa: E402
+from gameandwatch_video import Screens  # noqa: E402
 
-BROWN = rgb(L.COLOURS["case"])
-CREAM = (232, 226, 210)
-PANEL = (240, 236, 224)
-INK = (64, 40, 30)
-SEGMENT = (24, 26, 22)
-LCD = (200, 204, 184)
-
-
-# ---- The LCD screens -------------------------------------------------------------------------------------------------
-
-SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+HERE = os.path.dirname(os.path.abspath(__file__))
+CREAM, WHITE, BROWN = (236, 231, 219), (229, 226, 226), (92, 54, 37)
+METAL, CHAMPAGNE = (186, 166, 138), (206, 180, 143)             # the bare metal of the badge and the lines; the lid's plate, warmer
+BLACK, INK = (30, 28, 27), (38, 32, 30)
+GROOVE, EDGE = (176, 171, 160), (250, 247, 238)                 # a moulded line's shaded side, and its lit one
+TONES = dict(brown=BROWN, cream=CREAM, well=(196, 190, 178), dark=(22, 21, 20), key=(34, 32, 30), rubber=(42, 40, 39), metal=METAL, steel=(150, 152, 156),
+             white=WHITE, bore=(40, 22, 14))
 
 
-def digit(reg, ch, x, y, w, h, colour):
-    """A seven-segment digit, w x h, its top left at (x, y)."""
-    t = w * 0.16
-    segs = {"a": (x + t, y, x + w - t, y + t), "g": (x + t, y + h / 2 - t / 2, x + w - t, y + h / 2 + t / 2),
-            "d": (x + t, y + h - t, x + w - t, y + h), "f": (x, y + t, x + t, y + h / 2 - t / 2),
-            "b": (x + w - t, y + t, x + w, y + h / 2 - t / 2), "e": (x, y + h / 2 + t / 2, x + t, y + h - t),
-            "c": (x + w - t, y + h / 2 + t / 2, x + w, y + h - t)}
-    for s in SEGMENTS[ch]:
-        x0, y0, x1, y1 = segs[s]
-        reg.rect_(x0, y0, x1, y1, colour, r=t * 0.3)
+def view(name, colour):
+    x, y, w, h = L.REGIONS[name]
+    return View((x, y, h, w) if name in L.ON_SIDE else (x, y, w, h), L.VIEWS[name], colour)
 
 
-def backdrop(reg, w, h, upper):
-    """The printed picture behind the LCD: a pale planet and stars above, the ground's line below."""
-    rng = random.Random(23 if upper else 29)
-    for _ in range(26):
-        reg.circle(rng.uniform(1.0, w - 1.0), rng.uniform(1.0, h - 1.0), 0.25, (150, 160, 190))
-    if upper:
-        reg.circle(w * 0.78, h * 0.32, h * 0.22, (232, 176, 140))
-        reg.draw.arc(reg.box(w * 0.78 - h * 0.4, h * 0.32 - h * 0.08, w * 0.78 + h * 0.4, h * 0.32 + h * 0.08), 160,
-                     380, fill=(210, 160, 200), width=reg.width(0.5))
-    else:
-        reg.line([(0.0, h - 5.0), (w, h - 5.0)], (150, 130, 110), 0.8)
-        for k in range(9):
-            reg.line([(k * w / 8, h - 5.0), (k * w / 8 - 3.0, h)], (170, 150, 130), 0.4)
+def stamped(v, ink, x, y, wide, colour, high=None):
+    """A mask in a view, its middle at (x, y), wide millimetres across."""
+    reg = v.reg
+    w, h = round(wide * reg.sx), round((high or wide * ink.height / ink.width) * reg.sy)
+    px, py = reg.p(*v.at(x, y))
+    reg.img.paste(Image.new("RGBA", (w, h), colour + (255,)), (round(px - w / 2), round(py - h / 2)), ink.resize((w, h), Image.LANCZOS))
 
 
-def ship_segment(reg, x, y, s, colour):
-    """The ship as an LCD segment: an arrowhead pointing up, s tall, its middle at (x, y)."""
-    reg.poly([(x, y - s / 2), (x + s * 0.42, y + s / 2), (x, y + s * 0.28), (x - s * 0.42, y + s / 2)], colour)
+def traced(name):
+    """A word of gameandwatch_lettering.svg as a mask, cropped to its ink."""
+    source = open(os.path.join(HERE, "gameandwatch_lettering.svg"), encoding="utf-8").read()
+    path = re.search(rf'id="{name}"[^>]* d="([^"]+)"', source).group(1)
+    loops = [np.array([[float(n) for n in p.split(",")] for p in part.strip("M ").split()]) for part in path.split("z") if part.strip()]
+    low, high = np.min([p.min(0) for p in loops], 0), np.max([p.max(0) for p in loops], 0)
+    k = 2000 / (high[0] - low[0])
+    ink = np.zeros((round((high[1] - low[1]) * k) + 1, 2001), bool)
+    for loop in loops:                                          # inside an odd number of loops
+        one = Image.new("1", ink.shape[::-1])
+        ImageDraw.Draw(one).polygon([tuple(p) for p in (loop - low) * k], fill=1)
+        ink ^= np.asarray(one)
+    return Image.fromarray((ink * 255).astype(np.uint8))
 
 
-def rock_segment(reg, x, y, s, colour):
-    points = [(x + s / 2 * math.cos(a) * (0.8 + 0.2 * ((k * 7) % 3) / 2), y + s / 2 * math.sin(a))
-              for k, a in enumerate(math.radians(36 * j) for j in range(10))]
-    reg.poly(points, colour)
+def grained(img, colour, amount, seed):
+    """The plastic's fine grain, on the pixels near a colour."""
+    a = np.asarray(img.convert("RGB")).astype(float)
+    near = np.abs(a - np.array(colour)).max(-1) < 6
+    grain = np.random.default_rng(seed).normal(0.0, amount, near.shape)
+    return Image.fromarray(np.clip(a + (grain * near)[..., None], 0, 255).astype(np.uint8))
 
 
-def lcd(upper, frame):
-    """A screen: the LCD's grey-green, the backdrop, the segments for frame (0 at rest)."""
-    w, h = L.UPPER_LCD["size"] if upper else L.LOWER_LCD["size"]
-    px = (L.SCREEN_PX[0] * 4, L.SCREEN_PX[1] * 4)
-    reg = Region((0, 0) + px, w, h, LCD)
-    backdrop(reg, w, h, upper)
-    lanes = [w * 0.25, w * 0.5, w * 0.75]
-    if upper:
-        if frame:
-            lane = (frame - 1) % 3
-            rock_segment(reg, lanes[lane], 8.0 + 9.0 * frame, 7.0, SEGMENT)
-            score = f"{frame * 10:04d}"
-            for k, ch in enumerate(score):
-                digit(reg, ch, w - 17.0 + 4.0 * k, 2.0, 3.0, 5.0, SEGMENT)
-        else:
-            for k in range(4):
-                digit(reg, "0", w - 17.0 + 4.0 * k, 2.0, 3.0, 5.0, SEGMENT)
-    else:
-        lane = {0: 1, 1: 0, 2: 1, 3: 2}[frame]
-        ship_segment(reg, lanes[lane], h - 11.0, 8.0, SEGMENT)
-        if frame == 2:                                           # a shot, going up
-            reg.rect_(lanes[lane] - 0.5, 4.0, lanes[lane] + 0.5, h - 17.0, SEGMENT)
-        if frame == 0:                                           # the clock, at rest
-            for k, ch in enumerate("1200"):
-                digit(reg, ch, 4.0 + 5.4 * k + (2.0 if k > 1 else 0.0), 3.0, 4.2, 7.0, SEGMENT)
-            reg.circle(15.5, 5.0, 0.5, SEGMENT)
-            reg.circle(15.5, 8.0, 0.5, SEGMENT)
-            reg.text("AM", "arialbd.ttf", 2.4, 1.6, 5.0, SEGMENT, anchor="lm")
-        else:
-            reg.text("GAME A", "arialbd.ttf", 2.2, 2.0, 3.0, SEGMENT, anchor="lm")
-    return reg.img.convert("RGB")
+# ---- The faces -------------------------------------------------------------------------------------------------------------------
+
+def outline(v, x0, x1, y0, y1, r):
+    """A moulded line round a sheet or a panel: shaded, its far side catching the light."""
+    v.box(x0 - 0.12, x1 + 0.12, y0 - 0.12, y1 + 0.12, line=EDGE, width=0.2, r=r + 0.12)
+    v.box(x0, x1, y0, y1, line=GROOVE, width=0.16, r=r)
 
 
-# ---- The faces -------------------------------------------------------------------------------------------------------
+def printed_sheet(v, side):
+    """One of the lower half's two metal sheets: white, its outside and top brown, the bare metal showing between them. side: -1 the left."""
+    (x0, x1), (y0, y1), b = L.SHEETS["left" if side < 0 else "right"], L.SHEETS["y"], L.BROWN
+    outline(v, x0, x1, y0, y1, L.SHEETS["r"])
+    v.box(x0, x1, y0, y1, WHITE, r=L.SHEETS["r"])
+    outside, (inner, outer) = 54.2, b["kink"]
+    shape = [(outside, y1), (b["inner"], y1), (b["inner"], inner), (b["edge"], outer), (b["edge"], y0), (outside, y0)]
+    smooth = [shape[0], shape[1]] + rounded_corner(shape[1], shape[2], shape[3], b["r"]) + rounded_corner(shape[2], shape[3], shape[4], b["r"]) + shape[4:]
+    points = [v.at(side * x, y) for x, y in smooth]
+    v.reg.poly(points, BROWN)
+    v.reg.line(points[1:-1], METAL, 0.34)
+
+
+def rounded_corner(a, b, c, r, steps=6):
+    """The corner at b between a and c, cut r back along each side and rounded."""
+    a, b, c = (np.array(p, float) for p in (a, b, c))
+    p, q = (b + (o - b) / np.linalg.norm(o - b) * r for o in (a, c))
+    return [tuple((1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q) for t in np.linspace(0, 1, steps)]
+
+
+def pill(v, x, y, w, h, colour, line=None, width=0.0):
+    v.box(x - w / 2, x + w / 2, y - h / 2, y + h / 2, colour, r=h / 2 - 0.01, line=line, width=width)
+
 
 def lower():
-    w, d = L.WIDTH, L.DEPTH
-    reg = Region(L.REGIONS["lower"], w, d, BROWN)
+    v = view("lower", CREAM)
+    for side in (-1, 1):
+        printed_sheet(v, side)
+    r = L.RIDGE
+    v.box(-r["x"], r["x"], r["y"][0], r["y"][1], (240, 236, 225))
+    for y, colour in ((r["y"][1], EDGE), (r["y"][1] - 0.18, GROOVE), (r["y"][0], (206, 201, 189))):
+        v.line([(-r["x"], y), (r["x"], y)], colour, 0.18)
 
-    def at(u, v):
-        return u + w / 2, d - v
-    reg.rect_(*at(-w / 2 + 2.5, d - 2.5), *at(w / 2 - 2.5, 2.5), CREAM, r=1.5)
-    for (u0, u1), lean in ((L.PANELS["left"], -1), (L.PANELS["right"], 1)):    # the brown panels, their inner corners cut
-        cut = 8.0
-        if lean < 0:
-            reg.poly([at(u0, d - 6.0), at(u1, d - 6.0), at(u1, 36.0), at(u1 - cut, 30.0), at(u0, 30.0)], BROWN)
+    (x0, x1), (y0, y1) = L.BADGE["x"], L.BADGE["y"]
+    v.box(x0, x1, y0, y1, METAL, r=L.BADGE["r"])
+    logo = mask("gameandwatch_logo.svg", 1400)
+    stamped(v, badge_words(logo), (x0 + x1) / 2, (y0 + y1) / 2, 11.1, INK)
+
+    d = L.DPAD
+    for grow, colour in ((0.25, METAL), (0.1, GROOVE), (0.0, CREAM)):       # the collar of the case that comes up through the sheet
+        cross(v, d["at"], d["arm"] + d["collar"] + grow, d["half"] + d["collar"] + grow, colour)
+    j = L.JUMP
+    for grow, colour in ((0.2, METAL), (0.08, GROOVE), (0.0, CREAM)):
+        v.dot(*j["at"], j["collar"] + grow, colour)
+    for y in L.SMALL["y"].values():
+        pill(v, L.SMALL["x"], y, L.SMALL["collar"][0] + 0.2, L.SMALL["collar"][1] + 0.2, (150, 140, 128))
+        pill(v, L.SMALL["x"], y, *L.SMALL["collar"], CREAM)
+    for x, y in L.HOLES.values():
+        v.dot(x, y, L.HOLE + 0.18, METAL)
+    for name, (x, y, wide) in L.WORDS.items():
+        if name in ("alarm", "acl"):                            # a millimetre high: too small to trace
+            v.word(name.upper(), 0.95, x - wide / 2, y, (214, 196, 170), wide=wide)
         else:
-            reg.poly([at(u0, d - 6.0), at(u1, d - 6.0), at(u1, 30.0), at(u0 + cut, 30.0), at(u0, 36.0)], BROWN)
-    (bu, bv), (bw, bh) = L.BADGE["at"], L.BADGE["size"]
-    reg.rect_(*at(bu - bw / 2, bv + bh / 2), *at(bu + bw / 2, bv - bh / 2), (196, 190, 176), r=0.8)
-    for k, word in enumerate(("GAME", "&", "WATCH")):
-        reg.text(word, "arialbd.ttf", 2.8, *at(bu, bv + 3.0 - 3.0 * k), INK)
-    (du, dv) = L.DPAD["at"]
-    s = L.DPAD["size"] / 2 + 1.0
-    a = L.DPAD["arm"] / 2 + 1.0
-    for x0, y0, x1, y1 in ((-s, -a, s, a), (-a, -s, a, s)):
-        reg.rect_(*at(du + x0, dv + y1), *at(du + x1, dv + y0), (200, 194, 180), r=1.0)
-    reg.text("CONTROLLER", "arialbd.ttf", 2.4, *at(du, 10.0), INK)
-    sw, sh = L.SMALL["size"]
-    for name, label in (("game_a", "GAME A"), ("game_b", "GAME B"), ("time", "TIME")):
-        u, v = L.SMALL[name]
-        reg.rect_(*at(u - sw / 2 - 0.8, v + sh / 2 + 0.8), *at(u + sw / 2 + 0.8, v - sh / 2 - 0.8), CREAM, r=sh / 2 + 0.8)
-        reg.text(label, "arialbd.ttf", 1.7, *at(u, v - sh / 2 - 1.9), CREAM)
-    for name, label in (("alarm", "ALARM"), ("acl", "ACL")):
-        u, v = L.LIGHTS[name]
-        reg.circle(*at(u, v), 0.9, (180, 176, 160))
-        reg.text(label, "arial.ttf", 1.5, *at(u, v - 2.4), CREAM)
-    (ju, jv), jr = L.JUMP["at"], L.JUMP["r"]
-    reg.circle(*at(ju, jv), jr + 1.4, (204, 198, 184))
-    reg.text("JUMP", "arialbd.ttf", 2.6, *at(ju, 10.0), INK)
-    (nu, nv), (nw, nh) = L.NINTENDO["at"], L.NINTENDO["size"]
-    reg.rect_(*at(nu - nw / 2, nv + nh / 2), *at(nu + nw / 2, nv - nh / 2), BROWN, r=nh / 2)
-    reg.rect_(*at(nu - nw / 2 + 1.0, nv + nh / 2 - 1.0), *at(nu + nw / 2 - 1.0, nv - nh / 2 + 1.0), (200, 190, 176),
-              r=nh / 2 - 1.0)
-    reg.text("Nintendo", "arialbi.ttf", 3.6, *at(nu, nv), BROWN)
-    for k in range(40):                                        # the ribbon along the back
-        u = -34.0 + 68.0 * k / 39
-        reg.rect_(*at(u - 0.5, d - 0.5), *at(u + 0.5, d - 4.0), (70, 80, 110) if k % 2 else (230, 230, 236))
-    (lu, lv), (lw, lh) = L.LOWER_LCD["at"], L.LOWER_LCD["size"]
-    reg.rect_(*at(lu - lw / 2 - 3.0, lv + lh / 2 + 3.0), *at(lu + lw / 2 + 3.0, lv - lh / 2 - 3.0), PANEL, r=1.0)
-    paste_lcd(reg, at, (lu, lv), (lw, lh), lcd(False, 0))
-    return reg
+            stamped(v, traced(name), x, y, wide, INK if name in ("controller", "jump") else (214, 196, 170))
+
+    p = L.PLATE
+    y, h = sum(p["y"]) / 2, p["y"][1] - p["y"][0]
+    pill(v, 0.0, y, 2 * p["half"] + 0.36, h + 0.36, GROOVE)
+    pill(v, 0.0, y, 2 * p["half"], h, METAL)
+    pill(v, 0.0, y, 2 * (p["half"] - p["rim"]), h - 2 * p["rim"] + 0.1, BROWN)
+    name = mask("nintendo_logo.svg", 900)
+    stamped(v, nintendo(name), 0.0, y, 13.4, (240, 232, 218))
+    v.reg.text("®", "arialbd.ttf", 1.7, *v.at(7.7, y + 0.75), (240, 232, 218))
+    v.reg.img = grained(v.reg.img, CREAM, 3.0, 1).convert("RGBA")
+    return v.reg
+
+
+def badge_words(logo):
+    """GAME & WATCH out of its rounded frame: the ink left once the frame's own is taken away."""
+    a = np.asarray(logo).copy()
+    h, w = a.shape
+    full = a[:, : round(w * 713 / 752)]                         # the frame, without the TM beside it
+    m = round(h * 0.035)
+    inner = full[m:-m, m:-m]
+    rows, cols = np.where(inner.max(1) > 60)[0], np.where(inner.max(0) > 60)[0]
+    return Image.fromarray(inner[rows[0]: rows[-1] + 1, cols[0]: cols[-1] + 1])
+
+
+def nintendo(logo):
+    """Nintendo's name out of its racetrack, which it is left clear in."""
+    a = 255 - np.asarray(logo)
+    h, w = a.shape
+    inner = a[round(h * 0.17): round(h * 0.83), round(w * 0.075): round(w * 0.925)]
+    rows, cols = np.where(inner.max(1) > 60)[0], np.where(inner.max(0) > 60)[0]
+    return Image.fromarray(inner[rows[0]: rows[-1] + 1, cols[0]: cols[-1] + 1])
+
+
+def cross(v, at, arm, half, colour):
+    x, y = at
+    v.box(x - arm, x + arm, y - half, y + half, colour, r=0.7)
+    v.box(x - half, x + half, y - arm, y + arm, colour, r=0.7)
 
 
 def upper():
-    w, d = L.WIDTH, L.DEPTH
-    reg = Region(L.REGIONS["upper"], w, d, BROWN)
-
-    def at(u, v):
-        return u + w / 2, d - v
-    reg.rect_(*at(-w / 2 + 2.5, d - 2.5), *at(w / 2 - 2.5, 2.5), CREAM, r=1.5)
-    (s0, s1) = L.SIDE["v"]
-    for (u0, u1) in (L.SIDE["left"], L.SIDE["right"]):
-        reg.rect_(*at(u0, s1), *at(u1, s0), PANEL, r=1.0, outline=shade(CREAM, -0.12), width=0.4)
-        reg.line([at(u0 + 1.0, (s0 + s1) / 2), at(u1 - 1.0, (s0 + s1) / 2)], shade(CREAM, -0.1), 0.4)
-    (tu, tv), (tw, th) = L.TITLE["at"], L.TITLE["size"]
-    reg.rect_(*at(tu - tw / 2, tv + th / 2), *at(tu + tw / 2, tv - th / 2), BROWN, r=th / 2)
-    reg.text("ODYSSEY", "arialbd.ttf", 4.0, *at(tu, tv), (236, 226, 210))
-    for u, v in L.SCREWS:
-        reg.circle(*at(u, v), 1.5, (190, 190, 194), outline=(120, 120, 124), width=0.3)
-        reg.line([at(u - 1.0, v), at(u + 1.0, v)], (110, 110, 114), 0.3)
-    (lu, lv), (lw, lh) = L.UPPER_LCD["at"], L.UPPER_LCD["size"]
-    reg.rect_(*at(lu - lw / 2 - 3.0, lv + lh / 2 + 3.0), *at(lu + lw / 2 + 3.0, lv - lh / 2 - 3.0), PANEL, r=1.0)
-    paste_lcd(reg, at, (lu, lv), (lw, lh), lcd(True, 0))
-    return reg
+    v = view("upper", CREAM)
+    (x0, x1), (v0, v1) = L.GROOVE["x"], L.GROOVE["v"]
+    for side in (-1, 1):
+        a, b = sorted((side * x0, side * x1))
+        outline(v, a, b, v0, v1, 0.6)
+    t = L.TITLE
+    y, h = sum(t["v"]) / 2, t["v"][1] - t["v"][0]
+    pill(v, 0.0, y, 2 * t["half"], h, METAL)
+    pill(v, 0.0, y, 2 * t["half"] - 0.6, h - 0.6, BROWN)
+    v.word("ODYSSEY", 2.5, -8.6, y, (238, 230, 214), wide=17.2)
+    v.reg.img = grained(v.reg.img, CREAM, 3.0, 2).convert("RGBA")
+    return v.reg
 
 
-def paste_lcd(reg, at, middle, size, picture):
-    (u, v), (w, h) = middle, size
-    reg.rect_(*at(u - w / 2 - 0.6, v + h / 2 + 0.6), *at(u + w / 2 + 0.6, v - h / 2 - 0.6), (30, 30, 28))
-    x0, y0, x1, y1 = reg.box(*at(u - w / 2, v + h / 2), *at(u + w / 2, v - h / 2))
-    reg.img.paste(picture.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
+# ---- The lid's back and the underside --------------------------------------------------------------------------------------------
+
+def brushed(size, colour):
+    """Metal brushed along the lid, slow bands of light across it."""
+    w, h = size
+    rng = np.random.default_rng(7)
+    t = np.linspace(0, 1, h)
+    bands = 0.055 * np.sin(2 * math.pi * (2.3 * t + 0.1)) + 0.03 * np.sin(2 * math.pi * (5.1 * t + 0.4)) + 0.05 * (0.5 - t)
+    lines = np.repeat(rng.normal(0.0, 0.018, (h // 3 + 1, 1)), 3, axis=0)[:h]
+    level = 1.0 + bands[:, None] + lines + np.repeat(rng.normal(0.0, 0.01, (h, w // 40 + 1)), 40, axis=1)[:, :w]
+    return Image.fromarray(np.clip(np.array(colour) * level[..., None], 0, 255).astype(np.uint8)).convert("RGBA")
+
+
+def lid():
+    """The plate on the lid's back, as seen shut, its hinge at the top: up the view is towards the hinge."""
+    v = view("lid", CHAMPAGNE)
+    v.reg.img = brushed(v.reg.img.size, CHAMPAGNE)
+    v.reg.draw = ImageDraw.Draw(v.reg.img)
+    logo = mask("gameandwatch_logo.svg", 1400)
+    framed = Image.fromarray(np.asarray(logo)[:, : round(logo.width * 713 / 752)])
+    stamped(v, framed, -41.2, 54.2, 13.4, INK)
+    stamped(v, nintendo(mask("nintendo_logo.svg", 900)), -41.2, 46.6, 11.7, INK)
+    for a, b in ((-52.4, 15.6), (47.7, 52.4)):
+        v.line([(a, 13.1), (b, 13.1)], INK, 0.7)
+    v.box(16.5, 46.7, 10.7, 15.6, line=INK, width=0.32, r=2.4)
+    multi_screen(v, 31.6, 13.1, logo)
+    picture(v)
+    return v.reg
+
+
+def multi_screen(v, x, y, logo):
+    """MULTI SCREEN in GAME & WATCH's own slanted capitals: its M, and the rest in the nearest font."""
+    v.word("ULTI SCREEN", 2.6, x - 8.6, y, INK, wide=21.2)
+    a = np.asarray(badge_words(logo))
+    h, w = a.shape
+    letters = a[: round(h * 0.33)]                              # GAME; its M runs from the A's end to the E
+    m = letters[:, round(w * 0.455): round(w * 0.822)]
+    cols = np.where(m.max(0) > 60)[0]
+    stamped(v, Image.fromarray(m[:, cols[0]: cols[-1] + 1]), x - 11.0, y, 4.1, INK, high=2.6)
+
+
+def picture(v):
+    """The made-up game's picture, in flat colours outlined in black as those plates' are: the explorer, a rocket and a ringed planet."""
+    red, orange, blue, cream = (196, 60, 40), (222, 146, 66), (74, 120, 172), (240, 224, 178)
+
+    def oval(x, y, rx, ry, fill, edge=0.55):
+        (a, b), (c, d) = v.at(x - rx - edge, y + ry + edge), v.at(x + rx + edge, y - ry - edge)
+        v.reg.draw.ellipse(v.reg.box(a, b, c, d), fill=INK)
+        (a, b), (c, d) = v.at(x - rx, y + ry), v.at(x + rx, y - ry)
+        v.reg.draw.ellipse(v.reg.box(a, b, c, d), fill=fill)
+
+    def shape(points, fill, width=0.55):
+        v.reg.poly([v.at(*p) for p in points], fill)
+        v.line(points + points[:1], INK, width)
+
+    def band(points):
+        for colour, r in ((INK, 1.3), (blue, 0.75)):
+            v.line(points, colour, 2 * r)
+            for px, py in points:
+                v.dot(px, py, r, colour)
+
+    ring = [(20.5 + 14.0 * math.cos(math.radians(a)), 33.0 + 3.6 * math.sin(math.radians(a)) + 3.2 * math.cos(math.radians(a))) for a in range(0, 361, 6)]                                # the planet's
+    band(ring[:31])
+    oval(20.5, 33.0, 8.2, 8.2, orange)
+    for dy, half in ((3.4, 6.8), (0.2, 7.9), (-3.4, 6.9)):
+        v.line([(20.5 - half, 33.0 + dy), (20.5 + half, 33.0 + dy)], (238, 184, 104), 1.0)
+    band(ring[30:])
+    # the rocket, leaning, and its flame
+    turn = math.radians(-20)
+    spin = lambda x, y: (-22.0 + 0.85 * (x * math.cos(turn) + y * math.sin(turn)), 30.0 + 0.85 * (y * math.cos(turn) - x * math.sin(turn)))  # noqa: E731
+    shape([spin(*p) for p in ((-2.2, -9.0), (-3.0, -13.0), (-1.0, -11.6), (0.0, -15.6), (1.0, -11.6), (3.0, -13.0), (2.2, -9.0))], orange)
+    for way in (1, -1):
+        shape([spin(way * x, y) for x, y in ((3.2, -2.0), (6.8, -6.4), (6.8, -10.4), (2.8, -7.4))], red)
+    side = [(0.0, 13.0), (2.0, 9.6), (3.4, 5.0), (3.8, 0.0), (3.4, -5.0), (2.4, -9.0)]
+    shape([spin(*p) for p in side + [(-x, y) for x, y in reversed(side)]], cream)
+    shape([spin(*p) for p in ((0.0, 13.0), (2.0, 9.6), (2.9, 6.6), (-2.9, 6.6), (-2.0, 9.6))], red)
+    oval(*spin(0.0, 2.0), 1.9, 1.9, blue)
+    # the explorer, waving from the ground
+    x, y = 1.0, 20.5
+    for points in (((-1.6, 5.0), (-2.6, 0.6)), ((1.6, 5.0), (2.8, 0.6)), ((-2.0, 9.6), (-5.4, 7.0)), ((2.0, 9.8), (5.0, 14.6))):
+        line = [(x + a, y + b) for a, b in points]
+        v.line(line, INK, 3.3)
+        v.line(line, cream, 2.2)
+        for px, py in line[1:]:
+            oval(px, py, 1.25, 1.25, red, 0.5)
+    v.box(x - 3.4, x + 3.4, y + 4.0, y + 11.2, cream, r=1.6, line=INK, width=0.55)
+    v.box(x - 1.6, x + 1.6, y + 6.4, y + 8.8, blue, r=0.4, line=INK, width=0.4)
+    oval(x, y + 15.0, 4.7, 4.4, cream)
+    oval(x + 0.7, y + 14.8, 3.1, 2.6, blue)
+    v.line([(x - 0.8, y + 16.0), (x + 0.6, y + 16.4)], (214, 230, 240), 0.7)
+    arched(v, "ODYSSEY", 0.0, 6.0, 49.0, cream)
+
+
+def arched(v, text, x, y, r, colour):
+    """The title in an arc over the picture: letters with a black block shadow, as the real plates' are."""
+    font = ImageFont.truetype("C:/Windows/Fonts/ariblk.ttf", round(7.0 * v.reg.sx))
+    step = 9.4
+    for k, ch in enumerate(text):
+        a = (k - (len(text) - 1) / 2) * step
+        tile = Image.new("RGBA", (round(16 * v.reg.sx),) * 2, (0, 0, 0, 0))
+        d = ImageDraw.Draw(tile)
+        c = tile.width / 2
+        for s in range(9, -1, -1):                              # the block, then the letter
+            off = s * 0.13 * v.reg.sx
+            d.text((c + off, c + off), ch, font=font, fill=INK + (255,), anchor="mm", stroke_width=round(0.5 * v.reg.sx), stroke_fill=INK + (255,))
+        d.text((c, c), ch, font=font, fill=colour + (255,), anchor="mm")
+        tile = tile.rotate(-a, Image.BICUBIC)
+        px, py = v.reg.p(*v.at(x + r * math.sin(math.radians(a)), y + r * math.cos(math.radians(a))))
+        v.reg.img.alpha_composite(tile, (round(px - c), round(py - c)))
+
+
+def under():
+    """The underside, as seen with the front edge at the bottom: x runs from the console's right."""
+    v = view("under", BROWN)
+    line, light = (62, 36, 25), (122, 80, 60)
+    v.box(-55.0, 55.0, 2.0, 60.0, line=line, width=0.3)
+    x0, x1, y0, y1 = 40.4, 55.0, 28.4, 58.8                     # the battery's cover, at the left as it lies on the table
+    v.box(x0, x1, y0, y1, line=line, width=0.35)
+    for k in range(5):
+        v.line([(42.2 + 1.0 * k, 43.4), (42.2 + 1.0 * k, 48.4)], line, 0.3)
+    for x, y in ((33.8, 7.6), (0.0, 5.6), (-33.8, 7.6), (34.6, 57.2), (-33.4, 57.2)):
+        v.dot(x, y, 2.5, (34, 20, 15))
+        v.dot(x, y, 1.5, (120, 122, 126))
+        v.line([(x - 0.9, y), (x + 0.9, y)], (54, 54, 58), 0.35)
+        v.line([(x, y - 0.9), (x, y + 0.9)], (54, 54, 58), 0.35)
+    v.box(-26.3, -23.3, 30.1, 33.1, (48, 27, 19), line=line, width=0.25)
+    v.box(-17.4, 18.4, 39.4, 55.1, line=line, width=0.25)
+    rows = ("MODEL NO. : JR-55", "RATING : DC3V 0.0002W", "BATTERY : LR44 (or SR44) X2", "© Nintendo 1983", "PAT. PEND.  MADE IN JAPAN")
+    for k, row in enumerate(rows):
+        v.reg.text(row, "arial.ttf", 1.9, *v.at(-16.0, 53.0 - 2.9 * k), light, anchor="lm")
+    return v.reg
+
+
+# ---- The small parts -------------------------------------------------------------------------------------------------------------
+
+def dpad():
+    """The +Control Pad's face: an arrow sunk in each arm, and the dish in its middle."""
+    v = view("dpad", TONES["key"])
+    for turn in range(4):
+        c, s = ((1, 0), (0, 1), (-1, 0), (0, -1))[turn]
+        arrow = [(6.6, 0.0), (5.1, 1.35), (5.1, 0.7), (3.9, 0.7), (3.9, -0.7), (5.1, -0.7), (5.1, -1.35)]
+        points = [(x * c - y * s, x * s + y * c) for x, y in arrow]
+        v.line(points + points[:1], (84, 81, 78), 0.24)
+    for r, colour in ((2.1, (30, 29, 28)), (1.85, (56, 54, 52)), (1.2, (38, 36, 35)), (0.45, (92, 89, 86))):
+        v.dot(0.0, 0.0, r, colour)
+    return v.reg
+
+
+def screw():
+    v = view("screw", TONES["steel"])
+    v.dot(0.0, 0.0, 1.6, (176, 178, 182))
+    v.dot(0.0, 0.0, 1.25, (142, 144, 149))
+    for a, b in (((-1.0, 0.0), (1.0, 0.0)), ((0.0, -1.0), (0.0, 1.0))):
+        v.line([a, b], (52, 53, 57), 0.42)
+    return v.reg
+
+
+def ribbon():
+    """The flat cable between the halves: dark lines on pale film."""
+    v = view("ribbon", (206, 210, 216))
+    r = L.RIBBON
+    x0, x1 = r["stripes"]
+    pitch = (x1 - x0) / r["count"]
+    for k in range(r["count"]):
+        v.box(x0 + pitch * k + 0.35, x0 + pitch * k + 1.1, -0.5, 4.5, (58, 68, 84))
+    return v.reg
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), BROWN)
-    for reg in (lower(), upper()):
-        reg.paste(image)
-    for name in ("lower_1", "lower_2", "lower_3", "upper_1", "upper_2", "upper_3"):
+    for name, reg in dict(lower=lower(), upper=upper(), lid=lid(), under=under(), dpad=dpad(), screw=screw(), ribbon=ribbon()).items():
         x, y, w, h = L.REGIONS[name]
-        image.paste(lcd(name.startswith("upper"), int(name[-1])).resize((w, h), Image.LANCZOS), (x, y))
-    d = ImageDraw.Draw(image)
-    for name, colour in (("brown", BROWN), ("cream", CREAM), ("dark", rgb(L.COLOURS["key"])), ("lit", (255, 60, 40)),
-                         ("metal", (190, 190, 194))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "gameandwatch_print.png")
-    image.save(path, optimize=True)
-    print(path)
+        flat = reg.img.convert("RGB").resize((reg.rect[2], reg.rect[3]), Image.LANCZOS)
+        image.paste(flat.transpose(Image.ROTATE_270) if name in L.ON_SIDE else flat, (x, y))
+        margin(image, (x, y, w, h), 6)
+    draw = ImageDraw.Draw(image)
+    for name, (x, y) in L.SWATCHES.items():
+        draw.rectangle([x - 28, y - 28, x + 27, y + 27], fill=TONES[name])
+    for name, picture_ in (("print", image), ("still", Screens().frame(0))):
+        path = os.path.join(out, f"gameandwatch_{name}.png")
+        picture_.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":
