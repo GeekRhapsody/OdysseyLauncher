@@ -1,141 +1,164 @@
-"""The ZX Spectrum 48K and the portable television it's plugged into: the measurements shared by
-zx_spectrum_print.py (which draws their printing and the screens) and zx_spectrum.py (which builds them). Plain
-Python: Blender's Python imports it too.
+"""The ZX Spectrum 48K and the portable television behind it: the measurements shared by zx_spectrum_print.py (which draws
+their printing), zx_spectrum_video.py (the television's picture) and zx_spectrum.py (which builds them). Plain Python:
+Blender's Python imports it too.
 
-Millimetres. The computer: x from its middle (left to right), y back from its front edge, z up from the table. It's 233
-x 144 x 30 mm: a thin black wedge, its keyboard plate rising from the front edge to a rounded step, behind which the
-hump runs across its back. Its 40 rubber keys stand through the plate in four rows. The rest was measured from
-photographs on Wikimedia Commons (Bill Bertram's three-quarter view, a shallow-angle view and the underside), scaled by
-its width.
+Millimetres. The computer: x from its middle (left to right), y back from its lip's front edge, z up from the table. Its
+plan, its legends and the heights of its keys and hump come from three photographs of one machine (Commons, CC BY 2.0:
+"Sinclair ZX Spectrum 48k (7160141482)", "(7160143184)" and "(7160144604)": straight above, from the front and from the
+back), their cameras solved together from about 130 printed marks (medians 0.4 to 0.6 pixels of 1,920) and scaled to its
+233 mm width, which makes it 143.9 deep (published: 144). Its outline comes from the Milan science museum's square views
+of another's ends, front and back (inventory 12399, CC BY-SA 4.0). The photographs are only measured.
 
-The television is a made-up 1980s portable (the Odyssey brand, as the retro PCs'), silver with a black front: the
-screen on the left, a strip of controls on the right, a carrying handle on top. It stands behind the computer, its
-front's middle TV["at"], its depth shortened as the Amiga's monitor's is (the launcher fits a card's largest side).
+The case is two shells: the lower one a base set in from an overhanging lip, the upper one curving in over the ends. A
+metal plate, the keyboard's, covers the front two thirds and folds down over both ends (FOLD, its outline from the lip
+in); behind it the hump rises across a slope that cuts straight through the case, from the hump's top to the plate's lower
+edge. The 40 rubber keys stand through the plate.
 
-The keys: a row's keys from KEY_X (the left edge of its first key, in millimetres from the computer's left end) at the
-row's PITCH; a key's x, width and row are its own where it isn't the row's. A row's y is its keys' front edge.
+The television is a real one's shape, a Sylvania CAF 140 WA (the Milan science museum, inventory 14848, CC BY-SA 4.0: its
+camera solved from the one photograph, held to the museum's 38 x 33 x 35 cm): a grey front with a dark mask round the
+tube, the controls in a strip below, wood-grain sides. It carries no name here, and it's drawn at TV["scale"] of its size,
+a nine-inch set's, with its tail shortened, so that the computer comes out larger.
 
-Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the computer's top seen from above, planar-mapped onto
-every face facing up: the plate's legends, the key tops, the hump's names, the rainbow) and `tv` (the television's
-front: the bezel, its badge and the controls' legends), and swatches. `media` (MEDIA_REGIONS): `glass` (the screen at
-rest, the border and the paper: the copyright message, 320 x 256 pixels), each paper state (256 x 192, the Spectrum's
-own pixels), and each border state (a column of the border's stripes, 16 x 256: the stripes run across the screen).
+One `print` texture (ATLAS square; REGIONS, (x, y, width, height) in pixels, and SWATCHES), and the glass's still.
 """
 
 import math
 
-ATLAS = 1024
+# -- The computer ------------------------------------------------------------------------------------------------------
 
-# -- The computer ----------------------------------------------------------------------------------------------------
+WIDTH, DEPTH = 233.0, 144.0
+FOOT = 1.2                                      # its rubber feet
+PLATE_Z, PLATE_SLOPE = 23.7, 0.0195             # the plate's height at its front, and its rise per millimetre back
+HUMP_Z, HUMP_SLOPE = 28.0, 0.0202               # the hump's top the same way
+SLOPE_AT = (104.6, 30.1)                        # the slope's top edge, (y, z): it falls 45 degrees forwards from there
 
-WIDTH, DEPTH, HEIGHT = 233.0, 144.0, 30.0
-FRONT_Z = 14.0                  # the plate's front edge
-STEP = (98.0, 19.5, 106.0)      # the plate rises to z at y; the step's rounded nose reaches the hump's top at the third
-HUMP_Z = 29.5
+# The section across an end, (in from the lip's side, up): the lip and the lower shell, up to the plate's lower edge.
+LIP = [(5.9, 8.0), (3.5, 8.0), (2.5, 8.4), (1.2, 9.3), (0.3, 11.0), (0.0, 12.6), (0.2, 14.2), (0.45, 16.4)]
+FOLD = [(0.45, 16.4), (0.9, 18.0), (2.0, 20.1), (3.5, 22.0), (5.6, 23.2), (7.7, 23.7)]       # the plate's, at its front
+END = [(0.45, 16.4), (0.8, 18.6), (2.9, 23.8), (6.3, 28.4), (9.5, 30.3), (12.5, 30.9)]       # the hump's, at its back
+# How far back the front stands at each height, and the back forward of DEPTH.
+FRONT = [(8.0, 3.2), (8.4, 2.0), (9.3, 0.9), (11.0, 0.1), (12.6, 0.0), (14.2, 0.3), (16.4, 0.8), (18.0, 1.1), (20.1, 1.4),
+         (22.0, 1.9), (23.2, 2.8), (23.7, 3.8)]
+BACK = [(8.0, 1.6), (8.4, 1.3), (9.3, 0.7), (11.0, 0.2), (12.6, 0.0), (16.4, 0.2), (18.6, 0.4), (23.8, 0.8), (28.4, 1.1),
+        (30.3, 1.5), (30.9, 2.4)]
+# The base under them: how far in from the lip, and its sections up its sides, (z, in); its front and back stand upright.
+BASE = dict(side=6.0, front=7.0, back=1.7, rings=[(8.1, 0.0), (5.6, 0.2), (3.2, 1.1), (1.7, 2.6), (1.2, 4.2)])
+FEET = [(-101.0, 121.0, 7.0, 9.7), (101.0, 121.0, 7.0, 9.7), (-94.0, 16.4, 9.5, 7.0), (94.0, 16.4, 9.5, 7.0)]
 
 
-def profile():
-    """The computer's side outline, (y, z), anticlockwise seen from its right end: the bottom, the back, the hump, the
-    step's rounded nose down to the plate, the plate sloping down to the rounded front edge."""
-    y0, z0, y1 = STEP
-    nose = [(y1 - (y1 - y0) * math.cos(math.radians(a)), z0 + (HUMP_Z - z0) * math.sin(math.radians(a)))
-            for a in range(90, -1, -15)]
-    front = [(3.0 - 3.0 * math.sin(math.radians(a)), FRONT_Z - 3.0 + 3.0 * math.cos(math.radians(a)))
-             for a in range(0, 91, 30)]
-    return ([(2.0, 0.0), (DEPTH - 2.0, 0.0), (DEPTH, 2.0), (DEPTH, HUMP_Z - 1.0), (DEPTH - 1.0, HUMP_Z)] + nose
-            + front + [(0.0, 2.0)])
+def between(table, at):
+    """table's value at `at`, along straight lines between its (at, value) points."""
+    table = sorted(table)
+    if at <= table[0][0]:
+        return table[0][1]
+    for (a, u), (b, v) in zip(table, table[1:]):
+        if at <= b:
+            return u + (v - u) * (at - a) / (b - a)
+    return table[-1][1]
 
 
 def plate_z(y):
-    """The plate's height at y, in front of the step."""
-    return FRONT_Z + (STEP[1] - FRONT_Z) * y / STEP[0]
+    return PLATE_Z + PLATE_SLOPE * y
 
 
-KEY = dict(width=14.0, depth=12.0, height=4.0, radius=2.0)
-PITCH = 19.0
-ROWS = {1: 72.0, 2: 52.5, 3: 33.0, 4: 13.5}             # each row's keys' front edge, y
-KEY_X = {1: 24.0, 2: 33.5, 3: 38.25, 4: 43.0}
-
-# (name, row, its letter or legend, its keyword on the key, the plate's green word above it, the red word below it)
-KEYS = (
-    [(f"d{c}", 1, c, "", word, red) for c, word, red in zip("1234567890",
-        ["EDIT", "CAPS LOCK", "TRUE VIDEO", "INV. VIDEO", "←", "↓", "↑", "→", "GRAPHICS", "DELETE"],
-        ["DEF FN", "FN", "LINE", "OPEN #", "CLOSE #", "MOVE", "ERASE", "POINT", "CAT", "FORMAT"])]
-    + [(c.lower(), 2, c, kw, green, red) for c, kw, green, red in zip("QWERTYUIOP",
-        ["PLOT", "DRAW", "REM", "RUN", "RAND", "RETURN", "IF", "INPUT", "POKE", "PRINT"],
-        ["SIN", "COS", "TAN", "INT", "RND", "STR $", "CHR $", "CODE", "PEEK", "TAB"],
-        ["ASN", "ACS", "ATN", "VERIFY", "MERGE", "[", "]", "IN", "OUT", "©"])]
-    + [(c.lower(), 3, c, kw, green, red) for c, kw, green, red in zip("ASDFGHJKL",
-        ["NEW", "SAVE", "DIM", "FOR", "GOTO", "GOSUB", "LOAD", "LIST", "LET"],
-        ["READ", "RESTORE", "DATA", "SGN", "ABS", "SQR", "VAL", "LEN", "USR"],
-        ["~", "|", "\\", "{", "}", "CIRCLE", "VAL $", "SCREEN $", "ATTR"])]
-    + [("enter", 3, "ENTER", "", "", "")]
-    + [("caps_shift", 4, "CAPS\nSHIFT", "", "", "")]
-    + [(c.lower(), 4, c, kw, green, red) for c, kw, green, red in zip("ZXCVBNM",
-        ["COPY", "CLEAR", "CONT", "CLS", "BORDER", "NEXT", "PAUSE"],
-        ["LN", "EXP", "L PRINT", "L LIST", "BIN", "IN KEY $", "PI"],
-        ["BEEP", "INK", "PAPER", "FLASH", "BRIGHT", "OVER", "INVERSE"])]
-    + [("symbol_shift", 4, "SYMBOL\nSHIFT", "", "", ""), ("space", 4, "BREAK\nSPACE", "", "", "")]
-)
-COLOUR_NAMES = ["BLUE", "RED", "MAGENTA", "GREEN", "CYAN", "YELLOW", "WHITE", "", "", "BLACK"]  # above the digits
-WIDE = {"enter": (205.0, 18.0), "caps_shift": (19.5, 19.0), "symbol_shift": (176.0, 16.0), "space": (197.0, 24.5)}
+def slope_y(z):
+    """Where the slope is at a height."""
+    return SLOPE_AT[0] - (SLOPE_AT[1] - z)
 
 
-def key_rect(name, row, index):
-    """A key's footprint, (x0, y0, x1, y1): index is its place in its row."""
-    x, w = WIDE.get(name, (KEY_X[row] + index * PITCH, KEY["width"]))
-    x0 = x - WIDTH / 2
-    return x0, ROWS[row], x0 + w, ROWS[row] + KEY["depth"]
+# The keys: each row's middle y, its first key's middle x; the wide ones their own. `letters` is the row in order.
+KEY = dict(width=14.9, depth=11.0, height=3.3, radius=1.7)
+PITCH = 19.87
+ROWS = [(83.1, -97.7, "1234567890"), (63.5, -87.8, "QWERTYUIOP"), (43.7, -82.8, "ASDFGHJKL"), (23.8, -72.9, "ZXCVBNM")]
+WIDE = dict(enter=(96.3, 43.7, 14.9), caps_shift=(-95.0, 23.8, 19.7), symbol_shift=(66.4, 23.8, 15.1), space=(91.2, 23.8, 25.1))
 
 
-def keys_with_rects():
-    """Each key with its footprint."""
-    out, counts = [], {}
-    for k in KEYS:
-        row = k[1]
-        index = counts.get(row, 0)
-        if k[0] not in WIDE:
-            counts[row] = index + 1
-        out.append((k, key_rect(k[0], row, index)))
-    return out
+def keys():
+    """Each key's footprint, by name: (middle x, middle y, width)."""
+    out = {c.lower(): (x + PITCH * i, y, KEY["width"]) for y, x, letters in ROWS for i, c in enumerate(letters)}
+    return dict(out, **WIDE)
 
 
-RAINBOW = dict(colours=["#D8231F", "#F2C81F", "#25A646", "#1E9FD8"], width=5.2, front_x=58.0, slope=0.9)
-# The stripes: each from the front edge at front_x (plus its place), rising to the right end: y = slope * (x - start).
+# The words on the plate: their left ends start at x and follow every WORD_PITCH, on the baseline y.
+WORD_PITCH = 19.98
+WORDS = [
+    ("green", -94.0, 70.4, "SIN|COS|TAN|INT|RND|STR $|CHR $|CODE|PEEK|TAB"),
+    ("red", -93.6, 55.2, "ASN|ACS|ATN|VERIFY|MERGE|[|]|IN|OUT|©"),
+    ("green", -89.4, 50.4, "READ|RESTORE|DATA|SGN|ABS|SQR|VAL|LEN|USR"),
+    ("red", -88.8, 35.45, "~|||\\|{|}|CIRCLE|VAL $|SCREEN $|ATTR"),
+    ("green", -79.3, 30.3, "LN|EXP|L PRINT|L LIST|BIN|IN KEY $|PI"),
+    ("red", -78.7, 15.15, "BEEP|INK|PAPER|FLASH|BRIGHT|OVER|INVERSE"),
+    ("red", -103.7, 75.15, "DEF FN|FN|LINE|OPEN #|CLOSE #|MOVE|ERASE|POINT|CAT|FORMAT"),
+]
+# Over the digits, two lines, each word at its own x: the colours' names, and what the digit does with CAPS SHIFT.
+COLOUR_WORDS = [("BLUE", -104.2), ("RED", -84.8), ("MAGENTA", -65.2), ("GREEN", -45.4), ("CYAN", -24.5), ("YELLOW", -4.1),
+                ("WHITE", 15.2), ("BLACK", 76.8)]
+EDIT_WORDS = [("EDIT", -103.9), ("CAPS LOCK", -85.0), ("TRUE VIDEO", -65.4), ("INV. VIDEO", -45.0), ("<", -24.5), ("v", -4.6),
+              ("^", 15.4), (">", 35.4), ("GRAPHICS", 55.5), ("DELETE", 75.6)]
+COLOURS_AT, EDITS_AT = 93.6, 90.1               # their baselines
+CAPITALS = 1.95                                 # the words' capitals' height; the keys' smaller ones are the same
+KEYWORDS = dict(zip("QWERTYUIOPASDFGHJKLZXCVBNM", (
+    "PLOT DRAW REM RUN RAND RETURN IF INPUT POKE PRINT NEW SAVE DIM FOR GOTO GOSUB LOAD LIST LET COPY CLEAR CONT CLS BORDER "
+    "NEXT PAUSE").split()))
+SYMBOLS = dict(zip("1234567890QWERTYUIOPASDFGHJKLZXCVBNM", (
+    "! @ # $ % & ' ( ) _ <= <> >= < > AND OR AT ; \" STOP NOT STEP TO THEN ↑ - + = : £ ? / * , .").split()))
+# The block graphics on 1 to 8, a quarter each: which are white, from the top left (as printed, ink is the key's colour).
+BLOCKS = {"1": "1011", "2": "0111", "3": "0011", "4": "1110", "5": "0101", "6": "1001", "7": "0001", "8": "1111"}
 
-# -- The television --------------------------------------------------------------------------------------------------
+# The flash: four stripes from the plate's front edge to over its right fold; the first starts at x + slope * y.
+FLASH = dict(x=78.95, slope=0.424, width=3.35)
+SINCLAIR = (-106.2, 130.5, 82.6)                # the moulded name: its left end, its foot and its length
+NAME = [("ZX", -106.1, -99.8), ("Spectrum", -97.9, -74.1)]      # printed under it: each word's ends
+NAME_AT = (122.7, 4.1)                          # its baseline and its capitals' height
+
+# The back's openings, (x0, x1, z0, z1), and the words over them, (x, z).
+PORTS = dict(power=(87.1, 99.2, 5.4, 19.6), edge=(1.6, 77.6, 0.0, 12.9), mic=(-45.5, -33.4, 6.4, 18.0),
+             ear=(-59.7, -47.9, 6.4, 18.0), tv=(-106.0, -93.2, 11.2, 24.8))
+PORT_WORDS = [("9V DC", 94.5, 25.2), ("MIC", -38.5, 21.6), ("EAR", -54.0, 21.6), ("TV", -99.9, 26.3)]
+
+# -- The television, at its full size; its own x from its middle, y back from its front, z up ----------------------------
 
 TV = dict(
-    at=(0.0, 158.0),             # its front's middle, in the computer's (x, y)
-    width=300.0, height=262.0, depth=210.0,
-    bezel=dict(x=(-142.0, 142.0), z=(14.0, 247.0), depth=3.0),    # the black front, sunk into the silver case
-    screen=dict(x=-34.0, z=135.0, opening=(209.0, 160.0, 14.0), inner=(198.0, 151.0, 9.0), depth=14.0),
-    glass=dict(size=(203.0, 156.0), bulge=7.0),
-    paper=(256.0 / 320.0, 192.0 / 256.0),                        # the paper's share of the screen, across and down
-    controls=dict(x=(86.0, 135.0)),                              # the control strip, right of the screen
-    knob=dict(x=111.0, z=56.0, r=10.0, out=8.0),
-    buttons=[(99.0 + 23.5 * (k % 2), 151.0 - 17.0 * (k // 2)) for k in range(6)],  # the channel buttons' middles
-    button=(16.0, 11.0, 3.0),
-    power=dict(x=111.0, z=31.0, size=(22.0, 9.0, 3.2)),
-    handle=dict(x=106.0, y=(63.0, 135.0), height=20.0, thickness=7.0),
+    scale=0.62, at=(0.0, 152.0),                # its front's middle, in the computer's (x, y)
+    width=380.0, height=330.0,
+    face=178.0, top=320.0, chamfer=35.0,        # the front face's half width and top; how far back the full size begins
+    line=51.0,                                  # the red line between the tube's frame and the strip of controls
+    mask=(174.0, 57.0, 307.0), opening=(155.0, 68.0, 294.5), sunk=2.5,       # half widths, and from z to z
+    glass=(286.0, 214.0), recess=19.0, bulge=11.0, corner=26.0, barrel=5.0,  # the tube's face: size, depth, curve, outline
+    cabinet=192.0, tail=232.0,                  # the wood's back; the tail's end (350 on the real one)
+    lip=(170.0, 12.0, 13.0),                    # the ledge along its foot: half width, out, high
+    knob=(-150.1, 28.0, 9.0, 9.0),              # x, z, radius, out
+    keypad=(-4.8, 132.0, 17.3, 43.6), keys_x=(5.3, 15.5), keys_z=(33.0, 22.0), window=(78.0, 108.0), rocker=121.0,
 )
 
-# -- The atlases -----------------------------------------------------------------------------------------------------
+# -- The atlas ---------------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#16161A", plate="#0C0C0E", key="#5A6E74", tv="#AEB2B8", bezel="#1A1A1D", handle="#C7CBD0")
+ATLAS = 2048
+TOP_WIDTH = 244.0                               # `top`: the plate and the hump from above, their ends unfolded
+REGIONS = dict(top=(0, 0, 1920, 1166), tv=(0, 1178, 990, 860), back=(1000, 1178, 1040, 152), wood=(1000, 1340, 600, 420))
+SWATCHES = {name: (1984, 32 + 64 * k) for k, name in enumerate(
+    ("case", "slope", "front", "key", "dark", "frame", "mask", "tail", "metal", "knob", "foot", "base", "socket"))}
 
-PRINT_REGIONS = dict(top=(0, 0, 1024, 633), tv=(0, 640, 512, 384))
-PRINT_SWATCHES = dict(black=(536, 664), silver=(568, 664), red=(600, 664))
+COLOURS = dict(case="#302F2D", slope="#211F17", front="#26251F", plate="#1B1B1D", key="#4B636A", dark="#08080A", base="#2A2928",
+               foot="#19191B", socket="#101012", metal="#8E8A80", frame="#7D7B75", mask="#2E2D2D", tail="#3C3A39",
+               knob="#232324", wood="#745641", white="#E9EBEC", red="#D8352B", green="#4FC43A", blue="#1F8FD6",
+               magenta="#C04BB4", cyan="#27A3DD", yellow="#E9B223", flash=("#DE3226", "#EDB820", "#46B02E", "#1390D4"))
 
-GLASS_PX = (320, 256)
-PAPERS = ["load", "load2", "blank", "header", "third1", "third2", "mono", "colour"]
-BORDERS = ["pilot_a", "pilot_b", "data_a", "data_b", "black"]
-MEDIA_REGIONS = dict(glass=(0, 0, 320, 256),
-                     **{name: (336 + 264 * (k % 2) if k < 2 else 264 * ((k - 2) % 3),
-                               0 if k < 2 else 264 + 200 * ((k - 2) // 3), 256, 192) for k, name in enumerate(PAPERS)},
-                     **{name: (880 + 24 * k, 0, 16, 256) for k, name in enumerate(BORDERS)})
-
-# -- The focused clip ------------------------------------------------------------------------------------------------
+# -- The focused clip, which the video follows frame for frame -----------------------------------------------------------
 
 FPS = 30
-LENGTH = 240                 # 8 s
+LENGTH = 390                                    # 13 s
+SCREEN = (640, 480)                             # the picture: 320 x 240 of the Spectrum's pixels, each doubled
+TYPE = dict(j=18, symbol_shift=(32, 56), p=(38, 48), enter=62)               # when each key goes down
+CUT = dict(clear=66, pilot=(70, 98), header=(98, 104), name=104, pilot2=(114, 136), data=(136, 256), attributes=(238, 256),
+           loaded=256, start=286, over=372, message=380)
+PLAY = dict(start=284, right=((294, 316), (326, 348), (354, 368)), jumps=(300, 332))  # SPACE starts it, then P and SPACE
+
+
+def arc(points):
+    """The length along a section from its last point (its top) down to each of its points."""
+    out, total = [(points[-1][0], 0.0)], 0.0
+    for (a, u), (b, v) in zip(reversed(points[:-1]), reversed(points[1:])):
+        total += math.hypot(a - b, u - v)
+        out.append((a, total))
+    return out

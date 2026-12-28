@@ -1,4 +1,4 @@
-"""What the consoles that open on a hinge are built with (ds_lite.py, n3ds.py): the hinge's barrel and caps, what lies round the barrel (its
+"""What the consoles that open on a hinge are built with (ds_lite.py, n3ds.py, gameandwatch.py): the hinge's barrel and caps, what lies round the barrel (its
 lights, the microphone), the upper half's place, the two screens' panes wearing one video, and the light baked into the case. Blender's Python.
 
 A hinge is a dict: its axis (y, z) across the console, its radius r, the seam between the upper half's barrel and the lower half's

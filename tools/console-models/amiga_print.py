@@ -1,12 +1,17 @@
-"""The Amiga 500's and its 1084S monitor's printing, for the console theme's Amiga model (tools/console-models/amiga.py),
-and the Amiga's pictures, which its video (amiga_video.py) draws with title(), decrunch() and the game's pieces.
+"""The Amiga card's printing, for the console theme's Amiga model (tools/console-models/amiga.py), and the Amiga's
+pictures, which its video (amiga_video.py) draws with title(), decrunch() and the game's pieces. amiga_layout.py has the
+measurements and where each part is in the atlas.
 
-amiga_print.png, its regions as amiga_layout.py places them: the computer's top seen from above, in millimetres as the
-model's planar UVs map it (each key's top in its colour with its legend, the Commodore badge, the power light lit and
-the drive light off, the AMIGA lettering in relief), the monitor's badge, the floppy's two sides (its label, Odyssey's,
-and its hub), and the swatches small parts take their colour from. amiga_screen.png: the glass at VIDEO_PX, a dark
-border round the lit raster, Kickstart 1.3's hand holding a disk drawn at the Amiga's 320 x 256 pixels: the still of
-the model's `video` material, and the first and last frame of its video. Run it with the system Python (Pillow, numpy):
+Writes two images into a folder:
+- amiga_print.png: the computer seen from above (the vents and their slits, AMIGA in relief, the Commodore badge, the
+  lights, the wells, each key's top with its legend), its two ends, its back with its ports, the legends on the fronts of
+  the number pad's keys; the 1084S's chin, sides and back; the floppy's two sides (its label, Odyssey's, and its hub);
+  swatches. AMIGA, the Amiga keys' sign and Commodore's name and mark are the real ones (amiga_lettering.svg); the keys'
+  legends are Arial, set out as on the real keys.
+- amiga_screen.png: the glass at VIDEO_PX, a dark border round the lit raster, Kickstart 1.3's hand holding a disk drawn
+  at the Amiga's 320 x 256 pixels: the still of the model's `video` material, and the first and last frame of its video.
+
+Run it with the system Python (Pillow, numpy):
 
     python tools/console-models/amiga_print.py <out folder>
 """
@@ -22,132 +27,411 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import amiga_layout as L  # noqa: E402
+from atari7800_print import margin  # noqa: E402
 from psp_print import ship  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region, gradient, mix  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-LEGEND = (62, 61, 57)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+INK = C["ink"]
 
 
-def top_point(x, y):
-    """A point of the computer's top (x from its middle, y back from its front) in the top region's millimetres."""
-    return x + L.WIDTH / 2, L.DEPTH - y
+def tone(k, colour):
+    return tuple(min(255, round(v * k)) for v in colour)
 
 
-# ---- The computer's top ----------------------------------------------------------------------------------------------
+class View(Region):
+    """A region of the model's faces, drawn in millimetres: (x, y) from x0 and up from y0, its foot."""
 
-def key_top(reg, key):
-    """A key's top: its colour, a slightly lighter middle, and its legend at the top left (arrows and symbols in the
-    middle), the shifted character above the other."""
-    name, xu, row, wu, colour, legend = key[:6]
-    rows = key[6] if len(key) > 6 else 1
-    x0, s0, x1, s1 = L.key_rect(xu, row, wu, rows)
-    inset = L.KEY_INSET + 0.5
-    (ya, _), (yb, _) = L.deck_point(s0 + inset, L.KEY_HEIGHT), L.deck_point(s1 - inset, L.KEY_HEIGHT)
-    (rx0, ry0), (rx1, ry1) = top_point(x0 + inset, yb), top_point(x1 - inset, ya)
-    fill = rgb(L.COLOURS["top_light" if colour == "light" else "top_dark"])
-    reg.rect_(rx0 - 0.6, ry0 - 0.6, rx1 + 0.6, ry1 + 0.6, fill)
-    reg.rect_(rx0 + 1.2, ry0 + 1.2, rx1 - 1.2, ry1 - 1.2, shade(fill, 0.05), r=1.5)
-    if not legend:
+    def __init__(self, name, x0, x1, y0, y1, ground):
+        super().__init__(L.REGIONS[name], x1 - x0, y1 - y0, ground)
+        self.at = lambda x, y: (x - x0, y1 - y)
+
+    def shape(self, points, fill):
+        self.poly([self.at(*p) for p in points], fill)
+
+    def fill(self, x0, x1, y0, y1, colour, r=0.0):
+        (ax, ay), (bx, by) = self.at(x0, y1), self.at(x1, y0)
+        self.rect_(ax, ay, bx, by, colour, r=r)
+
+    def stroke(self, points, width, colour):
+        self.line([self.at(*p) for p in points], colour, width)
+
+    def words(self, text, size, x, y, colour, font="arial.ttf", anchor="mm", bold=0.0):
+        """bold: how much thicker than the font its strokes are, each side, so that a key's legend holds in the grid."""
+        face = ImageFont.truetype(FONTS + font, max(1, round(size * self.sx)))
+        self.draw.text(self.p(*self.at(x, y)), text, font=face, fill=colour, anchor=anchor, stroke_width=round(bold * self.sx),
+                       stroke_fill=colour)
+
+    def mask(self, name, place):
+        """One of the traced words as a mask over the region, a counter taking away from its letter: place(x, down) stands
+        its points here."""
+        mask = Image.new("L", self.img.size, 0)
+        for loop in L.outlines(name):
+            one = Image.new("L", self.img.size, 0)
+            ImageDraw.Draw(one).polygon([self.p(*self.at(*place(*q))) for q in loop], fill=255)
+            mask = ImageChops.difference(mask, one)
+        return mask
+
+    def ink(self, name, colour, place):
+        self.img.paste(colour + (255,), (0, 0), self.mask(name, place))
+
+    def place(self, atlas):
+        self.paste(atlas)
+        margin(atlas, self.rect)
+
+
+# ---- The keys --------------------------------------------------------------------------------------------------------
+
+ARROWS = dict(left=(-1, 0), right=(1, 0), up=(0, 1), down=(0, -1))
+
+
+def arrow(view, name, x, y, size, colour):
+    """An arrow, size long, its middle at (x, y)."""
+    dx, dy = ARROWS[name]
+    h, head, wide = size / 2, size * 0.36, size * 0.2
+    tip = (x + dx * h, y + dy * h)
+    view.stroke([(x - dx * h, y - dy * h), (x + dx * (h - head / 2), y + dy * (h - head / 2))], 0.34, colour)
+    view.shape([tip, (tip[0] - dx * head - dy * wide, tip[1] - dy * head - dx * wide),
+                (tip[0] - dx * head + dy * wide, tip[1] - dy * head + dx * wide)], colour)
+
+
+def shift_sign(view, x, y):
+    """The hollow arrow on both Shift keys, its top left at (x, y)."""
+    outline = [(2.1, 0.0), (4.2, -2.2), (3.0, -2.2), (3.0, -4.0), (1.2, -4.0), (1.2, -2.2), (0.0, -2.2), (2.1, 0.0)]
+    view.stroke([(x + a, y + b) for a, b in outline], 0.42, INK)
+
+
+def tab_sign(view, x, y):
+    """Tab's two arrows, each against a bar."""
+    for way, down, bar in (("left", 0.0, 0.0), ("right", 3.4, 5.0)):
+        arrow(view, way, x + 2.5, y - 1.0 - down, 4.4, INK)
+        view.stroke([(x + bar, y - down), (x + bar, y - 2.0 - down)], 0.36, INK)
+
+
+def pair(view, legend, x, y):
+    """A key's two characters, one over the other."""
+    upper, lower = legend.split("\n")
+    view.words(upper, 3.7, x, y, INK, anchor="lt" if upper not in "_~" else "lm", bold=0.12)
+    view.words(lower, 3.7, x, y - 7.6, INK, anchor="ls" if lower not in "-=" else "lm", bold=0.12)
+
+
+def legend(view, key, x, y):
+    """A key's legend, set from its top's top left corner."""
+    text = key.top
+    if text in ARROWS:
+        arrow(view, text, x + 3.6, y - 2.4, 5.4, INK)
+    elif text == "shift":
+        shift_sign(view, x + 0.6, y - 0.2)
+    elif text == "tab":
+        tab_sign(view, x + 0.6, y - 0.4)
+    elif text == "caps":
+        view.words("Caps", 3.0, x + 1.6, y - 4.6, INK, anchor="ls", bold=0.12)
+        view.words("Lock", 3.0, x + 1.6, y - 8.0, INK, anchor="ls", bold=0.12)
+        dot = view.at(x + 8.6, y - 1.2)
+        view.circle(*dot, 1.05, C["unlit"])
+    elif text.startswith("amiga"):
+        amiga_sign(view, x + 3.0, y - 2.6, text == "amiga")
+    elif text == "enter":
+        for k, letter in enumerate("Enter"):
+            view.words(letter, 3.0, x + 2.2, y - 2.0 - 3.1 * k, INK)
+    elif "\n" in text:
+        pair(view, text, x + 0.4, y)
+    elif len(text) > 1:
+        view.words(text, 3.3, x + 0.2, y, INK, anchor="lt", bold=0.14)
+    elif text:
+        view.words(text, 5.6, x + 0.3, y + 0.2, INK, anchor="lt", bold=0.18)
+
+
+def amiga_sign(view, x, y, solid):
+    """The Amiga keys' A: solid on the left one, in outline on the right."""
+    k = 0.48
+    place = lambda a, down: (x + a * k, y - down * k)  # noqa: E731
+    if solid:
+        view.ink("a", INK, place)
         return
-    if name in ("lamiga", "ramiga"):
-        reg.text("A", "timesbi.ttf", 5.0, rx0 + 2.2, ry0 + 3.4, LEGEND, anchor="lm")
-        return
-    lines = legend.split("\n")
-    symbol = len(lines) == 1 and len(legend) == 1 and not legend.isalnum()
-    if symbol or name.startswith("np") and len(lines[0]) == 1 and len(lines) == 1:
-        font = "seguisym.ttf" if not legend.isascii() else "arial.ttf"
-        reg.text(legend, font, 4.2 if not legend.isascii() else 3.4, (rx0 + rx1) / 2, (ry0 + ry1) / 2, LEGEND)
-        return
-    size = 2.4 if len(lines[0]) > 2 or len(lines) > 1 and len(lines[1]) > 2 else 3.0
-    for k, line in enumerate(lines):
-        font = "seguisym.ttf" if not line.isascii() else "arial.ttf"
-        reg.text(line, font, size, rx0 + 1.9, ry0 + 2.6 + k * (size + 0.9), LEGEND, anchor="lm")
-    if name == "caps":
-        reg.circle(rx1 - 2.2, ry0 + 2.2, 0.7, (40, 38, 34))
+    whole = view.mask("a", place)
+    inner = whole.filter(ImageFilter.MinFilter(2 * round(0.2 * view.sx) + 1))
+    view.img.paste(INK + (255,), (0, 0), ImageChops.subtract(whole, inner))
 
 
-def commodore_logo(reg, cx, cy, s, fill):
-    """Commodore's mark, s across: the C open to the right, and its two flags in the opening."""
-    layer = reg.layer()
-    d = ImageDraw.Draw(layer)
-    r0, r1 = 0.5 * s, 0.29 * s
-    d.ellipse(reg.box(cx - r0, cy - r0, cx + r0, cy + r0), fill=fill + (255,))
-    d.ellipse(reg.box(cx - r1, cy - r1, cx + r1, cy + r1), fill=(0, 0, 0, 0))
-    d.rectangle(reg.box(cx, cy - 0.23 * s, cx + r0 + 1, cy + 0.23 * s), fill=(0, 0, 0, 0))
-    reg.over(layer)
-    for top, bottom in ((-0.21 * s, -0.03 * s), (0.03 * s, 0.21 * s)):
-        reg.poly([(cx + 0.06 * s, cy + top), (cx + 0.5 * s, cy + top), (cx + 0.5 * s - (bottom - top), cy + bottom),
-                  (cx + 0.06 * s, cy + bottom)], fill)
+def key_top(view, key):
+    """A key's top seen from above: its colour a little past its edges, a lighter rim round its dish, and its legend."""
+    foot, back = L.FEET[key.row], L.FEET[key.row - key.rows + 1]
+    (sf, hf), (sb, hb) = L.TOPS[key.row][0], L.TOPS[key.row - key.rows + 1][1]
+    y0, y1 = L.deck_point(foot + sf, hf)[0], L.deck_point(back + sb, hb)[0]
+    x0, x1 = key.x + 3.3, key.x + key.w * L.U - 3.3
+    colour = C["dark" if key.dark else "light"]
+    view.fill(x0 - 1.6, x1 + 1.6, y0 - 1.6, y1 + 1.6, tone(1.07, colour), r=1.6)
+    view.fill(x0 + 0.5, x1 - 0.5, y0 + 0.5, y1 - 0.5, colour, r=1.6)
+    legend(view, key, x0 + 1.0, y1 - 1.5)
 
 
-def lettering(reg):
-    """AMIGA in relief on the raised back: lit along its upper left, shadowed along its lower right."""
-    x1, y, h = L.LETTERING["x"], L.LETTERING["y"], L.LETTERING["height"]
-    rx1, ry = top_point(x1, y)
-    font = ImageFont.truetype(FONTS + "timesbi.ttf", max(1, round(h * 1.38 * reg.sx)))
-    spacing = h * 0.55
-    widths = [font.getlength(ch) / reg.sx for ch in "AMIGA"]
-    x = rx1 - (sum(widths) + spacing * 4)
-    for ch, w in zip("AMIGA", widths):
-        for (dx, dy), colour in (((-0.6, -0.6), shade(CASE, 0.5)), ((0.7, 0.7), shade(CASE, -0.38)),
-                                 ((0.0, 0.0), shade(CASE, 0.06))):
-            reg.draw.text(reg.p(x + dx, ry + dy), ch, font=font, fill=colour, anchor="lm")
-        x += w + spacing
+def return_top(view):
+    """Return's top, an L, and its long arrow."""
+    a, b, c = (L.MAIN + u * L.U for u in L.RETURN)
+    y = lambda row, k: L.deck_point(L.FEET[row] + L.TOPS[row][k][0], L.TOPS[row][k][1])[0]  # noqa: E731
+    front, step, back = y(3, 0), L.deck_point(L.FEET[2] - 3.6, 7.0)[0], y(2, 1)
+    for grow, colour in ((1.6, tone(1.07, C["dark"])), (-0.5, C["dark"])):
+        view.fill(a + 3.3 - grow, c - 3.3 + grow, front - grow, step + grow, colour, r=1.4)
+        view.fill(b + 3.3 - grow, c - 3.3 + grow, front - grow, back + grow, colour, r=1.4)
+    x, foot = c - 9.5, front + 6.0
+    view.stroke([(x, back - 5.0), (x, foot)], 0.7, INK)
+    view.stroke([(x + 0.35, foot), (x - 9.0, foot)], 0.4, INK)
+    view.shape([(x - 11.5, foot), (x - 8.6, foot + 1.1), (x - 8.6, foot - 1.1)], INK)
+
+
+def key_fronts(atlas):
+    """The number pad's second legends, on the fronts of its keys."""
+    for key in L.keyboard():
+        if not key.front:
+            continue
+        cell = Region(L.front_cells()[key.name], L.U, L.FRONT_TALL, C["dark_side" if key.dark else "light_side"])
+        if key.front in ARROWS:
+            points = View.__new__(View)
+            points.__dict__.update(cell.__dict__, at=lambda x, y: (x, L.FRONT_TALL - y))
+            arrow(points, key.front, L.U / 2, L.FRONT_TALL - 4.6, 4.6, INK)
+        else:
+            cell.text(key.front, "arialbd.ttf", 3.0, L.U / 2, 4.6, INK)
+        cell.paste(atlas)
+
+
+# ---- The computer ----------------------------------------------------------------------------------------------------
+
+def vents(view):
+    """The nine grooves across the raised back, eight of them cut through under their left half."""
+    case, g, start = C["case"], L.GROOVES, -L.BACK["half"]
+    for k, y in enumerate(g["y"]):
+        view.fill(start, g["end"], y - g["width"] / 2, y + g["width"] / 2, tone(0.62, case))
+        view.fill(start, g["end"], y - g["width"] / 2, y - g["width"] / 2 + 0.7, tone(0.8, case))
+        view.fill(start, g["end"], y - g["width"] / 2 - 0.5, y - g["width"] / 2, tone(1.08, case))
+        if k == 8:
+            continue
+        for x0, x1 in g["slits"]:
+            view.fill(x0, x1, y - g["width"] / 2 + 0.7, y - 0.1, tone(0.34, case))
+
+
+def comb(view, middle, y0, y1):
+    """The gaps between the comb's teeth, about middle and from y0 to y1 of a view, each darker on the side away from the
+    light."""
+    f, case = L.FINS, C["case"]
+    for k in range(f["count"]):
+        x = middle + (k - (f["count"] - 1) / 2) * f["pitch"]
+        view.fill(x - f["gap"] / 2, x + f["gap"] / 2, y0, y1, tone(0.78, case))
+        view.fill(x - f["gap"] / 2, x - f["gap"] / 2 + 0.9, y0, y1, tone(0.58, case))
+
+
+def relief(view, name, place, high, low):
+    """A traced word standing out of the case: lit along its upper left, shadowed along its lower right."""
+    case, step = C["case"], 0.55
+    for (dx, dy), k in (((-step, step), high), ((step, -step), low), ((0.0, 0.0), 1.03)):
+        view.ink(name, tone(k, case), lambda x, down, dx=dx, dy=dy: (place(x, down)[0] + dx, place(x, down)[1] + dy))
+
+
+def embossed(view, text, size, x, y, anchor="rm"):
+    """A small word in relief."""
+    case = C["case"]
+    for d, colour in ((-0.16, tone(1.12, case)), (0.16, tone(0.62, case)), (0.0, tone(0.9, case))):
+        view.words(text, size, x + d, y - d, colour, anchor=anchor)
+
+
+def lights(view):
+    """The two lights' windows, POWER lit and DRIVE dark, and their words."""
+    x0, x1 = L.LIGHTS["x"]
+    w = L.LIGHTS["tall"] / 2
+    for name in ("power", "drive"):
+        y = L.LIGHTS[name]
+        view.fill(x0 - 0.4, x1 + 0.4, y - w - 0.4, y + w + 0.4, tone(0.55, C["case"]))
+        view.fill(x0, x1, y - w, y + w, C["red" if name == "power" else "unlit"])
+        embossed(view, name.upper(), 3.0, L.LIGHTS["words"], y)
+
+
+def badge(view):
+    """The square badge: Commodore's mark on grey."""
+    (x0, x1), (y0, y1) = L.BADGE["x"], L.BADGE["y"]
+    view.fill(x0 - 0.6, x1 + 0.6, y0 - 0.6, y1 + 0.6, tone(0.6, C["case"]), r=0.8)
+    view.fill(x0, x1, y0, y1, C["badge"], r=0.5)
+    view.ink("mark", C["mark"], lambda x, down: ((x0 + x1) / 2 + x * 0.93, (y0 + y1) / 2 - down * 0.93))
 
 
 def top():
-    reg = Region(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH, CASE)
-    for key in L.KEYS:
-        key_top(reg, key)
+    """The computer from above."""
+    case, w = C["case"], L.WIDTH / 2
+    view = View("top", -w, w, 0.0, L.DEPTH, case)
+    view.fill(-w, w, L.CREASE[0] - 0.5, L.CREASE[0] + 0.5, tone(0.78, case))
+    view.fill(-w, w, L.CREST[0] + 0.6, L.CREST[0] + 1.6, tone(0.9, case))
+    vents(view)
+    comb(view, 0.0, L.FINS["start"], L.DEPTH)
+    relief(view, "amiga", lambda x, down: (L.LETTERS["x"] + x, L.LETTERS["y"] - down), 1.2, 0.6)
+    badge(view)
+    lights(view)
+    for outline in L.wells():
+        view.shape([(x, L.deck_point(s, 0.0)[0]) for x, s in outline], C["well"])
+    for key in L.keyboard():
+        key_top(view, key)
+    return_top(view)
+    return view
 
-    # The badge behind the function keys, and the lights beside them.
-    bx, by = top_point(L.BADGE["x"], L.BADGE["y"])
-    s = L.BADGE["size"]
-    reg.rect_(bx - s / 2, by - s / 2, bx + s / 2, by + s / 2, (150, 151, 150), r=1.0)
-    reg.rect_(bx - s / 2 + 0.5, by - s / 2 + 0.5, bx + s / 2 - 0.5, by + s / 2 - 0.5, (208, 209, 207), r=0.7)
-    commodore_logo(reg, bx, by, s * 0.62, (84, 88, 96))
-    (lx0, _), (lx1, _) = top_point(L.LIGHTS["x"][0], 0), top_point(L.LIGHTS["x"][1], 0)
-    w = L.LIGHTS["width"]
-    for name, lit in (("power", True), ("drive", False)):
-        _, ly = top_point(0, L.LIGHTS[name])
-        reg.rect_(lx0 - 0.4, ly - w / 2 - 0.4, lx1 + 0.4, ly + w / 2 + 0.4, shade(CASE, -0.3), r=0.4)
-        if lit:
-            glow = reg.layer()
-            ImageDraw.Draw(glow).rounded_rectangle(reg.box(lx0 - 2, ly - w, lx1 + 2, ly + w), radius=2 * reg.sx,
-                                                   fill=(255, 60, 40, 110))
-            reg.over(glow.filter(ImageFilter.GaussianBlur(1.2 * reg.sx)))
-            reg.rect_(lx0, ly - w / 2, lx1, ly + w / 2, (255, 70, 52), r=0.3)
-            reg.rect_(lx0 + 0.6, ly - w / 4, lx1 - 0.6, ly, (255, 180, 160), r=0.2)
+
+def seam(view, across):
+    """The line round the case, and the shade under its shell; across(y) gives where a place back from its front is."""
+    case = C["case"]
+    under = [(10.3, 3.5), (142.5, 31.4), (151.7, 15.6), (L.DEPTH, 16.4), (L.DEPTH, 0.0), (0.0, 0.0)]
+    view.shape([(across(y), z) for y, z in under], tone(0.86, case))
+    view.stroke([(across(y), z) for y, z in under[:4]], 0.8, tone(0.62, case))
+    view.stroke([(across(y), z) for y, z in L.SEAM], 0.75, tone(0.42, case))
+
+
+def right():
+    """Its right end: the seam, the eject button's gap, the lip under the drive's slot."""
+    case = C["case"]
+    view = View("right", 0.0, L.DEPTH, 0.0, L.HEIGHT, case)
+    seam(view, lambda y: y)
+    y0, y1, z0, z1, _ = L.EJECT_BUTTON
+    view.fill(y0 - 1.1, y1 + 1.1, z0 - 1.1, z1 + 1.1, tone(0.3, case), r=1.6)
+    return view
+
+
+def left():
+    """Its left end: the seam, the vents' open ends and the expansion port."""
+    case = C["case"]
+    view = View("left", 0.0, L.DEPTH, 0.0, L.HEIGHT, case)
+    seam(view, lambda y: L.DEPTH - y)
+    for y in L.GROOVES["y"]:
+        middle, w = L.DEPTH - y, L.GROOVES["width"] / 2
+        view.fill(middle - w, middle + w, 53.8, L.HEIGHT, tone(0.55, case))
+    y0, y1, z0, z1 = L.PORT
+    view.fill(L.DEPTH - y1, L.DEPTH - y0, z0, z1, C["well"])
+    view.fill(L.DEPTH - y1 + 3.0, L.DEPTH - y0 - 3.0, 4.0, 5.4, tone(0.5, C["steel"]))
+    return view
+
+
+def socket(view, x, z, pins):
+    """One of the back's D sockets: its plate, its shell and its rows of pins."""
+    wide = 19.0 + (pins - 9) * 1.38
+    view.fill(x - wide / 2 - 8.0, x + wide / 2 + 8.0, z - 8.0, z + 8.0, C["steel"])
+    for side in (-1, 1):
+        view.circle(*view.at(x + side * (wide / 2 + 4.0), z), 2.4, tone(0.7, C["steel"]))
+    view.fill(x - wide / 2, x + wide / 2, z - 5.6, z + 5.6, tone(1.12, C["steel"]), r=3.4)
+    view.fill(x - wide / 2 + 1.0, x + wide / 2 - 1.0, z - 4.6, z + 4.6, C["black"], r=2.8)
+    count = (pins + 1) // 2
+    for row, n in ((1.5, count), (-1.5, pins - count)):
+        for k in range(n):
+            view.circle(*view.at(x + (k - (n - 1) / 2) * 2.76, z + row), 0.55, C["gold"])
+
+
+def back():
+    """Its back: the band and its seam, and the ports and their words, seen from behind."""
+    case, w = C["case"], L.WIDTH
+    view = View("back", 0.0, w, 0.0, L.HEIGHT, case)
+    comb(view, w / 2, 38.0, L.HEIGHT)
+    view.fill(0.0, w, 26.6, 27.4, tone(0.45, case))
+    view.fill(14.0, w - 14.0, 0.0, 25.4, tone(0.94, case))
+    view.fill(14.0, w - 14.0, 24.0, 25.6, tone(0.6, case))
+    for x, z, kind, word in L.BACK_PORTS:
+        if kind == "red":
+            for r, colour in ((5.4, tone(0.95, C["steel"])), (4.0, C["black"]), (2.9, (168, 44, 48)), (1.5, C["black"])):
+                view.circle(*view.at(x, z), r, colour)
+        elif kind == "power":
+            view.fill(x - 7.4, x + 7.4, z - 7.4, z + 7.4, tone(0.8, case), r=1.4)
+            view.fill(x - 6.0, x + 6.0, z - 6.0, z + 6.0, C["black"], r=0.8)
         else:
-            reg.rect_(lx0, ly - w / 2, lx1, ly + w / 2, (96, 52, 46), r=0.3)
-        reg.text(name.upper(), "arial.ttf", 1.6, lx0 - 1.6, ly, shade(CASE, -0.32), anchor="rm")
-    lettering(reg)
-    return reg
+            socket(view, x, z, int(kind[1:]))
+        embossed(view, word, 2.6, x, 4.6, anchor="mm")
+    return view
 
 
-def monitor_badge():
-    reg = Region(L.PRINT_REGIONS["badge"], 62.0, 12.0, (128, 129, 132))
-    reg.rect_(0.3, 0.3, 61.7, 11.7, (150, 151, 154), r=0.8)
-    reg.rect_(0.8, 0.8, 61.2, 11.2, (118, 119, 122), r=0.6)
-    commodore_logo(reg, 4.6, 4.3, 4.4, (238, 238, 236))
-    reg.text("Commodore 1084S", "arialbd.ttf", 4.2, 7.6, 4.3, (238, 238, 236), anchor="lm")
-    reg.text("V I D E O   M O N I T O R", "arial.ttf", 2.6, 31.0, 8.9, (230, 230, 228))
-    return reg
+# ---- The monitor -----------------------------------------------------------------------------------------------------
+
+def chin():
+    """The strip under the bezel: 1084S on its plate, the door with Commodore's name, the power button and its light."""
+    case, m = C["monitor"], L.MONITOR
+    view = View("chin", -m["half"], m["half"], 0.0, 55.0, case)
+    low, high = m["chin"]
+    for x in (*m["door"], m["button"][1]):
+        view.fill(x - 0.5, x + 0.5, low - 3.0, high + 1.0, tone(0.36, case))
+    x0, x1, z0, z1 = m["plate"]
+    view.fill(x0, x1, z0, z1, tone(0.66, case), r=0.4)
+    view.fill(x0 + 0.5, x1 - 0.5, z0 + 0.5, z1 - 0.5, tone(0.97, case), r=0.3)
+    view.words("1084S", 9.0, (x0 + x1) / 2 + 0.5, (z0 + z1) / 2, tone(1.6, C["blue"]), font="arialbi.ttf")
+    x0, x1, z = m["logo"]
+    k = (x1 - x0) / 124.5                                      # the mark's and the name's width together, at 10 high
+    view.ink("mark", C["blue"], lambda x, down: (x0 + (x + 5.3) * k * 1.25, z - down * k * 1.25))
+    view.ink("commodore", C["blue"], lambda x, down: (x0 + (x + 16.4) * k * 0.96, z + 3.4 * k - down * k * 0.96))
+    x0, x1, z0, z1 = m["light"]
+    view.fill(x0 - 0.5, x1 + 0.5, z0 - 0.5, z1 + 0.5, tone(0.4, case))
+    view.fill(x0, x1, z0, z1, C["red"])
+    middle = sum(m["button"]) / 2
+    view.words("POWER", 3.0, middle, 36.3, INK, font="arialbd.ttf")
+    view.circle(*view.at(middle, 31.2), 1.9, None, outline=INK, width=0.4)
+    view.stroke([(middle, 32.2), (middle, 30.2)], 0.45, INK)
+    return view
+
+
+def bezel():
+    """The bezel's face, the gap round it dark."""
+    b = L.MONITOR["bezel"]
+    view = View("bezel", -b["half"], b["half"], *b["v"], C["gap"])
+    view.fill(b["gap"] - b["half"], b["half"] - b["gap"], b["v"][0] + 1.6, b["v"][1] - b["gap"], C["bezel"], r=2.0)
+    return view
+
+
+def side():
+    """The monitor's side: the seam behind its front, and the grille at its back."""
+    case, m = C["monitor"], L.MONITOR
+    wide, tall = m["case"][-1][0], m["top"][1] + 2.0
+    view = View("side", 0.0, wide, 0.0, tall, case)
+    view.fill(m["joint"] - 0.5, m["joint"] + 2.0, 0.0, tall, tone(0.74, case))
+    y0, y1 = m["grille"]["y"]
+    for z in m["grille"]["z"]:
+        view.fill(y0, y1, z - 1.3, z + 1.3, tone(0.72, case))
+        view.fill(y0 + 6.0, y1 - 8.0, z - 0.9, z + 0.5, tone(0.42, case))
+    return view
+
+
+def ribs(view, x0, x1, z0, z1, pitch):
+    """A row of upright slots."""
+    case = C["monitor"]
+    for k in range(round((x1 - x0) / pitch) + 1):
+        x = x0 + k * pitch
+        view.fill(x - pitch * 0.24, x + pitch * 0.24, z0, z1, tone(0.45, case))
+
+
+def rear():
+    """The monitor's back: the slots at the top of its case and of the tube's cover, the plate, the sockets along its foot."""
+    case, m = C["monitor"], L.MONITOR
+    half, tall = m["half"], m["top"][1] + 2.0
+    view = View("rear", 0.0, 2 * half, 0.0, tall, case)
+    ribs(view, 45.0, 305.0, 300.0, 308.0, 6.5)
+    ribs(view, 30.0, 320.0, 206.0, 232.0, 6.6)
+    ribs(view, 98.0, 252.0, 160.0, 185.0, 6.6)
+    view.fill(98.0, 252.0, 68.0, 154.0, tone(0.82, case), r=3.0)
+    view.fill(98.7, 251.3, 68.7, 153.3, case, r=2.4)
+    view.fill(26.0, 324.0, 39.0, 56.0, tone(0.8, case), r=3.0)
+    for x, colour in ((62.0, (190, 160, 60)), (76.0, (168, 44, 48)), (90.0, (222, 220, 212))):
+        view.circle(*view.at(x, 47.5), 4.6, C["steel"])
+        view.circle(*view.at(x, 47.5), 3.0, colour)
+        view.circle(*view.at(x, 47.5), 1.3, C["black"])
+    for x in (118.0, 138.0):
+        view.circle(*view.at(x, 47.5), 7.4, C["steel"])
+        view.circle(*view.at(x, 47.5), 6.2, C["black"])
+    view.fill(166.0, 212.0, 41.5, 53.5, C["black"], r=2.0)
+    for x in (244.0, 260.0, 276.0, 292.0):
+        view.circle(*view.at(x, 47.5), 3.2, C["black"])
+    return view
 
 
 def print_atlas():
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    top().paste(image)
-    monitor_badge().paste(image)
-    disk_side(L.PRINT_REGIONS["disk_top"], True).paste(image)
-    disk_side(L.PRINT_REGIONS["disk_bottom"], False).paste(image)
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
+    for view in (top(), right(), left(), back(), chin(), bezel(), side(), rear()):
+        view.place(image)
+    key_fronts(image)
+    for name, label in (("disk_top", True), ("disk_bottom", False)):
+        disk_side(L.REGIONS[name], label).paste(image)
+        margin(image, L.REGIONS[name])
     d = ImageDraw.Draw(image)
-    for name, colour in (("bezel", rgb(L.COLOURS["bezel"])), ("lit", (255, 64, 46)), ("black", (8, 8, 8)),
-                         ("edge", rgb(L.COLOURS["disk"]))):
-        x, y = L.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 18, y - 18, x + 17, y + 17], fill=C[name])
     return image
 
 

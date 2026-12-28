@@ -4,7 +4,7 @@ theme's models (dragon32.py).
 `<kind>_print.png`, laid out as dragon32_layout.PRINT_REGIONS says: the Dragon's slope from above (the black keys' tops
 and their white legends; the DRAGON 32 badge with the red dragon, or the Tano Dragon's DRAGON By TANO), the cartridge's
 label (a made-up game: the Dragon 32's Odyssey, drawn here; the Tano Dragon's one of tools/made-up-games's), and
-swatches; the television's front (zx_spectrum_print.py's) and its swatches where zx_spectrum_layout.py puts them.
+swatches; the television's front (portable_tv_print.py's) and its swatches where portable_tv_layout.py puts them.
 `<kind>_media.png`: the screens, the VDG's 256 x 192 in its black border: the start-up screen (black on green), the
 game's title and two moments of it in the VDG's colours (the Tano Dragon's game in the four colours of the NTSC
 machines' artifacting, two pixels wide). Make the made-up games' library first (tools/made-up-games/README.md), then run
@@ -21,13 +21,13 @@ from PIL import Image, ImageDraw, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dragon32_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
 import screens_print as S  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from vic20_print import chars  # noqa: E402
 from windows_pc_print import Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 RAINBOW = [(220, 40, 40), (240, 130, 30), (240, 210, 40), (60, 170, 60), (40, 120, 220), (130, 60, 180)]
 

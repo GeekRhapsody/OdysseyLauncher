@@ -1,187 +1,245 @@
-"""The Atari 520STFM, its SC1224 monitor and its mouse: the measurements shared by atari_st_print.py (which draws their
-printing) and atari_st.py (which builds them). Plain Python: Blender's Python imports it too.
+"""The Atari ST card's measurements, shared by atari_st_print.py (which draws its printing, the glass's still and the screens
+of its video), atari_st_video.py (which draws the video), and atari_st_computer.py and atari_st_monitor.py (which build
+the machines for atari_st.py). Plain Python: Blender's Python imports it too.
 
-Millimetres: x from the computer's middle (left to right), y back from its front edge, z up from the table. The
-computer is 478 x 290 x 62 mm: the keyboard deck sloping up from the low front edge, the band behind it with the ten
-function keys on its sloping face and the badge at its right, then, past a groove, the raised back, its top a panel of
-diagonal ribs, the floppy drive in its right end. The monitor stands behind it, its front MONITOR["at"], 356 x 279 mm,
-its body cut from about 350 mm deep to 236 (the launcher fits a card's largest side). The mouse lies to the
-computer's right. Measured from photographs: the Bibliotheque nationale de France's set of a 520ST (from above, each
-side, the back), Evan-Amos's 1040STF with an SC1224 on Wikimedia Commons, and two SC1224s side by side; scaled by the
-keys' 19.05 mm pitch and the SC1224's 279 mm height (the Computer History Museum's record).
+The set: an Atari 520STFM (the UK layout), its mouse beside it, in front of an SC1224 monitor. Everything is measured from
+photographs whose cameras were solved with the machines' own points:
 
-The keyboard is the UK one. Its keys are laid out in units of U from the main block's left edge (KEYS_X0), in rows
-from the front (row 5, the space bar's) to the back (row 1, the digits'). The deck is a plane at SLOPE: a key stands on
-it in the slope's frame (x across, s up the slope from the deck's front edge, h off it), and deck_point() maps a point
-of that frame to the model's (y, z). The function keys stand on the band's face, a plane of its own (band_point()).
+- The computer: four of the case the 520STFM shares with the 1040STF and the 1040STFM (Wikimedia Commons:
+  from above, both ends, and Bill Bertram's from the front, CC BY-SA and CC BY), solved together (medians 1.4 to 1.7
+  pixels of up to 3,840), scaled by its keys' 19.05 mm pitch, which makes it 474 mm wide and 294 deep: 476 x 292 in a
+  published list. Its badge is from the Centre for Computing History's 520STFM; its left end and its sockets from
+  PCWorld's 1040ST.
+- The SC1224: the version with its badge in a slanted plate, from three photographs (Commons, medians 1.1 to 2.1 pixels),
+  scaled to 326 mm: the width Atari's manual gives the other version, which a photograph of the two side by side has at
+  the same size within 1%, and which makes its tube a twelve-inch one. Its case is cut short behind, so that the computer
+  leads.
+- The mouse: 64 x 100 mm, from a photograph of it beside the computer, its shape from one of it alone.
 
-Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the computer seen from above: the key tops and legends, the
-function keys, the badge and the lights; planar-mapped onto every face facing up), `badge` (the monitor's: ATARI and
-SC1224), `mouse` (its back), and swatches. `media` (MEDIA_REGIONS): the screens, each the glass's whole width and
-height with the ST's 320 x 200 in its middle (`desktop`, the glass at rest: GEM's desktop with its two floppy disks and
-the trash; `window`, the floppy's window open over it, ODYSSEY.PRG chosen; `title`, the title screen of a made-up game,
-Odyssey), and the floppy's two sides. A region is (x, y, width, height) in pixels.
+Millimetres. The computer: x from its middle (left to right), y back from its front edge, z up from its underside. Its
+deck is a plane at SLOPE: a place on it is (x, s, h), s up the slope from y = 0 and h off it (deck_point). A Key's top
+leans its own way in each row (TOPS). The monitor: x from its middle, y back from its front, z up from its front's foot;
+it stands at AT, LIFT over the table. The mouse: from its middle, its buttons towards +y; it lies at MOUSE["at"].
+
+The words are atari_st_lettering.svg's (`outlines`). Everything printed is one texture (ATLAS square, REGIONS, SWATCHES).
+The glass's still, at VIDEO_PX, is a second one. The clip's timing is at the end.
 """
 
 import math
+import os
+import re
+from collections import namedtuple
 
-ATLAS = 1024
+# ---- The computer ----------------------------------------------------------------------------------------------------
 
-# -- The computer ----------------------------------------------------------------------------------------------------
+WIDTH, DEPTH, HEIGHT = 474.0, 294.0, 56.0
+DECK, SLOPE = 16.3, math.atan(0.2258)           # the deck's height at y = 0, and its slope
+BAND, RISE = 20.45, 0.2188                      # the band's: its plane's height at y = 0, and its rise
 
-WIDTH, DEPTH, HEIGHT = 478.0, 290.0, 62.0
-DECK = ((5.0, 27.0), (112.0, 40.0))     # the deck's front and back edges, (y, z)
-SLOPE = math.atan2(DECK[1][1] - DECK[0][1], DECK[1][0] - DECK[0][0])
-BAND = ((114.0, 45.0), (150.0, 60.0))   # the band's face: its front (bottom) and back (top) edges, (y, z)
-GROOVE = (152.0, 157.0, 3.0)            # between the band and the raised back: y0, y1, depth
-FOOT = 3.0                              # the dark foot band under the case
+# Side outlines, (y, z), each across its part's whole width. The deck's shell, its nose round; the base under it, the seam
+# between them; the band with the function keys, its cheeks reaching down to a point; the raised back with the vents.
+SHELL = dict(half=237.0, outline=[(6.0, 3.0), (2.0, 3.2), (0.6, 4.4), (0.0, 8.6), (0.2, 12.4), (1.0, 14.7), (2.6, 16.4), (4.6, 17.35),
+                                  (122.0, 43.85), (122.0, 36.2), (8.0, 10.4)])
+BASE = dict(half=234.0, outline=[(1.4, 3.0), (13.0, 2.2), (26.0, 0.0), (283.0, 0.0), (283.0, 40.0), (130.0, 40.0), (1.4, 9.6)])
+BANDED = dict(half=236.7, outline=[(119.4, 40.0), (119.6, 43.9), (120.6, 45.7), (122.6, 46.9), (125.6, 47.9), (152.6, 53.8), (156.0, 53.9),
+                                   (158.0, 52.6), (159.0, 50.0), (159.6, 6.4), (156.6, 5.2), (125.6, 23.6), (121.0, 30.0)])
+RAISED = dict(half=236.0, outline=[(161.8, 5.2), (165.4, 50.0), (166.4, 53.0), (168.6, 55.2), (171.6, 56.0), (284.6, 56.0), (288.0, 55.0),
+                                   (290.2, 52.6), (291.2, 49.6), (294.0, 5.2)])
+FILLER = dict(half=229.6, y=(140.0, 170.0), top=47.5)     # what shows in the groove behind the band
 
+VENT = dict(x=(-222.2, 222.2), y=(182.8, 294.0), pitch=7.15, slope=0.953)   # the vents' ribs: across, and how steeply they lean
+VENT_TALL = 9.0                                 # how far down the back they curl
+SLITS = [(192.0, 213.0), (221.0, 250.0), (258.0, 281.0)]       # where they're cut through, right of the middle
 
-def profile():
-    """The computer's side outline, (y, z), anticlockwise seen from its right end."""
-    (fy, fz), (by, bz) = BAND
-    return [(3.0, 0.0), (DEPTH - 3.0, 0.0), (DEPTH, 3.0), (DEPTH, HEIGHT - 5.0), (DEPTH - 5.0, HEIGHT),
-            (by + 2.0, HEIGHT), (by, bz), (fy, fz), (DECK[1][0], DECK[1][1]), DECK[0], (0.0, DECK[0][1] - 4.0),
-            (0.0, 3.0)]
+# The function keys: the first's left edge at the band's foot and at their top, a key's pitch, and the gap round them.
+FKEYS = dict(foot=(119.5, -219.0), top=(137.4, -202.6), pitch=29.25, gap=1.5)
+BADGE = dict(foot=(138.0, 121.6, 212.8), top=(147.9, 131.0, 222.4))         # (y, its left end, its right end)
+FUJI, ATARI, MODEL, FM = (128.6, 138.9), (140.1, 163.0), (183.4, 213.4), (213.9, 218.0)      # its words' ends, x
+LETTERS = (138.8, 146.8)                        # their foot and top, y
+DRIVE_LIGHT = (192.4, 204.1, 128.1, 129.6)      # x0, x1, y0, y1: a slot, its ends slanted
+POWER_LIGHT = (-223.4, -211.9, 12.6, 13.8)
+SIGN = (219.8, 131.6)                           # the floppy sign's middle, in relief
+
+# Its right end: the drive's bezel, a slot with a notch for the fingers across it, (y0, y1, z0, z1); the eject button, its
+# ends slanted, and how far it stands out.
+SLOT, NOTCH, MOUTH = (169.8, 266.0, 27.7, 36.9), (198.0, 237.4, 18.4, 41.8), (172.6, 263.4, 30.0, 34.6)
+EJECT_BUTTON = dict(outline=[(243.8, 18.6), (258.4, 18.6), (263.4, 24.4), (248.8, 24.4)], out=1.2)
+# Its left end: the opening over the MIDI sockets and the cartridge slot.
+ALCOVE, MIDI, CARTRIDGE = (171.9, 288.2, 0.0, 19.2), ((248.0, 11.9), (224.6, 11.9)), (174.0, 211.0, 5.0, 13.6)
+# The back's sockets, each (from its left end seen from behind, z, kind)
+BACK_PORTS = [(66.0, 18.0, "d25"), (142.0, 18.0, "d25"), (210.0, 18.0, "d19"), (259.0, 20.0, "din"), (303.0, 20.0, "din"),
+              (338.0, 20.0, "phono"), (374.0, 22.0, "switch"), (410.0, 22.0, "power"), (440.0, 12.0, "reset")]
 
 
 def deck_point(s, h):
-    """The model's (y, z) of the point s up the deck's slope from its front edge and h off it."""
+    """(y, z) of the point s up the deck and h off it."""
     c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return DECK[0][0] + s * c - h * k, DECK[0][1] + s * k + h * c
+    return s * c - h * k, DECK + s * k + h * c
 
 
-BAND_SLOPE = math.atan2(BAND[1][1] - BAND[0][1], BAND[1][0] - BAND[0][0])
+# The keyboard: rows from the front (5, the space bar's) to the back (1, the digits'). FEET: the front of each row's keys, up
+# the slope; TOPS: their tops, from their front edge to their back, (s from the foot, h).
+U = 19.05                                       # a key's pitch
+FEET = {row: 14.1 + U * (5 - row) for row in range(1, 6)}
+TOPS = {5: ((4.7, 9.4), (17.6, 5.8)), 4: ((4.6, 6.6), (17.8, 4.0)), 3: ((4.3, 5.8), (18.0, 3.8)), 2: ((4.2, 6.2), (18.1, 4.9)),
+        1: ((4.3, 8.3), (18.3, 7.2))}
+SIDE = 2.0                                      # how far in from its cell a key's top is, each side
+WELL, SKIRT = 5.7, 3.2                          # the wells' depth, and how far into them the keys' skirts go
+PRESS = 2.3                                     # how far a key goes down
+MAIN, CURSOR, PAD = -221.6, 80.9, 145.5         # each block's left edge
+
+Key = namedtuple("Key", "name x row w legend rows", defaults=(1,))
 
 
-def band_point(s, h):
-    """The model's (y, z) of the point s up the band's face from its bottom edge and h off it."""
-    c, k = math.cos(BAND_SLOPE), math.sin(BAND_SLOPE)
-    return BAND[0][0] + s * c - h * k, BAND[0][1] + s * k + h * c
+def _line(row, x, entries):
+    """A row's keys from x: each (name, its width in units, its legend)."""
+    keys = []
+    for name, w, legend in entries:
+        keys.append(Key(name, x, row, w, legend))
+        x += w * U
+    return keys
 
 
-VENT = dict(x=(-226.0, 226.0), y=(165.0, 283.0), depth=1.6, pitch=7.6, width=3.4)   # the ribbed panel on the top
-DRIVE = dict(slot=(176.0, 268.0, 28.0, 33.0), bulge=(205.0, 239.0, 26.0, 37.0), depth=30.0,  # y0, y1, z0, z1
-             eject=(252.0, 264.0, 15.0, 21.0, 1.6))                                         # ... and how far out
-
-# The keyboard: KEYS_X0 is the main block's left edge, U a key's pitch, GAP between two keys. A key stands from the
-# well's floor (WELL below the deck) to its top, KEY_HEIGHT above the deck, tapering by KEY_INSET on every side.
-U, GAP = 19.05, 1.0
-KEYS_X0 = -222.0
-ROW_S = {5: 11.0, 4: 30.05, 3: 49.1, 2: 68.15, 1: 87.2}   # each row's front edge, up the slope
-WELL, KEY_HEIGHT, KEY_INSET = 3.0, 9.5, 2.2
-CURSOR_U, PAD_U = 15.9, 19.2                              # where the cursor block and the keypad start, in units
+def _ones(names, legends):
+    return [(name, 1, legend) for name, legend in zip(names, legends)]
 
 
-def kx(u):
-    return KEYS_X0 + u * U
+def keyboard():
+    """Every key but Return (RETURN). A legend's line break splits its upper and lower characters, or its two words."""
+    digits = ["!\n1", '"\n2', "£\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n=", "¯\n`"]
+    keys = _line(1, MAIN, [("esc", 1, "Esc")] + _ones([f"d{k}" for k in "1234567890"] + ["minus", "equals", "grave"], digits)
+                 + [("backspace", 1.5, "Backspace")])
+    keys += _line(2, MAIN, [("tab", 1.5, "Tab")] + _ones("qwertyuiop", "QWERTYUIOP")
+                  + _ones(["lbracket", "rbracket"], ["{\n[", "}\n]"]))
+    keys += _line(2, MAIN + 14.5 * U, [("delete", 1, "Delete")])
+    keys += _line(3, MAIN, [("control", 1.75, "Control")] + _ones("asdfghjkl", "ASDFGHJKL")
+                  + _ones(["semicolon", "quote"], [":\n;", "@\n'"]))
+    keys += _line(3, MAIN + 14.5 * U, [("hash", 1, "~\n#")])
+    keys += _line(4, MAIN, [("lshift", 1.25, "Shift")] + _ones(["backslash"], ["|\n\\"]) + _ones("zxcvbnm", "ZXCVBNM")
+                  + _ones(["comma", "period", "slash"], ["<\n,", ">\n.", "?\n/"]) + [("rshift", 1.55, "Shift")])
+    keys += _line(5, MAIN + 1.25 * U, [("alternate", 1.5, "Alternate"), ("space", 9, ""), ("caps", 1.5, "CapsLock")])
+    keys += _line(1, CURSOR, [("help", 1.5, "Help"), ("undo", 1.5, "Undo")])
+    keys += _line(2, CURSOR, _ones(["insert", "up", "home"], ["Insert", "up", "Clr\nHome"]))
+    keys += _line(3, CURSOR, _ones(["left", "down", "right"], ["left", "down", "right"]))
+    keys += _line(1, PAD, _ones(["np_lpar", "np_rpar", "np_slash", "np_star"], "()/*"))
+    for row, digits in ((2, "789-"), (3, "456+"), (4, "123")):
+        keys += _line(row, PAD, _ones([f"np{k}" for k in digits], digits))
+    keys += _line(5, PAD, [("np0", 2, "0"), ("np_dot", 1, ".")])
+    return keys + [Key("np_enter", PAD + 3 * U, 5, 1, "Enter", 2)]
 
 
-def key_rect(xu, row, wu, rows=1):
-    """A key's base, (x0, s0, x1, s1) in the slope's frame (a tall key spans rows from row down)."""
-    s0, s1 = ROW_S[row + rows - 1], ROW_S[row] + U
-    return kx(xu) + GAP / 2, s0 + GAP / 2, kx(xu + wu) - GAP / 2, s1 - GAP / 2
-
-
-def _row(names, x0, row, legends):
-    return [(n, x0 + i, row, 1.0, legend) for i, (n, legend) in enumerate(zip(names, legends))]
-
-
-# (name, x in units, row, width in units, legend[, rows]): a legend's line break splits its upper and lower characters.
-# RETURN is an L over rows 2 and 3, its foot the wider (RETURN below).
-KEYS = (
-    [("esc", 0.0, 1, 1.0, "Esc")]
-    + _row([f"d{k}" for k in "1234567890"] + ["minus", "equals", "grave"], 1.0, 1,
-           ["!\n1", '"\n2', "£\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n=", "~\n`"])
-    + [("backspace", 14.0, 1, 1.5, "Backspace")]
-    + [("tab", 0.0, 2, 1.5, "Tab")]
-    + _row(list("qwertyuiop") + ["lbracket", "rbracket"], 1.5, 2, list("QWERTYUIOP") + ["{\n[", "}\n]"])
-    + [("delete", 14.5, 2, 1.0, "Delete")]
-    + [("control", 0.0, 3, 1.75, "Control")]
-    + _row(list("asdfghjkl") + ["semicolon", "quote"], 1.75, 3, list("ASDFGHJKL") + [":\n;", "@\n'"])
-    + [("hash", 14.5, 3, 1.0, "~\n#")]
-    + [("lshift", 0.0, 4, 1.25, "Shift")]
-    + _row(["backslash"] + list("zxcvbnm") + ["comma", "period", "slash"], 1.25, 4,
-           ["|\n\\"] + list("ZXCVBNM") + ["<\n,", ">\n.", "?\n/"])
-    + [("rshift", 12.25, 4, 1.75, "Shift")]
-    + [("alternate", 1.5, 5, 1.5, "Alternate"), ("space", 3.0, 5, 8.75, ""), ("caps", 11.75, 5, 1.5, "CapsLock")]
-    + [("help", CURSOR_U, 1, 1.5, "Help"), ("undo", CURSOR_U + 1.5, 1, 1.5, "Undo")]
-    + _row(["insert", "up", "home"], CURSOR_U, 2, ["Insert", "↑", "Clr\nHome"])
-    + _row(["left", "down", "right"], CURSOR_U, 3, ["←", "↓", "→"])
-    + _row(["np_lpar", "np_rpar", "np_slash", "np_star"], PAD_U, 1, ["(", ")", "/", "*"])
-    + _row(["np7", "np8", "np9", "np_minus"], PAD_U, 2, ["7", "8", "9", "-"])
-    + _row(["np4", "np5", "np6", "np_plus"], PAD_U, 3, ["4", "5", "6", "+"])
-    + _row(["np1", "np2", "np3"], PAD_U, 4, ["1", "2", "3"])
-    + [("np_enter", PAD_U + 3.0, 4, 1.0, "Enter", 2), ("np0", PAD_U, 5, 2.0, "0"), ("np_dot", PAD_U + 2.0, 5, 1.0, ".")]
-)
-RETURN = dict(top=(13.5, 14.5), foot=(12.75, 14.5))       # its two rows' x, in units: row 3's foot the wider
-
-
-def return_outline():
-    """RETURN's base, an (x, s) outline anticlockwise from its foot's front left corner."""
-    (a, b), (c, _) = RETURN["top"], RETURN["foot"]
-    g = GAP / 2
-    s3, s2, s1 = ROW_S[3] + g, ROW_S[2] + g, ROW_S[2] + U - g
-    return [(kx(c) + g, s3), (kx(b) - g, s3), (kx(b) - g, s1), (kx(a) + g, s1), (kx(a) + g, s2), (kx(c) + g, s2)]
+# Return's L, over two rows: where its foot, its upper part and its right side are, in units from MAIN.
+RETURN = (12.75, 13.5, 14.5)
 
 
 def wells():
-    """The wells the keys stand in, each an (x, s) outline: the main block (its bottom row starting in, ending short),
-    the cursor block, and the keypad."""
-    m = 1.2
-    s5, s4, s3, s1 = ROW_S[5] - m, ROW_S[4], ROW_S[3], ROW_S[1] + U + m
+    """The wells the keys stand in, each an (x, s) outline."""
+    m, end = 0.8, U + 0.8
 
-    def rect(x0, x1, a, b):
-        return [(x0, a), (x1, a), (x1, b), (x0, b)]
-    return [
-        [(kx(1.5) - m, s5), (kx(13.25) + m, s5), (kx(13.25) + m, s4 - m), (kx(14.0) + m, s4 - m), (kx(14.0) + m, s3 - m),
-         (kx(15.5) + m, s3 - m), (kx(15.5) + m, s1), (kx(0) - m, s1), (kx(0) - m, s4 - m), (kx(1.5) - m, s4 - m)],
-        rect(kx(CURSOR_U) - m, kx(CURSOR_U + 3.0) + m, ROW_S[3] - m, s1),
-        rect(kx(PAD_U) - m, kx(PAD_U + 4.0) + m, s5, s1),
-    ]
+    def block(x0, x1, front, back):
+        a, b = FEET[front] - m, FEET[back] + end
+        return [(x0 - m, a), (x1 + m, a), (x1 + m, b), (x0 - m, b)]
+    x = lambda u: MAIN + u * U  # noqa: E731
+    s5, s4, s3, back = FEET[5] - m, FEET[4] - m, FEET[3] - m, FEET[1] + end
+    return [[(x(1.25) - m, s5), (x(13.25) + m, s5), (x(13.25) + m, s4), (x(13.8) + m, s4), (x(13.8) + m, s3), (x(15.5) + m, s3),
+             (x(15.5) + m, back), (x(0) - m, back), (x(0) - m, s4), (x(1.25) - m, s4)],
+            block(CURSOR, CURSOR + 3 * U, 3, 1), block(PAD, PAD + 4 * U, 5, 1)]
 
 
-# The function keys: ten slanted blades on the band's face, F1's left edge at FKEYS["x0"], each `width` across and
-# leaning `lean` to the right at its top.
-FKEYS = dict(x0=-216.0, width=31.4, gap=1.4, s=(5.0, 30.0), height=2.4, lean=9.0)
-BADGE = dict(x=(117.0, 221.0), s=(17.0, 28.0))          # ATARI 520STFM on the band's face, right of the keys
-LIGHTS = dict(drive=(200.0, 9.0), power=(-211.0, 4.0), size=(9.0, 1.6))  # x and s on the band (drive), the deck (power)
+# ---- The monitor -----------------------------------------------------------------------------------------------------
 
-# -- The monitor -----------------------------------------------------------------------------------------------------
-
+LIFT = 10.0                                     # its feet, under its front's edge
 MONITOR = dict(
-    at=(0.0, 300.0),                    # its front's middle, in the computer's (x, y)
-    width=356.0, height=279.0, frame=36.0,                      # the front frame's size and depth
-    body=dict(back=(270.0, 196.0), depth=236.0, lift=30.0),     # the body: its back's width and height; the whole
-                                                                # monitor's depth; how high its back's bottom is
-    opening=dict(z=130.0, outer=(282.0, 214.0, 16.0), inner=(266.0, 199.0, 10.0), depth=22.0),
-    glass=dict(size=(268.0, 201.0), bulge=7.0),
-    badge=dict(x=(-150.0, -36.0), z=(9.0, 21.0)), light=(118.0, 15.0),
-)
+    half=163.0, tall=267.8, r=14.0,             # its front, its corners round
+    front=34.4, hood=126.0, deep=285.0,         # how far back its front moulding, the hood behind it and its case go (really 349)
+    hooded=((162.2, 0.8, 267.0), (158.6, 4.0, 264.4)),               # the hood's half width, foot and top, at its front and its back
+    case=((150.0, 7.0, 241.0), (141.5, 13.4, 239.1)),                # the case's behind it, the same
+    opening=dict(half=123.6, z=(38.7, 224.7), r=5.0),                # the opening at its front's face, sloping in to the tube's
+    tube=dict(size=(236.0, 172.0), z=131.4, r=7.0, swell=3.6, deep=14.0),
+    glass=dict(size=(246.0, 181.0), z=131.4, bulge=8.0),
+    plate=dict(z=(16.6, 28.9), x=((-134.9, -20.8), (-120.0, -7.1))),       # its badge: its foot's and its top's ends
+    words=dict(fuji=(-123.4, -112.6), atari=(-110.6, -86.4), model=(-55.0, -24.0), z=(18.5, 27.0)),
+    light=(102.6, 107.8, 18.6, 21.0),
+    feet=dict(half=132.0, y=(24.0, 260.0)))
 
-# -- The mouse and the floppy ----------------------------------------------------------------------------------------
+# ---- The mouse, the floppy and the set -------------------------------------------------------------------------------
 
-MOUSE = dict(at=(290.0, 74.0), size=(64.0, 100.0, 30.0), buttons=36.0, spin=-8.0)   # its middle; w, d, h; turned
-DISK = dict(length=94.0, width=90.0, thickness=3.3)
-SEAT = (WIDTH / 2 - DISK["length"] / 2 - 10.0, (DRIVE["slot"][0] + DRIVE["slot"][1]) / 2,
-        (DRIVE["slot"][2] + DRIVE["slot"][3]) / 2)
+MOUSE = dict(at=(286.0, 80.0), size=(64.0, 100.0), heights=(25.0, 33.0, 20.0), buttons=35.0)   # its heights: at its
+                                                # foot, where its buttons begin and at their ends; their length
+CORD = [(0.0, 46.0, 14.0), (0.0, 60.0, 11.0), (-8.0, 74.0, 5.0), (-24.0, 79.0, 2.8), (-39.0, 68.0, 2.6), (-46.0, 44.0, 2.6),
+        (-53.0, 18.0, 3.0), (-66.0, 4.0, 6.0)]  # from its middle: out between its buttons, and in under the case to its socket
+SHUFFLE = 0.065                                 # how far it moves for each of the pointer's pixels
+DISK = dict(length=94.0, width=90.0, thickness=3.3)   # its shutter's edge first: length along x, width along y
+SEAT = (236.0 - DISK["length"] / 2 - 9.0, (MOUTH[0] + MOUTH[1]) / 2, (MOUTH[2] + MOUTH[3]) / 2)   # its middle, in the drive
+AT = (0.0, 326.0)                               # the monitor's front's middle, in the computer's (x, y)
 
-# -- The atlases -----------------------------------------------------------------------------------------------------
+# ---- The printing ----------------------------------------------------------------------------------------------------
 
-COLOURS = dict(case="#B2AA95", keys="#CFC8B2", top_keys="#DCD6C2", vent="#9A9381", monitor="#B4BAB2", dark="#24231F",
-               disk="#3C3E44")
+COLOURS = dict(case="#A0A49C", key="#D2D5C9", key_side="#BDC0B5", fkey="#AEB2AA", well="#646863", ink="#4A4745", vent="#7F837D",
+               plate="#BEC9C4", silver="#E2E6E0", dull="#6C7070", blue="#1F4FA3", monitor="#ABAEA5", wall="#B4B7AE", mouse="#9DA199",
+               black="#141415", steel="#A9ABA8", gold="#C9B878", green="#58F03C", amber="#FFB02E", unlit="#262829", disk="#33363C",
+               cord="#8D918A")
+ATLAS = 2048
+REGIONS = dict(top=(4, 4, 1992, 1236), chin=(4, 1248, 1304, 156), right=(4, 1412, 1100, 220), left=(4, 1640, 1100, 220),
+               back=(4, 1868, 1100, 150), disk_top=(1116, 1412, 330, 316), disk_bottom=(1116, 1736, 220, 210), front=(1116, 1956, 900, 62),
+               mouse=(1456, 1412, 280, 432), rear=(1748, 1412, 290, 246), heel=(1748, 1668, 290, 113))
+SWATCHES = {name: (1340 + 44 * (k % 12), 1272 + 44 * (k // 12)) for k, name in enumerate(COLOURS)}
 
-PRINT_REGIONS = dict(top=(0, 0, 1024, 632), badge=(0, 640, 400, 44), mouse=(408, 640, 160, 250))
-PRINT_SWATCHES = dict(lit=(600, 664), off=(632, 664), green=(664, 664), dark=(696, 664), vent=(728, 664),
-                      monitor=(760, 664))
+HERE = os.path.dirname(os.path.abspath(__file__))
+_PATHS = {}
 
-SCREEN_PX = (640, 480)       # a screen's region, the glass's proportions
-RASTER = (576, 400)          # the lit picture in its middle; the ST's 320 x 200 drawn into it
-MEDIA_REGIONS = dict(desktop=(0, 0) + SCREEN_PX, window=(0, 488) + SCREEN_PX, title=(648, 0, 376, 282),
-                     disk_top=(648, 290, 376, 360), disk_bottom=(648, 658, 376, 360))
-MEDIA_SWATCHES = dict(black=(24, 996), edge=(56, 996))
 
-# -- The focused clip ------------------------------------------------------------------------------------------------
+def outlines(name):
+    """A word's or sign's loops, [(x, down)], 10 high, from atari_st_lettering.svg."""
+    if not _PATHS:
+        with open(os.path.join(HERE, "atari_st_lettering.svg"), encoding="utf-8") as f:
+            for key, d in re.findall(r'<path id="([^"]+)" d="([^"]*)"', f.read()):
+                _PATHS[key] = [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()]
+                               for loop in d.split("z") if loop.strip()]
+    return _PATHS[name]
+
+
+# The video's frames and the glass's still: the ST's 320 x 200 pixel for pixel, in the border an SC1224 shows round it (Bill
+# Bertram's photograph: 4.5% of the tube each side, 12% over it, 7% under).
+VIDEO_PX = (352, 246)
+RASTER_AT = (16, 29)
+
+# -- The focused clip, in frames at FPS ------------------------------------------------------------------------------
 
 FPS = 30
-LENGTH = 240                 # 8 s
+LENGTH = 420                     # 14 s
+DISK_IN = (8, 16, 24, 32, 42)    # the floppy appears beside the drive; shows its label; levels at the slot; slides in
+OPEN = (62, 68)                  # the double-click on drive A
+GROW = (84, 90)                  # its window opening: GEM's box growing from the icon
+RUN = (112, 118)                 # the double-click on ODYSSEY.PRG
+CLEAR = 126                      # the screen cleared for it
+BLACK = 134                      # the game has the screen: black while it loads
+READS = ((68, 84), (118, 150))   # the drive light, while the disk is read
+TITLE_IN = (150, 164)            # the title fades in, in the ST's eight levels
+START = 206                      # the left button starts the game
+TITLE_OUT = (208, 215)
+GAME_IN = (218, 225)
+FIRE = (232, 246, 262, 280, 298, 316)   # the left button: a laser each, each meeting an enemy
+QUIT = 330                       # Esc: back to GEM (DESKTOP), the window still open
+DESKTOP = 338
+CLOSE = 358                      # a click on the window's close box; it shrinks away (SHRINK)
+SHRINK = (361, 367)
+EJECT = 366                      # the eject button: the floppy pops out (DISK_OUT)
+DISK_OUT = (368, 374, 382, 389, 397)    # pops out; drawn out level, clear of the drive; lifted; gone
+CLICKS = OPEN + RUN + (START,) + FIRE + (CLOSE,)
+
+# The pointer's way, (frame, x, y), in the ST's pixels, eased between: the mouse makes the same moves on the table. In the game
+# its height is the ship's.
+WAY = [(0, 196, 112), (44, 196, 112), (58, 27, 31), (92, 27, 31), (106, 114, 74), (226, 114, 74), (238, 114, 44), (244, 114, 44),
+       (258, 114, 96), (264, 114, 96), (276, 114, 62), (282, 114, 62), (294, 114, 104), (300, 114, 104), (312, 114, 70), (322, 114, 78),
+       (338, 114, 78), (354, 82, 25), (372, 82, 25), (396, 196, 112), (420, 196, 112)]
+
+
+def pointer(f):
+    """Where the pointer is at frame f."""
+    for (f0, x0, y0), (f1, x1, y1) in zip(WAY, WAY[1:]):
+        if f0 <= f <= f1:
+            t = (f - f0) / (f1 - f0)
+            t = t * t * (3 - 2 * t)
+            return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+    return WAY[-1][1:]

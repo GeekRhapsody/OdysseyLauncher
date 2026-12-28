@@ -1,11 +1,11 @@
 """The console theme's VIC-20 system model (godot/themes/console/models/systems/vic20.glb): a Commodore VIC-20 in front
-of the portable television the ZX Spectrum's card has, its start-up screen on it.
+of the portable television the ZX Spectrum's card had, its start-up screen on it.
 
 Built in Blender from the real machine's proportions (vic20_layout.py has the measurements, taken from photographs).
 The breadbin is its side outline extruded across its width (the front rounding into the top, the top sloping up, the
 back rounding down), the seam cut round it, the keyboard's wells cut into its top and the expansion port into its back.
 Its 66 keys (the UK layout) stand in the main well, tapering to their printed tops, and the four function keys in
-theirs; the power switch is a rocker in its right end. Behind it stands zx_spectrum.py's television. The printing is
+theirs; the power switch is a rocker in its right end. Behind it stands portable_tv.py's television. The printing is
 two textures drawn by vic20_print.py: the computer's top seen from above (planar-mapped onto every face facing up: the
 key tops and legends, the badge, the power light, the ribs), the cartridge's label and the television's front, with
 swatches; and the glass's screens.
@@ -37,13 +37,13 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import portable_tv_layout as SL  # noqa: E402
 import vic20_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
 from amiga import curved, paint, solid  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, export, join, material, new_object, prism_x, triangles  # noqa: E402
 from msx_layout import inset  # noqa: E402
-from zx_spectrum import atlas_uv, television  # noqa: E402
+from portable_tv import atlas_uv, television  # noqa: E402
 
 TILT_YAW = -26.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 24.0    # degrees about the horizontal: the top tips up towards the viewer

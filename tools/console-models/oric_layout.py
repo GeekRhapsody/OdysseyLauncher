@@ -3,7 +3,7 @@ builds it). Plain Python: Blender's Python imports it too.
 
 The Oric Atmos (1984), 280 mm wide, 172 deep and 36 high (a listing's 280 x 175 x 52, the Oric-1's 280 x 178), an
 unbranded cassette recorder of the period at its right (the Oric loaded from any), in front of the portable television
-the ZX Spectrum's card has (zx_spectrum.py's, its front's middle at TV_AT), a cassette with a made-up game, Odyssey,
+the ZX Spectrum's card had (portable_tv.py's, its front's middle at TV_AT), a cassette with a made-up game, Odyssey,
 going into the recorder. Millimetres: x from the Atmos's middle (left to right), y back from its front, z up from the
 table. Measured from photographs on Wikimedia Commons (one straight down on it, its depth corrected for its slight
 angle; others from the front left and right), scaled by its width: its keys' pitch comes out at U, a little under the
@@ -18,7 +18,7 @@ slots and the counter at its right.
 
 One texture `print` (ATLAS square, PRINT_REGIONS): `top` (the Atmos from above: the keys' tops and legends, the grille's
 holes, the badge, the ports' names along the back), `recorder` (its top), `cassette` (its label), and swatches; the
-television's front where zx_spectrum_layout.py's PRINT_REGIONS["tv"] puts it and its swatches where its PRINT_SWATCHES
+television's front where portable_tv_layout.py's PRINT_REGIONS["tv"] puts it and its swatches where its PRINT_SWATCHES
 do, as television() maps them. One `media` (MEDIA_REGIONS): the screens, the Oric's 240 x 224 in its black border
 (Ready, CLOAD"" and Searching, Loading ODYSSEY, the title, two moments of the game). A region is (x, y, width, height)
 in pixels.

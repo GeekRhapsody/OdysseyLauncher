@@ -1,5 +1,5 @@
-"""The console theme's Vectrex card's video (godot/themes/console/videos/vectrex.mp4): the tube's face through the
-card's focused clip, which the launcher plays on the model's `video` material, the glass, starting it again each time
+"""The console theme's Vectrex card's video (godot/themes/console/videos/vectrex.mp4): the tube, its mask and the
+frame's rim through the card's focused clip, which the launcher plays on the model's `video` material, starting it again each time
 the clip loops (A6 Card videos).
 
 It follows the clip (vectrex.py) frame for frame, by the timing in vectrex_layout.py: the power-on screen while the
@@ -12,7 +12,7 @@ on to the power-on screen, its rays rising to the first frame's, so the loop is 
 its last moments, fading (SMEAR), so what moves leaves a short afterglow, as the phosphor does, rather than a copy of
 itself a frame back.
 
-Each frame is the tube's face as vectrex_print.py draws it, at VIDEO_PX, encoded by card_video.py. Run it from the repo
+Each frame is the sheet as vectrex_print.py draws it, at VIDEO_PX, encoded by card_video.py. Run it from the repo
 root with the system Python (Pillow, numpy; ffmpeg on the PATH):
 
     python tools/console-models/vectrex_video.py godot/themes/console/videos/vectrex.mp4
@@ -130,7 +130,7 @@ def lit(f, on):
 
 
 def frames():
-    """The face at each frame of the clip."""
+    """The sheet at each frame of the clip."""
     face, game = P.Face(L.VIDEO_PX), Game()
     logo = P.beam([(P.logo(), 1.0)], L.VIDEO_PX)
     still = face.picture(logo)

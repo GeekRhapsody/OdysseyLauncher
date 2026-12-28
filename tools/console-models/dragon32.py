@@ -1,11 +1,11 @@
 """The console theme's Dragon 32 and Tano Dragon system models (godot/themes/console/models/systems/dragon32.glb and
 tanodragon.glb): a Dragon 32, or the Tano Dragon (the same case in ivory, DRAGON By TANO on its badge), in front of the
-portable television the ZX Spectrum's card has.
+portable television the ZX Spectrum's card had.
 
 Built in Blender (dragon32_layout.py has the measurements, taken from photographs and the museums' figures). The
 computer is its side outline extruded across its width; the keyboard's well is sunk into the slope in the slope's frame,
 the ribs cut across the back block and the cartridge's slot into the right side. Its 53 keys stand in the well, each
-tapering to its printed top. Behind it stands zx_spectrum.py's television. The printing is two textures
+tapering to its printed top. Behind it stands portable_tv.py's television. The printing is two textures
 (dragon32_print.py's): `print`, projected from above onto the slope and the keys (with the television's front where its
 layout puts it) and onto the cartridge's top; and `media`, the screens.
 
@@ -35,11 +35,11 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dragon32_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
 from amiga import curved, paint, rounded, solid  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, key, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, export, join, material, prism_x, triangles  # noqa: E402
-from zx_spectrum import television  # noqa: E402
+from portable_tv import television  # noqa: E402
 
 TILT_YAW = -24.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 20.0    # degrees about the horizontal: the top tips up towards the viewer

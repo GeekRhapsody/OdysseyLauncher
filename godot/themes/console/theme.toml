@@ -90,7 +90,7 @@ model = "models/systems/psvita.glb"           # built by tools/console-models/ps
 video = "videos/psvita.mp4"                   # drawn by tools/console-models/psvita_video.py: the screen through the clip (the lock screen peeled away, the bubbles, the LiveArea's gate, then Voltcrown; the LiveArea peeled away to close it), played on its video material
 
 [systems.sg-1000]
-model = "models/systems/sg-1000.glb"           # built by tools/console-models/sg1000.py: Sega's SG-1000 and its hard-wired SJ-200 joystick; its focused clip drops a cartridge (a made-up game) into the slot, lights the power light and plays on the joystick, presses HOLD, then takes the cartridge out
+model = "models/systems/sg-1000.glb"           # built by tools/console-models/sg1000.py: Sega's SG-1000 and its hard-wired SJ-200 joystick, in front of it on its cord; its focused clip drops a cartridge (a made-up game) through the slot's flaps, lights the power window and plays on the joystick, pauses with HOLD, then takes the cartridge out
 
 [systems.mastersystem]
 model = "models/systems/mastersystem.glb"      # built by tools/console-models/master_system.py: the first Master System, black, its Control Pad plugged in in front of it; its focused clip drops a cartridge (a made-up game) into the slot, presses POWER, which lights the POWER ON window green, plays the pad and PAUSE, then switches off and takes the cartridge out
@@ -187,20 +187,21 @@ video = "videos/switch2.mp4"                  # drawn by tools/console-models/sw
 model = "models/systems/3do.glb"               # built by tools/console-models/threedo.py: a Panasonic FZ-1, its controller plugged in in front of it; its focused clip lights READY red, slides the tray out, drops a CD in, takes it in while ACCESS flickers green, plays the pad, and later ejects the CD
 
 [systems.vectrex]
-model = "models/systems/vectrex.glb"           # built by tools/console-models/vectrex.py: MB's Vectrex with its controller in front of it, the power-on screen drawn in lines; its focused clip slides a cartridge into its side, rocks the joystick and fires the buttons while the tube plays a made-up vector game, then takes the cartridge out again
+model = "models/systems/vectrex.glb"           # built by tools/console-models/vectrex.py: MB's Vectrex with its controller resting on the edge of its bay, plugged in, the power-on screen drawn in lines; its focused clip slides a cartridge into its side, rocks the joystick and fires the buttons while the tube plays a made-up vector game, then takes the cartridge out again
 video = "videos/vectrex.mp4"                   # drawn by tools/console-models/vectrex_video.py: the tube through the clip (the power-on screen, the game's overlay sliding in, the game through it, the overlay sliding out, the power-on screen coming back), played on the glass's video material
 
 [systems.atarist]
-model = "models/systems/atarist.glb"           # built by tools/console-models/atari_st.py: a 520STFM, its SC1224 showing GEM's desktop, and its mouse; its focused clip slides a floppy in, double-clicks its way to the game, and ejects it
+model = "models/systems/atarist.glb"           # built by tools/console-models/atari_st.py: a 520STFM and its mouse in front of its SC1224 showing GEM's desktop; its focused clip slides a floppy in, double-clicks its way to the game with the mouse, plays it, goes back with Esc and ejects the floppy
+video = "videos/atarist.mp4"                   # drawn by tools/console-models/atari_st_video.py: the monitor's glass through the clip (GEM's desktop, drive A's window opening, the game loading, its title, the game played, the desktop again), played on the glass's video material
 
 [systems.channelf]
-model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, and its two controllers; its focused clip slides a Videocart into the slot past its door, presses RESET and 1 and plays on a controller's knob, then ejects the Videocart
+model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, its two controllers in front of it on their cords; its focused clip slides a Videocart in under the lid past the door, presses RESET and 1, plays on a controller's knob, then presses Press to Eject and takes the Videocart out
 
 [systems.atari2600]
 model = "models/systems/atari2600.glb"         # built by tools/console-models/atari_2600.py: the four-switch woody, its CX40 joystick plugged in in front of it; its focused clip shows a cartridge's label, turns it over and drops it in, flips POWER, pushes SELECT and RESET and waggles the stick, then switches off and takes the cartridge out
 
 [systems.atari5200]
-model = "models/systems/atari5200.glb"         # built by tools/console-models/atari5200.py: an Atari 5200 (four ports) and its controller; its focused clip drops a cartridge in, switches on, presses START and plays on the stick and fire button, then takes the cartridge out
+model = "models/systems/atari5200.glb"         # built by tools/console-models/atari5200.py: an Atari 5200 (four ports), its controller plugged in in front of it; its focused clip drops a cartridge in, switches on, presses START and plays on the stick and a fire button, then takes the cartridge out
 
 [systems.atari7800]
 model = "models/systems/atari7800.glb"         # built by tools/console-models/atari7800.py: an Atari 7800 ProSystem, its ProLine joystick plugged in in front of it; its focused clip drops a cartridge in, switches on, presses RESET and plays on the joystick, then takes the cartridge out
@@ -222,13 +223,13 @@ model = "models/systems/atarilynx.glb"         # built by tools/console-models/l
 video = "videos/atarilynx.mp4"                 # drawn by tools/console-models/lynx_video.py: the LCD and the power light through the clip (Redline Riviera: its title, then the race, turned over for as long as the console is), played on its video material
 
 [systems.cdimono1]
-model = "models/systems/cdimono1.glb"          # built by tools/console-models/cdi.py: a Philips CD-i 220 and its gamepad; its focused clip opens the tray, drops a disc in, reads it and plays on the gamepad, then takes the disc out
+model = "models/systems/cdimono1.glb"          # built by tools/console-models/cdi.py: a Philips CD-i 220, its gamepad plugged in at the front; its focused clip switches it on, folds its door down and slides the tray out, drops a disc (a made-up game) in, plays, then takes the disc out
 
 [systems.colecovision]
 model = "models/systems/colecovision.glb"      # built by tools/console-models/colecovision.py: the ColecoVision, one controller in its bay and one in front on its coiled cord; its focused clip drops a cartridge (a made-up game) in past the slot's door, switches on, picks skill 1 on the keypad and plays the knob and fire button, and later takes the cartridge out
 
 [systems.intellivision]
-model = "models/systems/intellivision.glb"     # built by tools/console-models/intellivision.py: Mattel's Intellivision, its controllers docked in its top; its focused clip slides a cartridge into its right end, switches on and lifts the right controller out to play, then puts it back
+model = "models/systems/intellivision.glb"     # built by tools/console-models/intellivision.py: Mattel's Intellivision, one controller docked in its top and one in front on its coiled cord; its focused clip slides a cartridge (a made-up game) into its right side, switches on and plays on the free controller's disc and side button, then presses RESET, switches off and takes the cartridge out
 
 [systems.arcadia]
 model = "models/systems/arcadia.glb"           # built by tools/console-models/arcadia.py: Emerson's Arcadia 2001 on its walnut plinth, its two controllers in their bays on coiled cords; its focused clip drops a cartridge (a made-up game) into the slot, presses POWER and START and plays on the right controller, then takes the cartridge out
@@ -276,7 +277,8 @@ model = "models/systems/gamecom.glb"           # built by tools/console-models/g
 model = "models/systems/arduboy.glb"           # built by tools/console-models/arduboy.py: the credit-card Arduboy, its white board under the clear plate, standing; its focused clip slides the power switch on, shows the ARDUBOY logo and a made-up game's title, plays it in white on black, then switches off
 
 [systems.ngage]
-model = "models/systems/ngage.glb"             # built by tools/console-models/ngage.py: Nokia's first N-Gage, its keys fanning round the portrait screen, standing; its focused clip switches on to NOKIA's start-up and the games menu, starts a made-up vertical shooter with 5 and plays it on the D-pad, 5 and 7, then switches off
+model = "models/systems/ngage.glb"             # built by tools/console-models/ngage.py: Nokia's first N-Gage, standing; its focused clip switches on with the power key on its end, goes through the menu on the D-pad to a made-up vertical shooter, starts it with 5 and plays it on the D-pad, 5 and 7, then switches off
+video = "videos/ngage.mp4"                     # drawn by tools/console-models/ngage_video.py: the LCD through the clip (NOKIA, the menu, Vermilion Squadron), played on its video material
 
 [systems.palm]
 model = "models/systems/palm.glb"              # built by tools/console-models/palm.py: a PalmPilot, standing, its stylus in its silo; its focused clip switches on to the launcher, draws the stylus out and taps a made-up game, plays it with the stylus's taps, then puts the stylus back and switches off
@@ -304,14 +306,14 @@ model = "models/systems/c64.glb"              # built by tools/console-models/co
 video = "videos/c64.mp4"                      # drawn by tools/console-models/commodore_64_video.py: the screen through the clip (the start-up screen, the typing, the loading picture and the game), played on the glass's video material
 
 [systems.odyssey2]
-model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² and its two joysticks; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
+model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² with its two joysticks plugged in; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
 
 [systems.amstradcpc]
 model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 and its CTM644 monitor; its focused clip loads a game from tape
 video = "videos/amstradcpc.mp4"               # drawn by tools/console-models/amstrad_cpc_video.py: the screen through the clip, played on the glass's video material
 
 [systems.gx4000]
-model = "models/systems/gx4000.glb"            # built by tools/console-models/gx4000.py: the Amstrad GX4000 and its controller; its focused clip drops a cartridge into the slot through its flaps, switches on and plays on the controller, presses PAUSE, then switches off and takes the cartridge out
+model = "models/systems/gx4000.glb"            # built by tools/console-models/gx4000.py: the Amstrad GX4000 and its controller, plugged in in front of it; its focused clip drops a cartridge (a made-up game) into the slot through its flaps, slides the power switch across and plays on the controller, presses PAUSE, then switches off and takes the cartridge out
 
 [systems.cdtv]
 model = "models/systems/cdtv.glb"              # built by tools/console-models/cdtv.py: the Commodore CDTV and its remote controller; its focused clip slides a caddy into the slot, lights the LEDs, counts the track's time on the display and plays on the remote, then ejects the caddy
@@ -351,7 +353,8 @@ model = "models/systems/tanodragon.glb"        # built by tools/console-models/d
 model = "models/systems/oric.glb"              # built by tools/console-models/oric.py: an Oric Atmos and a cassette recorder in front of the ZX Spectrum's television; its focused clip puts a cassette in the recorder, types CLOAD"" and presses PLAY, loads the game and plays it on the arrow keys, then takes the cassette out
 
 [systems.zxspectrum]
-model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K and a portable television; its focused clip types LOAD "" and loads a game from tape, stripes and all
+model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K in front of a small portable television; its focused clip types LOAD "" and loads a game (Springheel Sam) from tape, plays it for a moment, then switches off and on again
+video = "videos/zxspectrum.mp4"               # drawn by tools/console-models/zx_spectrum_video.py: the television's picture through the clip, the tape's stripes and the loading screen coming in included, played on the glass's video material
 
 [systems.zxnext]
 model = "models/systems/zxnext.glb"           # built by tools/console-models/zxnext.py: the ZX Spectrum Next, its stripes round its right end, in front of the ZX Spectrum's television; its focused clip opens the browser, loads a made-up game and plays it on the arrows and SPACE, then presses RESET
@@ -365,9 +368,11 @@ model = "models/systems/zx81.glb"              # built by tools/console-models/z
 # The generic MSX shares MSX1's card.
 [systems.msx]
 model = "models/systems/msx1.glb"
+video = "videos/msx1.mp4"
 
 [systems.msx1]
-model = "models/systems/msx1.glb"              # built by tools/console-models/msx.py: a Philips VG-8020; its focused clip flips the lid back, drops a cartridge in, switches on, and plays the cursor keys
+model = "models/systems/msx1.glb"              # built by tools/console-models/msx.py: a Philips VG-8020 in front of its VS 0080 monitor showing MSX BASIC; its focused clip switches it off, lifts the lid, puts a cartridge in, switches on, plays the game with the cursor keys and the space bar, and takes the cartridge out again
+video = "videos/msx1.mp4"                      # drawn by tools/console-models/msx_video.py: the monitor's glass through the clip (MSX BASIC, dark while it's off, the start-up screen, the game's title, the game played, BASIC again), played on the glass's video material
 
 [systems.msx2]
 model = "models/systems/msx2.glb"              # built by tools/console-models/msx2.py: a Philips VG-8235, the MSX2 with its 3.5 drive in its right end; its focused clip slides a disk into the drive, flickers FDD BUSY, plays the cursor keys, the space bar and CAPS, then ejects the disk
@@ -448,7 +453,7 @@ model = "models/systems/openbor.glb"           # a beat 'em up's oil drum with a
 model = "models/systems/ports.glb"             # a cargo ship carrying a container with a gamepad on it; its clip rocks it on the swell while its crane swings the container out
 
 [systems.amigacd32]
-model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32 and its pad; its focused clip swings the lid up, drops a CD in, plays the pad's coloured buttons, and later takes the CD out
+model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32, its gamepad plugged in; its focused clip swings the lid up, slides a CD in, lights its lights, plays the pad, and later takes the CD out
 
 [systems.apple2]
 model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives and a Monitor II; its focused clip boots a game from a floppy, its title screen arriving in hi-res's line order, then resets
@@ -489,7 +494,7 @@ model = "models/systems/supergrafx.glb"        # built by tools/console-models/s
 model = "models/systems/pcenginecd.glb"        # built by tools/console-models/pcenginecd.py: a PC Engine Duo (the PC Engine with the Super CD-ROM² built in) and its pad, plugged in in front of it; its focused clip opens the lid, slides a CD in, switches on, flickers BUSY as it loads and plays the pad, then takes the CD out
 
 [systems.pcfx]
-model = "models/systems/pcfx.glb"              # built by tools/console-models/pcfx.py: NEC's PC-FX, the tower, and its pad; its focused clip swings the CD lid up, drops a disc onto the spindle and shuts it, lights POWER and BUSY and plays on the pad, then takes the disc out
+model = "models/systems/pcfx.glb"              # built by tools/console-models/pcfx.py: NEC's PC-FX, the tower, and its pad, plugged in in front of it; its focused clip opens the lid, slides a CD in under it and shuts it, presses the power button, lights POWER, flickers BUSY as it loads and plays the pad, then takes the CD out
 
 [systems.psx]
 model = "models/systems/psx.glb"                # built by tools/console-models/psx.py, turned to a three-quarter view; its focused clip opens the lid, drops a disc in, and later ejects it
@@ -501,7 +506,8 @@ model = "models/systems/snes.glb"               # built by tools/console-models/
 model = "models/systems/sfc.glb"                # built by tools/console-models/snes.py (sfc): the Super Famicom, the same console and controller as Japan printed them; its focused clip is the same
 
 [systems.gameandwatch]
-model = "models/systems/gameandwatch.glb"      # built by tools/console-models/gameandwatch.py: a Game & Watch Multi Screen in Donkey Kong II's colours, open, a made-up game on its screens; its focused clip plays the game, then shuts with a snap and springs open again
+model = "models/systems/gameandwatch.glb"      # built by tools/console-models/gameandwatch.py: a Game & Watch Multi Screen in Donkey Kong II's colours, open; its focused clip plays a made-up game, then shuts with a snap and springs open again
+video = "videos/gameandwatch.mp4"             # its two screens, the upper over the lower (gameandwatch_video.py)
 
 [systems.sgb]
 model = "models/systems/sgb.glb"               # built by tools/console-models/sgb.py: the Super Game Boy in the European Super Nintendo's slot (snes.py's); its focused clip drops a Game Boy cartridge into it and switches on, then takes the cartridge out

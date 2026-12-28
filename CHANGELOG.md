@@ -17,6 +17,26 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - Press Y on a game to see its savestates, with a screenshot of each and the core or emulator that made it. A starts the game from one, and X deletes it from this computer and from RomM, keeping a copy. This works with RetroArch 1.21 or later, PCSX2 and PPSSPP.
 - The Steam store scraper now finds the logos of newer games and can download a short, silent clip of a game's trailer. For the clips, turn on Video in Settings, Scraping, Media to scrape. Logos are looked up on steamcmd.net, an independent service, which is sent only the game's Steam id.
 
+### Changed
+
+- The Console theme's MSX has been remade to match the real one, including its silver and black back and the white lettering on its keys. It now stands in front of its Philips monitor, which shows MSX BASIC and a made-up game played from a cartridge.
+- The Console theme's Atari ST has been remade to match the real one, including its grey case and its slanted function keys. It's also larger, and its screen now moves smoothly through the desktop and a made-up game played with the mouse.
+- The Console theme's Amiga has been remade to match the real one, including the two colours of its keys and the lettering on its case. The Amiga 500 and its monitor's screen are also larger.
+- The Console theme's Channel F has been remade to match the real one, including its sloping walnut sides and its two controllers with their triangular knobs. It's also larger, and its black lid no longer disappears into the background.
+- The Console theme's Amstrad GX4000 has been remade to match the real one, including its lettering and the front edge that curves out over its ports. It's also larger, with its controller plugged in.
+- The Console theme's ZX Spectrum has been remade to match the real one, including the words on and around its keys and the rainbow that runs down its side. It's also larger, in front of a small wood-grain television that shows a made-up game loading from tape and being played.
+- The Console theme's N-Gage has been remade to match the real one, including the lettering on its keys and its patterned silver panel. Its screen now moves smoothly through the phone's menu and a made-up game.
+- The Console theme's Commodore 64 has been remade to match the real one, including its beige case and the symbols on its keys. The computer is also larger, and now stands in front of its monitor and disk drive.
+- The Console theme's Game & Watch has been remade to match a real one, including its lettering and its metal lid. It's also larger, and a new made-up game plays across its two screens.
+- The Console theme's Vectrex has been remade to match the real one, including its lettering and its curved screen. It's also larger, with its controller propped against its base.
+- The Console theme's Philips CD-i has been remade to match the real one, including its lettering, its blue-green display and the front door that folds down for the disc tray. Its gamepad is now plugged in.
+- The Console theme's Odyssey² has been remade to match the real one, including its lettering and its silver paint. It's also larger on screen, with its two joysticks plugged in.
+- The Console theme's PC-FX has been remade to match the real one, including its lettering, how its CD lid opens and its red BUSY light. It's also larger on screen.
+- The Console theme's Amiga CD32 has been remade to match the real one, including its lettering and its green and yellow lights. Its gamepad is now plugged in.
+- The Console theme's SG-1000 has been remade to match the real one, including the lettering on its label. It's also larger on screen.
+- The Console theme's Atari 5200 has been remade to match the real one. Its controller now sits in front, plugged in.
+- The Console theme's Intellivision has been remade to match the real one. One of its controllers now sits in front, on its coiled cord.
+
 ### Fixed
 
 - A game's page now shows its new title, cover, details, screenshot and description as soon as you scrape, reset or edit it. Before, you had to close the page and open it again.

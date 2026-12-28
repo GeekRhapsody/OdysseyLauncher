@@ -3,7 +3,7 @@
 One image, laid out as electron_layout.REGIONS says: the computer and the Plus 1 from above (the key tops and legends,
 the dark band with its grid, acorn electron and the green acorn, the Plus 1's slot covers), the cartridge's label (a
 made-up game, Odyssey), the screens (the Electron's start-up screen, then the game's title and two moments of its play
-in Mode 2's eight colours, drawn as the BBC Micro's are), the television's front (zx_spectrum_print.py's, where its
+in Mode 2's eight colours, drawn as the BBC Micro's are), the television's front (portable_tv_print.py's, where its
 layout puts it), and swatches. Run it with the system Python (Pillow):
 
     python tools/console-models/electron_print.py <out folder>
@@ -16,12 +16,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import electron_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
 from bbcmicro_print import game, mode7, title  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 CASE = rgb(L.COLOURS["case"])
 KEY = rgb(L.COLOURS["key"])

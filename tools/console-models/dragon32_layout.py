@@ -2,7 +2,7 @@
 (which builds it). Plain Python: Blender's Python imports it too.
 
 The Dragon 32 (1982), 325 mm wide, 378 deep and 96 high (the museums' 322 to 325 x 375 to 380 x 90 to 98), in front of
-the portable television the ZX Spectrum's card has (zx_spectrum.py's, its front's middle at TV_AT), a ROM cartridge with
+the portable television the ZX Spectrum's card had (portable_tv.py's, its front's middle at TV_AT), a ROM cartridge with
 a made-up game, Odyssey, going into the slot in its right side. Millimetres: x from its middle (left to right), y back
 from its front, z up from the table. Measured from photographs on Wikimedia Commons (from above, which its keys' 19.05
 mm pitch scales; its sides and back straight on; others from the front).
@@ -13,7 +13,7 @@ units of U across and rows up the slope); the DRAGON 32 badge on the slope behin
 block's front (RIBS, grooves); the cartridge's slot in the right side (SLOT).
 
 One texture `print` (ATLAS square, PRINT_REGIONS): `top` (the Dragon's front TOP millimetres from above: the keys' tops
-and legends, the badge), `cartridge` (its label), and swatches; the television's front where zx_spectrum_layout.py's
+and legends, the badge), `cartridge` (its label), and swatches; the television's front where portable_tv_layout.py's
 PRINT_REGIONS["tv"] puts it and its swatches where its PRINT_SWATCHES do, as television() maps them. One `media`
 (MEDIA_REGIONS): the screens, the VDG's 256 x 192 in its black border (the start-up screen in black on green, the game's
 title, two moments of the game). A region is (x, y, width, height) in pixels.

@@ -1,10 +1,10 @@
 """The console theme's ZX Spectrum Next system model (godot/themes/console/models/systems/zxnext.glb): the ZX Spectrum
-Next in front of the portable television the ZX Spectrum's card has.
+Next in front of the portable television the ZX Spectrum's card had.
 
 Built in Blender (zxnext_layout.py has the measurements, taken from photographs). The computer is its side outline
 through rings across its width, the right end's rings dropping round its radius; the SD slot is cut into its left end
 and RESET, DRIVE and NMI stand out of it; the 58 chiclet keys stand on its top, each a rounded block (ENTER an L of two),
-and the cover stands on the back edge. Behind it stands zx_spectrum.py's television. The printing is two textures
+and the cover stands on the back edge. Behind it stands portable_tv.py's television. The printing is two textures
 (zxnext_print.py's): `print`, projected from above onto the top and the keys, onto the right end (its stripes) and the
 left end (with the television's front where its layout puts it); and `media`, the screens.
 
@@ -28,14 +28,14 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
 import zxnext_layout as L  # noqa: E402
 from amiga import curved, paint, rounded, solid  # noqa: E402
 from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, phase, smooth  # noqa: E402
 from devices import showing_poses  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join  # noqa: E402
-from zx_spectrum import television  # noqa: E402
+from portable_tv import television  # noqa: E402
 
 TILT_YAW = -22.0     # degrees about the vertical: the right end comes towards the viewer
 TILT_PITCH = 32.0    # degrees about the horizontal: the top tips up towards the viewer, the thin Next to see

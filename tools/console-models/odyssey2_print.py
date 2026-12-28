@@ -1,164 +1,219 @@
-"""The Magnavox Odyssey²'s printing, for the console theme's Odyssey² model (tools/console-models/odyssey2.py).
+"""The Odyssey² set's printing, for the console theme's Odyssey² model (tools/console-models/odyssey2.py).
 
-Draws its atlas, its regions as odyssey2_layout.py places them, each in millimetres as the model's planar UVs map it:
-the membrane keyboard's panel from above (its boxes and their names, NUMERIC, FUNCTION, INPUT, RESET and ALPHA, the
-keys with their legends, the function keys ringed in red, RESET red, SPACE and its stripes); the slot's panel (its
-stripes, MAGNAVOX, POWER); ODYSSEY² MICROPROCESSOR on the silver; the cartridge's label (a made-up game, Odyssey); a
-joystick's plate (ACTION on its button); and the swatches small parts take their colour from. Run it with the system
-Python (Pillow):
+Draws its atlas, its regions as odyssey2_layout.py places them, each in millimetres as the model maps it: the keyboard's panel from above (its
+three boxes, the 48 keys and their legends, SPACE and its stripes); the slot's panel up the slope (its frame, its stripes, MAGNAVOX, POWER);
+ODYSSEY² MICROPROCESSOR on the silver; the back's vents and the bay under them; a joystick's plate; the cartridge's label (a made-up game,
+Odyssey, in the style of the Odyssey²'s own); and the swatches plain parts take their colour from.
+
+The words and the keys' legends are odyssey2_lettering.svg, traced from public domain photographs. Run it with the system Python (Pillow,
+NumPy, SciPy, ImageMagick):
 
     python tools/console-models/odyssey2_print.py <out folder>
-
-It writes odyssey2_print.png there.
 """
 
+import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import odyssey2_layout as L  # noqa: E402
-from psp_print import ship, space  # noqa: E402
+from atari7800_print import margin  # noqa: E402
+from pc_engine_print import swatches  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-PANEL = (22, 22, 24)
-KEY = (214, 216, 218)
-LINE = (214, 214, 214)
-RED = (214, 46, 44)
-INK = (30, 30, 32)
-SILVER = rgb(L.COLOURS["silver"])
+C = {name: rgb(colour) for name, colour in L.COLOURS.items()}
+FINE, BETWEEN = (206, 206, 202), (40, 40, 42)                # the fine stripes, and the black between them: softer than they are, or they crawl when small
+WORDS = dict(numeric="print", alpha="print", function="red", input="red", reset="red")
 
 
-def stripes(reg, x0, x1, y0, y1, denser_right=True, colour=(200, 200, 204)):
-    """A run of vertical lines, closer together towards one end."""
-    w = x1 - x0
-    x, gap = 0.0, 2.2
-    while x < w:
-        t = x / w if denser_right else 1 - x / w
-        reg.line([(x0 + x, y0), (x0 + x, y1)], colour, 0.35)
-        x += gap * (1.0 - 0.75 * t) + 0.25
-    return reg
+class View:
+    """A region of the model's faces, drawn in its own millimetres: (x, up)."""
+
+    def __init__(self, name, ground):
+        self.x0, self.x1, self.y0, self.y1 = L.VIEWS[name]
+        self.reg = Region(L.REGIONS[name], self.x1 - self.x0, self.y1 - self.y0, ground)
+
+    def p(self, x, y):
+        return self.reg.p(x - self.x0, self.y1 - y)
+
+    def box(self, x0, x1, y0, y1, colour, r=0.0):
+        self.reg.draw.rounded_rectangle([*self.p(x0, y1), *self.p(x1, y0)], radius=r * self.reg.sx, fill=colour)
+
+    def word(self, name, colour, x=0.0, y=0.0):
+        """One of the traced words, moved by (x, y): a letter's counter takes away from it."""
+        mask = Image.new("L", self.reg.img.size, 0)
+        for loop in L.outlines(name):
+            one = Image.new("L", self.reg.img.size, 0)
+            ImageDraw.Draw(one).polygon([self.p(x + u, y - v) for u, v in loop], fill=255)
+            mask = ImageChops.difference(mask, one)
+        self.reg.img.paste(colour, (0, 0), mask)
 
 
-def box_line(reg, x0, x1, y0, y1, gaps, colour):
-    """A box's outline, its top line broken where gaps (x0, x1) let names through."""
-    reg.rect_(x0, y0, x1, y1, None, r=2.0, outline=colour, width=0.45)
-    for a, b in gaps:
-        reg.rect_(a, y0 - 0.6, b, y0 + 0.6, PANEL)
+def ringed(view, x0, x1, y0, y1, r, face, ring):
+    """A key: its patch, the black gap round it and its ring."""
+    a, b = L.GAP + L.LINE, L.GAP
+    view.box(x0 - a, x1 + a, y0 - a, y1 + a, ring, r + a)
+    view.box(x0 - b, x1 + b, y0 - b, y1 + b, C["panel"], r + b)
+    view.box(x0, x1, y0, y1, face, r)
 
 
-# ---- The keyboard ------------------------------------------------------------------------------------------------------
-
-def keyboard():
-    (x0, x1), (s0, s1) = L.KEYBOARD["x"], L.KEYBOARD["s"]
-    w, d = x1 - x0, s1 - s0
-    reg = Region(L.REGIONS["keyboard"], w, d, PANEL)
-    b = L.BOXES
-    (bx0, bx1) = b["x"]
-    box_line(reg, bx0, bx1, *b["numeric"], [(88.0, 120.0)], LINE)
-    reg.text("NUMERIC", "arialbd.ttf", 2.6, 104.0, b["numeric"][0], LINE)
-    box_line(reg, bx0, bx1, *b["function"], [(48.0, 78.0), (138.0, 158.0), (172.0, 194.0)], LINE)
-    for name, x in (("FUNCTION", 63.0), ("INPUT", 148.0), ("RESET", 183.0)):
-        reg.text(name, "arialbd.ttf", 2.6, x, b["function"][0], RED)
-    box_line(reg, bx0, bx1, *b["alpha"], [(92.0, 116.0)], LINE)
-    reg.text("ALPHA", "arialbd.ttf", 2.6, 104.0, b["alpha"][0], LINE)
-    kw, kd = L.KEY
-    for k, row in enumerate(L.ROWS):
-        for j, legend in enumerate(row["keys"]):
-            cx, cy = row["x"] + j * L.U, row["s"]
-            reset = legend == "△"
-            ring = RED if k == 1 else (120, 120, 124)
-            reg.rect_(cx - kw / 2, cy - kd / 2, cx + kw / 2, cy + kd / 2, RED if reset else KEY, r=1.6,
-                      outline=ring, width=0.45)
-            if reset:
-                reg.text(legend, "seguisym.ttf", 4.0, cx, cy, (255, 255, 255))
-            else:
-                size = 2.5 if len(legend) > 1 else 5.0
-                reg.text(legend, "seguisym.ttf" if not legend.isascii() else "arial.ttf", size, cx, cy + 0.2, INK)
-    (sx0, sx1), (ss0, ss1) = L.SPACE["x"], L.SPACE["s"]
-    reg.rect_(sx0, ss0, sx1, ss1, KEY, r=1.6, outline=RED, width=0.45)
-    reg.text("SPACE", "arial.ttf", 2.4, (sx0 + sx1) / 2, (ss0 + ss1) / 2, INK)
-    (a, c), (e, g) = L.SPACE["stripes"]
-    stripes(reg, a, c, ss0, ss1, True)
-    stripes(reg, e, g, ss0, ss1, False)
-    return reg
+def frame(view, x0, x1, y0, y1, r, wide):
+    view.box(x0 - wide / 2, x1 + wide / 2, y0 - wide / 2, y1 + wide / 2, C["print"], r + wide / 2)
+    view.box(x0 + wide / 2, x1 - wide / 2, y0 + wide / 2, y1 - wide / 2, C["panel"], r - wide / 2)
 
 
-# ---- The slot's panel, the logo --------------------------------------------------------------------------------------
-
-def back():
-    (x0, x1), (y0, y1) = L.BACK["x"], L.BACK["y"]
-    w, d = x1 - x0, y1 - y0
-    reg = Region(L.REGIONS["back"], w, d, PANEL)
-
-    def at(x, y):
-        return x - x0, y1 - y
-
-    (sx0, sx1), (sy0, sy1) = L.SLOT["x"], L.SLOT["y"]
-    (a, top), (c, bottom) = at(sx0, sy1), at(sx1, sy0)
-    stripes(reg, 4.0, a - 3.0, top - 6.0, bottom + 6.0, True)
-    stripes(reg, c + 3.0, c + 24.0, top - 6.0, bottom + 6.0, False)
-    (px0, px1), (py0, py1) = L.POWER["x"], L.POWER["y"]
-    (pa, pt), (pc, pb) = at(px0, py1), at(px1, py0)
-    stripes(reg, pa - 26.0, pa - 3.0, pt - 3.0, pb + 3.0, True)
-    stripes(reg, pc + 3.0, w - 4.0, pt - 3.0, pb + 3.0, False)
-    reg.text("MAGNAVOX", "arialbd.ttf", 6.2, (pa + pc) / 2 - 6.0, pt - 7.0, (236, 236, 236))
-    reg.text("POWER", "arial.ttf", 2.6, (pa + pc) / 2, pb + 4.0, RED)
-    return reg
-
-
-def logo():
-    (x0, x1), (y0, y1) = L.LOGO["x"], L.LOGO["y"]
-    w, d = x1 - x0, y1 - y0
-    reg = Region(L.REGIONS["logo"], w, d, SILVER)
-    font = ImageFont.truetype(FONTS + "arialbd.ttf", max(1, round(8.4 * reg.sx)))
-    reg.draw.text(reg.p(2.0, 13.0), "ODYSSEY", font=font, fill=SILVER, anchor="lm",      # in outline, as on the case
-                  stroke_width=max(1, round(0.45 * reg.sx)), stroke_fill=(56, 56, 60))
-    reg.text("2", "arialbd.ttf", 11.0, 47.5, 10.5, RED)
-    reg.text("MICROPROCESSOR", "arial.ttf", 3.3, 2.4, 21.0, INK, anchor="lm")
-    return reg
+def keys():
+    """The keyboard's panel."""
+    view = View("keys", C["panel"])
+    for b in L.BOXES:
+        frame(view, *b["x"], *b["y"], 4.0, 1.15)
+        for x0, x1 in b["gaps"]:
+            view.box(x0, x1, b["y"][1] - 1.0, b["y"][1] + 1.0, C["panel"])
+    for name, colour in WORDS.items():
+        view.word(name, C[colour])
+    w, h, r = L.KEY
+    for row, (x, y, legends) in enumerate(L.ROWS):
+        for k, legend in enumerate(legends):
+            u, red = x + k * L.U, legend == "reset"
+            ringed(view, u - w / 2, u + w / 2, y - h / 2, y + h / 2, r, C["power"] if red else C["key"], C["red"] if row == 1 and not red else C["print"])
+            view.word("key_" + legend, C["ink"], u, y)
+    ringed(view, *L.SPACE["x"], *L.SPACE["y"], 1.6, C["key"], C["red"])
+    view.word("space", C["ink"])
+    s = L.STRIPES
+    for (a, b), way in ((s["left"], 1), (s["right"], -1)):
+        near, far, thick = (b, a, 1.9) if way > 0 else (a, b, 1.9)       # widest beside SPACE, five wide ones, then fine
+        x = near
+        view.box(a, b, *s["y"], BETWEEN)
+        while (x - far) * way > 0.4:
+            view.box(*sorted((x, x - way * thick)), *s["y"], FINE)
+            x -= way * (thick + 0.55 if thick > 0.6 else s["pitch"])
+            thick = max(0.52, thick - 0.26)
+    return view.reg
 
 
-# ---- The cartridge's label, the joystick's plate ---------------------------------------------------------------------
+def bars(view, x, t, grow):
+    """Upright stripes, thin at one end and thickening to the other (grow 1: to the right)."""
+    a, b = x
+    far, near = (a, b) if grow > 0 else (b, a)
+    at, thick = near, 1.75
+    view.box(a, b, *t, BETWEEN)
+    while (at - far) * grow > 0.3:
+        view.box(*sorted((at, at - grow * thick)), *t, FINE)
+        at -= grow * max(1.16, thick + 0.42)
+        thick = max(0.42, thick - 0.17)
+
+
+def slot():
+    """The slot's panel, up the slope."""
+    view = View("slot", C["panel"])
+    for e, colour in ((0.62, C["print"]), (-0.62, C["panel"])):          # its frame, whose right side leans in
+        (a0, a1), (b0, b1), low, high, r = L.PANEL["frame"]
+        mask = Image.new("L", view.reg.img.size, 0)
+        d, rr = ImageDraw.Draw(mask), r + e
+        corners = [(a0 - e, low - e), (a1 + e, low - e), (b1 + e, high + e), (b0 - e, high + e)]
+        middles = [(x + (rr if x < 0 else -rr), y + (rr if y < 30 else -rr)) for x, y in corners]
+        for (x, y) in middles:
+            d.ellipse([*view.p(x - rr, y + rr), *view.p(x + rr, y - rr)], fill=255)
+        ring = []
+        for (p, q) in zip(middles, middles[1:] + middles[:1]):
+            n = (q[1] - p[1], p[0] - q[0])
+            size = math.hypot(*n)
+            ring += [(p[0] + n[0] / size * rr, p[1] + n[1] / size * rr), (q[0] + n[0] / size * rr, q[1] + n[1] / size * rr)]
+        d.polygon([view.p(*p) for p in ring], fill=255)
+        view.reg.img.paste(colour, (0, 0), mask)
+    for b in L.BARS:
+        bars(view, b["x"], b["t"], b["grow"])
+    view.word("magnavox", C["print"], 0.0, -L.WORDS)
+    view.word("power", C["red"], 0.0, -L.WORDS)
+    (x, t), (w, h) = L.POWER["at"], L.POWER["foot"]
+    view.box(x - w / 2 - 0.8, x + w / 2 + 0.8, t - h / 2 - 0.8, t + h / 2 + 0.8, C["dark"], 1.0)
+    return view.reg
+
+
+def name():
+    """ODYSSEY² MICROPROCESSOR on the silver."""
+    view = View("name", C["silver"])
+    view.word("odyssey", C["ink"])
+    view.word("microprocessor", C["ink"])
+    view.word("two", C["red"])
+    return view.reg
+
+
+def vents():
+    view, v = View("vents", C["black"]), L.VENTS
+    for k in range(v["count"]):
+        x = v["first"] + k * v["pitch"]
+        view.box(x - v["width"] / 2, x + v["width"] / 2, *v["z"], C["dark"], 0.8)
+    return view.reg
+
+
+def bay():
+    """The bay at the back: the two joystick ports and the power supply's jack, as they are looked at from behind (x still the console's)."""
+    view, b = View("bay", C["under"]), L.BAY
+    (x0, x1), top = b["x"], L.VIEWS["bay"][3] - 1.0
+    view.box(x0, x1, -4.0, top, shade(C["under"], -0.35), 2.0)
+    view.box(x0, x1, top - 3.0, top, C["dark"], 1.0)
+    for x in b["ports"]:
+        view.box(x - 10.5, x + 10.5, top - 15.0, top - 0.5, C["dark"], 0.6)
+        view.box(x - 8.8, x + 8.8, top - 10.5, top - 1.5, shade(C["under"], -0.2), 2.4)
+        for row, (count, up) in enumerate(((5, 4.2), (4, 7.4))):
+            for k in range(count):
+                u = x + (k - (count - 1) / 2) * 2.77
+                view.box(u - 0.4, u + 0.4, top - up - 0.4, top - up + 0.4, C["pin"])
+    view.box(b["jack"] - 5.0, b["jack"] + 5.0, top - 14.0, top - 0.5, C["dark"], 4.8)
+    view.box(b["jack"] - 2.6, b["jack"] + 2.6, top - 7.4, top - 2.2, C["pin"], 2.6)
+    view.box(b["jack"] - 1.7, b["jack"] + 1.7, top - 6.5, top - 3.1, C["dark"], 1.7)
+    return view.reg
+
+
+def plate():
+    """A joystick's plate from above: the ribs in front and behind, the square's joint, ACTION and its button."""
+    view = View("plate", C["plate"])
+    x0, x1, y0, y1 = L.STICK["square"]
+    groove, light = shade(C["plate"], -0.42), shade(C["plate"], 0.14)
+    half, deep, _ = L.STICK["plate"]
+    a0, a1, b0, b1 = L.STICK["action"]
+    view.box(a0, a1, b0, view.y1, C["action"])
+    for (low, high), right in (((-deep + 2.4, y0 - 1.5), half - 2.4), ((y1 + 3.6, deep - 2.0), half - 2.4)):
+        for k in range(8):
+            y = low + (high - low) * k / 7
+            left = -half + 2.4 if y < 0 else a1 + 1.4
+            view.box(left, right, y - 0.32, y + 0.32, groove)
+            view.box(left, right, y - 0.72, y - 0.32, light)
+            if y > 0:
+                view.box(a0 + 2.4, a1 - 1.0, y - 0.3, y + 0.3, shade(C["action"], -0.3))
+    for a, b, c, d in ((x0, x1, y0 - 0.4, y0 + 0.4), (x0, x1, y1 - 0.4, y1 + 0.4), (x0 - 0.4, x0 + 0.4, y0, y1), (x1 - 0.4, x1 + 0.4, y0, y1), (a1 - 0.35, a1 + 0.35, b0, b1), (a0, a1, b0 - 0.4, b0 + 0.4)):
+        view.box(a, b, c, d, groove)
+    view.reg.text("ACTION", "arial.ttf", 4.0, (a0 + a1) / 2 + 0.6 - view.x0, view.y1 - (b0 + b1) / 2 + 1.0, shade(C["action"], -0.62))
+    return view.reg
+
 
 def label():
-    lw, lh = L.CART["label"]
-    reg = Region(L.REGIONS["label"], lw, lh, (20, 20, 22))
-    art = space((660, 440)).convert("RGB")
-    ship(ImageDraw.Draw(art), 220, 250, 3.2, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(2.0, 12.0, lw - 2.0, lh - 2.0)
-    reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 11.0, RED)
-    reg.text("ODYSSEY", "arialbi.ttf", 7.6, lw / 2, 5.8, (255, 250, 236))
-    reg.text("#1", "arialbd.ttf", 4.0, lw - 6.0, lh - 6.0, (255, 214, 70))
-    return reg
-
-
-def stick():
-    pw, pd, _ = L.STICK["plate"]
-    reg = Region(L.REGIONS["stick"], pw, pd, (24, 24, 26))
-    ax, ay, aw, ad, _ = L.STICK["action"]
-    cx, cy = pw / 2 + ax, pd / 2 - ay
-    reg.rect_(cx - aw / 2, cy - ad / 2, cx + aw / 2, cy + ad / 2, (226, 50, 46), r=0.8)
-    reg.text("ACTION", "arialbd.ttf", 2.2, cx, cy, (40, 10, 10))
-    for k in range(6):                                      # the plate's ridges along its foot
-        y = pd - 4.0 - 1.6 * k
-        reg.line([(6.0, y), (pw - 6.0, y)], (44, 44, 48), 0.5)
+    """The cartridge's front: the game's name and what to press for it, over the black."""
+    view = View("label", C["cart"])
+    reg, w = view.reg, view.x1 - view.x0
+    reg.text("ODYSSEY", "bahnschrift.ttf", 10.0, w / 2 - 5.0, 9.0, C["print"])
+    reg.text("25", "bahnschrift.ttf", 11.5, w - 9.0, 8.8, C["power"])
+    reg.rect_(5.0, 16.4, 13.0, 19.8, C["power"], r=0.9)
+    reg.text("+", "arialbd.ttf", 3.6, 15.6, 18.0, C["print"])
+    reg.rect_(18.2, 16.4, 26.2, 19.8, C["key"], r=0.9)
+    reg.text("1", "arial.ttf", 3.0, 22.2, 18.1, C["ink"])
+    reg.rect_(w / 2 - 0.5, 15.8, w / 2 + 0.5, 32.0, C["print"])
+    for k, line in enumerate(("Space", "adventure")):
+        reg.text(line, "arial.ttf", 3.8, 5.0, 23.8 + 4.4 * k, C["print"], anchor="lm")
     return reg
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), SILVER)
-    for reg in (keyboard(), back(), logo(), label(), stick()):
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["black"])
+    for reg in (keys(), slot(), name(), vents(), bay(), plate(), label()):
         reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("red", rgb(L.COLOURS["red"])), ("red_lit", (255, 90, 80)), ("black", rgb(L.COLOURS["black"])),
-                         ("silver", SILVER), ("body", rgb(L.COLOURS["body"]))):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
+        margin(image, reg.rect, L.MARGIN)
+    swatches(image, L.SWATCHES, C)
     path = os.path.join(out, "odyssey2_print.png")
     image.save(path, optimize=True)
     print(path)

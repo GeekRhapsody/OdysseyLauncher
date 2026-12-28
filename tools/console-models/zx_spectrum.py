@@ -1,33 +1,33 @@
-"""The console theme's ZX Spectrum system model (godot/themes/console/models/systems/zxspectrum.glb): a ZX Spectrum
-48K plugged into a portable television, the copyright message on its screen.
+"""The console theme's ZX Spectrum system model (godot/themes/console/models/systems/zxspectrum.glb): a ZX Spectrum 48K
+in front of a small portable television, its copyright message on the screen.
 
-Built in Blender from the real computer's proportions (zx_spectrum_layout.py has the measurements, taken from
-photographs). The computer is its side outline extruded across its width: the thin front edge, the plate rising to the
-rounded step, the hump across its back. Its 40 rubber keys stand on the plate in four rows, each a rounded block
-rounding over to its printed top. Behind it stands the television, made up in the period's look: a silver case with
-its tube's housing tapering behind, the black front sunk into it, the screen's opening sloping in to the curved
-glass, the channel buttons, the volume knob and the power button standing out of the control strip, and a carrying
-handle on top. The printing is two textures drawn by zx_spectrum_print.py: the computer's top seen from above
-(planar-mapped onto every face facing up: the keywords, the key tops, the hump's names, the rainbow) and the
-television's front; and the screens (the glass at rest shows the copyright message), the paper's states and the
-border's stripes.
+Built in Blender from the real computer's measurements (zx_spectrum_layout.py has them, and the photographs they come
+from). The case is one skin through its sections, front to back: the lip and its curl under, the ends curving in, the
+keyboard's metal plate folded down over them, the slope across the case, the hump; the front and the back are the same
+sections stopped at each height where the real ones lean, so its corners meet in the real one's ridge. The base is set in
+under the lip, on four feet; the back's openings are cut, with the sockets in them. The 40 rubber keys stand in the plate,
+rounding over to their printed tops. The words, the flash and the moulded sinclair are printed. relief.shade() bakes how
+much of the sky each corner sees. The television is zx_spectrum_tv.py's. The printing is one texture drawn by
+zx_spectrum_print.py, with the glass's still.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the keys the clip presses (J, SYMBOL SHIFT, P and ENTER) and, over the glass, the paper's states (the middle of
-the screen) and the border's (round it), all shrunk to nothing at rest, so the card is the set with the copyright
-message on the screen.
+The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the
+launcher plays the theme's video for it there (godot/themes/console/videos/zxspectrum.mp4, drawn by
+zx_spectrum_video.py), starting it again each time the clip loops (A6 Card videos); otherwise, and where there's no
+decoder, it shows its own texture, the copyright message. The real computer has no light, so the card has none.
 
-The `focused` clip (8 s, looping) loads a game from tape: J types LOAD, SYMBOL SHIFT and P twice type the quotes,
-ENTER; the border flashes red and cyan with the pilot tone, blue and yellow as the header loads (Program: ODYSSEY),
-red and cyan again, then blue and yellow as the loading screen arrives, a third at a time in the Spectrum's
-interleaved lines, then its colours; the border goes black, and the game waits; then the screen resets to the
-copyright message.
+A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end, with the
+flash running down it, towards the viewer, the top tipped up; then the model spec's fit) holding the set; the set holding
+the keys the clip presses.
 
-Six materials (case, print, key, tv, dark, glass) and two textures, within the system model budget. Run from the
-repo root:
+The `focused` clip (13 s, looping; its timing is zx_spectrum_layout.py's, which the video follows frame for frame) loads
+a game from tape: J types LOAD, SYMBOL SHIFT and P twice the quotes, then ENTER; the border shows the pilot tone's
+stripes and the header's, Program: SPRINGHEEL, then the loading screen comes in a third at a time and its colours after
+it; SPACE starts the game, P goes right and SPACE jumps; then the computer is switched off and on again.
 
-    python tools/console-models/zx_spectrum_print.py artifacts/zx
+Two materials (print, video) and two textures, within the system model budget. Run from the repo root:
+
+    python tools/console-models/zx_spectrum_print.py artifacts/made-up-games artifacts/zx
+    python tools/console-models/zx_spectrum_video.py artifacts/made-up-games godot/themes/console/videos/zxspectrum.mp4
     blender -b --factory-startup --python tools/console-models/zx_spectrum.py -- artifacts/zx godot/themes/console/models/systems/zxspectrum.glb
 """
 
@@ -35,260 +35,180 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zx_spectrum_layout as L  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, ease_in, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, prism_x, triangles  # noqa: E402
+from amiga import held, paint, rounded, solid, tap  # noqa: E402
+from card import finish, materials, smoothed  # noqa: E402
+from clip import Pose  # noqa: E402
+from mega_drive_cartridge import boolean, box, join, new_object  # noqa: E402
+from relief import shade  # noqa: E402
+from zx_spectrum_tv import ATLAS, television, tint  # noqa: E402
 
-TILT_YAW = -28.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 22.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.5, print=0.45, key=0.75, tv=0.4, dark=0.6, glass=0.2)
-TYPED = ("j", "symbol_shift", "p", "enter")
-PRESS = 2.5          # how far a key goes down
-GRID = (20, 16)      # the screen's cells across and down: the border is two cells deep all round
-
-
-def atlas_uv(region, w, h):
-    """A face drawn w x h into region: (a, b) across it (a to the right, b down from its top) to UVs."""
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+TILT_YAW = -22.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 28.0    # degrees about the horizontal: the top tips up towards the viewer
+PRESS = 1.7          # how far a key goes down
+PLATE_FOOT = L.FOLD[0][1]                                      # the plate's lower edge, where the slope ends too
+STATIONS = (24.0, 46.0, 68.0), (114.0, 128.0)                  # where the plate and the hump are sampled, for the shade
 
 
-TOP = atlas_uv(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH)
+# ---- The case ----------------------------------------------------------------------------------------------------------
+
+def section(y, plate):
+    """An end's section at y back, (in from the lip's side, up), from under the lip to the top: the plate's or the
+    hump's, which rise a little towards the back."""
+    points, rise, level = (L.FOLD, L.PLATE_SLOPE, 0.0) if plate else (L.END, L.HUMP_SLOPE, L.DEPTH - L.BACK[-1][1])
+    top = points[-1][1]
+    return L.LIP + [(e, z + rise * (y - level) * (z - PLATE_FOOT) / (top - PLATE_FOOT)) for e, z in points[1:]]
 
 
-def top_uv(co):
-    """The computer's top seen from above."""
-    return TOP(co.x + L.WIDTH / 2, L.DEPTH - co.y)
+def row(plate, y_of):
+    """One end's points across the case, each at the y that y_of(z) gives for its height."""
+    out = []
+    for k in range(len(L.LIP) + len(L.FOLD) - 1):
+        y = 70.0
+        for _ in range(3):
+            e, z = section(y, plate)[k]
+            y = y_of(z)
+        out.append((L.WIDTH / 2 - e, y, z))
+    return out
 
 
-def swatch(where):
-    x, y = where
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
+def skin(mat):
+    """The upper shell and the lip: the ends' strips, joined across the case by the front, the top, the slope and the
+    back; closed under the lip."""
+    slope = lambda z: L.slope_y(max(z, PLATE_FOOT))  # noqa: E731
+    front = [row(True, lambda z: L.between(L.FRONT, z))] + [row(True, lambda z, y=y: y) for y in STATIONS[0]] + [row(True, slope)]
+    back = [row(False, slope)] + [row(False, lambda z, y=y: y) for y in STATIONS[1]]
+    back.append(row(False, lambda z: L.DEPTH - L.between(L.BACK, z)))
+    bm = bmesh.new()
+
+    def verts(points, side):
+        return [bm.verts.new((side * x, y, z)) for x, y, z in points]
+    right, left = ([verts(points, side) for points in front + back] for side in (1, -1))
+    middle, last = len(front), len(front[0]) - 1
+    for rows in (right, left):
+        for r, (a, b) in enumerate(zip(rows, rows[1:])):
+            for i in range(last):
+                bm.faces.new([a[i], a[i + 1], b[i + 1], b[i]])
+    for r in range(len(right) - 1):
+        bm.faces.new([right[r][last], left[r][last], left[r + 1][last], right[r + 1][last]])
+    for r in (0, len(right) - 1):
+        for i in range(last):
+            bm.faces.new([right[r][i], left[r][i], left[r][i + 1], right[r][i + 1]])
+    bm.faces.new([rows[0] for rows in right] + [rows[0] for rows in reversed(left)])
+    bmesh.ops.remove_doubles(bm, verts=[v for rows in (right, left) for r in (middle - 1, middle) for v in rows[r]], dist=1e-4)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return new_object("case", bm, mat)
 
 
-# ---- The computer ----------------------------------------------------------------------------------------------------
-
-def computer(m):
-    body = prism_x("spectrum", L.profile(), -L.WIDTH / 2, L.WIDTH / 2, m["case"])
-    bevel(body, 1.2, segments=2)
-    paint(body, m["print"], top_uv, lambda c, n, name: n.z > 0.9)
-    return body
-
-
-def keys(m):
-    """The rubber keys, each a rounded block on the plate rounding over to its printed top: the ones the clip presses
-    apart."""
-    static, moving = [], {}
-    h, r = L.KEY["height"], L.KEY["radius"]
-    for k, (x0, y0, x1, y1) in L.keys_with_rects():
-        cx, cy, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0
-        base = L.plate_z(cy)
-        rings = [[(x, y, base + z) for x, y in rounded(cx, cy, w - 2 * inset, d - 2 * inset, r - inset, 3)]
-                 for inset, z in ((0.0, -0.6), (0.0, h - 1.3), (0.45, h - 0.4), (1.0, h))]
-        cap = solid(k[0], rings, m["key"])
-        paint(cap, m["print"], top_uv, lambda c, n, _name: n.z > 0.95)
-        if k[0] in TYPED:
-            moving[k[0]] = cap
-        else:
-            static.append(cap)
-    return static, moving
+def unfolded(co):
+    """Where a point of the plate or the hump's top is in the print: across, the fold laid flat."""
+    e = L.WIDTH / 2 - abs(co.x)
+    along = L.between(L.arc(L.FOLD), e) if co.y < L.slope_y(co.z) + 0.2 else 0.0
+    flat = min(abs(co.x), L.WIDTH / 2 - L.FOLD[-1][0]) if along else abs(co.x)
+    return math.copysign(flat + along, co.x)
 
 
-# ---- The television --------------------------------------------------------------------------------------------------
+def computer(mat):
+    """The case, its base and feet, its back's openings and what shows in them."""
+    b = L.BASE
+    w, d = L.WIDTH - 2 * b["side"], L.DEPTH - b["front"] - b["back"]
+    base = solid("base", [[(x, y, z) for x, y in rounded(0.0, b["front"] + d / 2, w - 2 * i, d - 0.2 * i, 4.0, 3)]
+                          for z, i in b["rings"]], mat)
+    body = skin(mat)
+    for x0, x1, z0, z1 in L.PORTS.values():
+        for shell in (body, base):
+            boolean(shell, box("port", x0, x1, L.DEPTH - 9.0, L.DEPTH + 5.0, z0, z1, mat))
+    tint(body, mat, "case")
+    tint(body, mat, "slope", lambda c, n, kind: n.y < -0.5 and c.y > 20.0)
+    tint(body, mat, "front", lambda c, n, kind: n.y < -0.5 and c.y < 4.0 or c.z < PLATE_FOOT and c.y < 100.0)
+    tint(base, mat, "base")
+    top = ATLAS.uv("top", L.TOP_WIDTH, L.DEPTH + 4.2)
+    paint(body, mat, lambda co: top(unfolded(co) + L.TOP_WIDTH / 2, L.DEPTH - co.y),
+          lambda c, n, kind: c.z > PLATE_FOOT and n.y > -0.4 and c.y > 3.9
+          and (c.y < L.slope_y(c.z) - 0.3 or n.z > 0.3) and n.y < 0.6)
+    rear = ATLAS.uv("back", L.WIDTH, 34.0)
+    paint(body, mat, lambda co: rear(L.WIDTH / 2 - co.x, 34.0 - co.z), lambda c, n, kind: n.y > 0.7 and c.y > L.DEPTH - 4.0)
+    for shell in (body, base):
+        tint(shell, mat, "dark", lambda c, n, kind: c.y > L.DEPTH - 9.5 and any(
+            x0 - 0.05 < c.x < x1 + 0.05 and z0 - 0.05 < c.z < z1 + 0.05 and (n.y > 0.9 or abs(n.y) < 0.1)
+            for x0, x1, z0, z1 in L.PORTS.values()) and not (n.y > 0.9 and c.y > L.DEPTH - 8.9))
+    return [body, base] + [tint(box("foot", x - fw / 2, x + fw / 2, y - fd / 2, y + fd / 2, 0.0, 1.6, mat), mat, "foot")
+                           for x, y, fw, fd in L.FEET] + sockets(mat)
 
-def television(m, glass_material, glass_uv):
-    """The television, its front's middle at the origin, facing -y: its case and housing, the black front with the
-    screen's opening, the glass (glass_uv across it), the controls and the handle."""
-    T = L.TV
-    w, h, d = T["width"], T["height"], T["depth"]
-    b, s = T["bezel"], T["screen"]
-    case = box("tv", -w / 2, w / 2, 0.0, d * 0.62, 0.0, h, m["tv"])
-    bevel(case, 8.0, segments=3)
-    boolean(case, box("bezel", b["x"][0], b["x"][1], -5.0, b["depth"], b["z"][0], b["z"][1], m["tv"]))
-    outer, inner = rounded(s["x"], s["z"], *s["opening"]), rounded(s["x"], s["z"], *s["inner"])
-    boolean(case, solid("opening", [[(x, y, z) for x, z in outline] for outline, y in
-                                    ((outer, -10.0), (outer, b["depth"] - 0.01), (inner, s["depth"]),
-                                     (inner, s["depth"] + 1.0))], m["dark"]))
-    front = atlas_uv(L.PRINT_REGIONS["tv"], w, h)
-    paint(case, m["print"], lambda co: front(co.x + w / 2, h - co.z),
-          lambda c, n, name: name == "tv" and n.y < -0.9 and abs(c.y - b["depth"]) < 0.3)
-    paint(case, m["dark"], swatch(L.PRINT_SWATCHES["black"]),
-          lambda c, n, name: name == "tv" and abs(n.y) < 0.5 and 0.2 < c.y < b["depth"] - 0.1
-          and b["x"][0] - 0.5 < c.x < b["x"][1] + 0.5 and b["z"][0] - 0.5 < c.z < b["z"][1] + 0.5)
 
-    # The tube's housing, tapering behind the case.
-    housing = solid("housing", [[(x, y, z) for x, z in rounded(0.0, h * 0.5, hw, hh, r, 4)]
-                                for y, hw, hh, r in ((d * 0.6, w - 26.0, h - 26.0, 18.0), (d, w * 0.62, h * 0.6, 24.0))],
-                    m["tv"])
-    bevel(housing, 4.0, segments=2, angle=50)
-
-    parts = [case, housing]
-    gw, gh = T["glass"]["size"]
-    glass = curved("glass", gw, gh, T["glass"]["bulge"], glass_uv, glass_material)
-    glass.data.transform(Matrix.Translation((s["x"], s["depth"], s["z"])))
-    parts.append(glass)
-
-    # The controls standing out of the black front: the channel buttons, the volume knob, the power button.
-    bw, bh, out = T["button"]
-    for bx, bz in T["buttons"]:
-        button = box("button", bx - bw / 2, bx + bw / 2, b["depth"] - out, b["depth"] + 0.5, bz - bh / 2, bz + bh / 2,
-                     m["tv"])
-        bevel(button, 0.8, segments=1)
-        parts.append(button)
-    k = T["knob"]
-    ring = [(k["x"] + k["r"] * math.cos(2 * math.pi * i / 24), k["z"] + k["r"] * math.sin(2 * math.pi * i / 24))
-            for i in range(24)]
-    knob = solid("knob", [[(x, y, z) for x, z in ring] for y in (b["depth"] + 0.5, b["depth"] - k["out"])], m["dark"])
-    bevel(knob, 1.0, segments=2)
-    parts.append(knob)
-    p = T["power"]
-    pw, ph, pout = p["size"]
-    power = box("power", p["x"] - pw / 2, p["x"] + pw / 2, b["depth"] - pout, b["depth"] + 0.5, p["z"] - ph / 2,
-                p["z"] + ph / 2, m["tv"])
-    bevel(power, 1.0, segments=1)
-    parts.append(power)
-
-    # The handle: a bar across the top on two posts.
-    hd = T["handle"]
-    y0, y1 = hd["y"]
-    for side in (-1, 1):
-        post = box("post", side * hd["x"] - 5.0, side * hd["x"] + 5.0, y0 + 28.0, y0 + 42.0, h - 3.0,
-                   h + hd["height"], m["tv"])
-        bevel(post, 1.5, segments=1)
-        parts.append(post)
-    bar = box("bar", -hd["x"] - 6.0, hd["x"] + 6.0, y0 + 26.0, y0 + 44.0, h + hd["height"] - hd["thickness"],
-              h + hd["height"], m["tv"])
-    bevel(bar, 2.5, segments=2)
-    parts.append(bar)
-
-    at = Matrix.Translation((T["at"][0], T["at"][1], 0.0))
-    for obj in parts:
-        obj.data.transform(at)
+def sockets(mat):
+    """What shows in the back's openings: the board's edge, the television's socket, the tape's two and the power's pin."""
+    x0, x1, _, _ = L.PORTS["edge"]
+    parts = [tint(box("board", x0 + 1.0, x1 - 1.0, L.DEPTH - 8.8, L.DEPTH - 3.0, 6.7, 8.2, mat), mat, "metal")]
+    for name, r, out, colour in (("tv", 4.0, 1.5, "metal"), ("mic", 3.6, 3.0, "socket"), ("ear", 3.6, 3.0, "socket"),
+                                 ("power", 1.3, 3.0, "metal")):
+        a, b, c, d = L.PORTS[name]
+        x, z = (a + b) / 2, (c + d) / 2 + (2.0 if name == "tv" else 0.0)
+        rings = [[(x + q * math.cos(k * math.pi / 8), y, z + q * math.sin(k * math.pi / 8)) for k in range(16)]
+                 for y, q in ((L.DEPTH - 8.8, r), (L.DEPTH - out, r), (L.DEPTH - out, r * 0.55), (L.DEPTH - out - 2.0, r * 0.5))]
+        plug = tint(solid(name, rings, mat), mat, colour)
+        parts.append(tint(plug, mat, "dark", lambda c, n, kind: n.y > 0.9 and c.y < L.DEPTH - out - 1.0))
     return parts
 
 
-def screens(m):
-    """The screen's states over the glass, each its middle at its origin: the paper's (the middle of the screen,
-    PAPERS) and the border's (round it, BORDERS: a column of stripes stretched across)."""
-    T = L.TV
-    gw, gh = T["glass"]["size"]
-    pw, ph = T["paper"]
-    nu, nv = GRID
-    i0, i1 = round(nu * (1 - pw) / 2), round(nu * (1 + pw) / 2)
-    j0, j1 = round(nv * (1 - ph) / 2), round(nv * (1 + ph) / 2)
+# ---- The keys ----------------------------------------------------------------------------------------------------------
 
-    def inside(i, j):
-        return i0 <= i < i1 and j0 <= j < j1
-    nodes = {}
-    for k, name in enumerate(L.PAPERS):
-        region = atlas_uv(L.MEDIA_REGIONS[name], 1.0, 1.0)
-        uv = lambda a, b, region=region: region((a - (1 - pw) / 2) / pw, (b - (1 - ph) / 2) / ph)
-        nodes["paper_" + name] = (curved("paper_" + name, gw, gh, T["glass"]["bulge"], uv, m["glass"], nu, nv, inside),
-                                  -0.6 - 0.06 * k)
-    for k, name in enumerate(L.BORDERS):
-        region = atlas_uv(L.MEDIA_REGIONS[name], 1.0, 1.0)
-        uv = lambda a, b, region=region: region(0.5, b)
-        nodes["border_" + name] = (curved("border_" + name, gw, gh, T["glass"]["bulge"], uv, m["glass"], nu, nv,
-                                          lambda i, j: not inside(i, j)), -0.4 - 0.03 * k)
-    return nodes
+def keys(mat):
+    """The rubber keys, standing square to the plate, each rounding over to its printed top: the ones the clip presses
+    apart."""
+    static, moving = [], {}
+    h, d, r = L.KEY["height"], L.KEY["depth"], L.KEY["radius"]
+    top = ATLAS.uv("top", L.TOP_WIDTH, L.DEPTH + 4.2)
+    pressed = set(L.TYPE) | {"space"}
+    for name, (cx, cy, w) in L.keys().items():
+        rings = [[(x, y, L.plate_z(y) + up) for x, y in rounded(cx, cy, w - 2 * i, d - 2 * i, r - i * 0.6, 3)]
+                 for i, up in ((0.0, -0.5), (0.05, h - 1.2), (0.35, h - 0.4), (1.0, h))]
+        cap = tint(solid("key_" + name, rings, mat), mat, "key")
+        paint(cap, mat, lambda co: top(co.x + L.TOP_WIDTH / 2, L.DEPTH - co.y), lambda c, n, kind: n.z > 0.95)
+        if name in pressed:
+            moving["key_" + name] = smoothed(cap, 50.0)
+        else:
+            static.append(smoothed(cap, 50.0))
+    return static, moving
 
 
-# ---- The focused clip ------------------------------------------------------------------------------------------------
-
-def tap(f, f0, hold=2):
-    """A key pressed at f0: down in three frames, held, back up in four."""
-    return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
-
-
-def pressed(depth):
-    return Pose(z=-PRESS * depth)
-
+# ---- The focused clip --------------------------------------------------------------------------------------------------
 
 def timeline(f):
-    poses = {"j": pressed(tap(f, 22)), "p": pressed(tap(f, 33) + tap(f, 41)), "enter": pressed(tap(f, 50)),
-             "symbol_shift": pressed(smooth(phase(f, 30, 33)) * (1 - smooth(phase(f, 45, 49))))}
-
-    # The paper: what's typed, then the header's name, the loading screen a third at a time, its colours.
-    paper = None
-    for name, f0, f1 in (("load", 24, 41), ("load2", 41, 54), ("blank", 54, 86), ("header", 86, 104),
-                         ("third1", 104, 128), ("third2", 128, 152), ("mono", 152, 168), ("colour", 168, 226)):
-        if f0 <= f < f1:
-            paper = name
-    for name in L.PAPERS:
-        poses["paper_" + name] = Pose() if name == paper else Pose(scale=HIDDEN)
-    if f >= 220 and paper == "colour":                             # the reset: the picture shrinks away
-        poses["paper_colour"] = Pose(axes=(1.0, 1.0, max(HIDDEN, 1 - ease_in(phase(f, 220, 226)))))
-
-    # The border: the pilot tone's broad stripes, the data's thin ones, flickering; black once the game is in.
-    if 54 <= f < 80 or 86 <= f < 104:
-        border = "pilot_a" if (f // 3) % 2 == 0 else "pilot_b"
-    elif 80 <= f < 86 or 104 <= f < 180:
-        border = "data_a" if (f // 2) % 2 == 0 else "data_b"
-    elif 180 <= f < 226:
-        border = "black"
-    else:
-        border = None
-    for name in L.BORDERS:
-        poses["border_" + name] = Pose() if name == border else Pose(scale=HIDDEN)
-    return poses
+    t, play = L.TYPE, L.PLAY
+    down = dict(key_j=tap(f, t["j"]), key_symbol_shift=held(f, (t["symbol_shift"],)), key_enter=tap(f, t["enter"]),
+                key_p=max([tap(f, at) for at in t["p"]] + [held(f, play["right"])]),
+                key_space=max(tap(f, at) for at in (play["start"] - 3,) + play["jumps"]))
+    return {name: Pose(z=-PRESS * depth) for name, depth in down.items()}
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+# ---- Main --------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    printed = bpy.data.images.load(os.path.join(images, "zx_spectrum_print.png"))
-    media = bpy.data.images.load(os.path.join(images, "zx_spectrum_media.png"))
-    colours = dict(L.COLOURS, print="#FFFFFF", glass="#FFFFFF", dark="#0A0A0B")
-    textures = dict(print=printed, glass=media)
-    m = {n: material(n, colours[n], r, textures.get(n)) for n, r in ROUGHNESS.items()}
-
-    static, moving = keys(m)
-    glass_uv = atlas_uv(L.MEDIA_REGIONS["glass"], 1.0, 1.0)
-    whole = join([computer(m)] + static + television(m, m["glass"], glass_uv), "zxspectrum")
-    for obj in [whole] + list(moving.values()):
-        for p in obj.data.polygons:
-            p.use_smooth = True
-        obj.data.set_sharp_from_angle(angle=math.radians(35))
-
-    # The node tree: the root (the view and the fit) holds the set; the set holds the keys and the screens.
-    root = bpy.data.objects.new("zxspectrum_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    for part in moving.values():
-        part.parent = whole
-    s = L.TV["screen"]
-    middle = Vector((L.TV["at"][0] + s["x"], L.TV["at"][1] + s["depth"], s["z"]))
-    nodes = dict(moving)
-    for name, (part, offset) in screens(m).items():
-        part.parent = whole
-        part.location = middle + Vector((0.0, offset, 0.0))
-        nodes[name] = part
-
-    # The three-quarter view, then the spec's fit of the set at rest, as the root's transform.
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole] + list(nodes.values())
-    print(f"ZX Spectrum: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    bpy.context.scene.render.fps = L.FPS
+    load = lambda name: bpy.data.images.load(os.path.join(images, name))   # noqa: E731
+    m = materials(dict(print="#FFFFFF", video="#FFFFFF"), dict(print=0.5, video=0.6),
+                  dict(print=load("zx_spectrum_print.png"), video=load("zx_spectrum_screen.png")))
+    mat = m["print"]
+    static, moving = keys(mat)
+    machine = [smoothed(part, 32.0) for part in computer(mat)]
+    behind, glass = television(mat, m["video"])
+    behind = [smoothed(part, 32.0) for part in behind]
+    solids = machine + static + list(moving.values()) + behind
+    shade(solids, solids, reach=60.0, strength=0.7, ground=0.0)
+    shade([glass], [], strength=0.0)
+    parts = {name: (obj, Vector()) for name, obj in moving.items()}
+    finish("zxspectrum", join(machine + static + behind + [glass], "zxspectrum"), parts, timeline, L.LENGTH, TILT_YAW,
+           TILT_PITCH, out, "ZX Spectrum", shaded=True)
 
 
 if __name__ == "__main__":

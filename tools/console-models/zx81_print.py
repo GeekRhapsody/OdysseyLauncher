@@ -2,8 +2,8 @@
 
 Draws its two atlases, their regions as zx81_layout.py places them. zx81_print.png: the computer's top seen from above,
 in millimetres as the model's planar UVs map it (the embossed name, ZX81 in red, the membrane keyboard's keys with their
-letters, red symbols and keywords), and the television's front and swatches where zx_spectrum_layout.py places them
-(drawn by zx_spectrum_print.py, as the ZX Spectrum's). zx81_media.png: the screens, each the whole screen at 320 x 256
+letters, red symbols and keywords), and the television's front and swatches where portable_tv_layout.py places them
+(drawn by portable_tv_print.py). zx81_media.png: the screens, each the whole screen at 320 x 256
 pixels with the ZX81's white border round its 256 x 192: at rest the inverse K cursor on white; LOAD and LOAD "" typed;
 the black and white bands it shows while it loads, twice; and a made-up game, Odyssey, in its 64 x 48 block graphics.
 Run it with the system Python (Pillow):
@@ -17,23 +17,37 @@ import os
 import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import portable_tv_layout as SL  # noqa: E402
 import zx81_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
-from zx_spectrum_print import FONT, sinclair_logo, tv_front  # noqa: E402
 
 RED = (226, 64, 52)
 INK, PAPER = (0, 0, 0), (236, 236, 232)
+FONT = ImageFont.truetype(FONTS + "consolab.ttf", 10)
 TYPED = ("j", "shift", "p", "newline")
 
 
 def top_point(x, y):
     """A point of the top (x from the middle, y back from the front) in the top region's millimetres."""
     return x + L.WIDTH / 2, L.DEPTH - y
+
+
+def sinclair_logo(reg, x, y, height, colour):
+    """The hump's embossed name: lower-case letters drawn as horizontal bars, as the Sinclair logo is."""
+    font = ImageFont.truetype(FONTS + "arialbd.ttf", max(1, round(height * 1.9 * reg.sx)))
+    mask = Image.new("L", reg.img.size, 0)
+    ImageDraw.Draw(mask).text(reg.p(x, y), "sinclair", font=font, fill=255, anchor="ls")
+    bars = Image.new("L", reg.img.size, 0)
+    db = ImageDraw.Draw(bars)
+    step = max(2, round(height / 4.6 * reg.sy))
+    for row in range(0, reg.img.size[1], step):
+        db.rectangle([0, row, reg.img.size[0], row + step * 0.55], fill=255)
+    reg.img.paste(colour, (0, 0), ImageChops.multiply(mask, bars))
 
 
 def key(reg, k, rect):

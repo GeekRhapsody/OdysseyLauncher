@@ -2,7 +2,7 @@
 zxnext.py (which builds it). Plain Python: Blender's Python imports it too.
 
 The ZX Spectrum Next (the cased machine of 2020, Rick Dickinson's design) in front of the portable television the ZX
-Spectrum's card has (zx_spectrum.py's, its front's middle at TV_AT). No published size was found; it is about 312 x 125
+Spectrum's card had (portable_tv.py's, its front's middle at TV_AT). No published size was found; it is about 312 x 125
 x 25 mm, scaled from its VGA socket's screw posts (25 mm apart) in a photograph of its back, the rest measured from
 photographs of it from above (its legends readable), from each end, from behind and beside a 48K. Millimetres: x from
 its middle (left to right), y back from its front, z up from the table.
@@ -16,7 +16,7 @@ ZX Spectrum Next in red under it, the vents along the back edge; RESET (red), DR
 
 Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the Next from above, planar-mapped onto every face facing up:
 the keys' tops and legends, the logo, the bands and stripes, the vents), `end` (the right end, its stripes) and `left`
-(the left end: its buttons' and the slot's names); the television's front where zx_spectrum_layout.PRINT_REGIONS puts it
+(the left end: its buttons' and the slot's names); the television's front where portable_tv_layout.PRINT_REGIONS puts it
 and its swatches where its PRINT_SWATCHES do, as television() maps them. `media` (MEDIA_REGIONS): the screens, the
 border round the paper (the start-up menu, the browser with the game chosen, the game's title, two moments of it).
 """

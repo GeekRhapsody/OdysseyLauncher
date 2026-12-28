@@ -1,8 +1,8 @@
 """The ZX81's measurements, shared by zx81_print.py (which draws its printing and screens) and zx81.py (which builds
 it). Plain Python: Blender's Python imports it too.
 
-The ZX81 (1981), 167 x 175 x 40 mm, in front of the made-up portable television the ZX Spectrum's card has
-(zx_spectrum_layout.py's TV, built by zx_spectrum.py). Millimetres: x from its middle (left to right), y back from its
+The ZX81 (1981), 167 x 175 x 40 mm, in front of the made-up portable television the ZX Spectrum's card had
+(portable_tv_layout.py's TV, built by portable_tv.py). Millimetres: x from its middle (left to right), y back from its
 front edge, z up from the table. The rest was measured from photographs on Wikimedia Commons (Evan-Amos's three-quarter
 view, the keyboard straight on), scaled by its width.
 
@@ -11,8 +11,8 @@ flat membrane keyboard: 40 keys printed on it in four rows, each a pale grey rou
 symbol and the keywords round it.
 
 Two textures. `print` (ATLAS square, PRINT_REGIONS): `top` (the top seen from above, planar-mapped onto every face facing
-up: the embossed name, ZX81, the membrane), the television's front at zx_spectrum_layout's `tv` region (drawn by
-zx_spectrum_print.py), and its swatches at zx_spectrum_layout's places. `media` (MEDIA_REGIONS): the screen at rest (the
+up: the embossed name, ZX81, the membrane), the television's front at portable_tv_layout's `tv` region (drawn by
+portable_tv_print.py), and its swatches at portable_tv_layout's places. `media` (MEDIA_REGIONS): the screen at rest (the
 inverse K cursor on white) and the screens a game loads through, each the whole screen, 320 x 256 pixels with its
 white border: LOAD, LOAD "", the loading's bands twice, and the game.
 """
@@ -91,7 +91,7 @@ MODEL = dict(x=-60.0, y=96.0, height=8.0)
 
 COLOURS = dict(case="#232325", membrane="#1A1A1C", key="#D9D9D6")
 
-PRINT_REGIONS = dict(top=(0, 0, 600, 630))     # the television's front and the swatches are zx_spectrum_layout's
+PRINT_REGIONS = dict(top=(0, 0, 600, 630))     # the television's front and the swatches are portable_tv_layout's
 
 SCREENS = ["load", "load2", "bands_a", "bands_b", "game"]
 MEDIA_REGIONS = dict(glass=(0, 0, 320, 256), load=(336, 0, 320, 256), load2=(672, 0, 320, 256),

@@ -3,7 +3,7 @@
 `oric_print.png`, laid out as oric_layout.PRINT_REGIONS says: the Atmos from above (the keys' tops and legends, the red
 ones, the grille's holes, the ORIC ATMOS 48K badge, the ports' names along the back), the recorder's top (its silver
 plate, the lid's window, the piano keys' names, the speaker's slots, the counter), the cassette's label (a made-up game,
-Odyssey), and swatches; the television's front (zx_spectrum_print.py's) and its swatches where zx_spectrum_layout.py
+Odyssey), and swatches; the television's front (portable_tv_print.py's) and its swatches where portable_tv_layout.py
 puts them. `oric_media.png`: the screens, the Oric's 240 x 224 in its black border: Ready with the status line, CLOAD""
 and Searching, Loading ODYSSEY, the title and two moments of the game. Run it with the system Python (Pillow):
 
@@ -18,11 +18,11 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oric_layout as L  # noqa: E402
-import zx_spectrum_layout as SL  # noqa: E402
+import portable_tv_layout as SL  # noqa: E402
+from portable_tv_print import tv_front  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
-from zx_spectrum_print import tv_front  # noqa: E402
 
 SHELL = rgb(L.COLOURS["shell"])
 KEY = rgb(L.COLOURS["key"])

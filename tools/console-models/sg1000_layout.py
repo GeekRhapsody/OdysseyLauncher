@@ -1,77 +1,136 @@
-"""The SG-1000 card's measurements, shared by sg1000_print.py (which draws its printing) and sg1000.py (which builds
-it). Plain Python: Blender's Python imports it too.
+"""The SG-1000 card's measurements, shared by sg1000_print.py (which draws its printing) and sg1000.py (which builds it).
 
-Sega's SG-1000 (1983) and its hard-wired SJ-200 joystick. No published size was found; the console is about 195 x 120 x
-45 mm, scaled from a cartridge's 44-pin edge (22 pads a side at 2.54 mm: the shell 67 mm wide), which its slot fits
-with room to spare; the rest was measured from photographs (Evan-Amos's of the console from each corner and with its
-joystick on Wikimedia Commons, one from above and in front, one of the joystick from above, one with a cartridge in).
-Millimetres: x from the console's middle (left to right), y back from its front edge, z up from the table.
+Sega's SG-1000 (1983) and its hard-wired SJ-200 joystick. Millimetres: x from the console's middle, y back from its base's front, z up
+from the table. The cameras of six photographs on Wikimedia Commons (Evan-Amos's four corners and two from above) were solved together with
+the console's shape; three more, left out of the solve (his set, and two of one on show), fit it to a few pixels. The scale is a cartridge's: 82 mm across, from a photograph of one beside coins, and 84 across where two photographs show one standing in the slot, so
+a millimetre here is right to about 3 in 100. The joystick is sized beside the console in one of them.
 
-The console: a low white wedge on its grey base, its top one plane rising from the rounded front edge to the back, its
-front corners cut off in plan and the top's ends chamfered down to the sides; at the top's back the grey cartridge well,
-the slot across its middle, between two grilles; across the slope the label, its ends angled (SEGA on brushed silver,
-the red stripe, the blue band with SG-1000 and Computer Video Game, power on), the power light under it and HOLD (the
-pause button, red) at the front right; the second player's port in the right side. The joystick lies in front of the
-console's left end, its cable from its top end to the console's left side: a long grey box, a red fire button on each
-side near its top end, the black stick standing in its round gate in its lower half, the black band with SEGA and the
-white one with SJ-200 at its top end.
+The console: a grey base under a white shell, whose skirt flares out over it and rises towards the front (LIP), and stops short of the back
+(NOTCH), leaving the walls with the second player's port and the joystick's cord. The top is level in front (HOLD and the power window),
+climbs 18 degrees under the label, and falls slightly to the back past the grilles and the grey plate round the slot, which stands on
+its own block (HOUSE) above the step at the back.
 
-One texture (ATLAS square, REGIONS): `top` (the top's slope in its own frame: x across, s up the slope from its front
-edge; the label, the grilles' shading, power on and hold), `label` (the cartridge's: a made-up game), `stick` (the
-joystick's top), and swatches. A region is (x, y, width, height) in pixels.
+One texture (ATLAS square, REGIONS): the label in its own frame (x across, s up it from its front edge), the cartridge's label and its top,
+the joystick's label, the port, and swatches. A region is (x, y, width, height) in pixels.
 """
 
 import math
+import os
+import re
 
-ATLAS = 1024
+# ---- The console -----------------------------------------------------------------------------------------------------------------
+TOP = ((-11.0, 36.7), (14.5, 36.0), (61.8, 51.2), (102.6, 48.7), (121.4, 47.6))          # the top's line, front to back: y, z
+SOFT = 1.6                                                  # how far its edges are rounded
+CREASE = ((-11.0, 130.5), (14.5, 130.5), (61.8, 110.8), (102.6, 110.0), (110.3, 120.3), (133.8, 119.5))   # half its width, by y
+FRONT, CORNER = -11.0, 4.5                                  # its front edge, and the round of its front corners
+LIP = dict(half=142.0, front=-23.0, r=22.0, z=(23.9, -0.0722), deep=2.8)     # the skirt's edge: its height at y 0 and its fall by y
+NOTCH, WALL = 95.0, 130.5                                   # where the skirt stops, and half the width of the walls behind it
+STEP = ((102.6, 48.7), (110.3, 37.8), (133.8, 35.1), (133.1, 13.1))          # the back: down the step, along the ledge, down the wall
+EAVES = 28.5                                                # the top of the side walls
+HOUSE = dict(top=(56.8, 54.4, 121.4, 47.6), foot=(58.6, 56.0, 129.0))  # the block under the grey plate, its top's and its foot's edge: half its
+                                                            # width at the step and at its back, its back's y (and z)
+BASE = dict(front=(2.0, 125.0), back=(132.6, 130.2), r=3.0, top=13.1)        # y and half the width at each end
 
-WIDTH, DEPTH = 195.0, 120.0
-FRONT = (3.0, 16.0)            # the top's front edge (y, z), above the front's rounded lip
-BACK = (DEPTH - 4.0, 41.0)     # its back edge
-SLOPE = math.atan2(BACK[1] - FRONT[1], BACK[0] - FRONT[0])
-TOP_LENGTH = math.hypot(BACK[0] - FRONT[0], BACK[1] - FRONT[1])
-PROFILE = [(2.0, 0.0), (DEPTH - 2.0, 0.0), (DEPTH, 2.0), (DEPTH, BACK[1] - 3.0), BACK, FRONT, (0.0, FRONT[1] - 4.0),
-           (0.0, 2.0)]
-CORNER = 16.0                  # the front corners cut off in plan
-ENDS = dict(width=13.0, drop=8.0)    # the top's ends chamfered: how far in it starts, how far it falls at the side
+LABEL = dict(front=(16.6, 36.63, 125.0), back=(59.8, 50.59, 108.5))          # y, z, half its width
+AROUND = dict(front=4.4, back=1.3)                          # the white printed round it
+PLATE = dict(x=52.9, y=(65.9, 119.0), r=2.0)
+SLOT = dict(x=42.0, y=(81.0, 104.5), floor=(40.4, 82.2, 103.3), deep=5.6, shaft=38.0)     # its rim, where its two flaps lie, how deep
+GRILLE = dict(x=(59.4, 106.6), y=(64.5, 101.1), half=21.3, first=66.5, pitch=6.7, slot=5.5, count=5, line=(22.8, 65.3, 100.3))   # its print; its slots
+HOLD = dict(x=(67.6, 89.2), y=(-2.6, 9.2), out=2.6)
+LIGHT = dict(x=0.3, y=7.0, size=(4.9, 1.6))                 # the power window, under "power on"
 
-WELL = dict(x=(-42.5, 42.5), s=(60.0, 110.0), height=3.0)          # the cartridge well's grey frame, on the slope
-SLOT = dict(x=(-34.5, 34.5), s=(75.5, 95.0), depth=30.0)           # the slot inside it
-GRILLES = dict(x=(50.0, 86.0), s=(66.0, 108.0), slats=5)           # each side's, its slats across
-LABEL = dict(x=(86.0, 80.0), s=(25.0, 57.0))                        # the label: half its width at its front and back
-HOLD = dict(x=(42.0, 60.0), s=(5.0, 14.0), height=1.8)             # HOLD, the pause button
-LIGHT = dict(x=0.0, s=19.0, size=(3.2, 1.2))                       # the power light, under power on
-PORT = dict(y=(88.0, 104.0), z=(12.0, 20.0))                        # the second player's port in the right side
+PORT = dict(y=(98.5, 119.0), z=(9.6, 21.2))                 # the second player's, in the right wall
+CORD = dict(y=110.0, z=15.5)                                # where the joystick's cord leaves the left wall
+DC = dict(x=(94.2, 103.2), z=(8.0, 18.7))                   # the back, left to right as the console faces: the power socket,
+SWITCH = dict(x=(62.0, 85.6), z=(9.8, 16.6))                # the power switch,
+EXPANSION = dict(x=(-37.0, 39.2), z=(1.4, 12.4), deep=14.0, board=(-32.0, 31.0, 9.8, 11.4))         # the expansion port and the board in it,
+RF = dict(x=-80.6, z=15.8, r=5.6, jack=4.0)                 # the aerial socket
+CHANNEL = dict(x=(-106.0, -97.0), z=(8.0, 12.6))            # and the channel switch
 
-# The cartridge: width, thickness, height; its label (width, height, from its top); how deep it goes in (about two
-# thirds of it stands out).
-CART = dict(size=(67.0, 17.0, 90.0), label=(58.0, 54.0, 5.0), inserted=26.0)
+# The cartridge: width, thickness, height; its label (width, height, down from its top); the ribs on its sides; how deep it goes in.
+CART = dict(size=(82.0, 17.0, 108.0), label=(70.0, 62.0, 1.2), top=(70.0, 13.0), ribs=(10, 5.0, 4.4), sunk=37.0, y=92.75)
 
-# The SJ-200: its top end's middle, its turn (degrees, its top end pointing back), its size (width, length, the lower
-# and upper parts' heights); from its top end: the stick's gate and the stick, the fire buttons, the two bands.
-STICK = dict(at=(-112.0, -16.0), turn=55.0, size=(43.0, 85.0, 14.0, 11.0),
-             recess=dict(v=56.0, r=12.0, ring=15.5), shaft=(3.4, 24.0), knob=5.6,
-             fire=dict(v=(10.0, 27.0), z=(4.0, 17.0), out=2.5), strip=(2.0, 13.0), band=(13.0, 18.0))
+# ---- The SJ-200, in its own frame: x across, y towards the end its cord leaves by (y 0), z up ------------------------------------
+PAD = dict(half=23.75, length=126.0, high=18.5, seam=9.0, r=4.0, round=3.0)
+PAD_LABEL = dict(x=(-19.6, 20.0), y=(-13.4, -1.5), black=-10.05)
+DISH = dict(y=-51.0, rings=((17.6, 0.0), (16.2, -1.3), (10.4, -1.3), (8.4, -3.6)), ticks=(11.6, 14.6, 0.5))
+FIRE = dict(y=(-34.7, 0.9), z=(3.6, 14.5), out=1.8, wrap=8.0)
+STICK = ((8.2, -3.4), (7.4, -1.2), (5.0, 2.6), (3.9, 8.0), (3.7, 15.4), (5.5, 17.0), (5.75, 19.0), (5.75, 25.6), (5.4, 26.1), (5.75, 26.6),
+         (5.75, 34.6), (5.2, 38.0), (3.6, 40.8), (1.8, 42.0), (0.0, 42.3))
 
-COLOURS = dict(case="#EBEAE8", base="#A6A8A9", grey="#91908B", dark="#4A4B4D", black="#141416", red="#E6340F",
-               blue="#1046A8", stick_top="#6C6B67", stick_base="#5E5D59")
+# ---- The card ----------------------------------------------------------------------------------------------------------------------
+YAW, PITCH = -8.0, 46.0                                    # its turn (its right end to the viewer) and tip
+PAD_AT, PAD_TURN = (-66.0, -50.0), 54.0                     # the joystick's cord end as the card shows it, x and y after YAW, and its turn there
+CABLE = ((-145.0, 108.0, 9.0), (-146.0, 76.0, 3.2), (-147.0, 36.0, 2.6), (-149.0, -4.0, 2.6), (-136.0, -31.0, 2.6), (-108.0, -35.0, 4.0))
+CABLE_R = 2.4
 
-# The top's region has room under it: its front edge, seen at a slant, is drawn from small mipmaps, which would take in
-# the colours of a region next to it.
-REGIONS = dict(top=(0, 0, 1024, 608), label=(0, 660, 300, 280), stick=(320, 660, 200, 352))
-SWATCHES = {name: (620 + 32 * (k % 12), 800 + 32 * (k // 12)) for k, name in enumerate(
-    ("case", "base", "grey", "dark", "black", "red", "lit", "stick_top", "stick_base", "cart"))}
+
+def between(points, t):
+    """A line through (t, value) points, at t."""
+    for (a, one), (b, two) in zip(points, points[1:]):
+        if t <= b:
+            return one + (two - one) * max(0.0, t - a) / (b - a)
+    return points[-1][1]
+
+
+def top(y):
+    """The top's height at y."""
+    return between(TOP, y)
+
+
+def lip(y):
+    """The height of the skirt's edge at y."""
+    return LIP["z"][0] + LIP["z"][1] * y
+
+
+def seen(x, y):
+    """A point of the table as the card shows it (x to its right, y away from the viewer) in the console's frame."""
+    a = math.radians(-YAW)
+    return x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
+
+
+def outlines(name):
+    """A word's outlines from sg1000_lettering.svg: closed lines of (x, y down) points, in millimetres."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sg1000_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'id="{name}" d="([^"]+)"', f.read()).group(1)
+    loops = [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z")]
+    return [loop for loop in loops if len(loop) > 2]
+
+
+# The light baked into the plastic: ambient, then lamps (towards it, power, sharpness), from the photographs' own shade.
+AMBIENT = 0.31
+LAMPS = (((0.0, 0.0, 1.0), 0.18, 1.0), ((-0.25, -0.75, 0.61), 0.20, 1.6), ((-0.8, -0.2, 0.5), 0.07, 1.0),
+         ((0.0, -1.0, 0.0), 0.34, 8.0))                     # what faces straight forwards gets little but the launcher's warm light from below
+
+
+def lit(n):
+    """How much of its colour plastic shows where it faces n, one of the set's own directions."""
+    total = AMBIENT
+    for lamp, power, sharp in LAMPS:
+        total += power * max(0.0, sum(p * q for p, q in zip(n, lamp))) ** sharp
+    return min(1.0, total)
+
+
+def cast(n, dark):
+    """The tint that takes the launcher's lights' own colour back out: violet from the left, cream from the right, warm from below on what's dark
+    and faces forwards."""
+    ahead, left, right = max(0.0, -n[1]), max(0.0, -n[0]), max(0.0, n[0])
+    return (1.0 - 0.32 * ahead, 1.0, 1.0) if dark else (1.0 - 0.025 * ahead - 0.24 * ahead ** 8 - 0.06 * left - 0.08 * right, 1.0 - 0.05 * right, 1.0 - 0.05 * ahead - 0.03 * max(0.0, n[2]) - 0.16 * left)
+
+
+COLOURS = dict(case="#E8E3D4", line="#D8D3C5", under="#9AA3A4", base="#A9AAA6", seam="#858680", plate="#A2A098", plate_edge="#B9B7AE", flap="#A3A29D", slot="#93A2A4", dark="#141415", red="#EF4A22",
+               window="#43282C", lit="#FF5A3C", pad="#A8A79D", pad_top="#7E7D74", pad_seam="#8C8B82", tick="#8D8C82", stick="#242A2C", cord="#2A2A2B", cart="#1C3035",
+               metal="#8C8B85", board="#8A5A34")
+DARK = {"cart", "stick", "cord", "dark"}
+INKS = dict(blue="#0A3FA6", red="#E8441C", silver="#ABA99F", white="#F2F2EE", sky="#1497D2", black="#1C1C1E", night="#0A282D")
+
+ATLAS = 2048
+MARGIN = 16                                                 # the pixels each region's edges are carried out round it
+LABEL_LONG = math.hypot(LABEL["back"][0] - LABEL["front"][0], LABEL["back"][1] - LABEL["front"][1])
+VIEWS = dict(label=(-127.8, 127.8, -5.0, LABEL_LONG + 1.5), cart=(-35.0, 35.0, 0.0, 62.0), cart_top=(-35.0, 35.0, 0.0, 13.0), grille=(-23.6, 23.6, *GRILLE["y"]), pad=(*PAD_LABEL["x"], *PAD_LABEL["y"]),
+             port=(*PORT["y"], *PORT["z"]))                 # each region's millimetres: x0, x1, y0, y1
+REGIONS = dict(label=(16, 16, 2016, 396), cart=(16, 460, 560, 496), cart_top=(16, 1004, 560, 104), pad=(624, 460, 640, 192), port=(1312, 460, 246, 139), grille=(1312, 640, 378, 293))
+SWATCHES = {name: (640 + 44 * (k % 12), 730 + 44 * (k // 12)) for k, name in enumerate(COLOURS)}
 
 FPS = 30
 LENGTH = 240                 # 8 s
-
-
-def top_z(y):
-    """The top's height at y."""
-    return FRONT[1] + (y - FRONT[0]) * math.tan(SLOPE)
-
-
-def slope_point(s, h=0.0):
-    """The model's (y, z) of the point s up the top from its front edge and h off it."""
-    c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return FRONT[0] + s * c - h * k, FRONT[1] + s * k + h * c
