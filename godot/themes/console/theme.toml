@@ -228,7 +228,7 @@ model = "models/systems/cdimono1.glb"          # built by tools/console-models/c
 model = "models/systems/colecovision.glb"      # built by tools/console-models/colecovision.py: the ColecoVision, one controller in its bay and one in front on its coiled cord; its focused clip drops a cartridge (a made-up game) in past the slot's door, switches on, picks skill 1 on the keypad and plays the knob and fire button, and later takes the cartridge out
 
 [systems.intellivision]
-model = "models/systems/intellivision.glb"     # built by tools/console-models/intellivision.py: Mattel's Intellivision, its controllers docked in its top; its focused clip slides a cartridge into its right end, switches on and lifts the right controller out to play, then puts it back
+model = "models/systems/intellivision.glb"     # built by tools/console-models/intellivision.py: Mattel's Intellivision, one controller docked in its top and one in front on its coiled cord; its focused clip slides a cartridge (a made-up game) into its right side, switches on and plays on the free controller's disc and side button, then presses RESET, switches off and takes the cartridge out
 
 [systems.arcadia]
 model = "models/systems/arcadia.glb"           # built by tools/console-models/arcadia.py: Emerson's Arcadia 2001 on its walnut plinth, its two controllers in their bays on coiled cords; its focused clip drops a cartridge (a made-up game) into the slot, presses POWER and START and plays on the right controller, then takes the cartridge out
