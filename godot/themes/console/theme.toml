@@ -191,7 +191,8 @@ model = "models/systems/vectrex.glb"           # built by tools/console-models/v
 video = "videos/vectrex.mp4"                   # drawn by tools/console-models/vectrex_video.py: the tube through the clip (the power-on screen, the game's overlay sliding in, the game through it, the overlay sliding out, the power-on screen coming back), played on the glass's video material
 
 [systems.atarist]
-model = "models/systems/atarist.glb"           # built by tools/console-models/atari_st.py: a 520STFM, its SC1224 showing GEM's desktop, and its mouse; its focused clip slides a floppy in, double-clicks its way to the game, and ejects it
+model = "models/systems/atarist.glb"           # built by tools/console-models/atari_st.py: a 520STFM and its mouse in front of its SC1224 showing GEM's desktop; its focused clip slides a floppy in, double-clicks its way to the game with the mouse, plays it, goes back with Esc and ejects the floppy
+video = "videos/atarist.mp4"                   # drawn by tools/console-models/atari_st_video.py: the monitor's glass through the clip (GEM's desktop, drive A's window opening, the game loading, its title, the game played, the desktop again), played on the glass's video material
 
 [systems.channelf]
 model = "models/systems/channelf.glb"          # built by tools/console-models/channelf.py: the first Fairchild Channel F, walnut and black, its two controllers in front of it on their cords; its focused clip slides a Videocart in under the lid past the door, presses RESET and 1, plays on a controller's knob, then presses Press to Eject and takes the Videocart out
