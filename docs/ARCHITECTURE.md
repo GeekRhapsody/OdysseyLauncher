@@ -1196,6 +1196,64 @@ From 2026-12-17 (`[scanning] find_steam_games`, on by default; Settings > Librar
 - **The libraries the tools make** (the synthetic library, the made-up games' and the README captures') turn it off, so none of the machine's Steam games enter them.
 - **Not done:** games Steam lists as owned but not installed (the Steam Web API, a key of the user's), Steam's non-Steam games (`shortcuts.vdf`, which Steam doesn't follow), and finding a found game's art by its app id rather than its title.
 
+### Browser games
+
+**Proposed (2026-12-28), nothing built.** Awaiting the owner's approval; the phases and what's left to settle are in ROADMAP.md, W1. It follows the prototype ([`tools/browser-prototype`](../tools/browser-prototype/README.md)), which the owner tried with a real pad.
+
+A built-in system for games played on a web page. Each game is an internet shortcut (`.url`), launched as any game is, in a full-screen browser of the launcher's own that starts the game, shows only the game and is left with the pad.
+
+```toml
+[systems.webgames]                   # {rom_root}/webgames
+name = "Browser Games"
+extensions = [".url"]
+emulator = "odyssey-browser"
+web_page = true                      # W1 phase 2: details and a picture from the game's own page
+
+[emulators.odyssey-browser]          # emulators.windows.toml
+name = "Odyssey Browser"
+executable = "{launcher}/OdysseyBrowser.exe"
+args = ["{rom}"]
+saves = "odyssey-browser"            # each profile's own browser folder
+```
+
+- **The id is `webgames`, never `browser`.** RomM's Browser platform has the slug `browser` and is `flash` today by its IGDB id (82): `RommPlatformMap` tries the slug first, so a system called `browser` would take the server's Flash games. For the same reason it has no `igdb_platforms`: two systems with 82 make the id ambiguous, and Flash would lose it. It has no RomM platform, so nothing in it syncs.
+- **Any `http` or `https` address.** A shortcut with another scheme (a Steam game's in the wrong folder) is a launch error that says so.
+- **No year or manufacturer**, as `ports` and the other catch-alls.
+
+**The browser** (`src/Launcher.Browser`, `OdysseyBrowser.exe`; the prototype's code, moved). A program of its own, not a browser inside the launcher:
+
+- The launcher's render loop is off and its textures are freed while a game runs, and the browser's processes end with the game. `LaunchService` follows it in its job object, counts the play and takes the foreground back, with no change (checked with the prototype).
+- **WebView2**, Edge's engine: Windows 11 has it and Windows keeps it up to date, so security fixes don't wait for a launcher release. Its alternatives: CEF, which would ship a whole browser that we'd have to keep patched; and Edge's kiosk mode, which can't find the game, map the pad or be left with it.
+- **Shipped as the update helper is:** an export plugin publishes it beside the launcher, self-contained in one file with partial trimming (11.2 MB, and `WebView2Loader.dll`, 0.2 MB). Native AOT isn't possible with Microsoft's package, which needs the runtime's built-in COM support, and full trimming crashes at start. The update helper replaces each top-level file of a package, so updates bring it with no change. The release workflow refuses an export without it.
+- **`{launcher}`** is a new built-in variable: the folder the launcher's executable is in (in an editor run, where a build puts the browser). Like `{home}`, it's resolved at config load.
+- **Exit codes** say why it couldn't start, and `LaunchService` words them: no web address in the shortcut, or no WebView2 on this computer (possible on Windows 10; `GetAvailableBrowserVersionString` finds none), naming Microsoft's page for it, `developer.microsoft.com/microsoft-edge/webview2/consumer`.
+- **The prototype's test options** stay (`--offscreen`, `--pad-script`), so a launch can be tested without a window. `--debug-port`, which lets other programs drive the page, is only in Debug builds.
+
+**Finding the game** (`game-page.js`, in the page and every frame on it) works by rule, with no list of sites to keep up: a canvas that fills the window is left alone; a button reading "Run game", "Play now" and the like is pressed; else the biggest canvas or frame is shown alone, stretched, or zoomed when its game has a fixed size; and with nothing found in 10 s the page is shown as it is. Six pages on five sites passed. Changes from the prototype:
+
+- **"Starting…" stays until the game has drawn or written something**, 30 s at most. The prototype takes it away once the frame is found, and Meltaway then looks stuck, black for several seconds.
+- **A game's own options** (its Options tab, `game_overrides`, a userdata migration) for when the rule is wrong: show the whole page, and start with the cursor on. Each becomes an argument of the launch.
+- **Adverts and terms:** nothing is blocked and no advert is skipped. The page is loaded as its site serves it, so a play counts there; what's around the game is only not shown.
+
+**The pad.** View held with another button is the hotkey, as RetroBat's emulators have it: Menu quits (held for a second), the right stick's press turns the cursor on or off, the left stick's reloads the page. With the cursor on, the left stick moves the real mouse pointer, A and X click, the right stick scrolls, and the game sees the pad at rest.
+
+- **Other pads than Xbox's** (phase 3): the prototype reads XInput alone, so a DualSense plays but can't quit. The page's script reads them through the browser's Gamepad API and tells the host, with XInput kept, as it works while the page hangs. No new library. SDL is the fallback if the browser's reading proves too slow or stops while a frame has the focus; its driver can switch a PlayStation pad to another report mode, which the browser reading the same pad may not expect (from memory, unverified).
+- **Keys from the pad** (phase 4), for games with no pad support (QWOP): a layout a game, from presets (arrows and Space; WASD with the cursor), sent as real key presses. Designed on its own.
+
+**Profiles.** A web game saves in the browser's storage, so each profile has its own browser folder, `DataDir/browser/<profile>`, given by the `saves` kind as `--profile=`. Not under the save root: the folder is mostly cache and can grow large, and Microsoft warns that one on a network drive can be slow, crash or lose data ([User data folder](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/user-data-folder)). A profile whose saves aren't managed, and a launch with no profile, use `DataDir/browser/shared`. Removing a profile leaves its folder, as its saves are left. The folder is one for all games: a game's own saves can't be told apart in it, so nothing here syncs with RomM.
+
+**Adding a game** (phase 2). Dragging the address from a browser into the folder already makes the `.url`. From the launcher, Settings > Library > Add a browser game (an Admin's) takes an address, typed or pasted, reads the page's title for its name, writes `<title>.url` in the system's first folder (made if it's missing) and scans the system. It's in the settings and not on the system's page because an empty system has no card.
+
+**Details and pictures** (phase 2): a scraping provider, `"webpage"`, only for systems with `web_page = true`, and first for them. It fetches the game's own page once (HTML only, 2 MB at most, through `ScraperHttp`) and reads what sites put there for search engines and link previews: schema.org's `VideoGame` (name, description, genre, author, date) and the `og:` tags. OpenGame has both; itch.io the tags. Its picture is wide (1200×630 on OpenGame), so it's the hero, and the cover only when no other provider has one; SteamGridDB is asked by title for the cover. The system's template is `flat_cover`, which takes its shape from the art.
+
+**Security.** The page is the web, so it's trusted with nothing: no host objects; its messages can only press, zoom, and write to the log (cut short and counted); new windows, downloads, other programs' links, and every permission but sound and storage are refused; SmartScreen stays on; passwords aren't saved. The log leaves out an address's query, which can hold passes. The launcher's credentials are never given to it.
+
+**Children** (P3): a web game has no age rating, so a Child never sees it, by the owner's rule for unrated games.
+
+**Linux:** WebView2 is Windows' alone. The system keeps its Windows profile in Linux's file, as KytyPS5 has, so its games show and say why they can't start. The same script in an installed Chromium is possible later, a decision of its own.
+
+**Limits:** Google refuses sign-ins from embedded browsers, so a game behind a Google account may not work. The browser's `autoplay-policy` flag, which lets sound start by itself, isn't one Microsoft supports in finished apps: if it goes, sound starts at the first press.
+
 ### LaunchBox Games DB
 
 LaunchBox's Games DB (2026-11-01, provider `"launchbox"`) has no API. LaunchBox publishes its whole database once a day as `https://gamesdb.launchbox-app.com/Metadata.zip` (about 110 MB; `Metadata.xml` 520 MB, `Mame.xml`, `Files.xml`, `Platforms.xml`), and its images at `https://images.launchbox-app.com/<file name>`.

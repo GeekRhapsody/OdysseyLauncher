@@ -1,6 +1,6 @@
 # Browser Games prototype
 
-`OdysseyBrowser.exe` opens a web page full screen, starts the game on it, shows only the game, and lets a gamepad quit it or move the mouse pointer. It answers whether a "Browser Games" system is worth building. The launcher doesn't use it, and it isn't in the solution. Windows only: it uses WebView2, the engine of Edge, which Windows 11 includes.
+`OdysseyBrowser.exe` opens a web page full screen, starts the game on it, shows only the game, and lets a gamepad quit it or move the mouse pointer. It answers whether a "Browser Games" system is worth building. The launcher doesn't use it, and it isn't in the solution. The design for the real one is in docs/ARCHITECTURE.md A5, "Browser games". Windows only: it uses WebView2, the engine of Edge, which Windows 11 includes.
 
 ## Running it
 
@@ -24,11 +24,11 @@ Saves, cookies and the cache are in `%LOCALAPPDATA%\OdysseyBrowserPrototype\prof
 
 ### From the launcher
 
-Put the `.url` files in `{rom_root}/browser`, and add to the user folder's files:
+Put the `.url` files in `{rom_root}/webgames`, and add to the user folder's files (not `[systems.browser]`: RomM's Browser platform would go to it instead of Adobe Flash):
 
 ```toml
 # systems.toml
-[systems.browser]
+[systems.webgames]
 name = "Browser Games"
 extensions = [".url"]
 emulator = "odyssey-browser"

@@ -936,6 +936,36 @@ Not planned: leaderboards, bonus sets, unlock notices in the launcher.
 - Captures: a set of 250, an achievement's details, no key as an Admin and as a User.
 - The owner's manual test ([manual-tests.md](manual-tests.md#retroachievements)).
 
+## W1: Browser games
+
+Proposed (2026-12-28), not started: the design awaits the owner's approval. A built-in system for games on web pages, played full screen with a pad. ARCHITECTURE.md A5, "Browser games". The prototype ([`tools/browser-prototype`](../tools/browser-prototype/README.md)) showed it works, and the owner's try with a real pad went well.
+
+**To settle before phase 1**
+- **`Microsoft.Web.WebView2` in the release.** It's approved for the prototype only. It adds about 11.4 MB to the Windows download.
+- The system's name and folder: "Browser Games" in `webgames` (the design says why not `browser`).
+- What its card is in the Console theme, where a system with no hardware is an object: a browser window made solid with a game in it is proposed. Slab and Classic View need an image and a logo of the same.
+
+**Scope, in phases**
+1. **The system.** `src/Launcher.Browser` from the prototype; its export plugin and the release workflow's check; `{launcher}`; the system and its emulator in the defaults; the `odyssey-browser` saves kind; its exit codes worded; "Starting…" kept until the game shows something; the cards; the wiki (`ROM-folder-names`, `Supported-systems`, and a new `Browser-games` article). The prototype goes.
+2. **Adding and scraping.** Settings > Library > Add a browser game; the `"webpage"` provider; a game's options (whole page, cursor on at start), with their migration.
+3. **Every pad.** The hotkeys and cursor with PlayStation, Switch and other pads.
+4. **Keys from the pad**, after a design of its own.
+
+**To check on the way**
+- Phase 1: whether the project can target plain `net10.0`, as the update helper does, so that the solution still builds on Linux and Core's tests can run it. The prototype targets `net10.0-windows`.
+- Phase 1, on the Steam Deck: a 3D game at 1280×800 and docked at 4K. The launcher caps its own 3D at 1080p; the browser draws at the screen's size, so 4K may need a cap too, and whether WebView2 can have one isn't known.
+- Phase 3: whether the page still reads a pad while the game's frame has the focus.
+
+**Acceptance of phase 1**
+- The tests pass on Windows and on Linux: the shortcut's address (another scheme, none), `{launcher}`, the saves kind (a profile, an unmanaged one, none), the exit codes' words, the pad's hotkeys and the cursor's steps, and RomM's Browser platform still Adobe Flash's.
+- A headless `--launch` of a page from this computer, out of sight, quit by a scripted pad: in the editor and in the export.
+- An update from a version without the browser to one with it, from a local feed.
+- `app_startup_ms` and the scroll bench as before: nothing of it runs in the launcher.
+- Captures of the system's card in each theme.
+- The owner's manual test: Ironbound, Paint Happens and Meltaway from the launcher with a real pad, two profiles each keeping their own progress, and the launcher back in front after quitting.
+
+**Risk and testing.** Phase 1's code is mostly new and beside the launcher. What it could break is shared: the export and release (a second helper published), and every built-in emulator's config through `{launcher}`. So its regression test is an export, an update, and one ordinary emulator's launch: about an hour with the manual test. Phase 2 touches scraping and userdata: a scrape of an ordinary system, about 30 minutes. Phase 3 needs one of each pad you own, about 20 minutes.
+
 ## Progress
 
 Update this at the end of every milestone: the status, the date, and the evidence (commit, bench JSON and captures).
