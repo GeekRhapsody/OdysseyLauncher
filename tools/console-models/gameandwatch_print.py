@@ -23,7 +23,6 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gameandwatch_layout as L  # noqa: E402
-from cdi_print import digit  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
 from windows_pc_print import Region  # noqa: E402
 
@@ -36,6 +35,21 @@ LCD = (200, 204, 184)
 
 
 # ---- The LCD screens -------------------------------------------------------------------------------------------------
+
+SEGMENTS = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+
+def digit(reg, ch, x, y, w, h, colour):
+    """A seven-segment digit, w x h, its top left at (x, y)."""
+    t = w * 0.16
+    segs = {"a": (x + t, y, x + w - t, y + t), "g": (x + t, y + h / 2 - t / 2, x + w - t, y + h / 2 + t / 2),
+            "d": (x + t, y + h - t, x + w - t, y + h), "f": (x, y + t, x + t, y + h / 2 - t / 2),
+            "b": (x + w - t, y + t, x + w, y + h / 2 - t / 2), "e": (x, y + h / 2 + t / 2, x + t, y + h - t),
+            "c": (x + w - t, y + h / 2 + t / 2, x + w, y + h - t)}
+    for s in SEGMENTS[ch]:
+        x0, y0, x1, y1 = segs[s]
+        reg.rect_(x0, y0, x1, y1, colour, r=t * 0.3)
+
 
 def backdrop(reg, w, h, upper):
     """The printed picture behind the LCD: a pale planet and stars above, the ground's line below."""
