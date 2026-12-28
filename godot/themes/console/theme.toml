@@ -312,7 +312,7 @@ model = "models/systems/amstradcpc.glb"       # built by tools/console-models/am
 video = "videos/amstradcpc.mp4"               # drawn by tools/console-models/amstrad_cpc_video.py: the screen through the clip, played on the glass's video material
 
 [systems.gx4000]
-model = "models/systems/gx4000.glb"            # built by tools/console-models/gx4000.py: the Amstrad GX4000 and its controller; its focused clip drops a cartridge into the slot through its flaps, switches on and plays on the controller, presses PAUSE, then switches off and takes the cartridge out
+model = "models/systems/gx4000.glb"            # built by tools/console-models/gx4000.py: the Amstrad GX4000 and its controller, plugged in in front of it; its focused clip drops a cartridge (a made-up game) into the slot through its flaps, slides the power switch across and plays on the controller, presses PAUSE, then switches off and takes the cartridge out
 
 [systems.cdtv]
 model = "models/systems/cdtv.glb"              # built by tools/console-models/cdtv.py: the Commodore CDTV and its remote controller; its focused clip slides a caddy into the slot, lights the LEDs, counts the track's time on the display and plays on the remote, then ejects the caddy
