@@ -114,11 +114,12 @@ model = "models/systems/sega32x.glb"           # built by tools/console-models/s
 model = "models/systems/segapico.glb"          # built by tools/console-models/segapico.py: Sega's Pico, the Western one, open, a Storyware book (a made-up game) in its lid and the Magic Pen on its pad; its focused clip taps the book's page with the pen and turns it, draws a loop on the pad, presses the red button and the direction buttons, then turns the page back
 
 [systems.windows]
-model = "models/systems/windows.glb"          # built by tools/console-models/windows_pc.py: a gaming PC of the 2020s (a black mid-tower, its lit insides behind a smoked glass side, three lit fans behind its glass front), a 27-inch monitor, an RGB keyboard and a mouse on a lit mat; its focused clip spins the fans and moves the mouse with the screen's pointer: it double-clicks the game, clicks Continue, looks round and thrusts twice, then clicks Quit to Desktop, the keys going down with the play
+model = "models/systems/windows.glb"          # built by tools/console-models/windows_pc.py: a gaming PC of the 2020s, unbranded, its parts measured from real ones (a mid-tower with a glass side and front, its lit insides behind them, a 27-inch monitor, a tenkeyless RGB keyboard and a mouse); its focused clip spins the fans and moves the mouse with the screen's pointer: it double-clicks the game, clicks Continue, looks round and thrusts twice, then clicks Quit to Desktop, the keys going down with the play
 video = "videos/windows.mp4"                  # drawn by tools/console-models/windows_pc_video.py: the screen through the clip (the desktop, Wyrmspire's splash, title and loading screen, its play and its pause menu, the desktop again), played on the glass's video material
 
 [systems.desktop]
-model = "models/systems/desktop.glb"           # built by tools/console-models/desktop.py: Desktop Apps has no hardware, so an unbranded laptop showing a made-up desktop of shortcuts; its focused clip double-clicks the game's shortcut, plays it in its window, then closes it
+model = "models/systems/desktop.glb"          # built by tools/console-models/desktop.py: Desktop Apps has no hardware, so an unbranded aluminium laptop, measured from a real one; its focused clip dips the touchpad as the pointer double-clicks the game's shortcut and closes its window, and presses the space bar and the arrow keys as it's played
+video = "videos/desktop.mp4"                  # drawn by tools/console-models/desktop_video.py: the screen through the clip (a made-up desktop of shortcuts, Odyssey in its window, its title and its play, the desktop again), played on the glass's video material
 
 [systems.pc]
 model = "models/systems/pc.glb"                # built by tools/console-models/computer.py (pc_layout.py): the IBM PC 5150, its 5151 display on it and its Model F keyboard; its focused clip opens drive A's latch, slides in a disk (a made-up game) and shuts it, loads from DOS's prompt and plays the game in green on the keypad's arrows, then takes the disk out
@@ -309,7 +310,7 @@ video = "videos/c64.mp4"                      # drawn by tools/console-models/co
 model = "models/systems/odyssey2.glb"          # built by tools/console-models/odyssey2.py: a Magnavox Odyssey² with its two joysticks plugged in; its focused clip drops a cartridge in, presses POWER and plays on the joystick, then takes the cartridge out
 
 [systems.amstradcpc]
-model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 and its CTM644 monitor; its focused clip loads a game from tape
+model = "models/systems/amstradcpc.glb"       # built by tools/console-models/amstrad_cpc.py: a CPC 464 in front of its CTM644 monitor; its focused clip loads a game from tape
 video = "videos/amstradcpc.mp4"               # drawn by tools/console-models/amstrad_cpc_video.py: the screen through the clip, played on the glass's video material
 
 [systems.gx4000]
@@ -329,7 +330,8 @@ model = "models/systems/xbox.glb"              # built by tools/console-models/x
 model = "models/systems/xbox360.glb"           # built by tools/console-models/xbox360.py: the first Xbox 360 in white, standing up, its wireless controller in front of it; its focused clip switches it on, the Ring of Light going round in green, slides the tray out for a disc (a made-up game), plays on the controller and switches off
 
 [systems.bbcmicro]
-model = "models/systems/bbcmicro.glb"          # built by tools/console-models/bbcmicro.py: the BBC Micro Model B, a twin disk drive on it and a Microvitec Cub on the drive; its focused clip slides a floppy into drive 0, boots it with SHIFT and BREAK to a teletext title, and plays
+model = "models/systems/bbcmicro.glb"          # built by tools/console-models/bbcmicro.py: a BBC Micro Model B, a Microvitec Cub on it and a Viglen twin disc drive beside it; its focused clip slides a floppy into drive 0, boots it with SHIFT and BREAK to a teletext title and plays
+video = "videos/bbcmicro.mp4"                  # drawn by tools/console-models/bbcmicro_video.py: the Cub's glass through the clip (the banner, CHAIN"ODYSSEY", the title in Mode 7, the game in Mode 2), played on the glass's video material
 
 [systems.electron]
 model = "models/systems/electron.glb"          # built by tools/console-models/electron.py: an Acorn Electron with a Plus 1 on its back, in front of the ZX Spectrum's television; its focused clip drops a ROM cartridge into the Plus 1, starts it with CTRL and BREAK and plays
@@ -456,7 +458,8 @@ model = "models/systems/ports.glb"             # a cargo ship carrying a contain
 model = "models/systems/amigacd32.glb"         # built by tools/console-models/cd32.py: the Amiga CD32, its gamepad plugged in; its focused clip swings the lid up, slides a CD in, lights its lights, plays the pad, and later takes the CD out
 
 [systems.apple2]
-model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives and a Monitor II; its focused clip boots a game from a floppy, its title screen arriving in hi-res's line order, then resets
+model = "models/systems/apple2.glb"            # built by tools/console-models/apple2.py: an Apple IIe, two Disk II drives on its lid and a Monitor II on them showing the banner; its focused clip lifts drive 1's flap, slides a floppy in, boots it with Control, Open Apple and Reset, plays the game, resets and takes the floppy out
+video = "videos/apple2.mp4"                    # drawn by tools/console-models/apple2_video.py: the monitor's glass through the clip (the banner, the game's title arriving in hi-res's line order, the game played, the banner again), played on the glass's video material
 
 [systems.apple2gs]
 model = "models/systems/apple2gs.glb"          # built by tools/console-models/apple2gs.py: an Apple IIGS, its AppleColor RGB monitor, 3.5 drive, keyboard and mouse; its focused clip slides a disk in, boots GS/OS to a game's title, presses RETURN and plays, then ejects the disk

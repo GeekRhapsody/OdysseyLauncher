@@ -19,6 +19,11 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's BBC Micro has been remade to match the real one, including the lettering on its keys and its owl badge. The keyboard is easier to see, and the disk drive is now beside the computer instead of under the monitor. Its screen moves smoothly while a made-up game loads from a floppy and is played.
+- The Console theme's Apple II has been remade to match the real one, including its beige case, its keys and the black fronts of its two disk drives. Its green screen now moves smoothly as a made-up game loads from a floppy, line by line, and is played with the arrow keys.
+- The Console theme's Desktop Apps laptop has been remade from the measurements of a real one. It's larger, its screen shows a desktop of big shortcuts, and while it's focused a made-up game opens from its shortcut and plays smoothly as the keys go down.
+- The Console theme's Windows gaming PC has been remade from the measurements of real parts. The tower, monitor, keyboard and mouse now stand close together, so they're all larger, and you can see the lit fans and memory through the glass.
+- The Console theme's Amstrad CPC has been remade to match the real one, including its lettering, its cassette deck and the shape of its monitor. The case is a lighter grey, so it stands out from the background, and a cassette with a readable label now slides into the deck.
 - The Console theme's MSX has been remade to match the real one, including its silver and black back and the white lettering on its keys. It now stands in front of its Philips monitor, which shows MSX BASIC and a made-up game played from a cartridge.
 - The Console theme's Atari ST has been remade to match the real one, including its grey case and its slanted function keys. It's also larger, and its screen now moves smoothly through the desktop and a made-up game played with the mouse.
 - The Console theme's Amiga has been remade to match the real one, including the two colours of its keys and the lettering on its case. The Amiga 500 and its monitor's screen are also larger.

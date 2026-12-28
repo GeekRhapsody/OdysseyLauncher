@@ -1,347 +1,137 @@
-"""The console theme's Apple II system model (godot/themes/console/models/systems/apple2.glb): an Apple IIe, two Disk
-II drives on its lid and a Monitor II on them, the IIe's banner on the screen while it looks for a disk.
+"""The console theme's Apple II system model (godot/themes/console/models/systems/apple2.glb): an Apple IIe, two Disk II
+drives on its lid and a Monitor II on them, showing the banner an Enhanced IIe starts with.
 
-Built in Blender from the real machines' proportions (apple2_layout.py has the measurements, taken from photographs).
-The computer is its side outline extruded across its width, standing on its dark base plate: the low front edge
-undercut beneath, the top sloping up to the flat top over its back two thirds; the keyboard's well and RESET's recess
-are cut into the slope, and the comb of vent slots into each side. Its 64 keys (the US layout) stand in the well,
-tapering to their printed tops, and the power light stands among them, lit. The drives are boxes, each with its front
-panel sunk into its front, the slot and the finger recess cut into it, the door's lever standing over the slot, and
-the vents in its sides. The monitor is its side outline extruded (its back sloping in at the top), the surround sunk
-into its front and the opening sloping in to the curved glass, a seam down its control strip. The printing is two
-textures drawn by apple2_print.py: the computer's top seen from above (planar-mapped onto every face facing up: the
-key tops and legends, the badge, the lid's seams), the drives' panels and the monitor's strip, with swatches; and the
-screens in green phosphor and the floppy.
+Built in Blender from the real machines' measurements (apple2_layout.py has them, and the photographs they come from):
+apple2_computer.py builds the computer and its keys, apple2_devices.py the drives, the monitor and the floppy.
+relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by apple2_print.py, with the
+glass's still.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the floppy, drive 1's door (on its hinge) and its lit IN USE light, the three screens over the glass (Odyssey's
-title screen two and five eighths loaded, and whole), and Control and RESET. The floppy waits in drive 1 shrunk to
-nothing, the light and the screens are shrunk to nothing, so at rest the card is the set with the banner on the
-screen.
+The glass is the material `video`: while the card is focused, the launcher plays the theme's video for it there
+(godot/themes/console/videos/apple2.mp4, drawn by apple2_video.py), starting it again each time the clip loops (A6 Card
+videos); otherwise, and where there's no decoder, it shows its own texture: the banner.
 
-The `focused` clip (8 s, looping) boots a game: the floppy slides into drive 1 and its door turns down over it; IN
-USE lights while the title screen arrives in hi-res's order, every eighth line first. Then Control and RESET go down
-together, the banner's back, the door turns up and the floppy comes out and goes.
+A node tree (card.finish()): a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the
+viewer, the top tipped up; then the model spec's fit) holding the set; the set holding drive 1's flap, its lit IN USE light
+and the floppy (both shrunk to nothing at rest), and the keys the clip presses.
 
-Seven materials (case, keys, bezel, dark, print, glass, disk) and two textures, within the system model budget. Run
-from the repo root:
+The `focused` clip (16 s, looping; its timing is apple2_layout.py's, which the video follows) boots a game: drive 1's flap
+lifts, the floppy appears showing its label, levels at the slot and slides in, and the flap comes down over it; Control, Open
+Apple and Reset start it, IN USE lit while the title arrives a sector at a time; the space bar starts the game, the arrow
+keys steer and the space bar fires; Control, Open Apple and Reset bring the banner back, and the floppy comes out.
+
+Two materials (print, video) and two textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/apple2_print.py artifacts/apple2
     blender -b --factory-startup --python tools/console-models/apple2.py -- artifacts/apple2 godot/themes/console/models/systems/apple2.glb
+    python tools/console-models/apple2_video.py godot/themes/console/videos/apple2.mp4
 """
 
 import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import apple2_computer as computer  # noqa: E402
+import apple2_devices as devices  # noqa: E402
 import apple2_layout as L  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, new_object, prism_x, triangles  # noqa: E402
+from amiga import held, tap  # noqa: E402
+from card import finish, materials  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, ease_out, phase, smooth  # noqa: E402
+from mega_drive_cartridge import join  # noqa: E402
+from relief import shade  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 20.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.6, keys=0.55, bezel=0.6, dark=0.7, print=0.5, glass=0.15, disk=0.5)
-RESET_KEYS = ("control", "reset")
-TOP_DEPTH = 250.0    # the top region's depth (apple2_print.py's): the top in front of the drives
+TILT_YAW = -17.0     # degrees about the vertical: the right end comes towards the viewer
+TILT_PITCH = 31.0    # degrees about the horizontal: the top tips up towards the viewer
 
-# The top's frame: x across, s up the slope from the front edge, h off it.
-SLOPE_FRAME = Matrix.Translation((0.0, L.TIP[0], L.TIP[1])) @ Matrix.Rotation(L.SLOPE, 4, "X")
-PRESS = SLOPE_FRAME.to_3x3() @ Vector((0.0, 0.0, -1.0))   # a key's travel, in the model's frame
-
-
-# ---- UVs -------------------------------------------------------------------------------------------------------------
-
-def atlas_uv(region, w, h):
-    """A face drawn w x h into region: (a, b) millimetres across it (a to the right, b down from its top) to UVs."""
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+OUT = L.DISK["size"] + 34.0             # how far in front of its seat the floppy waits: wholly out of the drive
+LIFT, TIP = 34.0, 38.0                  # it appears above the slot, tipped to show the viewer its label
+REBOOT = ("control", "open_apple", "reset")
+PRESSED = REBOOT + ("space", "left", "right")
 
 
-TOP = atlas_uv(L.PRINT_REGIONS["top"], L.WIDTH, TOP_DEPTH)
+def disk_pose(f):
+    """The floppy: appears in front of drive 1 showing its label, levels at the slot and slides in; later slides back out, lifts and
+    is gone."""
+    a, b, c, d, e = L.DISK_IN
+    o0, o1, o2, o3 = L.DISK_OUT
+    if f < a or f >= o3:
+        return Pose(scale=HIDDEN)                              # in its seat, so the rest pose's bounds are the set's
+    if f < b:
+        return Pose(y=-OUT, z=LIFT, pitch=TIP, scale=HIDDEN + (1 - HIDDEN) * back_out(phase(f, a, b), 1.4))
+    if f < c:
+        return Pose(y=-OUT, z=LIFT + 2.0 * math.sin(math.pi * phase(f, b, c)), pitch=TIP)
+    if f < d:
+        t = smooth(phase(f, c, d))
+        return Pose(y=-OUT, z=LIFT * (1 - t), pitch=TIP * (1 - t))
+    if f < o0:
+        return Pose(y=-OUT * (1 - smooth(phase(f, d, e))))
+    if f < o1:
+        return Pose(y=-OUT * smooth(phase(f, o0, o1)))
+    t, gone = smooth(phase(f, o1, o2)), phase(f, o2, o3)
+    return Pose(y=-OUT, z=LIFT * t + 10.0 * ease_out(gone), pitch=TIP * t, scale=max(HIDDEN, 1 - ease_in(gone)))
 
 
-def top_uv(co):
-    """The computer's top in front of the drives, seen from above."""
-    return TOP(co.x + L.WIDTH / 2, TOP_DEPTH - co.y)
-
-
-def swatch(where):
-    x, y = where
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
-
-
-# ---- Geometry --------------------------------------------------------------------------------------------------------
-
-def on_slope(name, outline, h0, h1, mat):
-    """A solid from an (x, s) outline on the slope, from h0 to h1 off it."""
-    return solid(name, [[SLOPE_FRAME @ Vector((x, s, h)) for x, s in outline] for h in (h0, h1)], mat)
-
-
-def computer(m):
-    """The IIe on its base plate: the body cut for the keyboard's well, RESET's recess and the side vents, its top
-    printed."""
-    outline = [(y, max(z, L.PLATE)) for y, z in L.profile()]
-    body = prism_x("iie", outline, -L.WIDTH / 2, L.WIDTH / 2, m["case"])
-    bevel(body, 2.0, segments=2)
-    boolean(body, on_slope("well", L.well(), -L.WELL, 16.0, m["dark"]))
-    x0, x1, s0, s1 = L.RESET["well"]
-    boolean(body, on_slope("reset_well", [(x0, s0), (x1, s0), (x1, s1), (x0, s1)], -5.0, 16.0, m["case"]))
-    v, edge = L.VENTS, L.WIDTH / 2
-    slots = [box("vent", x0, x1, y - v["width"] / 2, y + v["width"] / 2, *v["z"], m["dark"]) for y in v["y"]
-             for x0, x1 in ((edge - v["inset"], edge + 5.0), (-edge - 5.0, -edge + v["inset"]))]
-    boolean(body, join(slots, "vents"))
-    paint(body, m["print"], top_uv, lambda c, n, name: n.z > 0.5 and name == "case" and c.y < TOP_DEPTH - 1.0
-          and abs(c.x) < L.WIDTH / 2 - 0.5)
-    plate = box("plate", -L.WIDTH / 2 + 3.0, L.WIDTH / 2 - 3.0, L.UNDERCUT[0] + 2.0, L.DEPTH - 3.0, 0.0, L.PLATE + 1.0,
-                m["dark"])
-    paint(plate, m["print"], swatch(L.PRINT_SWATCHES["plate"]), lambda c, n, name: True)
-    return [body, plate]
-
-
-def key_solid(name, rect, height, mat, m):
-    """A key: from the well's floor up its sides, tapering to its printed top, height off the slope."""
-    x0, s0, x1, s1 = rect
-
-    def ring(d, h):
-        return [(x0 + d, s0 + d, h), (x1 - d, s0 + d, h), (x1 - d, s1 - d, h), (x0 + d, s1 - d, h)]
-    cap = solid(name, [ring(0.0, -L.WELL - 0.5), ring(0.0, height - 4.5), ring(L.KEY_INSET, height)], mat)
-    bevel(cap, 0.6, segments=1, angle=30)
-    cap.data.transform(SLOPE_FRAME)
-    paint(cap, m["print"], top_uv, lambda c, n, _name: n.z > 0.9)
-    return cap
-
-
-def keys(m):
-    """The keys, standing in their well, the power light among them, and RESET in its recess: Control and RESET
-    apart (the clip presses them)."""
-    static, moving = [], {}
-    for name, xu, row, wu, _ in L.KEYS:
-        x0, s0, x1, s1 = L.key_rect(xu, row, wu)
-        outline = [(x0, s0), (x1, s0), (x1, s1), (x0, s1)]
-        if name == "light":
-            window = on_slope("light", outline, -L.WELL - 0.5, L.KEY_HEIGHT - 3.0, m["print"])
-            bevel(window, 0.6, segments=1)
-            paint(window, m["print"], top_uv, lambda c, n, _name: n.z > 0.9)
-            paint(window, m["print"], swatch(L.PRINT_SWATCHES["bezel"]), lambda c, n, _name: n.z <= 0.9)
-            static.append(window)
-            continue
-        cap = key_solid(name, (x0, s0, x1, s1), L.KEY_HEIGHT, m["keys"], m)
-        if name in RESET_KEYS:
-            moving[name] = cap
-        else:
-            static.append(cap)
-    (x0, x1), (s0, s1) = L.RESET["x"], L.RESET["s"]
-    moving["reset"] = key_solid("reset", (x0, s0, x1, s1), 6.0, m["keys"], m)
-    return static, moving
-
-
-def drive(m, n):
-    """Disk II number n (1 the left), standing on the lid: the box, its panel sunk into its front and printed, the slot
-    and the finger recess cut into it, the vents in its sides; drive 2's door, open, with it."""
-    w, d, h = L.DRIVE["size"]
-    cx, y0, z0 = L.DRIVE["at"][n - 1], L.DRIVE["front"], L.HEIGHT
-    shell = box(f"drive{n}", cx - w / 2, cx + w / 2, y0, y0 + d, z0, z0 + h, m["case"])
-    bevel(shell, 2.0, segments=2)
-    pw, ph, sink = L.DRIVE["panel"]
-    pz = L.PANEL_Z
-    boolean(shell, box("panel", cx - pw / 2, cx + pw / 2, y0 - 5.0, y0 + sink, pz, pz + ph, m["case"]))
-    s = L.DRIVE["slot"]
-    boolean(shell, box("slot", cx + s["x"][0], cx + s["x"][1], y0 - 5.0, y0 + s["depth"],
-                       pz + s["z"] - s["height"] / 2, pz + s["z"] + s["height"] / 2, m["dark"]))
-    r = L.DRIVE["recess"]
-    boolean(shell, box("recess", cx + r["x"][0], cx + r["x"][1], y0 - 5.0, y0 + sink + r["depth"], pz + r["z"][0],
-                       pz + r["z"][1], m["dark"]))
-    v = L.DRIVE["vents"]
-    boolean(shell, join([box("vent", cx + side * w / 2 - 3.0, cx + side * w / 2 + 3.0, y0 + y - v["width"] / 2,
-                             y0 + y + v["width"] / 2, z0 + v["z"][0], z0 + v["z"][1], m["dark"])
-                         for side in (-1, 1) for y in v["y"]], "vents"))
-    panel = atlas_uv(L.PRINT_REGIONS[f"drive{n}"], pw, ph)
-    paint(shell, m["print"], lambda co: panel(co.x - (cx - pw / 2), pz + ph - co.z),
-          lambda c, nn, name: nn.y < -0.9 and abs(c.y - (y0 + sink)) < 0.3 and name == "case")
-    paint(shell, m["print"], swatch(L.PRINT_SWATCHES["drive"]),
-          lambda c, nn, name: name == "case" and abs(c.x - cx) < pw / 2 + 0.1 and pz - 0.1 < c.z < pz + ph + 0.1
-          and c.y < y0 + sink - 0.05 and abs(nn.y) < 0.5)
-    return shell
-
-
-def door(m, cx):
-    """A drive's door: the lever standing over the slot, open; and its hinge, along the slot's top edge."""
-    dd = L.DRIVE["door"]
-    y0 = L.DRIVE["front"] + L.DRIVE["panel"][2]
-    pz = L.PANEL_Z
-    lever = box("door", cx + dd["x"][0], cx + dd["x"][1], y0 - dd["thickness"], y0 + 0.5, pz + dd["z"][0],
-                pz + dd["z"][1], m["print"])
-    bevel(lever, 0.8, segments=2)
-    paint(lever, m["print"], swatch(L.PRINT_SWATCHES["dark"]), lambda c, n, name: True)
-    return lever, Vector((cx, y0 - dd["thickness"] / 2, pz + L.DRIVE["slot"]["z"] + L.DRIVE["slot"]["height"] / 2))
-
-
-def in_use(m):
-    """Drive 1's IN USE light lit: a disc just over the printed one, its middle at its origin."""
-    lx, lz, r = L.DRIVE["light"]
-    y = L.DRIVE["front"] + L.DRIVE["panel"][2] - 0.15
-    bm = bmesh.new()
-    ring = [bm.verts.new((r * 1.1 * math.cos(2 * math.pi * k / 12), 0.0, r * 1.1 * math.sin(2 * math.pi * k / 12)))
-            for k in range(12)]
-    bm.faces.new(ring)                                     # wound to face -y
-    lit = new_object("in_use", bm, m["print"])
-    paint(lit, m["print"], swatch(L.PRINT_SWATCHES["lit"]), lambda c, n, name: True)
-    return lit, Vector((L.DRIVE["at"][0] + lx, y, L.PANEL_Z + lz))
-
-
-def monitor(m):
-    """The Monitor II on the drives, its front's middle at MONITOR["at"]: the shell, the surround and the opening,
-    the glass, the control strip's seam and face."""
-    M = L.MONITOR
-    w, b, o = M["width"], M["bezel"], M["opening"]
-    shell = prism_x("monitor", M["profile"], -w / 2, w / 2, m["case"])
-    bevel(shell, 3.0, segments=2)
-    boolean(shell, box("surround", b["x"][0], b["x"][1], -5.0, b["depth"], b["z"][0], b["z"][1], m["bezel"]))
-    outer, inner = rounded(o["x"], o["z"], *o["outer"]), rounded(o["x"], o["z"], *o["inner"])
-    boolean(shell, solid("opening", [[(x, y, z) for x, z in outline] for outline, y in
-                                     ((outer, -10.0), (outer, b["depth"] - 0.01), (inner, o["depth"]),
-                                      (inner, o["depth"] + 1.0))], m["bezel"]))
-    sx = w / 2 - M["strip"]
-    boolean(shell, box("seam", sx - 0.6, sx + 0.6, -5.0, 1.2, -5.0, M["profile"][-1][1] + 5.0, m["dark"]))
-    h = M["profile"][-1][1]
-    face = atlas_uv(L.PRINT_REGIONS["strip"], M["strip"], h)
-    paint(shell, m["print"], lambda co: face(co.x - sx, h - co.z),
-          lambda c, n, name: n.y < -0.9 and c.x > sx + 0.6 and c.y < 0.5 and name == "case")
-
-    gw, gh = M["glass"]["size"]
-    glass = curved("glass", gw, gh, M["glass"]["bulge"], atlas_uv(L.MEDIA_REGIONS["banner"], 1.0, 1.0), m["glass"])
-    glass.data.transform(Matrix.Translation((o["x"], o["depth"], o["z"])))
-    parts = [shell, glass]
-    at = Matrix.Translation((M["at"][0], M["at"][1], L.HEIGHT + L.DRIVE["size"][2]))
-    for obj in parts:
-        obj.data.transform(at)
-    return parts
-
-
-def screen(m, name, region):
-    """A screen over the glass, its middle at its origin (the clip shows and hides it)."""
-    gw, gh = L.MONITOR["glass"]["size"]
-    return curved(name, gw, gh, L.MONITOR["glass"]["bulge"], atlas_uv(L.MEDIA_REGIONS[region], 1.0, 1.0), m["glass"])
-
-
-def floppy(m):
-    """The floppy, its middle at its origin, lying flat, the edge that goes in first towards +y, its label up."""
-    s, t = L.DISK["size"], L.DISK["thickness"]
-    jacket = box("floppy", -s / 2, s / 2, -s / 2, s / 2, -t / 2, t / 2, m["disk"])
-    bevel(jacket, 0.5, segments=1)
-    face = atlas_uv(L.MEDIA_REGIONS["disk"], s, s)
-    paint(jacket, m["disk"], lambda co: face(co.x + s / 2, s / 2 - co.y), lambda c, n, name: n.z > 0.9)
-    paint(jacket, m["disk"], swatch(L.MEDIA_SWATCHES["jacket"]), lambda c, n, name: n.z <= 0.9)
-    return jacket
-
-
-# ---- The focused clip ------------------------------------------------------------------------------------------------
-
-def appear(f, f0, f1):
-    return HIDDEN + (1 - HIDDEN) * back_out(phase(f, f0, f1)) if f >= f0 else HIDDEN
-
-
-OUT = 175.0          # how far in front of its seat the floppy waits: wholly out of the drive
+def flap_pose(f):
+    """Drive 1's flap: as its bottom edge comes up in front, its top slides back into the drive, until it lies level."""
+    up = smooth(phase(f, *L.FLAP_UP)) - smooth(phase(f, *L.FLAP_SHUT)) + smooth(phase(f, *L.FLAP_AGAIN)) - smooth(phase(f, *L.FLAP_LAST))
+    turn = 90.0 * up
+    away = math.sin(math.radians(turn))
+    return Pose(y=L.FLAP_IN * away, z=-L.FLAP_DOWN * min(1.0, 3.0 * up), pitch=-turn)
 
 
 def timeline(f):
-    # The floppy: appears in front of drive 1, slides in; later slides back out and goes.
-    if f < 8 or f >= 214:
-        disk = Pose(scale=HIDDEN)
-    elif f < 18:
-        disk = Pose(y=-OUT, scale=appear(f, 8, 16))
-    elif f < 40:
-        disk = Pose(y=-OUT * (1 - smooth(phase(f, 18, 40))))
-    elif f < 188:
-        disk = Pose()
-    elif f < 206:
-        disk = Pose(y=-OUT * ease_out(phase(f, 188, 206)))
-    else:
-        disk = Pose(y=-OUT, scale=max(HIDDEN, 1 - ease_in(phase(f, 206, 214))))
-
-    # The door turns down over the slot once the floppy's in, and back up before it comes out.
-    if f < 180:
-        turn = 180.0 * smooth(phase(f, 42, 50))
-    else:
-        turn = 180.0 * (1 - smooth(phase(f, 180, 188)))
-
-    # IN USE while the game loads, and again after RESET while the IIe looks for a disk.
-    light = Pose() if 50 <= f < 98 or 168 <= f < 182 else Pose(scale=HIDDEN)
-
-    # The title screen arrives a pass of hi-res lines at a time; RESET clears it back to the banner.
-    def shown(f0, f1):
-        return Pose() if f0 <= f < f1 else Pose(scale=HIDDEN)
-    poses = {"floppy": disk, "door": Pose(pitch=turn), "in_use": light, "screen_pass2": shown(62, 74),
-             "screen_pass5": shown(74, 86), "screen_title": shown(86, 166)}
-    for k, name in enumerate(RESET_KEYS):                   # Control, then RESET, held, let go together
-        d = 3.0 * smooth(phase(f, 156 + 4 * k, 159 + 4 * k)) * (1 - smooth(phase(f, 168, 172)))
-        poses[name] = Pose(x=PRESS.x * d, y=PRESS.y * d, z=PRESS.z * d)
-    return poses
+    """The clip at frame f: the flap, the floppy, IN USE while the disk is read, and the keys."""
+    f %= L.LENGTH
+    reading = any(f0 <= f < f1 for f0, f1 in L.READS)
+    down = {name: held(f, L.STEER[name]) for name in L.STEER}
+    down["space"] = max(tap(f, at) for at in (L.START,) + L.FIRE)
+    for k, name in enumerate(REBOOT):                          # one after another, and let go together
+        down[name] = held(f, [(at - 8 + 4 * k, at + 6) for at in (L.BOOT, L.RESET_AGAIN)])
+    return {"flap": flap_pose(f), "floppy": disk_pose(f), "in_use": Pose() if reading else Pose(scale=HIDDEN),
+            **{name: Pose(x=computer.PRESS.x * t, y=computer.PRESS.y * t, z=computer.PRESS.z * t) for name, t in down.items()}}
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+def placed(parts, at):
+    for part in parts:
+        part.data.transform(Matrix.Translation(at))
+    return parts
+
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    printed = bpy.data.images.load(os.path.join(images, "apple2_print.png"))
-    media = bpy.data.images.load(os.path.join(images, "apple2_media.png"))
-    colours = dict(L.COLOURS, print="#FFFFFF", glass="#FFFFFF", disk="#FFFFFF")
-    textures = dict(print=printed, glass=media, disk=media)
-    m = {n: material(n, colours[n], r, textures.get(n)) for n, r in ROUGHNESS.items()}
+    bpy.context.scene.render.fps = L.FPS
+    m = materials(dict(print="#FFFFFF", video="#FFFFFF"), dict(print=0.65, video=0.9),
+                  {name: bpy.data.images.load(os.path.join(images, f"apple2_{image}.png"))
+                   for name, image in (("print", "print"), ("video", "screen"))})
+    mat = m["print"]
 
-    static, moving = keys(m)
-    whole = join(computer(m) + static + [drive(m, 1), drive(m, 2), door(m, L.DRIVE["at"][1])[0]] + monitor(m), "apple2")
-    lever, hinge = door(m, L.DRIVE["at"][0])
-    lever.data.transform(Matrix.Translation(-hinge))
-    lit, lit_at = in_use(m)
-    disk = floppy(m)
-    screens = {name: screen(m, "screen_" + name, name) for name in ("pass2", "pass5", "title")}
-    for obj in [whole, lever, disk] + list(moving.values()):
-        for p in obj.data.polygons:
-            p.use_smooth = True
-        obj.data.set_sharp_from_angle(angle=math.radians(35))
+    static, moving = computer.keys(mat, PRESSED)
+    screen, glass = devices.monitor(mat, m["video"])
+    lid = L.HEIGHT + L.DRIVE["feet"]
+    one, two = ((x, y, lid) for x, y in L.DRIVE["at"])
+    case, wells = computer.case(mat)
+    whole = case + static + placed(devices.drive(1, mat), one) + placed(devices.drive(2, mat), two)
+    whole += placed(screen + [glass], (*L.MONITOR["at"], lid + L.DRIVE["size"][2]))[:-1]
+    flap, hinge = devices.flap(1, mat)
+    shut, where = devices.flap(2, mat)
+    whole += placed([shut], Vector(two) + Vector(where))
+    x, z, r = L.DRIVE["lamp"]
+    floppy, light = devices.floppy(mat), devices.lamp("red", 1.12 * r, mat)
+    flap.location = Vector(one) + Vector(hinge)
+    solids = whole + list(moving.values()) + [flap]
+    shade(solids, solids + wells, reach=70.0, strength=0.8, ground=0.0)
+    shade(wells, solids + wells, reach=70.0, strength=0.4)     # darker, the gaps between the keys break into dots in the grid
+    shade([glass, floppy, light], [], strength=0.0)
 
-    # The node tree: the root (the view and the fit) holds the set; the set holds the moving parts at their places.
-    root = bpy.data.objects.new("apple2_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    M, o = L.MONITOR, L.MONITOR["opening"]
-    glass_front = Vector((M["at"][0] + o["x"], M["at"][1] + o["depth"], L.HEIGHT + L.DRIVE["size"][2] + o["z"]))
-    placed = [(disk, Vector(L.SEAT)), (lever, hinge), (lit, lit_at)]
-    placed += [(part, glass_front + Vector((0.0, -0.4 - 0.3 * k, 0.0))) for k, part in enumerate(screens.values())]
-    for part, where in placed:
-        part.parent = whole
-        part.location = where
-    for part in moving.values():
-        part.parent = whole
-    nodes = {"floppy": disk, "door": lever, "in_use": lit, **{"screen_" + k: v for k, v in screens.items()}, **moving}
-
-    # The three-quarter view, then the spec's fit of the set at rest, as the root's transform.
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole, lever, lit, disk] + list(screens.values()) + list(moving.values())
-    print(f"Apple II: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    parts = {name: (part, Vector()) for name, part in moving.items()}
+    parts.update(flap=(flap, flap.location.copy()), floppy=(floppy, Vector(L.SEAT)),
+                 in_use=(light, Vector(one) + Vector((x, L.DRIVE["panel"]["y"] - 0.05, z))))
+    finish("apple2", join(whole + wells + [glass], "apple2"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Apple II", shaded=True)
 
 
 if __name__ == "__main__":
