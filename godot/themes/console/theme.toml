@@ -276,7 +276,8 @@ model = "models/systems/gamecom.glb"           # built by tools/console-models/g
 model = "models/systems/arduboy.glb"           # built by tools/console-models/arduboy.py: the credit-card Arduboy, its white board under the clear plate, standing; its focused clip slides the power switch on, shows the ARDUBOY logo and a made-up game's title, plays it in white on black, then switches off
 
 [systems.ngage]
-model = "models/systems/ngage.glb"             # built by tools/console-models/ngage.py: Nokia's first N-Gage, its keys fanning round the portrait screen, standing; its focused clip switches on to NOKIA's start-up and the games menu, starts a made-up vertical shooter with 5 and plays it on the D-pad, 5 and 7, then switches off
+model = "models/systems/ngage.glb"             # built by tools/console-models/ngage.py: Nokia's first N-Gage, standing; its focused clip switches on with the power key on its end, goes through the menu on the D-pad to a made-up vertical shooter, starts it with 5 and plays it on the D-pad, 5 and 7, then switches off
+video = "videos/ngage.mp4"                     # drawn by tools/console-models/ngage_video.py: the LCD through the clip (NOKIA, the menu, Vermilion Squadron), played on its video material
 
 [systems.palm]
 model = "models/systems/palm.glb"              # built by tools/console-models/palm.py: a PalmPilot, standing, its stylus in its silo; its focused clip switches on to the launcher, draws the stylus out and taps a made-up game, plays it with the stylus's taps, then puts the stylus back and switches off

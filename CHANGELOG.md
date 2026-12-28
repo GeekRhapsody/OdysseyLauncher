@@ -19,6 +19,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's N-Gage has been remade to match the real one, including the lettering on its keys and its patterned silver panel. Its screen now moves smoothly through the phone's menu and a made-up game.
 - The Console theme's Commodore 64 has been remade to match the real one, including its beige case and the symbols on its keys. The computer is also larger, and now stands in front of its monitor and disk drive.
 - The Console theme's Game & Watch has been remade to match a real one, including its lettering and its metal lid. It's also larger, and a new made-up game plays across its two screens.
 - The Console theme's Vectrex has been remade to match the real one, including its lettering and its curved screen. It's also larger, with its controller propped against its base.
