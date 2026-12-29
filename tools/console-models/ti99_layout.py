@@ -1,94 +1,159 @@
-"""The TI-99/4A card's measurements, shared by ti99_print.py (which draws its printing) and ti99.py (which builds it).
-Plain Python: Blender's Python imports it too.
+"""The TI-99/4A card's measurements, shared by ti99_print.py (which draws its printing), ti99_screens.py (the monitor's
+screens), ti99_video.py (which draws the card's video), ti99_monitor.py (which builds the monitor) and ti99.py (which builds
+the rest). Plain Python: Blender's Python imports it too.
 
-The Texas Instruments TI-99/4A (1981), the silver and black one, 381 mm wide, 259 deep and 71 high (a listing's 381 x 71
-x 259), its two joysticks (the Wired Remote Controllers) in front of it at its left, a command module with a made-up
-game, Odyssey, going into its slot. Millimetres: x from its middle (left to right), y back from its front, z up from the
-table. Measured from photographs on Wikimedia Commons (one straight down on it, which its 19.05 mm key pitch confirms;
-from the front left and right, with a module in, with the joysticks), the profile from the three-quarter ones.
+The set: a Texas Instruments TI-99/4A, the silver and black one, TI's own 10-inch colour monitor behind it and one of its
+joysticks (the Wired Remote Controllers) at its right. The computer is measured from seven photographs of one machine on
+Wikimedia Commons (one from above, one from in front, five on a turntable), their cameras solved together (medians 0.2 to
+0.6 mm) and scaled by the keys' 19.05 mm pitch: 378 by 260 mm, where TI has 381 by 259. Heights come from sweeping planes
+through pairs of the photographs. The joystick is from two other photographs of it beside a computer, their cameras solved
+on that computer's keys; the monitor from one photograph, its glass taken as 10 inches corner to corner. All of these are
+only measured.
 
-The computer: a black base, the aluminium over it (PROFILE: the front's lip, the deck sloping up to a step, the raised
-back section with its vents, falling at the back). In the deck: the black keyboard surround (SURROUND), its keys
-standing in it, the strip with DEL INS ERASE ... QUIT and the power light over them; the black module bay at the right
-(BAY), its floor parallel to the deck, the slot at its back diving under the back section, where the module lies, its
-front standing out of it (MODULE). The joystick port is in the base's left side (PORT).
+Millimetres: x from the computer's middle (left to right), y back from its front, z up from its case's foot, which FOOT
+lifts off the table. The aluminium is level behind CREASE and slopes down to the front before it: deck(y) is its height. The
+monitor and the joystick have their own frames; MONITOR["scale"] shrinks the monitor.
 
-The keys are laid out in units of U from KEYS_X0, in rows from the back (the digits') to the front (the space bar's).
-The deck is a plane at SLOPE: a key stands on it in the deck's frame (x across, s up the slope from its front edge, h
-off it), and deck_point() maps a point of that frame to the model's (y, z).
-
-One texture (ATLAS square, REGIONS): `top` (the aluminium from above, brushed: the vents, the logo, TI-99/4A, the
-surround with the strip and the keys' tops and legends, the bay with Solid State Software), `module` (the module's top:
-its label) and swatches. A region is (x, y, width, height) in pixels.
+TI's words are ti99_lettering.svg (`outlines`), from Commons' public domain drawings. Everything printed is one texture
+(ATLAS square, REGIONS); `screen` is the glass with the title screen, the video's first frame (SCREEN_PX, the video's size).
 """
 
-import math
+import os
+import re
 
-ATLAS = 1024
-U = 19.05
+U = 19.05                                       # the keys' pitch
 
-WIDTH, DEPTH, HEIGHT = 381.0, 259.0, 71.0
-BASE = 20.0                      # the black base's top, the aluminium's foot
-FRONT = (4.0, 33.0)              # the deck's front edge (y, z)
-STEP = (186.0, 60.0)             # its back edge, at the step's foot
-SLOPE = math.atan2(STEP[1] - FRONT[1], STEP[0] - FRONT[0])
-PROFILE = [                      # the aluminium's side outline (y, z), round from its front foot
-    (0.0, BASE), (DEPTH, BASE), (DEPTH, 65.0), (DEPTH - 4.0, HEIGHT), (190.0, HEIGHT), (187.0, 68.0), STEP, FRONT,
-    (1.0, 31.5), (0.0, 29.0),
-]
+# ---- The computer ----------------------------------------------------------------------------------------------------
+WIDTH, DEPTH, HEIGHT = 378.0, 260.0, 57.7
+FOOT = 5.0
+CREASE, SLOPE = 144.0, 0.26                     # where the deck starts down, and how fast it falls to the front
+LIP = 4.2                                       # the aluminium's edge: how far down over the black case it comes
+CORNER = 5.0
+JOINT = (187.2, 189.7)                          # the gap between its two sheets (y)
+VENTS = dict(x=(65.6, 177.6), y=[202.0 + 8.06 * k for k in range(7)], width=3.7)
 
-SURROUND = dict(x=(-177.6, 55.9), y=(5.5, 125.3), depth=2.5, r=5.0)
-STRIP = dict(x=(-173.6, 49.7), y=(111.0, 121.8), light=(38.6, 118.8))
-KEYS_X0, ROW1 = -173.2, 95.8     # the back row's left edge; its middle (s)
-KEY = dict(height=10.0, inset=2.4)
-ROWS = [
-    (0.0, [(c, 1.0) for c in "1234567890="]),
-    (0.5, [(c, 1.0) for c in "QWERTYUIOP/"]),
-    (0.75, [(c, 1.0) for c in "ASDFGHJKL;"] + [("ENTER", 1.0)]),
-    (0.0, [("SHIFT", 1.25)] + [(c, 1.0) for c in "ZXCVBNM,."] + [("SHIFT", 1.5)]),
-    (0.0, [("ALPHA LOCK", 1.25), ("CTRL", 1.0), (None, 0.27), (" ", 7.5), (None, 0.22), ("FCTN", 1.0)]),
-]
-SHIFTED = dict(zip("1234567890=", "!@#$%^&*()+"))
+
+def deck(y):
+    """The aluminium's height at y."""
+    return HEIGHT - SLOPE * max(0.0, CREASE - y)
+
+
+SURROUND = dict(x=(-176.0, 55.8), y=(5.6, 126.2), r=6.0, depth=0.3)         # the black panel round the keys
+WELL_DEEP = 9.0                                 # the stepped well in it that the keys stand in
+WELL = [(-166.6, 14.6), (40.6, 14.6), (40.6, 33.0), (50.6, 33.0), (50.6, 71.0), (46.6, 71.0), (46.6, 89.2), (36.6, 89.2),
+        (36.6, 108.0), (-171.6, 108.0), (-171.6, 89.6), (-162.0, 89.6), (-162.0, 71.6), (-157.2, 71.6), (-157.2, 52.6),
+        (-166.6, 52.6)]
+STRIP = dict(x=(-172.8, 50.5), y=(111.6, 121.4), dots=(39.2, (119.0, 114.6)))    # the card over the keys, and its two dots
 OVERLAY = ["DEL", "INS", "ERASE", "CLEAR", "BEGIN", "PROC'D", "AID", "REDO", "BACK", "", "QUIT"]
 
-BAY = dict(x=(63.5, 179.2), y=(5.0, STEP[0]), depth=10.0, landing=(128.0, 164.0), label=((73.0, 160.0), (14.5, 22.0)))
-# The module: w, length, thickness; where its top's front edge is when it is in (y, z); how steeply it and the slot dive
-# down to the back (degrees); how far back from its place (along the slot) and up it waits; the slot's margin round it.
-MODULE = dict(size=(100.0, 85.0, 15.0), front=(150.0, 62.0), dive=15.0, out=(-55.0, 40.0), margin=1.5)
-VENTS = dict(x=(65.1, 178.3), y=(200.8, 251.4), count=7, width=3.0)
-LOGO = dict(at=(-168.0, 135.5), model=(8.8, 138.4))
-PORT = dict(y=120.0, z=10.0)                                         # the joystick port in the base's left side
+# The keys: each row's middle (y), its keys' tops' height there, and its keys: (name, middle in units from KEY_1, its top's
+# width).
+KEY_1 = -162.9
+KEY_TOP = (12.3, 12.0)                          # a key's top, across and back
+KEY_FOOT = (8.9, 9.6, 7.7)                      # its foot: half its width, how far forwards and back of its middle
+KEY_TILT = 0.21                                 # how fast a top falls to the front
+ROWS = [
+    (99.4, 48.3, [(c, k, None) for k, c in enumerate("1234567890=")]),
+    (80.9, 43.9, [(c, k + 0.5, None) for k, c in enumerate("QWERTYUIOP/")]),
+    (62.3, 39.7, [(c, k + 0.75, None) for k, c in enumerate("ASDFGHJKL;")] + [("ENTER", 10.75, None)]),
+    (43.7, 35.8, [("SHIFT", 0.2, 14.8)] + [(c, k + 1.25, None) for k, c in enumerate("ZXCVBNM,.")] + [("SHIFT2", 10.5, 22.0)]),
+    (25.0, 32.6, [("ALPHA", 0.23, None), ("CTRL", 1.25, None), (" ", 5.77, 144.0), ("FCTN", 10.24, None)]),
+]
+SHIFTED = dict(zip("1234567890=/;,.", "!@#$%^&*()+-:<>"))
+# What each key's front has, for FCTN: a character, an arrow, or a dot (matching the strip's, or ENTER's).
+FRONTS = {"W": "~", "E": "up", "R": "[", "T": "]", "U": "_", "I": "?", "O": "'", "P": '"', "A": "|", "S": "left", "D": "right",
+          "F": "{", "G": "}", "Z": "\\", "X": "down", "C": "`", "ENTER": "olive", "CTRL": "red", "FCTN": "blue"}
+FRONT_CELL = (17.8, 12.0)                       # a front as it's drawn: across, and down from its top
 
-# The joysticks: their bodies' foot and top, height; the stick's place on the body, its foot's and top's radius, length;
-# the fire button's place and size; where each stands and its turn.
-JOYSTICK = dict(foot=(100.0, 72.0), top=(80.0, 52.0), height=22.0, stick=(-18.0, 0.0), radius=(6.0, 3.6), length=58.0,
-                button=(31.0, 0.0), bar=(12.0, 40.0, 5.0), at=[(-150.0, -78.0, 8.0), (-40.0, -92.0, -6.0)])
+# The bay at the right: its opening, its floor (its height at y = 0 and its rise) up to a step, and the moulded sill at its
+# back, which the module goes in under.
+BAY = dict(x=(64.3, 178.3), y=(6.0, 179.5), r=6.0, floor=(18.5, 0.142), step=122.0)
+SILL = dict(y=166.6, z=(52.4, 54.9))
+PLATE = dict(x=(74.0, 161.0), y=(14.2, 23.2))   # the plate with Solid State Software
+SLOT = dict(x=(66.0, 175.0), back=204.0, z=(36.0, 55.8))
 
-COLOURS = dict(alu="#C9CACB", key="#1E1E20", print="#FFFFFF")
+# The command module where it sits: its front's top edge (y, z), its rise to the back, its front half's width, length and
+# thickness, the lower half behind that goes into the slot; and how far out it slides, and lifts.
+MODULE = dict(front=(129.2, 54.6), rise=0.065, x=120.4, width=104.4, length=35.6, thick=18.0, crown=(15.0, 1.2),
+              tail=(99.0, 32.5, 7.0), out=50.0, lift=62.0)
 
-REGIONS = dict(top=(0, 0, 1024, 696), module=(0, 704, 200, 170))
-SWATCHES = dict(alu=(912, 720), black=(944, 720), key=(976, 720), dark=(1008, 720), orange=(912, 752),
-                light=(944, 752), module=(976, 752))
+LIGHT = dict(x=140.6, z=7.8, r=2.2, hole=3.2)   # the power light, sunk in its hole in the front
+SLIDER = dict(x=(148.5, 168.0), z=(0.2, 12.2), out=1.0, on=3.0, ribs=8)      # the switch where it's off, and its travel
+PANEL = (132.0, 171.0)                          # the panel they're in
+SEAM = 7.0                                      # the case's joint in front (z), rising to the back
+PORT = dict(y=134.4, z=18.0)                    # the joystick port, in its left side
+GRILLE = dict(z=(33.5, 52.0), pitch=4.75)       # the slots across its back
 
-FPS = 30
-LENGTH = 240                 # 8 s
+# ---- The joystick ----------------------------------------------------------------------------------------------------
+# x along it from its middle (the shaft's end negative), y across, z up from the table.
+JOYSTICK = dict(foot=(114.0, 51.0), top=(110.0, 48.5), height=20.0, r=5.0, shaft=-23.0, collar=7.2, radius=(5.2, 3.9), tall=63.0,
+                bar=(39.0, 12.5, 36.5, 2.6), at=(227.0, 60.0, 82.0), tilt=15.0)
+
+# ---- The monitor -----------------------------------------------------------------------------------------------------
+# x from its middle, y back from its face, z up from the table, its real size.
+MONITOR = dict(scale=0.74, at=(-45.0, 300.0), half=141.0, height=246.0, r=5.0, face=28.0, opening=(133.0, 45.0, 235.0),
+               glass=(103.0, 57.0, 211.0), recess=20.0, bulge=7.0, foot=4.0,
+               case=(138.0, 8.0, 243.0, 110.0), tail=(120.0, 20.0, 222.0, 190.0), knob=(117.5, 20.0, 6.0), toggle=(86.0, 17.0),
+               lamp=(100.0, 17.0))
+
+COLOURS = dict(alu="#9D998B", edge="#C0BFAC", black="#232326", surround="#29292C", wall_in="#3D3D41", key="#2C2C2F", well="#0C0C0D", dark="#0A0A0A",
+               side="#34342D", front="#18211F", ink="#EDEDE8", grey="#8B8E96", mark="#2B2B2D", card="#D9D6CB", red="#C8402F", blue="#8E9BB4",
+               olive="#A9A542", module="#2E2E31", module_front="#222C2B", label="#101817", orange="#D4552B", lit="#FF3020", unlit="#4A1512",
+               stick="#202024", stick_side="#1A2522", bar="#E0562A", cable="#18181A",
+               frame="#AEAE93", frame_side="#A8A294", wall="#6E7073", screen_edge="#47494B", mon_case="#3B3733", knob="#A29D92")
+
+ATLAS = 2048
+REGIONS = dict(top=(4, 4, 1512, 1040), right=(1524, 4, 518, 120), left=(1524, 132, 518, 120), back=(4, 1052, 1134, 180),
+               front=(4, 1240, 1134, 72), monitor=(4, 1320, 830, 724), label=(846, 1320, 628, 110), stick=(846, 1440, 550, 245),
+               slider=(1484, 1320, 160, 100))
+FRONTS_AT = (1148, 1052, 84, 57)                # the first key's front, ten to a row
+SWATCHES = {name: (1546 + 40 * (k % 12), 282 + 40 * (k // 12)) for k, name in enumerate(COLOURS)}
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_PATHS = {}
 
 
-def deck_point(s, h):
-    """The model's (y, z) of the point s up the deck's slope from its front edge and h off it."""
-    c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return FRONT[0] + s * c - h * k, FRONT[1] + s * k + h * c
+def outlines(name):
+    """A word's loops, [(x, y)] at their places on the deck, from ti99_lettering.svg."""
+    if not _PATHS:
+        with open(os.path.join(HERE, "ti99_lettering.svg"), encoding="utf-8") as f:
+            for key, d in re.findall(r'<path id="([^"]+)" d="([^"]*)"', f.read()):
+                _PATHS[key] = [[(float(x), -float(y)) for x, y in (p.split(",") for p in loop.strip("M ").split())]
+                               for loop in d.split("z") if loop.strip()]
+    return _PATHS[name]
 
 
 def keys():
-    """Every key: (legend, x0, x1, s), s its row's middle up the deck; the rows from the back to the front. A gap in a
-    row is None."""
-    out = []
-    for r, (offset, row) in enumerate(ROWS):
-        x = KEYS_X0 + offset * U
-        s = ROW1 - r * U
-        for legend, width in row:
-            if legend is not None:
-                out.append((legend, x, x + width * U, s))
-            x += width * U
-    return out
+    """Every key: (name, middle x, middle y, its top's height there, its top's width)."""
+    return [(name, KEY_1 + at * U, y, z, wide or KEY_TOP[0]) for y, z, row in ROWS for name, at, wide in row]
+
+
+def front_cells():
+    """Where each key's front is in the atlas."""
+    x, y, w, h = FRONTS_AT
+    return {name: (x + k % 10 * (w + 5), y + k // 10 * (h + 5), w, h) for k, name in enumerate(FRONTS)}
+
+
+# ---- The screens -----------------------------------------------------------------------------------------------------
+PICTURE_PX = (256, 192)        # the TMS9918A's picture: 32 x 24 characters
+FRAME_PX = (284, 216)          # with what the glass shows of its border
+DOT = 3
+SCREEN_PX = (FRAME_PX[0] * DOT, FRAME_PX[1] * DOT)             # the video's frames and the glass's still
+
+# ---- The clip: frames at FPS (the video follows them) ----------------------------------------------------------------
+FPS = 30
+LENGTH = 336                   # 11.2 s
+POWER_OFF = 12                 # the switch, before the module goes in
+MODULE_IN = (18, 27, 34, 44, 56)   # appears over the bay; waits; comes down on to its floor; slides into the slot
+POWER_ON = 62
+TITLE = 67                     # the title screen
+ANY_KEY = 90                   # any key: the space bar
+MENU = 94
+TWO = 116                      # 2: the module's game
+GAME = 121
+STICK = ((128, 18, 1), (152, 26, -1), (184, 22, 1), (212, 16, -1))     # the joystick held: from, how long, up or down
+FIRE = (134, 150, 166, 186, 204, 222)
+POWER_OFF_2 = 246
+MODULE_OUT = (252, 264, 274, 280, 290)       # slides out; lifts; waits; goes
+POWER_ON_2 = 298
+BANNER = 303                   # the title screen is back
