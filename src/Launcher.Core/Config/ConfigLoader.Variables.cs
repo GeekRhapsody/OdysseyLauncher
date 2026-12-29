@@ -100,7 +100,7 @@ public sealed partial class ConfigLoader
         }
 
         /// <summary>
-        /// A string variable's text (or one of a list's items) with <c>{home}</c> and other string variables expanded.
+        /// A string variable's text (or one of a list's items) with <c>{home}</c>, <c>{launcher}</c> and other string variables expanded.
         /// Null means an error, reported here unless a cycle through <paramref name="name"/> already was.
         /// </summary>
         private string? ResolveText(string name, string raw, TomlNode node, string key, List<string> chain)
@@ -127,9 +127,15 @@ public sealed partial class ConfigLoader
                     continue;
                 }
 
+                if (part.Text == "launcher")
+                {
+                    result.Append(sources.LauncherDir);
+                    continue;
+                }
+
                 if (part.Text == "rom_root" || Template.LaunchPlaceholders.Contains(part.Text))
                 {
-                    Error(node, key, $"{{{part.Text}}} can't be used in [variables]; only {{home}} and other variables can");
+                    Error(node, key, $"{{{part.Text}}} can't be used in [variables]; only {{home}}, {{launcher}} and other variables can");
                     return null;
                 }
 
@@ -169,7 +175,7 @@ public sealed partial class ConfigLoader
 
         private List<string> VariableNames()
         {
-            var names = new List<string> { "home", "rom_root" };
+            var names = new List<string> { "home", "launcher", "rom_root" };
             if (_rawVariables is not null)
             {
                 names.AddRange(_rawVariables.Keys);
@@ -204,6 +210,10 @@ public sealed partial class ConfigLoader
                 if (part.Text == "home")
                 {
                     value = sources.HomeDir;
+                }
+                else if (part.Text == "launcher")
+                {
+                    value = sources.LauncherDir;
                 }
                 else if (part.Text == "rom_root" && allowRomRoot)
                 {

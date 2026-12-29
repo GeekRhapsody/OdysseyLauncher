@@ -239,6 +239,21 @@ internal static partial class LibraryStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>How the user plays a game on a web page (2026-12-28).</summary>
+    public static void SetBrowserOptions(SqliteConnection connection, GameKey game, Launching.BrowserGameOptions options)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO user.game_overrides (system_id, path_key, browser_whole_page, browser_cursor) VALUES ($system, $key, $page, $cursor)
+            ON CONFLICT (system_id, path_key) DO UPDATE SET browser_whole_page = excluded.browser_whole_page, browser_cursor = excluded.browser_cursor
+            """;
+        command.Parameters.AddWithValue("$system", game.SystemId);
+        command.Parameters.AddWithValue("$key", game.PathKey);
+        command.Parameters.AddWithValue("$page", options.WholePage ? 1 : DBNull.Value);
+        command.Parameters.AddWithValue("$cursor", options.CursorOn ? 1 : DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>The template the user chose for one game (2026-10-07); null goes back to its system's.</summary>
     public static void SetGameTemplate(SqliteConnection connection, GameKey game, string? template)
     {

@@ -10,7 +10,7 @@ using Launcher.Core.Library;
 namespace Launcher.App.Settings;
 
 /// <summary>
-/// Settings, Library (2026-11-07): the ROM root and the media folder, the players' profiles (2026-12-03), a RomM server
+/// Settings, Library (2026-11-07): the ROM root and the media folder, adding a browser game (2026-12-28), the players' profiles (2026-12-03), a RomM server
 /// (2026-12-09), the rescans, whether the library is scanned at launch, and whether Steam's installed games are found
 /// (2026-12-17). Changing the root rescans every system that uses it. Running jobs show on their cards, top right (spike:
 /// the settings' main page, which listed them to cancel, made way for the settings screen's tabs).
@@ -27,6 +27,7 @@ public sealed partial class LibraryPage : ListPanel
     private readonly SettingRow _scanAtLaunch;
     private readonly SettingRow _findSteamGames;
     private readonly SettingRow _findSteamNow;
+    private readonly BrowserGameForm _addBrowserGame;
 
     public LibraryPage(SettingsController settings)
         : base("Library")
@@ -39,6 +40,11 @@ public sealed partial class LibraryPage : ListPanel
         _media = AddRow("Media folder", activated: () => Layer.Push(new MediaFolderPage(_settings)));
         _media.Opens = true;
         AddNote("Each system's games are in a folder named after it under the ROM root (megadrive, snes…). A system can have folders of its own: Settings > Systems, then the system.");
+
+        AddSection("Browser games");
+        _addBrowserGame = new BrowserGameForm(settings, this);
+        AddRow("Add a browser game", "A game on a web page, played full screen with your pad: type or paste the page's address",
+            activated: () => AddBrowserGame(string.Empty)).Opens = true;
 
         AddSection("Players");
         _profiles = AddRow("Profiles", activated: () => Layer.Push(new ProfilesPage(_settings)));
@@ -77,6 +83,9 @@ public sealed partial class LibraryPage : ListPanel
         Refresh();
         ShowJobs();
     }
+
+    /// <param name="address">Typed already: <c>--open=browser-game</c>'s.</param>
+    public void AddBrowserGame(string address) => _addBrowserGame.Open(address);
 
     public override void OnRevealed() => Refresh();
 

@@ -1927,6 +1927,13 @@ args = ["-cv", "{rom}"]
 name = "Run the game's own file (shortcut, script or program)"
 run_file = true
 
+# Games on web pages: the launcher's own browser, beside it (docs/ARCHITECTURE.md A5, "Browser games")
+[emulators.odyssey-browser]
+name = "Odyssey Browser"
+executable = "{launcher}/OdysseyBrowser.exe"
+args = ["{rom}"]
+saves = "odyssey-browser"
+
 # Commodore Amiga emulator FS-UAE
 [emulators.fs-uae-amiga]
 name = "FS-UAE · Amiga"

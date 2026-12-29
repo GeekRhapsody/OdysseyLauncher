@@ -142,6 +142,9 @@ public partial class Main : Node3D
         if (OS.HasFeature("editor"))
         {
             Launcher.Core.Launching.Saves.SigilSaves.UseEditorFolder(ProjectSettings.GlobalizePath("res://.godot/mono/temp/bin/Debug"));
+            // Where a build puts OdysseyBrowser.exe, which an export has beside the launcher.
+            Launcher.Core.Config.ConfigSources.UseEditorFolder(
+                Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "src", "Launcher.Browser", "bin", "Debug", "net10.0")));
         }
 
         var options = _options;
@@ -1087,6 +1090,15 @@ public partial class Main : Node3D
                 // A frame after the settings, as when its row opens it (the settings' first focus lands on a page then hidden).
                 settings.Open();
                 GetTree().CreateTimer(0).Timeout += () => _ui!.Push(new ThemeDownloaderPage(settings));
+                break;
+            case "browser-game":
+                settings.Open();
+                GetTree().CreateTimer(0).Timeout += () =>
+                {
+                    var library = new LibraryPage(settings);
+                    _ui!.Push(library);
+                    library.AddBrowserGame(_options.OpenPath ?? string.Empty);
+                };
                 break;
             case "update":
                 // About's "Check for updates" pressed: with --update-feed, from a local folder, so nothing is fetched.

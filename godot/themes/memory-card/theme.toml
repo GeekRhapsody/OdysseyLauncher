@@ -1052,6 +1052,10 @@ colour = "#5C9E6A"
 [systems.wasm4]                       # WASM-4 Fantasy Console
 colour = "#5C9E96"
 
+[systems.webgames]                       # Browser Games
+colour = "#5C8A9E"
+game_template = "flat_cover"
+
 [systems.wii]                       # Wii
 colour = "#9E6A5C"
 game_template = "clamshell_white"

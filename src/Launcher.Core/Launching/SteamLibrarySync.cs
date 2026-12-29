@@ -131,7 +131,7 @@ public static class SteamLibrarySync
     /// The first of the system's folders that exists, as a scan's first; with none, and the default folders, the first
     /// default (<c>{rom_root}/steam</c>) is made when <paramref name="create"/> and <c>{rom_root}</c> exists.
     /// </summary>
-    private static string? Folder(SystemConfig system, bool create)
+    internal static string? Folder(SystemConfig system, bool create)
     {
         foreach (var dir in system.RomDirs)
         {

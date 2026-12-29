@@ -266,6 +266,7 @@ public sealed partial class ConfigLoader
                     DefaultEmulator = builtInEmulatorOf.TryGetValue(id, out var builtInEmulator) && emulators.ContainsKey(builtInEmulator) ? builtInEmulator : null,
                     DefaultGroup = builtInGroupOf.GetValueOrDefault(id),
                     Shader = ShaderOf(entry, prefix),
+                    WebPage = Bool(entry, prefix, "web_page") ?? false,
                 });
             }
 

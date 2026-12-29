@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    OdysseyBrowser.exe, the browser for games on web pages (docs/ARCHITECTURE.md A5 "Browser games"): opens a page full
+    screen in WebView2, starts the game on it, shows only the game, and is left with the pad. Shipped beside
+    OdysseyLauncher.exe, published by the odyssey_export addon as one file that needs no .NET on the user's PC. No
+    reference to Launcher.Core, as the update helper has none.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Not -windows, so the solution builds on Linux and the tests can use its classes. It runs on Windows only. -->
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>OdysseyBrowser</AssemblyName>
+    <RootNamespace>Launcher.Browser</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+    <Configurations>Debug;ExportDebug;ExportRelease</Configurations>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- The tests and an editor run use the plain build on the newest installed runtime, like the update helper's. -->
+    <RollForward>Major</RollForward>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\godot\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!--
+    A publish (always with a runtime identifier) is one file with its own .NET. Not Native AOT: Microsoft's package needs
+    the runtime's built-in COM support, which AOT hasn't got. Trimming is partial, as full trimming breaks that support.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <!-- Microsoft's assembly isn't annotated for trimming; partial trimming keeps it whole. -->
+    <NoWarn>$(NoWarn);IL2026;IL2104</NoWarn>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The owner's approval, 2026-12-28. Microsoft's, BSD-style licence; WebView2Loader.dll comes with it. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" PrivateAssets="build;buildTransitive;compile" GeneratePathProperty="true" />
+    <None Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licenses\webview2\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <!-- The package references its WinForms and WPF controls whether they're used or not. -->
+  <Target Name="LeaveOutControls" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' Or '%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <EmbeddedResource Include="game-page.js" LogicalName="game-page.js" />
+    <InternalsVisibleTo Include="Launcher.Core.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -15,6 +15,12 @@ public static class ScraperIds
 
     /// <summary>The user's RomM server (A5 RomM, "Scraping").</summary>
     public const string Romm = "romm";
+
+    /// <summary>
+    /// A browser game's own page (<see cref="WebPageScraper"/>). Not one to choose: a system with <c>web_page</c> has it,
+    /// and no other does.
+    /// </summary>
+    public const string WebPage = "webpage";
 }
 
 /// <summary>The metadata a provider can supply (the <c>metadata</c> columns, A4).</summary>
@@ -68,6 +74,9 @@ public sealed record ScrapeQuery(
 {
     /// <summary>The RomM server's ROM the game is (<c>romm_id</c>), for <see cref="ScraperIds.Romm"/>; null when it's none.</summary>
     public long? RommId { get; init; }
+
+    /// <summary>The game's file, for <see cref="ScraperIds.WebPage"/>, whose games' addresses are in theirs.</summary>
+    public string? RomPath { get; init; }
 }
 
 /// <summary>One image a provider offers. <see cref="Url"/> may carry credentials (ScreenScraper): never log it unredacted.</summary>

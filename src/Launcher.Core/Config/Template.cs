@@ -24,7 +24,7 @@ public static class Template
 
     /// <summary>Placeholders the loader provides itself, which variables can't shadow.</summary>
     public static IReadOnlySet<string> BuiltInVariables { get; } =
-        new HashSet<string>(StringComparer.Ordinal) { "home", "rom_root" };
+        new HashSet<string>(StringComparer.Ordinal) { "home", "launcher", "rom_root" };
 
     /// <summary>Escapes braces so <paramref name="literal"/> survives as literal text in a template.</summary>
     public static string Escape(string literal)

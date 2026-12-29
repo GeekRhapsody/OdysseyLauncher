@@ -69,10 +69,11 @@ public sealed record DebugOptions
     /// shown while a game runs, for a made-up game, and the theme downloader (2026-10-16; with <see cref="ThemesList"/>,
     /// a local list, nothing is fetched), "Check for updates" (2026-10-18; with <see cref="UpdateFeed"/>, a local
     /// feed, nothing is fetched), and a game's manual (2026-10-27, as A on its card in the details screen opens it, for
-    /// the same game), and that game's RetroAchievements tab with a made-up set (2026-12-27).
+    /// the same game), and that game's RetroAchievements tab with a made-up set (2026-12-27), and adding a browser game
+    /// (2026-12-28; <see cref="OpenPath"/> is the address already typed).
     /// </summary>
     public static IReadOnlyList<string> OpenTargets { get; } =
-        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "achievements", "running", "themes", "update", "manual", "romm", "profile-picker", "avatars", "pin", "romm-account", "saves", "save-conflict", "setup"];
+        ["settings", "keyboard", "folder-picker", "image-picker", "program-picker", "confirm", "progress", "power", "match", "art", "details", "achievements", "running", "themes", "update", "manual", "romm", "profile-picker", "avatars", "pin", "romm-account", "saves", "save-conflict", "setup", "browser-game"];
 
     public const int DefaultCaptureFrame = 60;
     public const int DefaultBenchFrames = 600;
@@ -189,7 +190,10 @@ public sealed record DebugOptions
     /// <summary><c>--open</c>: a settings screen or component to show once interactive (<see cref="OpenTargets"/>), or null.</summary>
     public string? Open { get; init; }
 
-    /// <summary><c>--open-path</c>: the folder a picker opened by <c>--open</c> starts in (absolute), or null.</summary>
+    /// <summary>
+    /// <c>--open-path</c>: the folder a picker opened by <c>--open</c> starts in (absolute), or the address
+    /// <c>--open=browser-game</c> has typed already; null for none.
+    /// </summary>
     public string? OpenPath { get; init; }
 
     /// <summary>
@@ -315,7 +319,7 @@ public sealed record DebugOptions
                 ThemeArg => options with { Theme = ParseId(name, value, errors) },
                 NoOverlayArg => options with { NoOverlay = true },
                 OpenArg => options with { Open = ParseOpen(value, errors) },
-                OpenPathArg => options with { OpenPath = ParsePath(name, value, null, errors) },
+                OpenPathArg => options with { OpenPath = value.Contains("://", StringComparison.Ordinal) ? value : ParsePath(name, value, null, errors) },
                 FakeStatusArg => options with { FakeStatus = ParseFakeStatus(value, errors) },
                 SaveResponsesArg => options with { SaveResponses = true },
                 LayoutArg => options with { Layout = ParseLayout(value, errors) },

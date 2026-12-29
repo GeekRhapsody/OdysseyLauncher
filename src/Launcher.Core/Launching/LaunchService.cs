@@ -639,6 +639,12 @@ public sealed class LaunchService
                 return Fail(game, plan, LaunchFailure.NotStarted, result.NotStarted!, result.ExitCode, result.Elapsed, historyError);
             }
 
+            if (quickExit && Config.Emulators.GetValueOrDefault(plan.EmulatorId)?.Saves == ProfileSaves.OdysseyBrowser
+                && OdysseyBrowser.Explain(result.ExitCode, game.RomPath) is { } reason)
+            {
+                return Fail(game, plan, LaunchFailure.QuickExit, reason, result.ExitCode, result.Elapsed, historyError);
+            }
+
             if (quickExit)
             {
                 var seconds = result.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture);
@@ -663,8 +669,19 @@ public sealed class LaunchService
     private (SaveSetup? Setup, string? Error) RedirectSaves(GameDetails game, LaunchPlan plan, MemoryCardChoice? card, ProfileSettings profiles, Profile? player, SyncedSave? state)
     {
         var config = Config;
-        if (player is not { } profile || plan.RunFile || DataDir is not { } dataDir
+        if (plan.RunFile || DataDir is not { } dataDir
             || !config.Emulators.TryGetValue(plan.EmulatorId, out var emulator) || emulator.Saves is not { } kind)
+        {
+            return (null, null);
+        }
+
+        // Also with no player: the browser's default folder isn't the launcher's.
+        if (kind == ProfileSaves.OdysseyBrowser)
+        {
+            return (OdysseyBrowser.Prepare(dataDir, player is { ManageSaves: true } ? player.Id : null, game.Browser), null);
+        }
+
+        if (player is not { } profile)
         {
             return (null, null);
         }

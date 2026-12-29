@@ -12,6 +12,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### New
 
+- Browser Games is a new system for games on web pages. Add one in Settings, Library, Add a browser game, or put a page's `.url` shortcut in the `webgames` folder: its picture and details come from the page, and the launcher opens it full screen, presses "Run game" for you and shows only the game. Hold View and Menu to quit, or press View and the right stick for a mouse pointer you move with the pad; for now this needs Windows and an Xbox-style pad.
 - A game's RetroAchievements tab shows your own achievements: the ones you've unlocked and when, and the ones you haven't, with how many players have each. Add a web API key in Settings, Library, RetroAchievements, then each player adds their username (no password). Games are recognised by their file, including CHD discs; GameCube and Wii games are found by their title, so check those if the list looks wrong.
 - Sign a profile in to RetroAchievements and RetroArch, PCSX2, Dolphin and PPSSPP play with that account, so each player's unlocks are their own. The password is used once and never kept. Once one player signs in, anyone who hasn't plays with achievements off, and a game started from a savestate isn't in hardcore mode.
 - Press Y on a game to see its savestates, with a screenshot of each and the core or emulator that made it. A starts the game from one, and X deletes it from this computer and from RomM, keeping a copy. This works with RetroArch 1.21 or later, PCSX2 and PPSSPP.
@@ -44,6 +45,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- Changes on a game's Options tab, such as its emulator, shader or model, now show at once when your RomM server is online. With a big RomM library they took a second or more to appear, so it looked as if nothing had changed.
 - A game's page now shows its new title, cover, details, screenshot and description as soon as you scrape, reset or edit it. Before, you had to close the page and open it again.
 
 ## 2.1.0 (2026-12-27)

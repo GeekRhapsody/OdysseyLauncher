@@ -70,6 +70,7 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
     /// <param name="request">Makes a fresh request for each attempt.</param>
     /// <param name="what">Names the request in messages ("lookup", "cover download").</param>
     /// <param name="timeout">How long one attempt may take (default <see cref="DefaultTimeout"/>): longer for a video.</param>
+    /// <param name="maxBytes">Reads this much of the body and no more: for a server that isn't a known provider's. Null reads it all.</param>
     public async Task<(HttpReply Reply, ReplyKind Kind)> SendAsync(
         string provider,
         ProviderGate gate,
@@ -77,7 +78,8 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
         Func<HttpReply, Classification> classify,
         string what,
         CancellationToken cancellationToken,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        int? maxBytes = null)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -93,8 +95,11 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
                     using var attemptTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                     attemptTimeout.CancelAfter(timeout ?? DefaultTimeout);
                     using var message = request();
-                    using var response = await Client.SendAsync(message, HttpCompletionOption.ResponseContentRead, attemptTimeout.Token).ConfigureAwait(false);
-                    var body = await response.Content.ReadAsByteArrayAsync(attemptTimeout.Token).ConfigureAwait(false);
+                    var completion = maxBytes is null ? HttpCompletionOption.ResponseContentRead : HttpCompletionOption.ResponseHeadersRead;
+                    using var response = await Client.SendAsync(message, completion, attemptTimeout.Token).ConfigureAwait(false);
+                    var body = maxBytes is { } most
+                        ? await ReadAtMostAsync(response.Content, most, attemptTimeout.Token).ConfigureAwait(false)
+                        : await response.Content.ReadAsByteArrayAsync(attemptTimeout.Token).ConfigureAwait(false);
                     var location = message.RequestUri is { } sent && response.Headers.Location is { } target ? new Uri(sent, target) : null;
                     reply = new HttpReply((int)response.StatusCode, body, RetryAfter(response), response.Content.Headers.ContentType?.MediaType, location);
 
@@ -140,6 +145,20 @@ public sealed class ScraperHttp(HttpClient client, TimeProvider clock, Delay del
                     throw new ProviderException(provider, ProviderFailure.Rejected, $"{what}: {verdict.Message ?? $"HTTP {reply?.Status}"}");
             }
         }
+    }
+
+    private static async Task<byte[]> ReadAtMostAsync(HttpContent content, int most, CancellationToken cancellationToken)
+    {
+        using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        using var body = new MemoryStream();
+        var buffer = new byte[64 * 1024];
+        while (body.Length < most
+            && await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, most - body.Length)), cancellationToken).ConfigureAwait(false) is > 0 and var read)
+        {
+            body.Write(buffer, 0, read);
+        }
+
+        return body.ToArray();
     }
 
     /// <summary>

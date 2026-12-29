@@ -42,6 +42,8 @@ public sealed partial class GameOptionsPanel : ListPanel
     private readonly SettingRow? _emulator;
     private readonly SettingRow? _shader;
     private readonly SettingRow? _memoryCard;
+    private readonly SettingRow? _wholePage;
+    private readonly SettingRow? _cursorOn;
     private readonly SettingRow? _model;
     private readonly SettingRow? _scrape;
     private GameDetails _game;
@@ -66,6 +68,10 @@ public sealed partial class GameOptionsPanel : ListPanel
                 _shader.Opens = true;
                 _memoryCard = AddRow("Memory card", activated: ChooseMemoryCard);
                 _memoryCard.Opens = true;
+                _wholePage = AddRow("Show the whole page", "When the game isn't found on it", activated: () => SetBrowser(_game.Browser with { WholePage = !_game.Browser.WholePage }));
+                _wholePage.Adjuster = direction => SetBrowser(_game.Browser with { WholePage = direction > 0 });
+                _cursorOn = AddRow("Start with the cursor on", "For a game played with a mouse", activated: () => SetBrowser(_game.Browser with { CursorOn = !_game.Browser.CursorOn }));
+                _cursorOn.Adjuster = direction => SetBrowser(_game.Browser with { CursorOn = direction > 0 });
                 _model = AddRow("Model", activated: ChooseModel);
                 _model.Opens = true;
                 break;
@@ -165,7 +171,10 @@ public sealed partial class GameOptionsPanel : ListPanel
         var generation = ++_generation;
         var key = _game.Key;
         var options = _options;
-        var romm = RommOnline ? options.Settings.Romm : null;
+
+        // Only the Scraping tab saves to RomM. Where a save would go takes reading the whole catalogue (most of a second for
+        // 32,000 ROMs, longer during a sync), which would hold back what the other tabs' rows show after a press.
+        var romm = _tab == GameTab.Scraping && RommOnline ? options.Settings.Romm : null;
         _ = Task.Run(async () =>
         {
             try
@@ -258,6 +267,8 @@ public sealed partial class GameOptionsPanel : ListPanel
         _shader.Value = _game.ShaderOverride is null ? null : "Its own";
         _shader.Detail = _game.ShaderOverride is { } shader ? RetroArchShaders.NameOf(shader) : $"The system's: {RetroArchShaders.NameOf(system?.Shader)}";
 
+        ShowBrowser(runs?.Saves == ProfileSaves.OdysseyBrowser);
+
         // With profiles, a game PCSX2 runs has the system's memory cards or its own (A5 Profiles, PCSX2).
         _memoryCard.Visible = config.Settings.Profiles.ManagesSaves && runs?.Saves == ProfileSaves.Pcsx2;
         var systemCards = system?.MemoryCard ?? MemoryCardMode.Folder;
@@ -275,6 +286,32 @@ public sealed partial class GameOptionsPanel : ListPanel
             _emulator.DetailColour = UiStyle.Dim;
             _emulator.Value = null;
         }
+    }
+
+    /// <param name="runs">Whether the launcher's own browser runs the game (A5 "Browser games").</param>
+    private void ShowBrowser(bool runs)
+    {
+        if (_wholePage is null || _cursorOn is null)
+        {
+            return;
+        }
+
+        (_wholePage.Visible, _cursorOn.Visible) = (runs, runs);
+        (_wholePage.Switch, _cursorOn.Switch) = (_game.Browser.WholePage, _game.Browser.CursorOn);
+    }
+
+    private void SetBrowser(BrowserGameOptions options)
+    {
+        if (options == _game.Browser)
+        {
+            return;
+        }
+
+        var key = _game.Key;
+        Run(library => library.SetBrowserOptionsAsync(key, options, CancellationToken.None),
+            options.WholePage != _game.Browser.WholePage
+                ? options.WholePage ? "Its whole page is shown." : "Only the game is shown."
+                : options.CursorOn ? "It starts with the cursor on." : "It starts with the pad playing the game.");
     }
 
     private void ShowModel()

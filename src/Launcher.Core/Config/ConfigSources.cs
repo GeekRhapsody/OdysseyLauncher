@@ -15,8 +15,13 @@ public sealed record ConfigSources
     public const string SystemsFileName = "systems.toml";
     public const string EmulatorsFileName = "emulators.toml";
 
+    private static string _launcherDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+
     /// <summary>Resolves <c>{home}</c>.</summary>
     public required string HomeDir { get; init; }
+
+    /// <summary>Resolves <c>{launcher}</c>: the running program's folder, which has the launcher's other programs too.</summary>
+    public string LauncherDir { get; init; } = _launcherDir;
 
     /// <summary>Relative paths in config resolve against this folder (A5).</summary>
     public required string ConfigDir { get; init; }
@@ -64,6 +69,9 @@ public sealed record ConfigSources
     /// (tests). <see cref="RaAccount.SignedIn"/> says so, so nothing else reads secrets.toml to know.
     /// </summary>
     public Func<string, bool>? SignedIn { get; init; }
+
+    /// <summary>An editor run's <see cref="LauncherDir"/>, whose program is Godot: call it before any config is loaded.</summary>
+    public static void UseEditorFolder(string folder) => _launcherDir = folder;
 
     /// <summary>Reads the user's files from <paramref name="configDir"/>. Does file I/O: never call it on the main thread.</summary>
     public static ConfigSources FromDirectory(string configDir, string homeDir)

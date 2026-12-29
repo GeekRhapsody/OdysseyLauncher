@@ -106,6 +106,29 @@ public sealed class LibraryJobs : IDisposable
     /// <summary>Main thread: a game was deleted (its files are gone and it left the library), with the systems as they now are.</summary>
     public event Action<GameKey, IReadOnlyList<SystemSummary>>? GameDeleted;
 
+    // ---- Browser games -------------------------------------------------------------------------------
+
+    /// <summary>What a web page says of its game, for adding it (A5 "Browser games"); null when it couldn't be read. Thread pool.</summary>
+    public Task<WebPage?> ReadWebPageAsync(Uri address, CancellationToken cancellationToken) => Scraper().ReadWebPageAsync(address, cancellationToken);
+
+    /// <summary>
+    /// Scrapes a browser game just added, from its page, once the scan that brings it into the library has ended.
+    /// Main thread, before that scan is started.
+    /// </summary>
+    public void ScrapeOnceScanned(GameKey game, string title)
+    {
+        void Scanned(IReadOnlyList<SystemSummary>? systems, string? failure)
+        {
+            ScanCompleted -= Scanned;
+            if (systems is not null)
+            {
+                ScrapeGame(game, title);
+            }
+        }
+
+        ScanCompleted += Scanned;
+    }
+
     // ---- Scans ---------------------------------------------------------------------------------------
 
     /// <summary>
@@ -477,6 +500,8 @@ public sealed class LibraryJobs : IDisposable
                     {
                         { Status: "ok" or "partial" } s => $"Found by {string.Join(" and ", s.Providers.Select(ScrapingPage.NameOf))}{(s.Status == "partial" ? ", though a provider failed" : string.Empty)}.",
                         { Status: "not_found" } when match is not null => "The game you chose wasn't there any more. Search again.",
+                        { Status: "not_found" } when _services.Config.FindSystem(game.SystemId) is { WebPage: true } =>
+                            "Its web page isn't there: check the address in its shortcut.",
                         { Status: "not_found" } => "No provider found it. Edit its title to match the game's name, then scrape it again.",
                         _ => "Scraping failed: a provider couldn't be reached.",
                     };
@@ -517,7 +542,7 @@ public sealed class LibraryJobs : IDisposable
     {
         var scraper = Scraper();
         var count = await scraper.CountSystemAsync(systemId, cancellationToken).ConfigureAwait(false);
-        return (count, scraper.GetProviders());
+        return (count, scraper.GetProviders(systemId));
     }
 
     /// <summary>

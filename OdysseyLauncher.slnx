@@ -9,6 +9,7 @@
     <Project Path="godot/OdysseyLauncher.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Launcher.Browser/Launcher.Browser.csproj" />
     <Project Path="src/Launcher.Core/Launcher.Core.csproj" />
     <Project Path="src/Launcher.Updater/Launcher.Updater.csproj" />
   </Folder>

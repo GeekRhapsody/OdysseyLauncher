@@ -806,6 +806,12 @@ public sealed record SystemConfig(
     public GamesView View => new(GamesLayout, GamesColumns, GamesRows, GamesSort, GamesSortOrder);
 
     /// <summary>
+    /// <c>web_page</c>: its games are shortcuts to web pages, and each one's details and pictures come from its page
+    /// (<see cref="Scraping.WebPageScraper"/>), not from <c>[scraping]</c>'s providers.
+    /// </summary>
+    public bool WebPage { get; init; }
+
+    /// <summary>
     /// The built-in definition's <c>emulator</c>, when it's a configured profile; null for a system the user defined, or
     /// one whose built-in emulator is gone. It's <see cref="Emulator"/> unless the user chose another.
     /// </summary>

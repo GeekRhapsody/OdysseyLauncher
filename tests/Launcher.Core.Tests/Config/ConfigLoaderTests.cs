@@ -1590,8 +1590,8 @@ public class ConfigLoaderTests
     {
         var config = Load(settings: "[display]\nhide_empty_systems = false\n").Config;
 
-        // The years are ES-DE's theme metadata's, which gives these catch-all systems none ("Various").
-        string[] undated = ["arcade", "consolearcade", "desktop", "lcdgames", "pcarcade", "ports"];
+        // The years are ES-DE's theme metadata's, which gives these catch-all systems none ("Various"); Browser Games is ours.
+        string[] undated = ["arcade", "consolearcade", "desktop", "lcdgames", "pcarcade", "ports", "webgames"];
         Assert.Equal(undated, config.Systems.Where(s => s.Year is null).Select(s => s.Id).Order(StringComparer.Ordinal));
         Assert.All(config.Systems.Where(s => s.Year is { }), s => Assert.InRange(s.Year!.Value, 1970, 2030));
     }
