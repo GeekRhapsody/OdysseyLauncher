@@ -139,7 +139,8 @@ video = "videos/x68000.mp4"                    # the display's screen while the 
 model = "models/systems/fm7.glb"               # built by tools/console-models/computer.py (fm7_layout.py): Fujitsu's FM-7, a colour display behind it and a data recorder beside it; its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, loads it from F-BASIC and plays it, then takes the cassette out
 
 [systems.fmtowns]
-model = "models/systems/fmtowns.glb"           # built by tools/console-models/computer.py (fmtowns_layout.py): Fujitsu's FM Towns in Towns grey, its display, keyboard and pad; its focused clip slides the CD's tray out of its square door, drops a CD (a made-up game) on it, boots it and plays the game, then takes the CD out
+model = "models/systems/fmtowns.glb"           # built by tools/console-models/fmtowns.py: Fujitsu's FM TOWNS 2F in Towns grey, its display behind it, its pad in front; its focused clip plays a made-up game on the pad, drops the CD door's top forward, takes the CD off its hub and puts one on, shuts the door and starts the game again
+video = "videos/fmtowns.mp4"                   # the display's screen while the clip plays (fmtowns_video.py)
 
 [systems.moto]
 model = "models/systems/moto.glb"              # built by tools/console-models/computer.py (moto_layout.py): Thomson's MO5, its light pen and a 14-inch television (unbranded) behind it; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, starts it from BASIC and plays it, then takes the cartridge out
