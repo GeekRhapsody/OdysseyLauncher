@@ -1,27 +1,30 @@
-"""The console theme's Oric system model (godot/themes/console/models/systems/oric.glb): an Oric Atmos and a cassette
-recorder in front of the portable television the ZX Spectrum's card had.
+"""The console theme's Oric system model (godot/themes/console/models/systems/oric.glb): an Oric Atmos in front of a small television
+and a cassette recorder, its start-up screen on the glass.
 
-Built in Blender (oric_layout.py has the measurements, taken from photographs and a listing). The Atmos is a red base
-under the black shell, the shell its side outline extruded across its width; the keyboard's well is cut into the deck in
-the deck's frame and the grille's plateau stands on the back block's left; its keys stand in the well, each tapering to
-its printed top. The recorder is a box round its plan's corners, the cassette's well cut into its top under the lid; the
-lid is a frame round its window, hinged at its back; its six piano keys stand at its front, its cable runs to its DIN
-plug in the Atmos's back (plugs.py's). Behind them stands portable_tv.py's television. The printing is two textures
-(oric_print.py's): `print`, projected from above onto the Atmos, the recorder, the lid and the cassette's label (with
-the television's front where its layout puts it); and `media`, the screens.
+Built in Blender from the real machine's measurements (oric_layout.py has them, and the photographs they come from), in the frame of the
+Atmos's deck, which slopes up to its back. Its black top is a round-edged shell with the deck raised on it; its keys stand in an opening
+cut to their rows' outline, each a skirt leaning in to a dished top, SHIFT's and RETURN's tops standing on a wider step. Under it the red
+tray shows as a band all round, over the deep box that props its back up. The shiny inlay, the loudspeaker's holes, the badge, the moulded
+words and the sockets are printed. oric_devices.py makes the recorder and the television. relief.shade() bakes how much of the sky each
+corner sees. The printing is one texture drawn by oric_print.py, with the glass's still.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the lid (on its hinge) and in it the cassette (waiting in front of it, shrunk to nothing), PLAY and STOP/EJ, the
-television's six screens (those not shown behind the glass), and the keys the clip presses.
+The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
+theme's video for it there (godot/themes/console/videos/oric.mp4, drawn by oric_video.py), starting it again each time the clip loops
+(A6 Card videos); otherwise, and where there's no decoder, it shows its own texture, the start-up screen.
 
-The `focused` clip (8 s, looping): STOP/EJ, the lid swings up, the cassette slides into it and the lid shuts; CLOAD""
-and RETURN, Searching; PLAY goes down, Loading ODYSSEY, the title, SPACE, and the game played on the arrow keys; then
-STOP/EJ twice, the cassette slides out and goes, the lid shuts, and Ready is back.
+A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
+top tipped up; then the model spec's fit) holding the set; the set holding the lid, and in it the cassette (seated, shrunk to nothing), the
+recorder's two keys and the Atmos's keys that the clip presses.
 
-Four materials (case, tv, dark, glass) and two 1024² textures, within the system model budget. Run from the repo root:
+The `focused` clip (12 s, looping; its timing is oric_layout.py's, which the video follows frame for frame) loads a game from tape as the
+manual says to: STOP/EJECT, the lid swings up, the cassette slides into it and the lid shuts; CLOAD"" and RETURN; PLAY goes down; the
+game, Odyssey, which is made up, starts by itself, the space bar begins it and the arrow keys play it. Then STOP/EJECT lets PLAY up, the
+power is pulled out and put back (only the screen shows it), and the cassette comes out.
+
+Two materials (print, video) and two textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/oric_print.py artifacts/oric
+    python tools/console-models/oric_video.py godot/themes/console/videos/oric.mp4
     blender -b --factory-startup --python tools/console-models/oric.py -- artifacts/oric godot/themes/console/models/systems/oric.glb
 """
 
@@ -29,315 +32,227 @@ import math
 import os
 import sys
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import oric_layout as L  # noqa: E402
 import plugs  # noqa: E402
-import portable_tv_layout as SL  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, ease_out, key, phase, smooth  # noqa: E402
-from mega_drive import prism_z  # noqa: E402
-from mega_drive_cartridge import (bevel, boolean, box, export, join, material, new_object, prism_x,  # noqa: E402
-                                  triangles)
-from portable_tv import television  # noqa: E402
+from amiga import rounded, solid  # noqa: E402
+from card import curve, finish, materials, smoothed  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
+from commodore_64 import dished, tap  # noqa: E402
+from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E402
+from oric_devices import cassette, lid, piano, printed, recorder, television, tint  # noqa: E402
+from relief import shade  # noqa: E402
+from retro_pc_kit import grid, tube  # noqa: E402
 
-TILT_YAW = -24.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 20.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.45, tv=0.45, dark=0.7, glass=0.35)
-SCREENS = ("boot", "search", "loading", "title", "game_1", "game_2")
-BEHIND = 3.0              # how far back a screen that isn't shown waits: behind the glass
-PRESSED = dict(c="C", l="L", o="O", a="A", d="D", quote="'", shift="SHIFT", enter="RETURN", space=" ",
-               left="←", down="↓", up="↑", right="→")
+TILT_YAW = -14.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 42.0    # degrees about the horizontal: the top tips up towards the viewer
 
-
-def atlas_uv(region, w, h):
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+PRESSED = {key for key, _ in L.COMMAND} | {"shift", "return", "space", "left", "down", "up", "right"}
+SLOPE = math.radians(L.TILT)
 
 
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
+# ---- The Atmos, in its deck's frame (x, s, h) ------------------------------------------------------------------------
+
+def from_above(obj, mat, keep):
+    return printed(obj, mat, "top", -139.5, 157.7, 279.0, 178.3, lambda co: (co.x, co.y), keep)
 
 
-def colour(obj, mat, name):
-    paint(obj, mat, swatch(name), lambda c, n, kind: True)
-    return obj
+def layers(name, rings, mat):
+    """A solid through rounded rectangles: each its height, half its width, its front and back, its corners' radius."""
+    return solid(name, [[(x, y, h) for x, y in rounded(0.0, (front + back) / 2, 2 * half, back - front, r, 5)]
+                        for h, half, front, back, r in rings], mat)
 
 
-TOP = atlas_uv(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH)
-DECK_TOP = atlas_uv(L.PRINT_REGIONS["recorder"], L.RECORDER["size"][0], L.RECORDER["size"][1])
+def case(mat):
+    """The black shell and the deck raised on it with the keys' opening; the red tray and the box under it."""
+    shell = layers("shell", L.SHELL, mat)
+    grid(shell, 24.0, "x")
+    tint(shell, mat, "shell")
+    tint(shell, mat, "front", lambda c, n: n.y < -0.6)
+    from_above(shell, mat, lambda c, n: n.z > 0.35)
+    raised = layers("raised", L.RAISED, mat)
+    for part in (raised, shell):
+        boolean(part, solid("well", [[(x, s, h) for x, s in L.WELL] for h in (-L.WELL_DEEP, 20.0)], mat))
+    grid(raised, 24.0, "xy")
+    tint(raised, mat, "raised")
+    tint(raised, mat, "wall", lambda c, n: abs(n.x) > 0.7)
+    tint(raised, mat, "front", lambda c, n: n.y < -0.6)
+    from_above(raised, mat, lambda c, n: n.z > 0.5)
+    for part, top in ((raised, -0.1), (shell, -5.5)):
+        tint(part, mat, "well", lambda c, n: -133.4 < c.x < 132.7 and 2.2 < c.y < 97.3 and -L.WELL_DEEP - 0.2 < c.z < top)
+    tray = layers("tray", L.TRAY, mat)
+    tint(tray, mat, "trayside")
+    tint(tray, mat, "tray", lambda c, n: abs(n.y) > 0.3)
+    under = prism_x("box", L.BOX, -L.BOX_X, L.BOX_X, mat)
+    bevel(under, 2.0, segments=2, angle=50)
+    tint(under, mat, "trayside")
+    printed(under, mat, "back", -L.BOX_X, 0.0, 2 * L.BOX_X, L.BACK_TALL, lambda co: (-co.x, co.z + 17.0), lambda c, n: n.y > 0.8)
+    return [shell, raised, tray, under]
 
 
-def top_uv(co):
-    return TOP(co.x + L.WIDTH / 2, L.DEPTH - co.y)
+def feet(mat):
+    """The Atmos's rubber feet, on the table under the box, whose underside is level."""
+    out = []
+    for s, x in L.FEET:
+        y = L.place(0.0, s, -40.0)[1]
+        out += [tint(box("foot", side * x - 7.0, side * x + 7.0, y - 7.0, y + 7.0, 0.0, L.FOOT + 1.0, mat), mat, "dark") for side in (-1, 1)]
+    return out
 
 
-def on_deck(name, outline, h0, h1, mat, outline1=None):
-    """A solid from an (x, s) outline in the deck's frame, from h0 off it to h1 (its top outline1, if given)."""
-    top = outline1 or outline
-    return solid(name, [[(x, *L.deck_point(s, h0)) for x, s in outline], [(x, *L.deck_point(s, h1)) for x, s in top]],
-                 mat)
+def key_solid(key, mat):
+    """A key: its skirt in the opening, its sides leaning in to its top, whose corners are round and whose middle is dished, its top
+    printed with its legends; SHIFT's and RETURN's stand on a wider step."""
+    front, back = L.ROW_S[key.row], L.ROW_S[key.row] + L.TOP_DEEP
+    red, bar = key.name in L.RED, key.name == "space"
+    out, foot, (hf, hb) = L.SPREAD, -L.KEY_FOOT, L.TOP_H
 
-
-# ---- The Atmos -------------------------------------------------------------------------------------------------------
-
-def atmos(m):
-    """The red base, the black shell with the well cut in and the grille's plateau; printed."""
-    half = L.WIDTH / 2
-    base = solid("base", [[(x, y, z) for x, y in rounded(0.0, L.DEPTH / 2, L.WIDTH, L.DEPTH, 6.0, 4)]
-                          for z in (0.0, L.BASE + 1.0)], m["case"])
-    bevel(base, 1.0, segments=1)
-    colour(base, m["case"], "base")
-    shell = prism_x("oric", L.PROFILE, -half, half, m["case"])
-    bevel(shell, 2.5, segments=2, angle=40)
-    (wx0, wx1), (ws0, ws1), depth, r = L.WELL["x"], L.WELL["s"], L.WELL["depth"], L.WELL["r"]
-    boolean(shell, on_deck("well", rounded((wx0 + wx1) / 2, (ws0 + ws1) / 2, wx1 - wx0, ws1 - ws0, r, 3), -depth,
-                           20.0, m["case"]))
-    plateau = prism_z("plateau", L.PLATEAU, L.DECK_BACK[1] - 4.0, L.HEIGHT, m["case"])
-    bevel(plateau, 1.0, segments=1)
-    shell = join([shell, plateau], "oric")
-    colour(shell, m["case"], "shell")
-    paint(shell, m["case"], top_uv, lambda c, n, kind: n.z > 0.3)
-    return join([base, shell], "oric")
-
-
-def keys(m):
-    """The keys, standing in the well, each tapering to its printed top; those the clip presses apart (each its foot's
-    middle at its origin, with where it goes), the rest joined."""
-    fixed, moving = [], {}
-    inset, depth = L.KEY["inset"], L.WELL["depth"]
-    top = L.KEY["height"] - depth
-    for legend, x0, x1, y in L.keys():
-        s = L.plan_s(y)
-        foot = [(x0 + 0.6, s - 9.0), (x1 - 0.6, s - 9.0), (x1 - 0.6, s + 9.0), (x0 + 0.6, s + 9.0)]
-        cap = [(x0 + inset, s - 9.5 + inset), (x1 - inset, s - 9.5 + inset), (x1 - inset, s + 9.5 - inset),
-               (x0 + inset, s + 9.5 - inset)]
-        part = on_deck("key", foot, -depth - 1.0, top, m["case"], cap)
-        colour(part, m["case"], "red" if legend in L.RED else "key")
-        paint(part, m["case"], top_uv, lambda c, n, kind: n.z > 0.85)
-        name = next((k for k, v in PRESSED.items() if v == legend and k not in moving), None)
-        if name:
-            middle = Vector(((x0 + x1) / 2, *L.deck_point(s, -depth - 1.0)))
-            part.data.transform(Matrix.Translation(-middle))
-            moving[name] = (part, middle)
-        else:
-            fixed.append(part)
-    return join(fixed, "keys"), moving
-
-
-# ---- The recorder ----------------------------------------------------------------------------------------------------
-
-def recorder(m):
-    """The recorder in its own frame: the box, the well and the lid's recess cut in, printed; its fixed keys; and its
-    lid (its origin on its hinge), PLAY and STOP/EJ apart."""
-    (w, d, h), r = L.RECORDER["size"], L.RECORDER["r"]
-    body = solid("recorder", [[(x, y, z) for x, y in rounded(w / 2, d / 2, w, d, r, 4)] for z in (0.0, h)], m["case"])
-    bevel(body, 2.0, segments=2, angle=40)
-    (lx0, lx1), (ly0, ly1), t = L.LID["x"], L.LID["y"], L.LID["thickness"]
-    boolean(body, box("well", lx0 + 2.0, lx1 - 2.0, ly0 + 2.0, ly1 - 2.0, 16.0, h + 1.0, m["case"]))
-    boolean(body, box("recess", lx0, lx1, ly0, ly1, h - t, h + 1.0, m["case"]))
-    (kx0, kx1), (ky0, ky1), kh = L.PIANO["x"], L.PIANO["y"], L.PIANO["height"]
-    boolean(body, box("keys_slot", kx0 - 0.5, kx1 + 0.5, ky0 - 5.0, ky1 - 5.5, h - kh - 1.0, h + 1.0, m["case"]))
-    colour(body, m["case"], "recorder")
-    paint(body, m["case"], lambda co: DECK_TOP(co.x, d - co.y), lambda c, n, kind: n.z > 0.9 and c.z > h - 0.5)
-    paint(body, m["case"], swatch("black"),
-          lambda c, n, kind: lx0 + 1.0 < c.x < lx1 - 1.0 and ly0 + 1.0 < c.y < ly1 - 1.0 and c.z < h - t - 0.5)
-
-    fixed, moving = [body], {}
-    kw = (kx1 - kx0) / 6
-    for k, name in enumerate(L.PIANO["names"]):
-        x0, x1 = kx0 + k * kw + 0.4, kx0 + (k + 1) * kw - 0.4
-        part = box(name, x0, x1, ky0 - 4.0, ky1 - 6.0, h - kh, h + 0.6, m["case"])
-        bevel(part, 0.8, segments=1)
-        colour(part, m["case"], "silver")
-        if name in ("PLAY", "STOP/EJ"):
-            middle = Vector(((x0 + x1) / 2, ky0, h - kh))
-            part.data.transform(Matrix.Translation(-middle))
-            moving["play" if name == "PLAY" else "stop"] = (part, middle)
-        else:
-            fixed.append(part)
-
-    lid = box("lid", lx0 + 0.5, lx1 - 0.5, ly0 + 0.5, ly1 - 0.5, h - t + 0.3, h, m["case"])
-    boolean(lid, box("window", lx0 + 9.0, lx1 - 9.0, ly0 + 15.0, ly1 - 9.0, h - t - 1.0, h + 1.0, m["case"]))
-    colour(lid, m["case"], "recorder")
-    paint(lid, m["case"], lambda co: DECK_TOP(co.x, d - co.y), lambda c, n, kind: n.z > 0.9)
-    hinge = Vector(((lx0 + lx1) / 2, ly1 - 0.5, h))
-    lid.data.transform(Matrix.Translation(-hinge))
-    moving["lid"] = (lid, hinge)
-    return join(fixed, "recorder"), moving
-
-
-def cassette(m):
-    """The cassette, lying flat, its middle at its origin: side A's label up, side B's down (the side the viewer sees
-    while it slides into the open lid)."""
-    w, d, t = L.CASSETTE["size"]
-    part = box("cassette", -w / 2, w / 2, -d / 2, d / 2, -t / 2, t / 2, m["case"])
-    bevel(part, 1.2, segments=2)
-    colour(part, m["case"], "cassette")
-    label = atlas_uv(L.PRINT_REGIONS["cassette"], w, d)
-    paint(part, m["case"], lambda co: label(co.x + w / 2, d / 2 - co.y), lambda c, n, kind: n.z > 0.9)
-    paint(part, m["case"], lambda co: label(co.x + w / 2, d / 2 + co.y), lambda c, n, kind: n.z < -0.9)
-    return part
-
-
-def cable(m, points):
-    """The recorder's cable: a tube along the Bézier curve through four control points."""
-    p0, p1, p2, p3 = (Vector(p) for p in points)
-    path = [p0 * (1 - t) ** 3 + p1 * 3 * t * (1 - t) ** 2 + p2 * 3 * t * t * (1 - t) + p3 * t ** 3
-            for t in [k / 20 for k in range(21)]]
-    bm = bmesh.new()
-    rings, normal = [], Vector((0.0, 0.0, 1.0))
-    for k, p in enumerate(path):
-        tangent = (path[min(k + 1, 20)] - path[max(k - 1, 0)]).normalized()
-        normal = (normal - tangent * normal.dot(tangent)).normalized()
-        binormal = tangent.cross(normal)
-        rings.append([bm.verts.new(p + (normal * math.cos(a) + binormal * math.sin(a)) * 2.2)
-                      for a in [2 * math.pi * j / 8 for j in range(8)]])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(8):
-            bm.faces.new([a[j], a[(j + 1) % 8], b[(j + 1) % 8], b[j]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return colour(new_object("cable", bm, m["case"]), m["case"], "black")
-
-
-def screens(m):
-    """The television's six screens, each the glass's whole area."""
-    gw, gh = SL.TV["glass"]["size"]
-    return {name: curved(name, gw, gh, SL.TV["glass"]["bulge"], atlas_uv(L.MEDIA_REGIONS[name], 1.0, 1.0), m["glass"])
-            for name in SCREENS}
+    def ring(t, inset=0.0, up=0.0):
+        """The outline part of the way (t) up from the skirt to the top."""
+        x0, x1 = key.x - out["x"] * (1 - t) + inset, key.x + key.w + out["x"] * (1 - t) - inset
+        y0, y1 = front - out["front"] * (1 - t) + inset, back + out["back"] * (1 - t) - inset
+        height = lambda y: foot + (hf + (hb - hf) * (y - front) / L.TOP_DEEP - foot) * t + up  # noqa: E731
+        return [(x, y, height(y)) for x, y in rounded((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, 1.0 + 0.8 * t, 2)]
+    parts = [dished(solid("key_" + key.name, [ring(0.0), ring(0.5, -0.25), ring(0.94), ring(1.0, 0.6, 0.1)], mat), 0.05 if bar else 0.9)]
+    if key.step:
+        a, b = key.step
+        rings = [[(x, y, h) for x, y in rounded((a + b) / 2, (front + back) / 2 - 1.9, b - a - 2 * i, back - front + 4.6 - 2 * i, 1.2, 2)]
+                 for h, i in ((foot, 0.0), (L.STEP_H - 0.6, 0.2), (L.STEP_H, 0.8))]
+        parts.append(solid("step", rings, mat))
+    for part in parts:
+        tint(part, mat, "redside" if red else "keyside")
+        if not red:
+            tint(part, mat, "keyfront", lambda c, n: n.y < -0.6 and n.z < 0.8)
+    from_above(parts[0], mat, lambda c, n: n.z > 0.86 and c.z > 2.0)
+    if key.step:
+        tint(parts[1], mat, "redkey", lambda c, n: n.z > 0.86)
+    return smoothed(join(parts, "key_" + key.name) if key.step else parts[0], 40.0)
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
 
-def tap(f, f0, hold=2):
-    return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
-
-
-def shown(f):
-    if f < 80 or f >= 174:
-        return "boot"
-    if f < 100:
-        return "search"
-    if f < 124:
-        return "loading"
-    if f < 134:
-        return "title"
-    return "game_1" if ((f - 134) // 6) % 2 == 0 else "game_2"
-
-
 def opening(f):
-    if f < 10:
-        return 0.0
-    if f < 36:
-        return back_out(phase(f, 10, 20), 1.4)
-    if f < 180:
-        return 1.0 - ease_in(phase(f, 36, 44))
-    if f < 204:
-        return back_out(phase(f, 180, 190), 1.4)
-    return 1.0 - ease_in(phase(f, 204, 212))
+    """How far open the recorder's lid is, from 0 to 1."""
+    (a, b), (c, d) = L.LID_OPEN
+    (e, g), (h, k) = L.LID_SHUT
+    if f < c:
+        return back_out(phase(f, a, b), 1.2) if f < e else 1 - ease_in(phase(f, e, g))
+    return back_out(phase(f, c, d), 1.2) if f < h else 1 - ease_in(phase(f, h, k))
+
+
+def tape_pose(f):
+    """The cassette in the lid's frame, its seat at the origin: level while it's out, so that its label shows."""
+    (a, b, c, d), (o0, o1, o2) = L.TAPE_IN, L.TAPE_OUT
+    if f < a or f >= o2:
+        return Pose(scale=HIDDEN)                              # in its seat, so the rest pose's bounds are the set's
+    size = back_out(phase(f, a, b), 1.3) if f < b else 1 - ease_in(phase(f, o1, o2))
+    away = 1 - smooth(phase(f, c, d)) if f < o0 else smooth(phase(f, o0, o1))
+    tilt = L.RECORDER["open"] * smooth(phase(away, 0.87, 1.0))  # tipped in line with the lid before it reaches it
+    return Pose(y=-L.CASSETTE["above"] * away, pitch=tilt, scale=max(HIDDEN, size))
+
+
+def held(f, spans):
+    return max(smooth(phase(f, a - 3, a)) * (1 - smooth(phase(f, b, b + 4))) for a, b in spans)
+
+
+def pressed(down):
+    """A key of the Atmos so far down, from 0 to 1: straight into its deck."""
+    return Pose(y=L.PRESS * down * math.sin(SLOPE), z=-L.PRESS * down * math.cos(SLOPE))
 
 
 def timeline(f):
-    out = L.CASSETTE["out"]
-    if f < 18 or f >= 202:
-        tape = Pose(y=-out, scale=HIDDEN)
-    elif f < 24:
-        tape = Pose(y=-out, scale=max(HIDDEN, back_out(phase(f, 18, 24))))
-    elif f < 190:
-        tape = Pose(y=-out * (1 - smooth(phase(f, 24, 34))))
-    else:
-        tape = Pose(y=-out * ease_out(phase(f, 190, 198)), scale=max(HIDDEN, 1 - ease_in(phase(f, 196, 202))))
-    press = -2.4
-    poses = {"lid": Pose(pitch=L.LID["open"] * opening(f)), "cassette": tape,
-             "stop": Pose(z=-3.0 * max(tap(f, 6), tap(f, 170), tap(f, 176))),
-             "play": Pose(z=-5.0 * smooth(phase(f, 82, 86)) * (1 - smooth(phase(f, 170, 174))))}
-    for name in SCREENS:
-        poses[name] = Pose() if name == shown(f) else Pose(y=BEHIND)
-    taps = dict(c=(48,), l=(52,), o=(56,), a=(60,), d=(64,), quote=(68, 72), enter=(78,), space=(130,),
-                up=(140, 156), down=(148,), left=(144, 164), right=(136, 152, 160))
-    for name, times in taps.items():
-        poses[name] = Pose(z=press * max(tap(f, f0) for f0 in times))
-    poses["shift"] = Pose(z=press * smooth(phase(f, 66, 68)) * (1 - smooth(phase(f, 75, 77))))
+    down = smooth(phase(f, *L.PLAY)) * (1 - smooth(phase(f, L.STOP, L.STOP + 3)))
+    poses = {"lid": Pose(pitch=-L.RECORDER["open"] * opening(f)), "cassette": tape_pose(f), "play": Pose(z=-3.2 * down),
+             "eject": Pose(z=-3.0 * max(tap(f, at - 3) for at in L.EJECT + (L.STOP,)))}
+    taps = dict.fromkeys(sorted(PRESSED - {"shift", "left", "down", "up", "right"}), ())
+    for name, at in L.COMMAND + [("return", L.RETURN), ("space", L.START)]:
+        taps[name] += (at,)
+    for name, frames in taps.items():
+        poses["key_" + name] = pressed(max(tap(f, at - 3, 1) for at in frames))
+    for name, spans in dict(up=L.UP, down=L.DOWN, left=L.LEFT, right=L.RIGHT, shift=(L.SHIFT,)).items():
+        poses["key_" + name] = pressed(held(f, spans))
     return poses
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
 
+def stand(parts, name, scale=1.0):
+    """Parts of one of the machines moved to its place in the set."""
+    for part in parts:
+        part.data.transform(Matrix.Translation(L.AT[name]) @ Matrix.Scale(scale, 4))
+    return parts
+
+
+def lead(mat):
+    """The recorder's lead: from the Atmos's TAPE socket round to its EAR and MIC sockets, on its left side."""
+    black = lambda o: tint(o, mat, "dark")  # noqa: E731
+    x, down = L.SOCKETS["tape"]
+    s = 143.6
+    port, up = Vector(L.place(x, s, -17.0 - down)), Vector((0.0, -math.sin(SLOPE), math.cos(SLOPE)))
+    plug, end, way = plugs.place(*plugs.din(black, black, 5.0), mat, port, (0.0, math.cos(SLOPE), math.sin(SLOPE)), up)
+    rx, ry, _ = L.AT["recorder"]
+    parts, gap = plug, rx - 3.4
+    for k, at in enumerate(L.RECORDER["jacks"]):
+        jack = tube("jack", [Vector((rx + 0.5, ry + at, 15.0)), Vector((rx - 5.0, ry + at, 15.0))], 2.6, mat, 8)
+        path = [end, end + way * 2.0, Vector((x - 7.0, ry - 13.0, 13.0)), Vector((x - 22.0, ry - 8.0, 3.0)), Vector((gap - 1.0, ry + 4.0, 2.2)),
+                Vector((gap - k * 1.8, ry + 40.0, 2.2)), Vector((gap - k * 1.8, ry + at - 22.0, 2.6)), Vector((rx - 5.0, ry + at, 15.0))]
+        parts += [tint(jack, mat, "dark"), tint(tube("lead", [Vector(p) for p in curve(path, 5)], 1.4, mat, 6), mat, "dark")]
+    return parts
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    m = {"case": material("case", L.COLOURS["print"], ROUGHNESS["case"],
-                          bpy.data.images.load(os.path.join(images, "oric_print.png"))),
-         "tv": material("tv", SL.COLOURS["tv"], ROUGHNESS["tv"]),
-         "dark": material("dark", L.COLOURS["dark"], ROUGHNESS["dark"]),
-         "glass": material("glass", L.COLOURS["print"], ROUGHNESS["glass"],
-                           bpy.data.images.load(os.path.join(images, "oric_media.png")))}
-    m["print"] = m["case"]                                    # television() prints its front with the set's atlas
+    bpy.context.scene.render.fps = L.FPS
+    load = lambda name: bpy.data.images.load(os.path.join(images, name))   # noqa: E731
+    m = materials(dict(print="#FFFFFF", video="#FFFFFF"), dict(print=0.5, video=0.7),
+                  dict(print=load("oric_print.png"), video=load("oric_screen.png")))
+    mat = m["print"]
 
-    fixed_keys, moving = keys(m)
-    deck, deck_parts = recorder(m)
-    rx, ry = L.RECORDER["at"]
-    place = Matrix.Translation((rx, ry, 0.0))
-    deck.data.transform(place)
-    for name, (part, where) in deck_parts.items():
-        moving[name] = (part, place @ where)
-    tv = television(m, m["glass"], atlas_uv(L.MEDIA_REGIONS["boot"], 1.0, 1.0))
-    shift = Matrix.Translation((L.TV_AT[0] - SL.TV["at"][0], L.TV_AT[1] - SL.TV["at"][1], 0.0))
-    for part in tv:
-        part.data.transform(shift)
-    w, d, _ = L.RECORDER["size"]
-    black = (lambda o: colour(o, m["case"], "black"))
-    relief, start, leaving = plugs.place(*plugs.grommet(black, 4.0), m["case"], (rx + 30.0, ry + d, 20.0),
-                                         (0.0, 1.0, 0.0))
-    plug, end, back = plugs.place(*plugs.din(black, black), m["case"], (27.0, L.DEPTH, 20.0), (0.0, 1.0, 0.0))
-    lead = cable(m, [start, start + leaving * 30.0 + Vector((0.0, 0.0, -16.0)), end + back * 30.0, end])
-    whole = join([atmos(m), fixed_keys, deck, lead] + relief + plug + tv, "oric")
-    for p in whole.data.polygons:
-        p.use_smooth = True
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
+    whole = [smoothed(part, 35.0) for part in case(mat)]
+    moving = {}
+    for key in L.KEYS:
+        cap = key_solid(key, mat)
+        if key.name in PRESSED:
+            moving["key_" + key.name] = cap
+        else:
+            whole.append(cap)
+    slope = Matrix.Translation(L.place(0.0, 0.0, 0.0)) @ Matrix.Rotation(SLOPE, 4, "X")
+    for part in whole + list(moving.values()):
+        part.data.transform(slope)
+    whole += [smoothed(part, 35.0) for part in feet(mat) + lead(mat)]
+    whole += stand([smoothed(part, 35.0) for part in recorder(mat)], "recorder")
+    set_, glass = television(mat, m["video"])
+    whole += stand([smoothed(part, 35.0) for part in set_], "tv", L.TV_SCALE)
+    stand([glass], "tv", L.TV_SCALE)
 
-    root = bpy.data.objects.new("oric_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    s = SL.TV["screen"]
-    glass_front = Vector((L.TV_AT[0] + s["x"], L.TV_AT[1] + s["depth"] - 0.4, s["z"]))
-    moving.update({name: (part, glass_front) for name, part in screens(m).items()})
-    nodes = {}
-    for name, (part, where) in moving.items():
-        if name not in SCREENS:
-            for p in part.data.polygons:
-                p.use_smooth = True
-            part.data.set_sharp_from_angle(angle=math.radians(35))
-        part.parent = whole
-        part.location = where
-        nodes[name] = part
-    (lx0, lx1), (ly0, ly1), t = L.LID["x"], L.LID["y"], L.LID["thickness"]
-    tape = cassette(m)
-    tape.parent = nodes["lid"]                                # it rides in the lid
-    tape.location = Vector((0.0, (ly0 + 15.0 + ly1 - 9.0) / 2 - (ly1 - 0.5), -t - L.CASSETTE["size"][2] / 2 + 0.5))
-    nodes["cassette"] = tape
+    parts = {name: (obj, Vector()) for name, obj in moving.items()}
+    at = Vector(L.AT["recorder"])
+    for name, (obj, middle) in piano(mat).items():
+        smoothed(obj, 35.0)
+        if name in ("PLAY", "STOP/EJECT"):
+            obj.location = at + middle
+            parts["play" if name == "PLAY" else "eject"] = (obj, at + middle)
+        else:
+            obj.data.transform(Matrix.Translation(at + middle))
+            whole.append(obj)
+    plate, hinge = lid(mat)
+    flap = smoothed(join(plate, "lid"), 35.0)
+    flap.location = at + hinge
+    parts["lid"] = (flap, at + hinge)
+    tape = smoothed(cassette(mat), 35.0)
+    hubs, reels = L.RECORDER["hubs"], L.CASSETTE["size"][1] / 2 - 38.0      # the hubs, and how far from its middle its reels are
+    seat = Vector((0.0, hubs[0][1] - reels - hinge.y, -L.CASSETTE["size"][2] / 2 - 0.3))
 
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole] + list(nodes.values())
-    print(f"Oric: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    solids = whole + [spec[0] for spec in parts.values()]
+    # The lid overlaps the edge of the well it lies on, and would blacken the plate round it.
+    shade(solids, [part for part in solids if part is not flap], reach=60.0, strength=0.8, ground=0.0)
+    shade([glass, tape], [], strength=0.0)
+    parts["cassette"] = (tape, seat, "lid")                     # it rides in the lid
+    finish("oric", join(whole + [glass], "oric"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Oric", shaded=True)
 
 
 if __name__ == "__main__":

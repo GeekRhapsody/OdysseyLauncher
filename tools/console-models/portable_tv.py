@@ -1,10 +1,10 @@
-"""The portable television two of the console theme's cards stand in front of (oric.py and zxnext.py).
-Blender's Python.
+"""The portable television the console theme's ZX Spectrum Next stands in front of (zxnext.py). Blender's Python.
 
 A made-up 1980s portable (portable_tv_layout.py has its measurements): a silver case with its tube's housing tapering
 behind, the black front sunk into it, the screen's opening sloping in to the curved glass, the channel buttons, the
 volume knob and the power button standing out of the control strip, and a carrying handle on top. Its front is printed
-from the card's atlas, where portable_tv_print.py's tv_front() draws it. It was the ZX Spectrum's until 2026-12-28.
+from the card's atlas, where portable_tv_print.py's tv_front() draws it. It was the ZX Spectrum's until 2026-12-28, and other
+cards' until 2026-12-29.
 """
 
 import math

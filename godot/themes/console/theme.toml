@@ -362,7 +362,8 @@ model = "models/systems/tanodragon.glb"        # built by tools/console-models/d
 video = "videos/tanodragon.mp4"                # drawn by tools/console-models/dragon32_video.py, as the Dragon 32's is
 
 [systems.oric]
-model = "models/systems/oric.glb"              # built by tools/console-models/oric.py: an Oric Atmos and a cassette recorder in front of the ZX Spectrum's television; its focused clip puts a cassette in the recorder, types CLOAD"" and presses PLAY, loads the game and plays it on the arrow keys, then takes the cassette out
+model = "models/systems/oric.glb"              # built by tools/console-models/oric.py: an Oric Atmos with a small television and a cassette recorder behind it, BASIC's start-up message on the screen; its focused clip puts a cassette in the recorder, types CLOAD"", presses PLAY, plays the game on the arrow keys, then takes the cassette out
+video = "videos/oric.mp4"                      # drawn by tools/console-models/oric_video.py: the screen through the clip (the start-up message, the tape searched and loaded, the game's title and its play, the start-up message again), played on the glass's video material
 
 [systems.zxspectrum]
 model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K in front of a small portable television; its focused clip types LOAD "" and loads a game (Springheel Sam) from tape, plays it for a moment, then switches off and on again

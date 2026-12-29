@@ -1,250 +1,230 @@
-"""The Oric card's printing and screens (oric_print.png, oric_media.png), for the console theme's model (oric.py).
+"""The Oric card's printing, for the console theme's model (oric.py). oric_layout.py has the measurements and where each part is in the
+atlas.
 
-`oric_print.png`, laid out as oric_layout.PRINT_REGIONS says: the Atmos from above (the keys' tops and legends, the red
-ones, the grille's holes, the ORIC ATMOS 48K badge, the ports' names along the back), the recorder's top (its silver
-plate, the lid's window, the piano keys' names, the speaker's slots, the counter), the cassette's label (a made-up game,
-Odyssey), and swatches; the television's front (portable_tv_print.py's) and its swatches where portable_tv_layout.py
-puts them. `oric_media.png`: the screens, the Oric's 240 x 224 in its black border: Ready with the status line, CLOAD""
-and Searching, Loading ODYSSEY, the title and two moments of the game. Run it with the system Python (Pillow):
+Writes two images into a folder:
+- oric_print.png: the Atmos from above (the shiny inlay, the loudspeaker's holes, the badge, the words moulded along its back, the
+  opening its keys stand in, each key's top with its legends), its back with its sockets; the recorder from above (its silver plate, the
+  loudspeaker, the counter, the lid, the keys' names); the cassette (a made-up game's, Odyssey); the television's front; swatches. The
+  legends and the badge are the real ones (oric_lettering.svg, traced from a CC0 photograph); the recorder's and the television's words
+  are Arial, their makers' names left out.
+- oric_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
+
+Run it with the system Python (Pillow, numpy):
 
     python tools/console-models/oric_print.py <out folder>
 """
 
+import math
 import os
-import random
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import commodore_64_print as c64_print  # noqa: E402
 import oric_layout as L  # noqa: E402
-import portable_tv_layout as SL  # noqa: E402
-from portable_tv_print import tv_front  # noqa: E402
+from commodore_64_print import tone  # noqa: E402
+from ngage_print import loops_mask  # noqa: E402
+from oric_screens import still  # noqa: E402
 from psp_print import ship, space  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
 
-SHELL = rgb(L.COLOURS["shell"])
-KEY = rgb(L.COLOURS["key"])
-RED = rgb(L.COLOURS["red"])
-RECORDER = rgb(L.COLOURS["recorder"])
-WHITE = (236, 236, 230)
-SILVER = (176, 178, 182)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
 
 
-def shade(colour, k):
-    return tuple(max(0, min(255, round(c * (1 + k)))) for c in colour)
+class View(c64_print.View):
+    """The Commodore 64's View, into this card's regions and with its lettering."""
+
+    def __init__(self, region, x0, x1, y0, y1, ground, up=True):
+        super().__init__(L.REGIONS[region], x0, x1, y0, y1, ground, up)
+
+    def ink(self, name, colour, place):
+        """A traced legend: place(x, down) stands its points here."""
+        loops = [[self.p(*self.at(*place(*q))) for q in loop] for loop in L.outlines(name)]
+        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+        x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
+        size = (math.ceil(max(xs)) + 3 - x0, math.ceil(max(ys)) + 3 - y0)
+        self.img.paste(colour + (255,), (x0, y0), loops_mask(size, lambda x, y: (x - x0, y - y0), loops))
 
 
-def oric_logo(reg, x, y, h, ink, slash):
-    """ORIC, h tall, its middle at (x, y): the O struck through by the red slash."""
-    reg.text("ORIC", "ariblk.ttf", h, x, y, ink)
-    f = ImageFont.truetype(FONTS + "ariblk.ttf", max(1, round(h * reg.sy)))
-    w = reg.draw.textlength("ORIC", font=f) / reg.sx
-    ox = x - w / 2 + 0.33 * h
-    reg.poly([(ox - 0.42 * h, y + 0.36 * h), (ox + 0.36 * h, y - 0.42 * h), (ox + 0.48 * h, y - 0.3 * h),
-              (ox - 0.3 * h, y + 0.48 * h)], slash)
+# ---- The Atmos -------------------------------------------------------------------------------------------------------
 
+def key_top(view, key):
+    """A key's top seen from above, with its legends: where the model's planar UVs find them."""
+    front, back = L.ROW_S[key.row], L.ROW_S[key.row] + L.TOP_DEEP
+    top = C["redkey" if key.name in L.RED else "key"]
+    view.fill(key.x - 1.4, key.x + key.w + 1.4, front - 1.6, back + 1.6, top)
+    if key.name == "space":
+        return
+    middle = key.x + key.w / 2
+    view.ink(key.name, C["ink"], lambda x, down: (middle + x, back - down))
 
-# ---- The print -------------------------------------------------------------------------------------------------------
 
 def top():
-    """The Atmos from above: x across (-WIDTH/2 at the left), y down from the back to the front."""
-    reg = Region(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH, SHELL)
+    """The Atmos from above, in its deck's frame."""
+    raised = C["raised"]
+    view = View("top", -139.5, 139.5, -20.6, 157.7, C["shell"])
+    # The round front edge catches the light, as in every photograph of it.
+    for k in range(24):
+        s = -18.4 + 0.42 * k
+        view.fill(-139.5, 139.5, s, s + 0.6, tone(1.0 + 0.34 * math.exp(-((s + 13.6) / 2.0) ** 2), C["shell"]))
+    for word, x in L.WORDS:
+        view.words(word, 3.4, x, 153.0, C["word"])
+    view.fill(-135.4, 135.4, -3.4, 151.2, raised)
+    view.poly(L.BAND, C["band"])
+    h = L.HOLES
+    for i in range(h["columns"]):
+        for j in range(h["rows"]):
+            x = h["x"][0] + (h["x"][1] - h["x"][0]) * i / (h["columns"] - 1)
+            s = h["s"][0] + (h["s"][1] - h["s"][0]) * j / (h["rows"] - 1)
+            if j < 2:                                           # the inlay's holes have a rim that shines
+                view.disc(x, s, h["r"] + 0.45, tone(1.9, C["band"]))
+            view.disc(x, s, h["r"], C["hole"])
+    badge(view)
+    view.poly(L.WELL, C["well"])
+    for key in L.KEYS:
+        key_top(view, key)
+    return view
 
-    def at(x, y):
-        return x + L.WIDTH / 2, L.DEPTH - y
 
-    (gx0, gx1), (gy0, gy1), cols, rows = L.GRILLE["x"], L.GRILLE["y"], L.GRILLE["columns"], L.GRILLE["rows"]
-    for r in range(rows):
-        for c in range(cols):
-            x = gx0 + (gx1 - gx0) * c / (cols - 1)
-            y = gy0 + (gy1 - gy0) * r / (rows - 1)
-            reg.circle(*at(x, y), 1.0, (4, 4, 5))
-            reg.circle(*at(x - 0.25, y + 0.25), 0.55, (60, 60, 66))
-    (bx0, bx1), (by0, by1) = L.BADGE["x"], L.BADGE["y"]
-    reg.rect_(*at(bx0, by1), *at(bx1, by0), None, r=0.6, outline=(200, 200, 196), width=0.35)
-    oric_logo(reg, *at((bx0 + bx1) / 2, by1 - 6.0), 8.0, WHITE, RED)
-    reg.text("A T M O S   48K", "arialbd.ttf", 2.4, *at((bx0 + bx1) / 2, by0 + 3.0), WHITE)
-    for k, name in enumerate(L.PORTS):
-        reg.text(name, "arial.ttf", 1.7, *at(-105.0 + k * 44.0, L.DEPTH - 1.6), (110, 110, 116))
+def badge(view):
+    """ORIC, its O struck through by the red line that runs on under it, and ATMOS 48K, on their black plate."""
+    x, s, w, d = L.BADGE
+    view.fill(x - 0.3, x + w + 0.3, s - 0.3, s + d + 0.3, tone(1.5, C["raised"]), r=1.8)
+    view.fill(x + 0.25, x + w - 0.25, s + 0.25, s + d - 0.25, C["badge"], r=1.5)
+    for name, colour in (("badge_oric", "logo"), ("badge_red", "slash"), ("badge_atmos", "logo")):
+        view.ink(name, C[colour], lambda a, down: (x + a, s + d - down))
 
-    top_h, inset = L.KEY["height"], L.KEY["inset"]
-    for legend, x0, x1, y in L.keys():
-        s = L.plan_s(y)
-        ya = L.deck_point(s - 9.5 + inset, top_h - L.WELL["depth"])[0]
-        yb = L.deck_point(s + 9.5 - inset, top_h - L.WELL["depth"])[0]
-        red = legend in L.RED
-        reg.rect_(*at(x0 + inset, yb), *at(x1 - inset, ya), RED if red else KEY, r=1.2)
-        x, yy = at((x0 + x1) / 2, (ya + yb) / 2)
-        if red:
-            reg.text(legend, "seguisym.ttf" if ord(legend[0]) > 0x2000 else "arialbd.ttf",
-                     3.8 if len(legend) == 1 else 1.9, x, yy, WHITE)
-        elif legend in L.SHIFTED:
-            reg.text(L.SHIFTED[legend], "arialbd.ttf", 3.0, x, yy - 2.4, WHITE)
-            reg.text("Ø" if legend == "0" else legend, "arialbd.ttf", 3.4, x, yy + 2.0, WHITE)
-        elif legend.strip():
-            reg.text(legend, "arialbd.ttf", 4.2, x, yy, WHITE)
-    return reg
 
+def back():
+    """The box's back, seen from behind: the television's socket, RGB and tape, the printer's and the expansion's edges, power."""
+    k = L.SOCKETS
+    view = View("back", -L.BOX_X, L.BOX_X, 0.0, L.BACK_TALL, C["tray"], up=False)
+    view.at = lambda x, down, at=view.at: at(-x, down)
+    x, down = k["uhf"]
+    view.fill(x - 6.6, x + 5.4, 6.8, down + 4.0, C["dark"], r=3.0)
+    for r, colour in ((4.6, C["metal"]), (2.9, tone(0.5, C["metal"])), (1.6, C["dark"])):
+        view.disc(x, down, r, colour)
+    x0, x1, y0, y1 = k["dins"]
+    view.fill(x0, x1, y0, y1, C["dark"], r=6.0)
+    view.fill(x0, x1, y0, y0 + 6.0, C["dark"])
+    for name in ("rgb", "tape"):
+        x, down = k[name]
+        view.disc(x, down, 6.6, tone(1.7, C["black"]))
+        view.disc(x, down, 5.9, tone(0.8, C["black"]))
+        for a in range(0, 226, 45):
+            view.disc(x + 3.7 * math.cos(math.radians(a - 22)), down - 3.7 * math.sin(math.radians(a - 22)), 0.7, C["dark"])
+    x0, x1, y0, y1 = k["edge"]
+    view.fill(x0, x1, y0, y1, C["dark"], r=1.6)
+    for a, b, pins in ((-33.0, -2.4, 10), (-81.4, -35.6, 17)):
+        view.fill(a, b, y0 + 1.0, y1 - 1.4, tone(1.2, C["black"]))
+        view.fill(a + 1.6, b - 1.6, y0 + 2.2, y1 - 3.0, C["dark"])
+        for n in range(pins):
+            for row in (0.0, 2.54):
+                x = a + 4.0 + (b - a - 8.0) * n / (pins - 1)
+                view.fill(x - 0.35, x + 0.35, y0 + 3.0 + row, y0 + 4.4 + row, (188, 164, 104))
+    x, down = k["power"]
+    view.disc(x, down, 3.4, tone(1.4, C["black"]))
+    view.disc(x, down, 2.6, C["dark"])
+    view.disc(x, down, 0.8, C["metal"])
+    return view
+
+
+# ---- The recorder ----------------------------------------------------------------------------------------------------
 
 def recorder():
-    """The recorder from above: x from its left, y down from its back to its front."""
-    w, d, _ = L.RECORDER["size"]
-    reg = Region(L.PRINT_REGIONS["recorder"], w, d, RECORDER)
-
-    def at(x, y):
-        return x, d - y
-
-    (px0, px1), (py0, py1) = L.PLATE["x"], L.PLATE["y"]
-    reg.rect_(*at(px0, py1), *at(px1, py0), SILVER, r=4.0)
-    (lx0, lx1), (ly0, ly1) = L.LID["x"], L.LID["y"]
-    reg.rect_(*at(lx0 - 2.0, ly1 + 2.0), *at(lx1 + 2.0, ly0 - 2.0), (36, 36, 38), r=2.0)
-    reg.rect_(*at(lx0 + 8.0, ly1 - 8.0), *at(lx1 - 8.0, ly0 + 14.0), (66, 68, 72), r=2.0)
-    reg.text("DATA RECORDER", "arialbd.ttf", 3.6, *at((lx0 + lx1) / 2, ly0 + 7.0), (230, 230, 226))
-    (kx0, kx1) = L.PIANO["x"]
-    kw = (kx1 - kx0) / 6
-    for k, name in enumerate(L.PIANO["names"]):
-        reg.text(name, "arial.ttf", 2.4, *at(kx0 + (k + 0.5) * kw, L.PIANO["y"][1] + 3.6), (50, 50, 54))
-    (sx0, sx1), (sy0, sy1), n = L.SPEAKER["x"], L.SPEAKER["y"], L.SPEAKER["count"]
-    for k in range(n):
-        y = sy0 + (sy1 - sy0) * (k + 0.5) / n
-        reg.rect_(*at(sx0, y + 2.0), *at(sx1, y - 2.0), (30, 30, 32), r=2.0)
-    (cx0, cx1), (cy0, cy1) = L.COUNTER["x"], L.COUNTER["y"]
-    reg.rect_(*at(cx0, cy1), *at(cx1, cy0), (14, 14, 14), r=1.0)
-    for k in range(3):
-        reg.rect_(*at(cx0 + 3.0 + 9.4 * k, cy1 - 2.5), *at(cx0 + 10.6 + 9.4 * k, cy0 + 2.5), (232, 232, 228))
-        reg.text("0", "arialbd.ttf", 7.0, *at(cx0 + 6.8 + 9.4 * k, (cy0 + cy1) / 2), (20, 20, 20))
-    return reg
+    """The recorder from above: x from its left, y back from its front."""
+    r = L.RECORDER
+    silver, black = C["silver"], C["black"]
+    view = View("recorder", 0.0, r["size"][0], 0.0, r["size"][1], C["paint"])
+    view.fill(*r["plate"], silver, r=1.4)
+    a, b, c, e = r["speaker"]
+    across, along = round((b - a) / r["mesh"]), round((e - c) / r["mesh"])
+    for i in range(across):
+        for j in range(along):
+            view.disc(a + (b - a) * (i + 0.5) / across, c + (e - c) * (j + 0.5) / along, 0.66, black)
+    a, b, c, e = r["counter"]
+    view.fill(a, b, c, e, black)
+    a, b, c, e = r["digits"]
+    view.fill(a, b, c, e, C["pale"])
+    view.words("046", 3.6, (a + b) / 2, (c + e) / 2, C["dark"])
+    view.fill(*r["lid"], C["gap"], r=1.6)
+    view.fill(*r["lid_plate"], C["lid"], r=1.0)
+    a, b, c, e = r["window"]
+    view.fill(a - 0.5, b + 0.5, c - 0.5, e + 0.5, C["gap"], r=1.8)
+    view.words("AUTOMATIC DATA RECORDER", 3.4, 57.7, 52.4, black, font="arial.ttf")
+    for x, y in r["mic"]:
+        view.disc(x, y, 1.4, C["dark"])
+    view.disc(*r["light"], 1.6, C["dark"])                      # its load/monitor light, unlit
+    for (a, b), name in zip(r["keys"]["at"], r["keys"]["names"]):
+        view.words(name, 2.9 if name != "STOP/EJECT" else 2.6, (a + b) / 2, 21.0, black, font="arial.ttf")
+    return view
 
 
 def cassette():
-    """The cassette's face: its label (a made-up game, Odyssey) round its window and reels."""
+    """The cassette's face, its tape's edge at the foot: its label (a made-up game's) round its window and reels."""
     w, h, _ = L.CASSETTE["size"]
-    reg = Region(L.PRINT_REGIONS["cassette"], w, h, (30, 30, 34))
-    reg.rect_(4.0, 4.0, w - 4.0, h - 12.0, (240, 236, 224), r=2.0)
+    view = View("cassette", 0.0, w, 0.0, h, C["cassette"], up=False)
+    view.fill(4.0, w - 4.0, 4.0, h - 13.0, (236, 232, 220), r=2.0)
     art = space((440, 120)).convert("RGB")
     ship(ImageDraw.Draw(art), 120, 60, 2.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(6.0, 6.0, w - 6.0, 22.0)
-    reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.text("ODYSSEY", "ariblk.ttf", 7.0, w / 2, 28.5, (190, 30, 30))
-    reg.rect_(26.0, 33.0, w - 26.0, 47.0, (60, 60, 66), r=3.0)
-    for x in (36.0, w - 36.0):
-        reg.circle(x, 40.0, 5.5, (240, 236, 224))
-        reg.circle(x, 40.0, 2.6, (40, 40, 44))
-    reg.rect_(32.0, h - 9.0, w - 32.0, h - 2.0, (24, 24, 26))
-    return reg
+    x0, y0, x1, y1 = view.box(6.0, 6.0, w - 6.0, 21.0)
+    view.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
+    view.words("ODYSSEY", 7.4, w / 2, 26.4, (178, 44, 28), font="ariblk.ttf")
+    view.fill(24.0, w - 24.0, 32.0, 44.0, (46, 46, 52), r=3.0)
+    for x in (w / 2 - 21.25, w / 2 + 21.25):
+        view.disc(x, 38.0, 5.2, (236, 232, 220))
+        view.disc(x, 38.0, 3.2, C["dark"])
+    view.poly([(22.0, h - 0.4), (w - 22.0, h - 0.4), (w - 25.0, h - 11.4), (25.0, h - 11.4)], tone(1.5, C["cassette"]))
+    return view
 
 
-# ---- The screens -----------------------------------------------------------------------------------------------------
+# ---- The television --------------------------------------------------------------------------------------------------
 
-ORIC = dict(black=(0, 0, 0), red=(255, 0, 0), green=(0, 255, 0), yellow=(255, 255, 0), blue=(0, 0, 255),
-            magenta=(255, 0, 255), cyan=(0, 255, 255), white=(255, 255, 255))
-FONT = ImageFont.truetype(FONTS + "consolab.ttf", 8)
-BOOT = ["ORIC EXTENDED BASIC V1.1", "© 1983 TANGERINE", "", " 37631 BYTES FREE", "", "Ready"]
-
-
-def text(img, col, row, s, ink, scale=1):
-    """Text in the Oric's character cells, 6 x 8 pixels each (times scale)."""
-    d = ImageDraw.Draw(img)
-    d.fontmode = "1"
-    f = FONT if scale == 1 else ImageFont.truetype(FONTS + "consolab.ttf", 8 * scale)
-    for k, ch in enumerate(s):
-        d.text(((col + k * scale) * 6 + 3 * scale, row * 8 + 4 * scale), ch, font=f, fill=ink, anchor="mm")
-
-
-def console(lines, status="", cursor=True):
-    """The text screen: the status line at the top (its message at the left, CAPS at the right), the lines under it."""
-    img = Image.new("RGB", L.ORIC_PX, ORIC["black"])
-    text(img, 1, 0, status, ORIC["white"])
-    text(img, 35, 0, "CAPS", ORIC["white"])
-    for row, line in enumerate(lines):
-        text(img, 1, row + 1, line, ORIC["white"])
-    if cursor:
-        ImageDraw.Draw(img).rectangle([6, (len(lines) + 1) * 8, 11, (len(lines) + 1) * 8 + 7], fill=ORIC["white"])
-    return img
+def television():
+    """Its front: the silver cap, the dark panel, the loudspeaker's mesh, the controls, the station numbers and the red switch."""
+    t = L.TV
+    half, panel, pale = t["half"], C["panel"], C["pale"]
+    view = View("tv", -half, half, 0.0, t["height"], panel)
+    view.fill(-half, half, t["cap"], t["height"], C["tvfront"])
+    x0, x1, z0, z1 = t["speaker"]
+    view.fill(x0, x1, z0, z1, tone(1.35, panel))
+    for z in t["rules"]:
+        view.fill(x0 + 2.0, x1, z - 0.6, z + 0.6, tone(0.72, pale))
+    for word, z in t["words"]:
+        view.fill(x0 + 4.0, x0 + 36.0, z - 0.5, z + 0.5, tone(0.55, pale))
+        view.words(word, 5.0, x1 - 1.0, z, pale, font="arial.ttf", anchor="rm")
+    a, b = t["numbers"]
+    for k in range(8):
+        view.words(str(k + 1), 4.8, x1 - 3.0, a + (b - a) * k / 7, pale, font="arial.ttf")
+    x0, x1, z0, z1 = t["switch"]
+    view.fill(x0, x1, z0, z1, C["switch"], r=0.8)
+    view.words("ON-OFF", 4.6, x0 - 3.0, (z0 + z1) / 2, pale, font="arial.ttf", anchor="rm")
+    view.disc(*t["light"], 2.6, tone(0.8, pale))
+    return view
 
 
-def title():
-    img = Image.new("RGB", L.ORIC_PX, ORIC["black"])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(84)
-    for _ in range(60):
-        d.point((rng.randrange(240), rng.randrange(224)),
-                fill=rng.choice([ORIC["white"], ORIC["cyan"], ORIC["yellow"]]))
-    text(img, 7, 2, "ODYSSEY", ORIC["yellow"], scale=3)
-    text(img, 13, 6, "A SPACE TRIP", ORIC["cyan"])
-    d.ellipse([140, 100, 196, 156], fill=ORIC["red"])
-    d.ellipse([146, 106, 186, 144], fill=ORIC["yellow"])
-    d.line([(124, 140), (214, 118)], fill=ORIC["white"], width=2)
-    ship(d, 62, 128, 1.6, "#FFFFFF", "#FF0000")
-    text(img, 9, 24, "PRESS SPACE TO START", ORIC["green"])
-    return img
-
-
-def game(frame):
-    img = Image.new("RGB", L.ORIC_PX, ORIC["black"])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(48)
-    for _ in range(60):
-        x, y = rng.randrange(240), rng.randrange(206)
-        d.point(((x - frame * 10) % 240, y + 18), fill=ORIC["white"])
-    text(img, 1, 0, "SCORE 0%d40" % (frame + 1), ORIC["yellow"])
-    text(img, 31, 0, "SHIPS 3", ORIC["cyan"])
-    d.ellipse([168 - 8 * frame, 76, 216 - 8 * frame, 124], fill=ORIC["red"])
-    d.line([(154 - 8 * frame, 110), (230 - 8 * frame, 92)], fill=ORIC["white"], width=2)
-    ship(d, 52, 106 + 14 * frame, 1.5, "#FFFFFF", "#FF0000")
-    for k in range(3):
-        d.line([(86 + 30 * k + 12 * frame, 106 + 14 * frame), (98 + 30 * k + 12 * frame, 106 + 14 * frame)],
-               fill=ORIC["yellow"], width=2)
-    return img
-
-
-def glass(picture):
-    """A screen's region: the black border filling the glass, the Oric's picture in its middle."""
-    w, h = 320, 246
-    image = Image.new("RGB", (w, h), ORIC["black"])
-    pw, ph = round(w * 0.8), round(h * 0.86)
-    image.paste(picture.resize((pw, ph), Image.NEAREST), ((w - pw) // 2, (h - ph) // 2))
-    return image
-
-
-def media_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (0, 0, 0))
-    screens = dict(boot=console(BOOT), search=console(BOOT + ["CLOAD\"\""], "Searching ..", False),
-                   loading=console(BOOT + ["CLOAD\"\""], "Loading .. ODYSSEY", False), title=title(), game_1=game(0),
-                   game_2=game(1))
-    for name, picture in screens.items():
-        x, y, w, h = L.MEDIA_REGIONS[name]
-        image.paste(glass(picture).resize((w, h), Image.LANCZOS), (x, y))
-    path = os.path.join(out, "oric_media.png")
-    image.save(path, optimize=True)
-    print(path)
-
+# ---- Main ------------------------------------------------------------------------------------------------------------
 
 def print_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), SHELL)
-    for reg in (top(), recorder(), cassette(), tv_front()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(SL.COLOURS["bezel"])), ("silver", rgb(SL.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = SL.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    colours = dict(shell=SHELL, base=rgb(L.COLOURS["base"]), key=KEY, red=RED, recorder=RECORDER, silver=SILVER,
-                   black=(14, 14, 16), cassette=(30, 30, 34), lit=(255, 60, 40))
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["shell"])
+    for view in (top(), back(), recorder(), cassette(), television()):
+        view.place(atlas)
+    d = ImageDraw.Draw(atlas)
     for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
+        d.rectangle([x - 22, y - 21, x + 22, y + 21], fill=C[name])
     path = os.path.join(out, "oric_print.png")
-    image.save(path, optimize=True)
+    atlas.save(path, optimize=True)
     print(path)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
     print_atlas(out)
-    media_atlas(out)
+    path = os.path.join(out, "oric_screen.png")
+    still().save(path, optimize=True)
+    print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(os.path.abspath(sys.argv[1]))
