@@ -602,7 +602,8 @@ model = "models/systems/n64.glb"               # built by tools/console-models/n
 model = "models/systems/n64dd.glb"             # built by tools/console-models/n64dd.py: the Nintendo 64 (n64.py's) standing on its 64DD, its controller beside it; its focused clip slides a disk into the drive, switches on and plays, then ejects the disk
 
 [systems.supervision]
-model = "models/systems/supervision.glb"       # built by tools/console-models/supervision.py: the original two-piece Watara Supervision; its focused clip drops a cartridge into its screen unit, boots and plays, and tilts the screen back on its bellows neck and up again
+model = "models/systems/supervision.glb"       # built by tools/console-models/supervision.py: Watara's two-piece Supervision, its screen bent forward on its bellows neck; its focused clip drops a cartridge into its back, boots and plays, and straightens the neck and bends it again
+video = "videos/supervision.mp4"               # its LCD and its battery light (supervision_video.py)
 
 [systems.ps2]
 model = "models/systems/ps2.glb"                # built by tools/console-models/ps2.py: the black launch model, turned to a three-quarter view; its focused clip slides the tray out, drops a DVD on it, and later ejects it
