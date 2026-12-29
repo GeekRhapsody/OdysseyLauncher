@@ -1,116 +1,246 @@
-"""The Acorn Electron card's printing and screens (electron_print.png), for the console theme's model (electron.py).
+"""The Acorn Electron card's printing, for the console theme's model (electron.py). electron_layout.py has the measurements and
+where each part is in the atlas.
 
-One image, laid out as electron_layout.REGIONS says: the computer and the Plus 1 from above (the key tops and legends,
-the dark band with its grid, acorn electron and the green acorn, the Plus 1's slot covers), the cartridge's label (a
-made-up game, Odyssey), the screens (the Electron's start-up screen, then the game's title and two moments of its play
-in Mode 2's eight colours, drawn as the BBC Micro's are), the television's front (portable_tv_print.py's, where its
-layout puts it), and swatches. Run it with the system Python (Pillow):
+Writes two images into a folder:
+- electron_print.png: the computer and its Plus 1 seen from above (the dark band with its lines, acorn electron and the acorn, the
+  joints, the well, each key's top with its legend, the flaps over the slots), each key's front with its BASIC word, both ends,
+  the front and the back; the cartridge's front (a made-up game's, Odyssey, on a label in the manner of Acornsoft's);
+  the television's front and its wood, drawn by the ZX Spectrum's card; swatches. The words and legends are the real ones
+  (electron_lettering.svg).
+- electron_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
+
+Run with the system Python (Pillow):
 
     python tools/console-models/electron_print.py <out folder>
 """
 
+import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import commodore_64_print as c64_print  # noqa: E402
 import electron_layout as L  # noqa: E402
-import portable_tv_layout as SL  # noqa: E402
-from bbcmicro_print import game, mode7, title  # noqa: E402
-from portable_tv_print import tv_front  # noqa: E402
-from psp_print import ship, space  # noqa: E402
+import electron_screens as screens  # noqa: E402
+import zx_spectrum_layout as ZX  # noqa: E402
+from commodore_64_print import tone  # noqa: E402
+from ngage_print import loops_mask  # noqa: E402
 from retro_pc_print import rgb  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from zx_spectrum_print import television, wood  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-KEY = rgb(L.COLOURS["key"])
-BAND = rgb(L.COLOURS["band"])
-INK = (40, 40, 44)
-GREEN = (110, 200, 60)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+W = L.WIDTH / 2
+
+
+class View(c64_print.View):
+    """The Commodore 64's View, into this card's regions and with this card's words."""
+
+    def __init__(self, name, x0, x1, y0, y1, ground, up=True):
+        super().__init__(L.REGIONS[name] if isinstance(name, str) else name, x0, x1, y0, y1, ground, up)
+
+    def ink(self, name, colour, place):
+        """One of the traced words: place(x, down) stands its points here."""
+        self.shape(L.outlines(name), colour, place)
+
+    def shape(self, outline, colour, place):
+        loops = [[self.p(*self.at(*place(*q))) for q in loop] for loop in outline]
+        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+        x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
+        size = (math.ceil(max(xs)) + 3 - x0, math.ceil(max(ys)) + 3 - y0)
+        self.img.paste(colour + (255,), (x0, y0), loops_mask(size, lambda x, y: (x - x0, y - y0), loops))
+
+
+# ---- The computer and the Plus 1 -------------------------------------------------------------------------------------
+
+def band(view):
+    """The dark band: its lines, the two words and the acorn."""
+    (y0, y1), x, g = L.BAND["y"], L.BAND["x"], L.LINES
+    view.fill(-x, x, y0, y1, C["band"])
+    half, at = g["wide"] / 2, g["x"]
+    while at < x:
+        view.fill(at - half, at + half, y0, y1, C["line"])
+        at += g["step"]
+    at = g["y"]
+    while at > y0:
+        view.fill(-x, x, at - half, at + half, C["line"])
+        at -= g["step"]
+    view.ink("acorn", C["acorn"], lambda a, down: (a, y1 - down))
+    view.ink("words", C["words"], lambda a, down: (a, y1 - down))
+
+
+def key_top(view, key):
+    """A key's top seen from above, with its legend: where the model's planar UVs find them."""
+    (y0, _), (y1, _) = key.top
+    half = key.w * L.U / 2
+    view.fill(key.x - half, key.x + half, y0 - 2.0, y1 + 2.0, C["key"])
+    if L.outlines("t_" + key.name):                             # a little smaller, clear of the round edges
+        middle, deep = (y0 + y1) / 2, y1 - y0                   # traced over a top 10.8 deep
+        view.ink("t_" + key.name, C["ink"], lambda x, down: (key.x + 0.95 * x, middle - 0.9 * deep * (down / 10.8 - 0.5)))
+
+
+def joints(view, y0, y1):
+    """The joints between a case's middle and its smooth ends."""
+    for x in (-L.JOINT, L.JOINT):
+        view.fill(x - 0.45, x + 0.45, y0, y1, tone(0.7, C["case"]))
+
+
+def flap(view, y0, y1):
+    """A flap over a slot: smooth, in the shade of the bright rim before it."""
+    x0, x1 = L.PLUS1["x"]
+    view.fill(x0, x1, y0 - 1.6, y1, tone(1.06, C["case"]))
+    view.fill(x0, x1, y0, y1, C["flap"])
+    view.fill(x0, x1, y0, y0 + 1.0, tone(0.7, C["case"]))
+    view.fill(x0, x1, y1 - 1.0, y1, tone(0.8, C["case"]))
 
 
 def top():
-    """The computer and the Plus 1 from above: x across (-170 at the left), y down from the Plus 1's back (250)."""
-    w, d = L.WIDTH, L.PLUS1["y"][1]
-    reg = Region(L.REGIONS["top"], w, d, CASE)
-
-    def at(x, y):
-        return x + w / 2, d - y
-
-    # The opening's floor and the band.
-    (ox0, ox1), (s0, s1) = L.OPENING["x"], L.OPENING["s"]
-    reg.rect_(*at(ox0, L.top_point(s1, 0.0)[0]), *at(ox1, L.top_point(s0, 0.0)[0]), (176, 168, 150))
-    (b0, b1) = L.BAND["s"]
-    y0, y1 = L.top_point(b0, 0.0)[0], L.top_point(b1, 0.0)[0]
-    reg.rect_(*at(-w / 2 + 6.0, y1), *at(w / 2 - 6.0, y0), BAND)
-    x = -w / 2 + 6.0
-    while x < w / 2 - 6.0:
-        reg.line([at(x, y0), at(x, y1)], (88, 96, 84), 0.25)
-        x += 4.0
-    yy = y0
-    while yy < y1:
-        reg.line([at(-w / 2 + 6.0, yy), at(w / 2 - 6.0, yy)], (88, 96, 84), 0.25)
-        yy += 4.0
-    my = (y0 + y1) / 2
-    reg.text("acorn", "arialbd.ttf", 7.0, *at(-140.0, my), (240, 240, 236), anchor="lm")
-    reg.draw.ellipse(reg.box(*at(-111.5, my + 4.6), *at(-104.5, my - 4.8)), fill=GREEN)
-    reg.text("electron", "arialbd.ttf", 7.0, *at(-102.0, my), (240, 240, 236), anchor="lm")
-    # The keys' tops.
-    for legend, kx0, kx1, s in L.keys():
-        ya, yb = L.top_point(s - 9.5 + L.KEY["inset"], L.KEY["height"] - L.OPENING["depth"])[0], \
-            L.top_point(s + 9.5 - L.KEY["inset"], L.KEY["height"] - L.OPENING["depth"])[0]
-        reg.rect_(*at(kx0 + L.KEY["inset"], yb), *at(kx1 - L.KEY["inset"], ya), KEY, r=1.2)
-        if legend.strip():
-            size = 4.4 if len(legend) <= 2 else 2.2
-            reg.text(legend, "arialbd.ttf" if len(legend) > 2 else "arial.ttf", size,
-                     *at((kx0 + kx1) / 2, (ya + yb) / 2), INK)
-    # The Plus 1's slot covers.
-    (cx0, cx1) = L.PLUS1["x"]
-    for (sy0, sy1) in L.PLUS1["slots"]:
-        reg.rect_(*at(cx0 - 3.0, sy1 + 3.0), *at(cx1 + 3.0, sy0 - 3.0), (200, 192, 172), r=2.0)
-        reg.rect_(*at(cx0, sy1), *at(cx1, sy0), (220, 212, 192), r=1.0)
-    reg.text("PLUS 1", "arialbd.ttf", 4.0, *at(-110.0, 205.0), (150, 142, 124))
-    return reg
+    """The computer and the Plus 1 from above."""
+    view = View("top", -W, W, 0.0, L.PLUS1["y"][1], C["case"])
+    joints(view, 0.0, L.PLUS1["y"][1])
+    band(view)
+    view.poly(L.WELL, C["well"])
+    for key in L.keyboard():
+        key_top(view, key)
+    lamp = L.LAMP
+    view.disc(lamp["x"], lamp["y"], lamp["r"] + 0.7, tone(0.62, C["case"]))
+    x0, _ = L.PLUS1["x"]
+    view.fill(x0 - 0.9, x0, L.PLUS1["flaps"][0][0] - 1.6, L.PLUS1["flaps"][1][1], tone(0.62, C["case"]))
+    for y0, y1 in L.PLUS1["flaps"]:
+        flap(view, y0, y1)
+    return view
 
 
-def label():
-    lw, lh = L.CART["label"]
-    reg = Region(L.REGIONS["label"], lw, lh, (20, 20, 24))
-    art = space((480, 312)).convert("RGB")
-    ship(ImageDraw.Draw(art), 150, 190, 3.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(0.0, 12.0, lw, lh)
-    reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.rect_(0.0, 0.0, lw, 12.0, (16, 16, 18))
-    reg.text("ODYSSEY", "ariblk.ttf", 7.0, lw / 2, 6.0, (255, 214, 70))
-    return reg
+def fronts(atlas):
+    """Each key's front with its word, FRONT_TALL down from its top's front edge, darker towards its foot, where the next row
+    keeps the light off it."""
+    for key in L.keyboard():
+        if key.name != "space":
+            half = key.w * L.U / 2
+            cell = View(L.front_cell(key), -half, half, 0.0, L.FRONT_TALL, C["keyfront"], up=False)
+            for k in range(24):
+                down = L.FRONT_TALL * k / 24
+                cell.fill(-half, half, down, L.FRONT_TALL, tone(1.0 - 0.36 * (k / 23) ** 1.6, C["keyfront"]))
+            if L.outlines("f_" + key.name):
+                cell.ink("f_" + key.name, C["brown"], lambda x, down: (x, down))
+            cell.paste(atlas)
 
 
-def boot():
-    return mode7([(0, 0, "Acorn Electron", "white", False), (2, 0, "BASIC", "white", False),
-                  (4, 0, ">_", "white", False)])
+def seam(view, a, b):
+    """The groove round the case, no darker than its shade so that it doesn't break up when small."""
+    low, high = L.SEAM
+    view.fill(a, b, low, high, tone(0.64, C["case"]))
+    view.fill(a, b, low - 0.6, low, tone(1.08, C["case"]))
+
+
+def front():
+    """The front, on its side in the atlas (up it to the right, across it upwards): the seam and the joints. Greener than the
+    top: the launcher's light reddens it."""
+    colour, (low, high) = C["front"], L.SEAM
+    view = View("front", 0.0, L.TALL, -W, W, colour)
+    for x in (-L.JOINT, L.JOINT):
+        view.fill(0.0, L.TALL, x - 0.45, x + 0.45, tone(0.7, colour))
+    view.fill(low, high, -W, W, tone(0.64, colour))
+    view.fill(low - 0.6, low, -W, W, tone(1.08, colour))
+    return view
+
+
+def end(name):
+    """One of the ends, the computer's and the Plus 1's: the seam, and the sockets, the power's at the right, the television's,
+    the monitor's two and the cassette recorder's at the left."""
+    deep = L.PLUS1["y"][1]
+    view = View(name, 0.0, deep, 0.0, L.TALL, C["case"])
+    if name == "left":                                          # seen from its left the front is at the right
+        view.at = lambda y, z, at=view.at: at(deep - y, z)
+    seam(view, 0.0, deep)
+    if name == "right":
+        view.fill(130.0, 140.2, 6.3, 17.9, C["dark"])
+        view.disc(135.0, 12.6, 4.4, (44, 44, 46))
+        view.disc(135.0, 12.6, 3.4, C["dark"])
+        view.disc(135.0, 12.6, 1.1, (150, 146, 138))
+        return view
+    for y, z, r in ((94.3, 15.7, 6.3), (76.8, 15.0, 6.3), (58.3, 16.7, 8.5), (37.9, 16.9, 8.6)):
+        view.disc(y, z, r + 0.6, tone(1.08, C["case"]))
+        view.disc(y, z, r, C["dark"])
+        if r < 7:
+            view.disc(y, z, 4.0, (92, 90, 86))
+            view.disc(y, z, 2.0, C["dark"])
+        else:
+            for k in range(5):
+                a = math.radians(45 * k)
+                view.disc(y + 4.2 * math.cos(a), z + 4.2 * math.sin(a), 0.6, (150, 146, 138))
+    return view
+
+
+def back():
+    """The Plus 1's back, seen from behind: the seam, the joints, and the analogue and printer sockets."""
+    view = View("back", -W, W, 0.0, L.TALL, C["case"])
+    view.at = lambda x, z, at=view.at: at(-x, z)
+    seam(view, -W, W)
+    joints(view, 0.0, L.TALL)
+    for k, (x, wide, tall) in enumerate(L.SOCKETS):
+        z, half = sum(L.SEAM) / 2, wide / 2
+        view.fill(x - half, x + half, z - tall / 2, z + tall / 2, C["dark"], r=0.6)
+        view.fill(x - half + 4.0, x + half - 4.0, z - tall / 2 + 1.4, z + tall / 2 - 1.4, C["pin"], r=1.0)
+        for row, count in ((1, 8), (-1, 7)) if k == 0 else ((1, 13), (-1, 13)):
+            for n in range(count):
+                step = (wide - 13.0) / (count - 1 if k else 7)
+                view.disc(x + (n - (count - 1) / 2) * step, z + row * tall * 0.15, 0.55, C["dark"])
+    return view
+
+
+# ---- The cartridge ---------------------------------------------------------------------------------------------------
+
+def cartridge():
+    """The cartridge's front: cream, its label dark with a blue grid as Acornsoft's have, and the made-up game's name."""
+    cart = L.CART
+    w = cart["width"] / 2
+    x0, x1, z0, z1 = cart["label"]
+    view = View("label", -w, w, 0.0, cart["height"], C["front"])
+    view.fill(x0 - 0.7, x1 + 0.7, z0 - 0.7, z1 + 0.7, tone(0.68, C["front"]))
+    view.fill(x0, x1, z0, z1, C["label"])
+    foot, step = z0 + 9.6, 5.05
+    for k in range(18):
+        x = x0 + 1.6 + step * k
+        if x < x1 - 1.0:
+            view.fill(x - 0.3, x + 0.3, foot, z1 - 1.6, C["grid"])
+    for k in range(8):
+        z = foot + step * k
+        if z < z1 - 1.0:
+            view.fill(x0 + 1.6, x1 - 1.0, z - 0.3, z + 0.3, C["grid"])
+    view.words("ELECTRON", 5.4, x0 + 4.0, z1 - 7.0, C["acorn"], font="arialbi.ttf", anchor="lm")
+    layer, middle = View("label", -w, w, 0.0, cart["height"], (0, 0, 0)), (foot + z1) / 2 - 2.0
+    layer.words("Odyssey", 20.0, 0.0, middle, (255, 255, 255), font="segoescb.ttf")
+    word = layer.img.convert("L").rotate(12, center=layer.p(*layer.at(0.0, middle)), resample=Image.BICUBIC)
+    view.img.paste(C["yellow"] + (255,), (0, 0), word)
+    for k, long in enumerate((34.0, 62.0, 50.0)):               # its small print, as bars
+        view.fill(x0 + 9.0, x0 + 9.0 + long, z0 + 6.6 - 2.1 * k, z0 + 7.3 - 2.1 * k, (120, 121, 124))
+    return view
+
+
+def print_atlas(out):
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
+    for view in (top(), front(), end("right"), end("left"), back(), cartridge()):
+        view.place(atlas)
+    fronts(atlas)
+    television().paste(atlas)
+    atlas.paste(wood(), L.REGIONS["wood"][:2])
+    d = ImageDraw.Draw(atlas)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 26, y - 26, x + 26, y + 26], fill=rgb(ZX.COLOURS[name]) if name in L.SETS else C[name])
+    path = os.path.join(out, "electron_print.png")
+    atlas.save(path, optimize=True)
+    print(path)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), label(), tv_front()):
-        reg.paste(image)
-    for name, screen in (("boot", boot()), ("title", title()), ("game_1", game(0)), ("game_2", game(1))):
-        x, y, w, h = L.REGIONS[name]
-        image.paste(screen.resize((w, h), Image.LANCZOS), (x, y))
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(SL.COLOURS["bezel"])), ("silver", rgb(SL.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = SL.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    colours = dict(case=CASE, key=KEY, band=BAND, dark=rgb(L.COLOURS["dark"]), cart=(24, 24, 26), lit=(255, 60, 40))
-    for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
-    path = os.path.join(out, "electron_print.png")
-    image.save(path, optimize=True)
+    print_atlas(out)
+    path = os.path.join(out, "electron_screen.png")
+    screens.glass(screens.prompt()).save(path, optimize=True)
     print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(os.path.abspath(sys.argv[1]))

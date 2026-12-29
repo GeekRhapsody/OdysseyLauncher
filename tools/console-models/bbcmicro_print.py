@@ -10,8 +10,8 @@ Writes two images into a folder:
 - bbcmicro_screen.png: the Cub's glass with the banner on it, the still of the model's `video` material and the first frame of its
   video (bbcmicro_screens.py draws it).
 
-`game`, `mode7` and `title` draw the Acorn Electron's screens (electron_print.py), as this card's were until 2026-12-28. Run this with
-the system Python (Pillow, numpy):
+`game`, `mode7` and `title` drew this card's screens until 2026-12-28 and the Acorn Electron's until 2026-12-29; no card uses them
+now. Run this with the system Python (Pillow, numpy):
 
     python tools/console-models/bbcmicro_print.py <out folder>
 """
@@ -37,7 +37,7 @@ COLOURS = dict(black=(0, 0, 0), red=(255, 0, 0), green=(0, 255, 0), yellow=(255,
                magenta=(255, 0, 255), cyan=(0, 255, 255), white=(255, 255, 255))
 
 
-# ---- The Electron's screens ------------------------------------------------------------------------------------------
+# ---- The first cards' screens ----------------------------------------------------------------------------------------
 
 def mode7(cells, sixels=None):
     """A Mode 7 screen: 40 x 25 cells of (row, column, text, colour, double); sixels (x, y, colour) on its 80 x 75

@@ -1,225 +1,264 @@
-"""The Dragon 32 and Tano Dragon cards' printing and screens (<kind>_print.png, <kind>_media.png), for the console
-theme's models (dragon32.py).
+"""The Dragon 32 and Tano Dragon cards' printing, for the console theme's models (dragon32.py). dragon32_layout.py has the
+measurements, where each part is in the atlas and what differs between the two.
 
-`<kind>_print.png`, laid out as dragon32_layout.PRINT_REGIONS says: the Dragon's slope from above (the black keys' tops
-and their white legends; the DRAGON 32 badge with the red dragon, or the Tano Dragon's DRAGON By TANO), the cartridge's
-label (a made-up game: the Dragon 32's Odyssey, drawn here; the Tano Dragon's one of tools/made-up-games's), and
-swatches; the television's front (portable_tv_print.py's) and its swatches where portable_tv_layout.py puts them.
-`<kind>_media.png`: the screens, the VDG's 256 x 192 in its black border: the start-up screen (black on green), the
-game's title and two moments of it in the VDG's colours (the Tano Dragon's game in the four colours of the NTSC
-machines' artifacting, two pixels wide). Make the made-up games' library first (tools/made-up-games/README.md), then run
-it with the system Python (Pillow, numpy, scipy):
+Writes two images into a folder:
+- <kind>_print.png: the computer seen from above (the badge, the grooves across it, the fine line round the keys, the opening they
+  stand in, each key's top with its legend, the vents), its two ends with the groove between its halves and the sockets, its front
+  and its back; the cartridge's top (a made-up game's, on a label in the manner of Dragon Data's); the television's front and top;
+  swatches. The badges' words, the Dragon's mark and the legends are the real ones (dragon32_lettering.svg).
+- <kind>_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
 
-    python tools/console-models/dragon32_print.py <kind> artifacts/made-up-games <out folder>
+Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow, numpy, scipy):
+
+    python tools/console-models/dragon32_print.py dragon32 artifacts/made-up-games <out folder>
+
+and the same with tanodragon.
 """
 
+import math
 import os
-import random
 import sys
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import commodore_64_print as c64_print  # noqa: E402
 import dragon32_layout as L  # noqa: E402
-import portable_tv_layout as SL  # noqa: E402
-import screens_print as S  # noqa: E402
-from portable_tv_print import tv_front  # noqa: E402
-from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from vic20_print import chars  # noqa: E402
-from windows_pc_print import Region  # noqa: E402
+from commodore_64_print import tone  # noqa: E402
+from dragon32_screens import Screens  # noqa: E402
+from ngage_print import loops_mask  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from windows_pc_print import gradient  # noqa: E402
 
-RAINBOW = [(220, 40, 40), (240, 130, 30), (240, 210, 40), (60, 170, 60), (40, 120, 220), (130, 60, 180)]
-
-
-def dragon(reg, x, y, h, fill):
-    """The Dragon's mark, h tall, its middle at (x, y): a winged dragon in a few strokes."""
-    k = h / 10.0
-    reg.poly([(x - 5 * k, y + 3 * k), (x - 1 * k, y - 1 * k), (x + 2 * k, y - 5 * k), (x + 1 * k, y - 0.5 * k),
-              (x + 5 * k, y - 3 * k), (x + 2.5 * k, y + 1 * k), (x + 4 * k, y + 4 * k), (x, y + 1.5 * k),
-              (x - 2.5 * k, y + 4.5 * k)], fill)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+W = L.WIDTH / 2
 
 
-def top(k):
-    """The slope from above: x across (-WIDTH/2 at the left), y down from TOP to the front."""
-    white = rgb(k["legend"])
-    reg = Region(L.PRINT_REGIONS["top"], L.WIDTH, L.TOP, rgb(k["case"]))
+class View(c64_print.View):
+    """The Commodore 64's View, into these cards' regions and with their words."""
 
-    def at(x, y):
-        return x + L.WIDTH / 2, L.TOP - y
+    def __init__(self, name, x0, x1, y0, y1, ground, up=True):
+        super().__init__(L.REGIONS[name], x0, x1, y0, y1, ground, up)
 
-    (bx0, bx1), (bs0, bs1) = L.BADGE["x"], L.BADGE["s"]
-    y0, y1 = L.slope_point(bs0, 0.0)[0], L.slope_point(bs1, 0.0)[0]
-    reg.rect_(*at(bx0, y1), *at(bx1, y0), (18, 18, 20), r=1.0)
-    my = (y0 + y1) / 2
-    dragon(reg, *at(bx0 + 18.0, my), 12.0, (220, 40, 40))
-    tano = k["name"] == "tanodragon"           # the Tano Dragon's letters larger, starting next to the mark
-    x, size, step = (bx0 + 31.0, 12.5, 10.6) if tano else (bx0 + 58.0, 10.0, 8.6)
-    for c, colour in zip("DRAGON", RAINBOW):
-        reg.text(c, "ariblk.ttf", size, *at(x, my + 1.0), colour, anchor="lm")
-        x += step
-    if tano:                                                   # DRAGON By TANO, TANO in red
-        reg.text("By", "arialbi.ttf", 4.6, *at(x + 0.2, my - 2.0), (236, 60, 40), anchor="lm")
-        reg.text("TANO", "ariblk.ttf", size, *at(x + 6.8, my + 1.0), (236, 44, 36), anchor="lm")
+    def ink(self, name, fill, place):
+        """One of the traced words: place(x, down) stands its points here. fill: a colour, or the colours across it from its left
+        to its right, (from, colour)."""
+        loops = [[self.p(*self.at(*place(*q))) for q in loop] for loop in L.outlines(name)]
+        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+        x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
+        size = (math.ceil(max(xs)) + 3 - x0, math.ceil(max(ys)) + 3 - y0)
+        paint = Image.new("RGBA", size, fill + (255,)) if isinstance(fill, tuple) else \
+            gradient((size[1], size[0]), fill).transpose(Image.ROTATE_90)
+        self.img.paste(paint, (x0, y0), loops_mask(size, lambda x, y: (x - x0, y - y0), loops))
+
+
+# ---- The computer ----------------------------------------------------------------------------------------------------
+
+def badge(view, kind):
+    """The badge in its recess: the mark, the name in its colours, and the maker's words."""
+    x0, x1, y0, y1 = L.BADGE
+    look = L.KINDS[kind]
+    place = lambda x, down: (x, L.LETTERS_BACK - down)  # noqa: E731
+    view.fill(x0 - 0.9, x1 + 0.9, y0 - 0.9, y1 + 0.9, tone(0.74, rgb(look["case"])), r=2.0)
+    view.fill(x0, x1, y0, y1, C["badge"], r=1.6)
+    rainbow = [(at, rgb(colour)) for at, colour in look["rainbow"]]
+    if kind == "dragon32":
+        for name, fill in (("d_mark", rgb(look["mark"])), ("d_dragon", rainbow), ("d_32", C["white"]), ("d_data", C["white"])):
+            view.ink(name, fill, place)
+        return
+    # The Tano's mark is the same one, smaller.
+    (mx, my), (nx, ny), k = (-136.0, 3.1), (-129.9, 6.6), 0.64
+    view.ink("d_mark", rgb(look["mark"]), lambda x, down: place(nx + (x - mx) * k, ny + (down - my) * 0.735))
+    for name, fill in (("t_dragon", rainbow), ("t_by", rgb(look["mark"])), ("t_tano", rgb(look["mark"]))):
+        view.ink(name, fill, place)
+
+
+def key_top(view, key, letters):
+    """A key's top seen from above, with its legend: where the model's planar UVs find them."""
+    half = key.w * L.U / 2 - 0.4
+    view.fill(key.x - half, key.x + half, key.y - key.deep / 2 - 1.5, key.y + key.deep / 2 + 1.5, C["key"])
+    name = f"{letters}_{'shift' if key.name == 'shift2' else key.name}"
+    if not L.outlines(name):
+        return
+    # A little smaller, clear of the round edges; the back row's, a figure under a sign, about their middle.
+    downs = [down for loop in L.outlines(letters + "_d2") for _, down in loop]
+    tall, middle = (0.84, (min(downs) + max(downs)) / 2) if key.row == 0 else (0.92, L.LEGEND_Y[key.row] + 7.0 - key.y)
+    view.ink(name, C["ink"], lambda x, down: (key.x + 0.94 * x, key.y + tall * (middle - down)))
+
+
+def top(kind):
+    """The computer from above."""
+    look, case = L.KINDS[kind], rgb(L.KINDS[kind]["case"])
+    view = View("top", -W, W, 0.0, L.DEPTH, case)
+    view.fill(-W, W, L.STEP[0], L.RIDGE[0], tone(0.91, case))   # the step, steeper than the rest, catches less light from above
+    g = L.GROOVES
+    for k in range(g["count"]):                                 # their feet shaded, the edge that faces the viewer light
+        y = g["first"] + g["pitch"] * k
+        view.fill(-W, W, y, y + g["wide"], tone(0.8, case))
+        view.fill(-W, W, y + g["wide"] - 0.9, y + g["wide"], tone(0.68, case))
+    badge(view, kind)
+    x, y0, y1 = L.PANEL
+    view.fill(-x - 0.5, x + 0.5, y0 - 0.5, y1 + 0.5, tone(0.84, case), r=4.0)
+    view.fill(-x + 0.3, x - 0.3, y0 + 0.3, y1 - 0.3, case, r=3.4)
+    v = L.VENTS
+    x, y0, y1 = v["panel"]
+    view.fill(-x - 0.4, x + 0.4, y0 - 0.4, y1, tone(0.86, case), r=4.0)
+    view.fill(-x + 0.3, x - 0.3, y0 + 0.3, y1, case, r=3.4)
+    for side in (-1, 1):
+        for k in range(v["count"]):
+            at = side * (v["x"][0] + (v["x"][1] - v["x"][0]) * k / (v["count"] - 1))
+            view.fill(at - v["wide"] / 2, at + v["wide"] / 2, *v["y"], tone(0.6, case))         # any darker, they'd dot in the grid
+    view.poly(L.WELL, C["well"])
+    for key in L.keyboard():
+        key_top(view, key, look["letters"])
+    return view
+
+
+def seam(view, points, case):
+    """The groove between the case's halves, no darker than its shade so that it doesn't break up when small."""
+    for (y0, z0), (y1, z1) in zip(points, points[1:]):
+        view.line([view.at(y0, z0 + 1.5), view.at(y1, z1 + 1.5)], tone(1.05, case), 0.8)
+        view.line([view.at(y0, z0), view.at(y1, z1)], tone(0.56, case), 1.9)
+
+
+def right(kind):
+    """The right end: the seam, the joints either side of the cartridge's slot, and the slot's housing."""
+    case = rgb(L.KINDS[kind]["case"])
+    view = View("right", 0.0, L.DEPTH, 0.0, L.TALL, case)
+    seam(view, L.SEAM, case)
+    for (y0, z0), (y1, z1) in (((146.0, 53.0), L.SLOT["top"][:1] + (36.0,)), ((281.0, 57.0), (276.5, 36.0))):
+        view.line([view.at(y0, z0), view.at(y1, z1)], tone(0.8, case), 0.7)
+    return view
+
+
+def left(kind):
+    """The left end, seen from there: the seam and the sockets: the television's, reset, the joysticks' and the cassette
+    recorder's in their window, the printer's."""
+    case = rgb(L.KINDS[kind]["case"])
+    view = View("left", 0.0, L.DEPTH, 0.0, L.TALL, case)
+    view.at = lambda y, z, at=view.at: at(L.DEPTH - y, z)
+    seam(view, L.SEAM, case)
+    view.disc(293.0, 21.6, 7.2, C["metal"])
+    view.disc(293.0, 21.6, 4.6, C["dark"])
+    view.disc(293.0, 21.6, 2.2, C["gold"])
+    view.disc(267.0, 20.0, 5.4, C["dark"])
+    view.fill(170.0, 249.0, 12.6, 30.4, C["dark"], r=8.8)
+    count = 3 if kind == "dragon32" else 4                      # the Dragon 64's serial socket fills the last place
+    for k in range(count):
+        view.disc(239.0 - 20.0 * k, 21.6, 7.0, (54, 54, 56))
+        for pin in range(5):
+            a = math.radians(200 + 35 * pin)
+            view.disc(239.0 - 20.0 * k + 4.0 * math.cos(a), 21.6 + 4.0 * math.sin(a), 0.7, C["gold"])
+    view.fill(123.0, 164.0, 9.6, 21.4, C["dark"])
+    view.fill(127.0, 160.0, 13.0, 18.0, (52, 52, 54))
+    return view
+
+
+def front(kind):
+    case = rgb(L.KINDS[kind]["front"])
+    view = View("front", -W, W, 0.0, L.FRONT_TALL, case)
+    seam(view, [(-W, L.SEAM[0][1]), (W, L.SEAM[0][1])], case)
+    return view
+
+
+def back(kind):
+    """The back, seen from behind: the seam, the power supply's socket, the switch (on the Tano, whose switch is on its supply, the
+    television's channel) and the monitor's."""
+    case = rgb(L.KINDS[kind]["case"])
+    view = View("back", -W, W, 0.0, L.BACK_TALL, case)
+    view.at = lambda x, z, at=view.at: at(-x, z)
+    seam(view, [(-W, L.SEAM[2][1]), (W, L.SEAM[2][1])], case)
+    view.fill(-34.0, 3.0, 10.0, 28.0, tone(1.05, case), r=2.0)
+    view.fill(-32.0, 1.0, 11.6, 26.4, tone(0.8, case), r=1.4)
+    view.fill(-25.0, -6.0, 13.6, 24.4, C["metal"], r=2.5)
+    for row, pins in ((21.0, 5), (17.0, 4)):
+        for k in range(pins):
+            view.disc(-15.5 + (k - (pins - 1) / 2) * 3.2, row, 0.8, C["dark"])
+    if kind == "dragon32":
+        view.disc(-47.0, 18.5, 6.4, C["dark"])
     else:
-        reg.text("32", "ariblk.ttf", 10.0, *at(x + 1.0, my + 1.0), white, anchor="lm")
-        reg.text("DATA LTD.", "arialbd.ttf", 1.8, *at(x - 14.0, my - 5.4), white)
-
-    top_h, inset = L.KEY["height"], L.KEY["inset"]
-    for legend, x0, x1, s in L.keys():
-        ya = L.slope_point(s - 9.5 + inset, top_h)[0]
-        yb = L.slope_point(s + 9.5 - inset, top_h)[0]
-        reg.rect_(*at(x0 + inset, yb), *at(x1 - inset, ya), rgb(k["key"]), r=1.2)
-        x, y = at((x0 + x1) / 2, (ya + yb) / 2)
-        if legend in L.SHIFTED:
-            reg.text(L.SHIFTED[legend], "arial.ttf", 3.0, x, y - 2.6, white)
-            reg.text("Ø" if legend == "0" else legend, "arial.ttf", 3.8, x, y + 2.0, white)
-        elif len(legend) == 1 and legend != " ":
-            reg.text(legend, "seguisym.ttf" if ord(legend) > 0x2000 else "arial.ttf", 4.4, x, y, white)
-        elif legend.strip():
-            reg.text(legend, "arialbd.ttf", 2.4, x, y, white)
-    return reg
+        view.fill(-53.0, -41.0, 15.6, 21.4, C["dark"], r=0.8)
+        view.fill(-51.5, -47.0, 16.4, 20.6, C["metal"])
+    view.disc(-82.0, 21.0, 11.4, tone(1.05, case))
+    view.disc(-82.0, 21.0, 9.4, C["dark"])
+    view.disc(-82.0, 21.0, 6.6, (54, 54, 56))
+    return view
 
 
-def cartridge(k, made_up):
-    """The cartridge's top: x across (its width, along y in the model), y down from its outer end to the end going
-    in."""
-    length, w, _ = L.CART["size"]
-    reg = Region(L.PRINT_REGIONS["cartridge"], w, length, (236, 232, 222))
-    reg.rect_(6.0, 6.0, w - 6.0, length - 24.0, (20, 20, 26), r=1.5)
-    if k["game"]:                                              # the made-up game's box art
-        art = S.cover(*k["game"], made_up)
-        x0, y0, x1, y1 = reg.box(8.0, 8.0, w - 8.0, length - 26.0)
-        reg.img.paste(ImageOps.fit(art, (round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-        dragon(reg, 12.0, length - 14.0, 8.0, (220, 40, 40))
-        reg.text("DRAGON By TANO", "arialbd.ttf", 4.0, 22.0, length - 14.0, (40, 40, 44), anchor="lm")
-        return reg
-    art = space((440, 300)).convert("RGB")
-    ship(ImageDraw.Draw(art), 140, 170, 3.0, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(8.0, 18.0, w - 8.0, length - 26.0)
-    reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.text("ODYSSEY", "ariblk.ttf", 7.0, w / 2, 12.0, (255, 214, 70))
-    dragon(reg, 12.0, length - 14.0, 8.0, (220, 40, 40))
-    reg.text("DRAGON DATA", "arialbd.ttf", 4.0, 22.0, length - 14.0, (40, 40, 44), anchor="lm")
-    return reg
+# ---- The cartridge ---------------------------------------------------------------------------------------------------
+
+def cartridge(kind):
+    """The cartridge's top, its grip away from the computer: x across it, y up from the end that goes in. The label is laid out as
+    Dragon Data's are, in red on white, with the made-up game's name."""
+    long, wide, _ = L.CART["size"]
+    view = View("cart", -wide / 2, wide / 2, 0.0, long, C["carttop"])
+    for side in (-1, 1):
+        view.fill(side * 44.6 - 0.4, side * 44.6 + 0.4, 0.0, long, tone(0.6, C["carttop"]))
+    view.fill(-29.0, 29.0, 62.0, 74.0, tone(0.45, C["carttop"]), r=2.0)
+    view.fill(-28.0, 28.0, 62.8, 71.6, tone(0.72, C["carttop"]), r=2.0)
+    red = (206, 58, 40)
+    view.fill(-41.5, 41.5, 33.0, 51.0, C["white"], r=1.6)
+    names, start = (("d_dragon", "d_32"), -75.7) if kind == "dragon32" else (("t_dragon", "t_by", "t_tano"), -106.6)
+    k, reach = 0.17, 18.0 - start                               # the badge's mark and name, small and in one colour
+    view.ink("d_mark", red, lambda x, down: ((x + 102.0 - 2.0 - reach / 2 + 10.0) * k, 48.6 - (down - 12.0) * k * 0.8))
+    for name in names:
+        view.ink(name, red, lambda x, down: ((x - start - reach / 2 + 10.0) * k, 48.6 - (down - 12.5) * k))
+    view.words("ODYSSEY" if kind == "dragon32" else "GHOULISH GUS", 8.4, 0.0, 41.4, red, font="arial.ttf")
+    for side in (-1, 1):
+        view.disc(side * 38.0, 8.0, 2.0, tone(0.5, C["carttop"]))
+    return view
 
 
-# ---- The screens -----------------------------------------------------------------------------------------------------
+# ---- The television --------------------------------------------------------------------------------------------------
 
-VDG = dict(green=(0, 255, 0), dark=(0, 64, 0), yellow=(255, 255, 0), blue=(0, 0, 255), red=(255, 0, 0),
-           buff=(255, 255, 255), cyan=(0, 255, 255), magenta=(255, 0, 255), orange=(255, 128, 0), black=(0, 0, 0))
-
-
-BANNERS = dict(dragon32=["(C) 1982 DRAGON DATA LTD", "16K BASIC INTERPRETER 1.0", "(C) 1982 BY MICROSOFT", "", "OK"],
-               tanodragon=["(C) 1983 DRAGON DATA LTD", "16K BASIC INTERPRETER 1.0", "(C) 1983 BY MICROSOFT", "",
-                           "OK"])
-ARTIFACT = ["#000000", "#FFFFFF", "#3C5AFF", "#FF7A1E"]     # PMODE 4 on an NTSC set: black, white, blue, orange
-
-
-def boot(kind="dragon32"):
-    """The start-up screen: the VDG's text, 32 columns of 16 rows 12 pixels tall, dark on green."""
-    img = Image.new("RGB", L.VDG_PX, VDG["green"])
-    for row, line in enumerate(BANNERS[kind]):
-        chars(img, 0, row * 1.5, line, VDG["dark"])
-    ImageDraw.Draw(img).rectangle([0, 60, 7, 71], fill=VDG["dark"])
-    return img
+def tv_front():
+    """Its front: the loudspeaker's slots under the screen, and a warmer line round the bezel."""
+    t, face = L.TV, C["set"]
+    view = View("tv", -t["width"] / 2, t["width"] / 2, 0.0, t["height"], face)
+    x0, x1, z0, z1 = t["bezel"]
+    view.fill(x0 - 2.0, x1 + 2.0, z0 - 2.0, z1 + 2.0, tone(0.8, face), r=8.0)
+    view.fill(x0, x1, z0, z1, C["bezel"], r=6.0)
+    a, b, low, high = t["grille"]
+    for k in range(22):
+        x = a + (b - a) * k / 21
+        view.fill(x - 1.4, x + 1.4, low, high, tone(0.62, face))
+    return view
 
 
-def title():
-    img = Image.new("RGB", L.VDG_PX, VDG["black"])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(32)
-    for _ in range(50):
-        d.point((rng.randrange(256), rng.randrange(192)), fill=rng.choice([VDG["buff"], VDG["cyan"], VDG["yellow"]]))
-    chars(img, 4, 2, "ODYSSEY", VDG["yellow"], scale=3)
-    chars(img, 8, 6, "A SPACE TRIP", VDG["cyan"])
-    d.ellipse([160, 90, 214, 144], fill=VDG["orange"])
-    d.line([(144, 128), (232, 108)], fill=VDG["buff"], width=2)
-    ship(d, 70, 118, 1.6, "#FFFFFF", "#FF0000")
-    chars(img, 4, 21, "PRESS SPACE TO START", VDG["green"])
-    return img
+def tv_top():
+    """Its top, from the front's edge back: the dark strip its handle and its controls lie in."""
+    t, face = L.TV, C["set"]
+    deep = t["width"] * L.REGIONS["tvtop"][3] / L.REGIONS["tvtop"][2]
+    view = View("tvtop", -t["width"] / 2, t["width"] / 2, 0.0, deep, face)
+    x0, x1, y0, y1 = t["strip"]
+    view.fill(x0 - 2.0, x1 + 2.0, y0 - 2.0, y1 + 2.0, tone(0.8, face), r=4.0)
+    view.fill(x0, x1, y0, y1, C["strip"], r=3.0)
+    view.fill(x0 + 10.0, x1 - 50.0, (y0 + y1) / 2 - 3.0, (y0 + y1) / 2 + 3.0, (54, 55, 58), r=2.0)
+    return view
 
 
-def game(frame):
-    img = Image.new("RGB", L.VDG_PX, VDG["black"])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(64)
-    for _ in range(50):
-        x, y = rng.randrange(256), rng.randrange(176)
-        d.point(((x - frame * 10) % 256, y + 16), fill=VDG["buff"])
-    chars(img, 0, 0, "SCORE 0%d40" % (frame + 1), VDG["yellow"])
-    chars(img, 24, 0, "SHIPS 3", VDG["cyan"])
-    d.ellipse([180 - 8 * frame, 70, 228 - 8 * frame, 118], fill=VDG["orange"])
-    d.line([(166 - 8 * frame, 104), (242 - 8 * frame, 88)], fill=VDG["buff"], width=2)
-    ship(d, 56, 100 + 14 * frame, 1.5, "#FFFFFF", "#FF0000")
-    for k in range(3):
-        d.line([(90 + 32 * k + 12 * frame, 100 + 14 * frame), (102 + 32 * k + 12 * frame, 100 + 14 * frame)],
-               fill=VDG["yellow"], width=2)
-    return img
+# ---- Main ------------------------------------------------------------------------------------------------------------
 
-
-def glass(picture):
-    """A screen's region: the VDG's black border filling the glass, its picture in its middle."""
-    w, h = 320, 246
-    image = Image.new("RGB", (w, h), VDG["black"])
-    pw, ph = round(w * 0.8), round(h * 0.8)
-    image.paste(picture.resize((pw, ph), Image.NEAREST), ((w - pw) // 2, (h - ph) // 2))
-    return image
-
-
-def artifacted(picture):
-    """A picture as an NTSC Dragon shows PMODE 4: 128 x 192 in its four artifact colours, each two pixels wide."""
-    w, h = L.VDG_PX
-    return picture.resize((w // 2, h), Image.NEAREST).resize((w, h), Image.NEAREST)
-
-
-def made_up_screens(k, made_up):
-    """The Tano Dragon's game, made up: its title (PRESS SPACE) and two moments of play at 256 x 192, squashed to the
-    artifact colours' 128 and artifacted."""
-    made = S.made_up(*k["game"], made_up)
-    half = (L.VDG_PX[0] // 2, L.VDG_PX[1])
-
-    def squashed(picture):
-        return artifacted(S.native(picture.resize(half, Image.LANCZOS), half, ARTIFACT))
-    return [squashed(S.title(made, L.VDG_PX, prompt="PRESS SPACE"))] + [squashed(f) for f in S.play(made, L.VDG_PX)]
-
-
-def media_atlas(k, made_up, out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (0, 0, 0))
-    shots = made_up_screens(k, made_up) if k["game"] else [title(), game(0), game(1)]
-    for name, picture in zip(("boot", "title", "game_1", "game_2"), [boot(k["name"])] + shots):
-        x, y, w, h = L.MEDIA_REGIONS[name]
-        image.paste(glass(picture).resize((w, h), Image.LANCZOS), (x, y))
-    path = os.path.join(out, f"{k['name']}_media.png")
-    image.save(path, optimize=True)
-    print(path)
-
-
-def print_atlas(k, made_up, out):
-    case = rgb(k["case"])
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), case)
-    for reg in (top(k), cartridge(k, made_up), tv_front()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(SL.COLOURS["bezel"])), ("silver", rgb(SL.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = SL.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    colours = dict(case=case, key=rgb(k["key"]), dark=(12, 12, 12), cart=(236, 232, 222),
-                   rib=(196, 186, 160) if k["name"] == "dragon32" else shade(case, -0.1))
+def print_atlas(kind, out):
+    case = rgb(L.KINDS[kind]["case"])
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), case)
+    for view in (top(kind), right(kind), left(kind), front(kind), back(kind), cartridge(kind), tv_front(), tv_top()):
+        view.place(atlas)
+    d = ImageDraw.Draw(atlas)
     for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
-    path = os.path.join(out, f"{k['name']}_print.png")
-    image.save(path, optimize=True)
+        d.rectangle([x - 27, y - 27, x + 27, y + 27], fill=case if name == "case" else C[name])
+    path = os.path.join(out, f"{kind}_print.png")
+    atlas.save(path, optimize=True)
     print(path)
 
 
-def main(kind, made_up, out):
+def main(kind, made_up_dir, out):
     os.makedirs(out, exist_ok=True)
-    k = dict(L.KINDS[kind], name=kind)
-    print_atlas(k, made_up, out)
-    media_atlas(k, made_up, out)
+    print_atlas(kind, out)
+    path = os.path.join(out, f"{kind}_screen.png")
+    Screens(kind, made_up_dir).frame(0).save(path, optimize=True)
+    print(path)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(sys.argv[1], sys.argv[2], os.path.abspath(sys.argv[3]))

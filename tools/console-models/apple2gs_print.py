@@ -1,252 +1,341 @@
-"""The Apple IIGS set's printing and screens, for the console theme's Apple IIGS model (tools/console-models/apple2gs.py).
+"""The Apple IIGS card's printing, for the console theme's Apple IIGS model (apple2gs.py). apple2gs_layout.py has the measurements.
 
-Draws its two atlases, their regions as apple2gs_layout.py places them. apple2gs_print.png, each in millimetres as the
-model's UVs map it: the keyboard seen from above (each key's top with its legend, the blank column's joins, the strip
-behind with the apple and the power key), the IIGS's front (the rainbow apple and Apple IIGS), the monitor's front
-frame (the apple, the power switch), the drive's front (the slot's lips, its label, its light, the apple), the mouse's
-top, and the swatches small parts take their colour from. apple2gs_media.png: the screens, each the glass's whole area
-(Check startup device! as the IIGS shows it without a disk, white on its medium blue, the rainbow apple; GS/OS
-starting, its welcome box and its bar; the title screen of a made-up game, Odyssey, and a moment of its play), and the
-3.5-inch disk's two sides. Run it with the system Python (Pillow):
+Two images:
+
+- apple2gs_print.png: the computer's front (the rainbow apple, Apple IIGS), its shelf (the power light), the joint round its foot,
+  its lid's grooves, a side, its back; the monitor's foot (its apple, its light), its slots, a side and its back; the 3.5 drive's
+  front, top and side; the keyboard's keys and the strip behind them; the mouse; the disk; and swatches for the plain colours.
+  Snow White's grooves are printed: cut, lines so thin break into dots in the grid.
+- apple2gs_screen.png: the glass, Check startup device!: the still of the model's `video` material, and the first frame of its
+  video (apple2gs_screens.py draws it).
+
+The rainbow apple is the one on Wikimedia Commons (public domain; apple2_lettering.svg has it), Apple IIGS that of its own logo
+there (public domain; apple2gs_lettering.svg). The keys' legends are Arial Narrow's italic, set where the photographs have the
+real ones, which are Univers's. Run it with the system Python (Pillow):
 
     python tools/console-models/apple2gs_print.py <out folder>
-
-It writes apple2gs_print.png and apple2gs_media.png there.
 """
 
 import os
-import random
+import re
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import apple2gs_layout as L  # noqa: E402
-from apple2_print import apple  # noqa: E402
+import apple2gs_screens as S  # noqa: E402
+from macintosh_print import View, tone  # noqa: E402
+from ngage_print import loops_mask  # noqa: E402
 from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from windows_pc_print import Region  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-KEY = rgb(L.COLOURS["key"])
-LEGEND = (64, 66, 80)
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+INK = C["ink"]
 
 
-# ---- The printing ------------------------------------------------------------------------------------------------------
+class Face(View):
+    """A region of this card's atlas in the model's millimetres: a across, b up from its foot."""
 
-def keyboard():
-    w, d = L.KEYBOARD["width"], L.KEYBOARD["depth"] + L.STRIP["depth"]
-    reg = Region(L.REGIONS["keyboard"], w, d, CASE)
+    def __init__(self, name, ground):
+        self.a0, a1, b0, self.b1 = L.BOXES[name]
+        self.ground = C[ground]
+        Region.__init__(self, L.REGIONS[name], a1 - self.a0, self.b1 - b0, self.ground)
 
-    def at(x, s):
-        return x + w / 2, d - s
-    i = L.KEY_INSET
-    apple(reg, *at(*L.STRIP_APPLE), 8.0, rainbow=True)
-    (px0, px1), (ps0, ps1) = L.POWER["x"], L.POWER["s"]
-    (ax, ay), (bx, by) = at(px0 + i, ps1 - i), at(px1 - i, ps0 + i)
-    reg.rect_(ax - 0.5, ay - 0.5, bx + 0.5, by + 0.5, shade(KEY, 0.04), r=1.2)
-    tx, ty = ax + 5.0, (ay + by) / 2                                      # the power key's triangle, pointing left
-    reg.line([(tx + 3.6, ty - 2.4), (tx, ty), (tx + 3.6, ty + 2.4), (tx + 3.6, ty - 2.4)], LEGEND, 0.35)
-    x0, x1 = L.kx(L.BLANK[0]) + L.GAP / 2, L.kx(L.BLANK[1]) - L.GAP / 2   # the blank column's joins, row by row
-    for row in (4, 3, 2, 1):
-        reg.line([at(x0, L.ROW_S[row]), at(x1, L.ROW_S[row])], shade(CASE, -0.22), 0.5)
-    for name, xu, row, wu, legend, *rest in L.KEYS:
-        x0, s0, x1, s1 = L.key_rect(xu, row, wu, rest[0] if rest else 1)
-        (ax, ay), (bx, by) = at(x0 + i, s1 - i), at(x1 - i, s0 + i)
-        kw, kh = bx - ax, by - ay
-        reg.rect_(ax - 0.5, ay - 0.5, bx + 0.5, by + 0.5, shade(KEY, 0.04), r=1.2)
-        if name == "apple":                                               # the open apple and the command sign
-            apple(reg, ax + 3.4, ay + kh * 0.55, 3.4, outline=LEGEND, width=0.3)
-            reg.text(legend, "seguisym.ttf", 3.2, bx - 3.4, ay + kh * 0.55, LEGEND)
-            continue
-        if not legend:
-            continue
-        lines = legend.split("\n")
-        if len(lines) == 1 and len(legend) == 1:
-            font = "seguisym.ttf" if not legend.isascii() else "arial.ttf"
-            reg.text(legend, font, 3.4, ax + kw * 0.35, ay + kh * 0.55, LEGEND)
-        elif all(len(line) == 1 for line in lines):                       # a symbol over a digit
-            for k, line in enumerate(lines):
-                reg.text(line, "arial.ttf", 2.8, ax + 2.4, ay + kh * (0.33 + 0.34 * k), LEGEND, anchor="lm")
-        else:                                                             # words, at the foot of the key
-            for k, line in enumerate(lines):
-                reg.text(line, "arial.ttf", 2.1, ax + 1.8, ay + kh * 0.74 - (len(lines) - 1 - k) * 3.0, LEGEND,
-                         anchor="lm")
-    return reg
+    def groove(self, a0, a1, b0, b1, wide, dark, light=1.1):
+        """A groove along a line, `wide` across: its floor, and the edge that catches the light below or right of it."""
+        half = wide / 2
+        if abs(b1 - b0) > abs(a1 - a0):
+            self.path([(a0 + half + 0.35, b0), (a1 + half + 0.35, b1)], self.tone(light), 0.7)
+        else:
+            self.path([(a0, b0 - half - 0.3), (a1, b1 - half - 0.3)], self.tone(light), 0.6)
+        self.path([(a0, b0), (a1, b1)], self.tone(dark), wide)
 
+
+def outline(name):
+    with open(os.path.join(HERE, "apple2gs_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'<path id="{name}" d="([^"]+)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()] for loop in d.split("z") if loop.strip()]
+
+
+# ---- The computer ----------------------------------------------------------------------------------------------------
 
 def front():
-    w, h = L.WIDTH, L.BOX["z"][1] - L.BOX["z"][0]
-    reg = Region(L.REGIONS["front"], w, h, CASE)
-    apple(reg, 20.0, h - 22.0, 9.0, rainbow=True)
-    reg.text("Apple IIGS", "times.ttf", 7.0, 28.0, h - 21.5, (70, 68, 64), anchor="lm")
-    return reg
+    view = Face("front", "front")
+    x0, x1, z0, z1 = L.APPLE
+    view.apple(x0, x1, z0, z1)
+    a0, a1, b0, b1 = L.NAME
+    loops = outline("iigs")
+    wide = max(p[0] for loop in loops for p in loop)
+    mask = loops_mask(view.img.size, lambda x, y: view.p(*view.at(a0 + x / wide * (a1 - a0), b1 - y / 10.0 * (b1 - b0))), loops)
+    view.img.paste(INK + (255,), (0, 0), mask)
+    return view
 
 
-def monitor():
-    M = L.MONITOR
-    w, h = M["width"], M["height"]
-    reg = Region(L.REGIONS["monitor"], w, h, CASE)
-
-    def at(x, z):
-        return x + w / 2, h - z
-    apple(reg, *at(-128.0, 24.0), 9.0, rainbow=True)
-    sx, sz = M["switch"]
-    reg.rect_(*at(sx - 0.8, sz + 5.0), *at(sx + 0.8, sz - 5.0), (70, 72, 64))
-    return reg
+def light(view, foot, top, wide, colour):
+    """A power light: a slot leaning as the machine's do, lit."""
+    corners = L.leaning(foot, top, wide)
+    (x0, y0), (x1, y1) = foot, top
+    view.shape(L.leaning((x0, y0 - 0.7), (x1, y1 + 0.7), wide + 1.4), view.tone(0.5))
+    view.shape(corners, colour)
 
 
-def drive():
-    w, d, h = L.DRIVE["size"]
-    reg = Region(L.REGIONS["drive"], w, h, CASE)
+def lip():
+    view = Face("lip", "deck")
+    light(view, L.LIGHT["foot"], L.LIGHT["top"], L.LIGHT["wide"], C["green"])
+    view.fill(-146.0, 146.0, 39.6, 43.0, view.tone(0.6))                # the shade under the lid's foot
+    view.fill(-146.0, 146.0, 38.0, 39.6, view.tone(0.86))
+    return view
 
-    def at(x, z):
-        return x + w / 2, h - z
-    x0, x1, z0, z1 = L.DRIVE["slot"]
-    reg.rect_(*at(x0 - 1.5, z1 + 1.5), *at(x1 + 1.5, z0 - 1.5), shade(CASE, -0.12), r=1.0)   # the slot's lips
-    lx0, lx1, lz0, lz1 = L.DRIVE["label"]
-    reg.rect_(*at(lx0, lz1), *at(lx1, lz0), (240, 238, 230), r=0.6)
-    reg.text("3.5 DRIVE", "arial.ttf", 2.2, *at(lx0 + 2.0, lz0 + 6.5), (110, 120, 150), anchor="lm")
-    lx, lz = L.DRIVE["light"]
-    reg.rect_(*at(lx - 2.5, lz + 0.8), *at(lx + 2.5, lz - 0.8), (70, 34, 26))
-    ex0, ex1, ez0, ez1 = L.DRIVE["eject"]
-    reg.rect_(*at(ex0 - 0.6, ez1 + 0.6), *at(ex1 + 0.6, ez0 - 0.6), shade(CASE, -0.35))      # the eject button's gap
-    apple(reg, *at(-40.0, 12.0), 9.0, rainbow=True)
-    return reg
+
+def foot():
+    view = Face("foot", "front")
+    view.fill(-146.0, 146.0, L.GROOVE["z"] - 0.9, L.GROOVE["z"] + 0.7, view.tone(0.55))
+    view.fill(-146.0, 146.0, L.GROOVE["z"] - 1.7, L.GROOVE["z"] - 0.9, view.tone(1.08))
+    return view
+
+
+def top():
+    """The lid from above: its grooves, all but the middle three open to the inside for most of their length."""
+    view = Face("top", "deck")
+    g = L.TOP_GROOVES
+    for k in range(g["count"]):
+        x = (k - (g["count"] - 1) / 2) * L.PITCH
+        view.groove(x, x, *g["y"], g["wide"], 0.66)
+        if k not in g["shut"]:
+            view.fill(x - 1.0, x + 1.0, *g["open"], view.tone(0.34))
+    return view
+
+
+def side():
+    """A side: y back from the front, z up."""
+    view = Face("side", "case")
+    g = L.SIDE_GROOVES
+    for z in g["z"]:
+        view.groove(*g["y"], z, z, g["wide"], 0.46)
+    back, end = L.LIP["back"], L.DEPTH
+    view.groove(back, end, L.lip_top(back), L.lip_top(end), 1.0, 0.56)
+    view.groove(0.0, end, L.groove(0.0), L.groove(end), 1.3, 0.56)
+    view.path([(back + 1.6, L.lip_top(back)), (back + 1.6, L.groove(back))], view.tone(0.5), 1.0)
+    return view
+
+
+def connector(view, x0, x1, z0, z1):
+    """One of the back's D connectors, between its two screws."""
+    view.fill(x0, x1, z0, z1, C["metal"], r=2.4)
+    view.fill(x0 + 1.2, x1 - 1.2, z0 + 1.2, z1 - 1.2, C["black"], r=2.0)
+    for x in (x0 - 3.6, x1 + 3.6):
+        view.circle(*view.at(x, (z0 + z1) / 2), 2.6, C["metal"])
+        view.circle(*view.at(x, (z0 + z1) / 2), 1.3, C["black"])
+
+
+def back():
+    """The back, seen from behind: a across from its left (the machine's right)."""
+    view = Face("back", "case")
+    view.fill(-133.0, 133.0, 0.0, 102.0, view.tone(0.55))
+    view.fill(-131.0, 131.0, 0.0, 98.0, view.tone(0.95))
+    for a in (-88.0, 2.0, 91.0):
+        view.fill(a - 2.6, a, 0.0, 97.0, view.tone(0.6))
+        view.fill(a, a + 2.4, 0.0, 97.0, view.tone(1.06))
+    for a0, a1, b0, b1 in ((-129.0, -111.0, 41.0, 90.0), (-108.0, -93.0, 41.0, 90.0), (-80.0, -65.0, 32.0, 89.0), (-60.0, -45.0, 32.0, 89.0),
+                           (-39.0, -24.0, 32.0, 89.0), (-19.0, -1.0, 31.0, 66.0), (10.0, 26.0, 30.0, 88.0)):
+        view.outlined(a0, a1, b0, b1, 0.9)
+        if b1 > 80.0:
+            view.fill(a0 + 1.5, a1 - 0.5, 94.5, 97.0, C["dark"])
+    view.fill(52.0, 78.5, 51.0, 68.5, C["black"], r=2.0)                # the mains inlet, the switch
+    view.fill(95.0, 109.0, 50.0, 69.0, C["black"], r=1.0)
+    for a, r in ((-131.0, 3.2), (-115.5, 5.0), (-98.5, 5.0), (57.5, 6.2), (74.0, 5.4)):
+        view.circle(*view.at(a, 23.5 if a < 0 else 20.5), r, C["metal"])
+        view.circle(*view.at(a, 23.5 if a < 0 else 20.5), r * 0.62, C["black"])
+    for a0, a1 in ((-77.0, -60.0), (-40.0, -10.0), (12.0, 40.0)):
+        connector(view, a0, a1, 18.5, 27.5)
+    return view
+
+
+# ---- The monitor and the drive -----------------------------------------------------------------------------------------
+
+def monitor_foot():
+    """The strip of the monitor's front below the screen: its apple, its light."""
+    view = Face("mfoot", "front")
+    m = L.MONITOR
+    view.apple(*m["apple"])
+    light(view, *m["light"], C["green"])
+    return view
+
+
+def monitor_top():
+    view = Face("mtop", "deck")
+    s, back = L.MONITOR["slots"], L.MONITOR["back"]
+    for k in range(s["count"]):
+        x = (k - (s["count"] - 1) / 2) * L.PITCH
+        reach = back["edge"]                                             # to where the back curves round
+        while L.back_half(reach + 7.0) > abs(x) and reach < back["middle"] - 8.0:
+            reach += 1.0
+        view.groove(x, x, 129.0, reach, s["wide"], 0.36)
+    return view
+
+
+def monitor_side():
+    view = Face("mside", "case")
+    g = L.MONITOR["grooves"]
+    for k in range(g["count"]):
+        z = g["first"] + k * L.PITCH
+        view.groove(*g["y"], z, z, g["wide"], 0.42)
+    return view
+
+
+def monitor_back():
+    """The monitor's back, seen from behind; its label's small print left out."""
+    view = Face("mback", "case")
+    view.fill(-146.0, 146.0, 0.0, 47.0, view.tone(0.9))
+    view.fill(-146.0, 146.0, 47.0, 48.6, view.tone(0.6))
+    view.fill(-36.0, 33.0, 52.0, 154.0, C["label"], r=2.0)
+    view.fill(-116.0, -88.0, 24.0, 45.0, view.tone(0.7), r=3.0)
+    connector(view, -70.0, -42.0, 30.0, 40.0)
+    view.sunk(-30.0, 30.0, 11.0, 45.0, 1.4, 0.8)
+    for a in (-18.0, 0.0, 18.0):
+        view.circle(*view.at(a, 36.0), 5.0, view.tone(1.05), outline=view.tone(0.6), width=0.8)
+    return view
+
+
+def drive_front():
+    """The drive's front: the joint across it, running into the slot and the eject button; its light; its apple."""
+    view = Face("dfront", "front")
+    d = L.DRIVE
+    x0, x1, z0, z1 = d["slot"]
+    view.fill(-60.5, x0, d["seam"] - 0.5, d["seam"] + 0.6, view.tone(0.6))
+    a0, a1, b0, b1 = d["light"]
+    view.fill(a0, a1 + 0.5, b0 - 0.5, b1 + 0.5, view.tone(0.5))
+    view.fill(a0, a1, b0, b1, C["red_off"])
+    view.fill(x0 - 1.0, x1 + 1.0, z0 - 1.4, z1 + 0.8, view.tone(0.7), r=0.8)
+    view.fill(x0 - 1.0, x1 + 1.0, z0 - 1.8, z0 - 0.4, view.tone(1.1), r=0.5)
+    a0, a1, b0, b1 = d["button"]
+    view.fill(a0 - 0.8, a1, b0 - 0.8, b1 + 0.8, view.tone(0.45))
+    view.apple(*d["apple"])
+    return view
+
+
+def drive_top():
+    view = Face("dtop", "deck")
+    g = L.DRIVE["grooves"]
+    for k in range(g["count"]):
+        x = g["first"] + k * L.PITCH
+        view.groove(x, x, *g["y"], g["wide"], 0.6)
+    return view
+
+
+def drive_side():
+    view = Face("dside", "case")
+    view.groove(0.0, 208.0, L.DRIVE["seam"], L.DRIVE["seam"], 1.2, 0.56)
+    return view
+
+
+# ---- The keyboard, the mouse and the disk ----------------------------------------------------------------------------
+
+ARROWS = {"\u2190": (-1, 0), "\u2192": (1, 0), "\u2193": (0, -1), "\u2191": (0, 1)}
+
+
+def legend(view, words, x, foot):
+    """A key's legend, its left end at x, its line `foot` up: a pair one over the other, a word, a letter or an arrow."""
+    if words in ARROWS:
+        dx, dy = ARROWS[words]
+        cx, cy = x + 3.4, foot + 2.0
+        view.path([(cx - 2.6 * dx, cy - 2.6 * dy), (cx + 2.6 * dx, cy + 2.6 * dy)], INK, 0.7)
+        view.path([(cx + 0.9 * dx - 1.7 * dy, cy + 0.9 * dy - 1.7 * dx), (cx + 2.8 * dx, cy + 2.8 * dy),
+                   (cx + 0.9 * dx + 1.7 * dy, cy + 0.9 * dy + 1.7 * dx)], INK, 0.7)
+    elif words == "\u2318":
+        view.words(words, 5.0, x + 18.0, foot + 1.6, INK, face="seguisym.ttf")
+        view.apple(x + 0.4, x + 4.6, foot - 0.6, foot + 4.6, INK)
+    elif "\n" in words:
+        over, under = words.split("\n")
+        size = 4.4 if len(over) > 1 else 5.4
+        for line, up in ((over, 6.0), (under, 1.4)):
+            view.words(line, size, x, foot + up, INK, face="ARIALNI.TTF")
+    elif words:
+        view.words(words, 6.0 if len(words) == 1 else 4.8, x, foot + 1.6, INK, face="ARIALNI.TTF")
+
+
+def keyboard():
+    """The keyboard from above, its keys' tops where they stand: x across, y back."""
+    view = Face("keys", "deck")
+    x0, x1, y0, y1 = L.kx(L.BLANK[0]), L.kx(L.BLANK[1]), L.ROW_Y[5], L.ROW_Y[0]
+    view.fill(x0, x1, y0, y1, view.tone(0.97))
+    for row in range(1, 5):
+        view.fill(x0 + 0.4, x1 - 0.4, L.ROW_Y[row] - 0.4, L.ROW_Y[row] + 0.4, view.tone(0.6))
+    for _, x, row, wide, words, *rows in L.KEYS:
+        a0, a1, b0, b1 = L.key_box(x, row, wide, *rows)
+        view.fill(a0, a1, b0, b1, C["key"])
+        legend(view, words, a0 + L.KEY["side"] + 1.0, b0 + L.KEY["front"] + 1.0)
+    a0, a1, b0, b1 = L.key_box(L.RETURN_TOP, 2, 1.0)
+    view.fill(a0, a1, b0 - 2.0, b1, C["key"])
+    return view
+
+
+def strip():
+    """The strip behind the keys: its apple, and Reset with its triangle."""
+    view = Face("strip", "deck")
+    k = L.KEYBOARD
+    view.apple(*k["apple"])
+    x0, x1, y0, y1, _ = k["power"]
+    view.fill(x0 - 0.9, x1 + 0.9, y0 - 0.9, y1 + 0.9, C["dark"], r=1.4)
+    view.fill(x0, x1, y0, y1, C["key"], r=0.8)
+    x, y = k["triangle"], (y0 + y1) / 2
+    points = [(x - 2.6, y), (x + 2.2, y + 2.8), (x + 2.2, y - 2.8)]
+    view.path(points + points[:2], tone(0.55, C["key"]), 0.7)
+    return view
 
 
 def mouse():
-    w, d, _ = L.MOUSE["size"]
-    reg = Region(L.REGIONS["mouse"], w, d, CASE)
-    reg.rect_(4.0, 4.0, w - 4.0, L.MOUSE["button"], shade(CASE, 0.03), r=3.0)
-    reg.line([(4.0, L.MOUSE["button"]), (w - 4.0, L.MOUSE["button"])], shade(CASE, -0.3), 0.6)
-    return reg
+    """The mouse from above, the end under the palm at its foot."""
+    view = Face("mouse", "deck")
+    m = L.MOUSE
+    half, y0, y1 = m["button"]
+    view.outlined(-half, half, y0, y1, 0.8, r=0.8)
+    view.moulded_apple(*m["apple"], 0.6)
+    return view
 
 
-def print_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (keyboard(), front(), monitor(), drive(), mouse()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("green", (110, 255, 120)), ("dark", rgb(L.COLOURS["dark"])), ("lit", (255, 96, 60)),
-                         ("case", CASE)):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "apple2gs_print.png")
-    image.save(path, optimize=True)
-    print(path)
+def mouse_side():
+    """The mouse from its side, y along it: the joint, following its top."""
+    view = Face("mouse_side", "case")
+    ys = [y for y, _ in L.MOUSE["top"]]
+    for (a, b) in zip(ys, ys[1:]):
+        view.groove(a, b, L.mouse_top(a) - L.MOUSE["seam"], L.mouse_top(b) - L.MOUSE["seam"], 0.9, 0.55)
+    return view
 
 
-# ---- The screens -------------------------------------------------------------------------------------------------------
-
-W, H = 320, 200                                    # the IIGS's super hi-res screen, its 320 mode
-BLUE = (36, 56, 214)
-
-
-def check():
-    img = Image.new("RGB", (W * 4, H * 4), BLUE)
-    reg = Region((0, 0, W * 4, H * 4), W, H, BLUE)
-    apple(reg, W / 2, H * 0.42, 34.0, rainbow=True)
-    reg.text("Check startup device!", "consolab.ttf", 9.0, W / 2, H * 0.72, (250, 250, 250))
-    img.paste(reg.img.convert("RGB").resize(img.size, Image.LANCZOS), (0, 0))
-    return img
-
-
-def boot():
-    reg = Region((0, 0, W * 4, H * 4), W, H, (200, 200, 204))
-    for y in range(0, H, 2):                       # the desktop's grey dither, line by line
-        reg.line([(0, y), (W, y)], (176, 176, 182), 0.5)
-    reg.rect_(70.0, 50.0, 250.0, 150.0, (255, 255, 255), outline=(20, 20, 22), width=1.0)
-    apple(reg, 100.0, 86.0, 26.0, rainbow=True)
-    reg.text("Apple IIGS", "timesbd.ttf", 15.0, 116.0, 80.0, (20, 20, 22), anchor="lm")
-    reg.text("GS/OS", "arialbd.ttf", 9.0, 116.0, 96.0, (20, 20, 22), anchor="lm")
-    reg.rect_(90.0, 120.0, 230.0, 130.0, (255, 255, 255), outline=(20, 20, 22), width=0.8)
-    reg.rect_(91.0, 121.0, 170.0, 129.0, (20, 20, 22))
-    return reg.img.convert("RGB")
+def disk():
+    """The 3.5-inch disk's top, a made-up game's: its shutter's end up."""
+    view = Face("disk", "shell")
+    view.fill(-20.0, 20.0, 60.0, 94.0, C["shutter"])
+    view.fill(-9.0, 5.0, 66.0, 88.0, C["dark"], r=1.2)
+    view.fill(-36.0, 36.0, 3.0, 55.0, C["label"], r=1.4)
+    art = space((444, 192)).convert("RGB")
+    ship(ImageDraw.Draw(art), 130, 98, 2.4, "#FFFFFF", "#FFB23C")
+    (x0, y0), (x1, y1) = view.p(*view.at(-33.0, 37.0)), view.p(*view.at(33.0, 6.0))
+    view.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
+    view.words("ODYSSEY", 9.4, 0.0, 46.0, (30, 34, 48), anchor="mm", face="ariblk.ttf")
+    return view
 
 
-def title():
-    img = space((W * 4, H * 4)).convert("RGB")
-    d = ImageDraw.Draw(img)
-    d.text((W * 2, 64), "ODYSSEY", font=ImageFont.truetype(FONTS + "ariblk.ttf", 150), fill=(255, 214, 70),
-           anchor="mt", stroke_width=6, stroke_fill=(120, 30, 10))
-    ship(d, 360, 470, 6.0, "#FFFFFF", "#FFB23C")
-    d.text((W * 2, 700), "PRESS RETURN TO PLAY", font=ImageFont.truetype(FONTS + "arialbd.ttf", 44),
-           fill=(255, 255, 255), anchor="mm")
-    return img
-
-
-def game():
-    """A moment of Odyssey's play: the ship firing at the asteroids, the score along the top."""
-    img = space((W * 4, H * 4)).convert("RGB")
-    d = ImageDraw.Draw(img)
-    rng = random.Random(5)
-    for _ in range(40):
-        x, y = rng.randrange(W * 4), rng.randrange(H * 4)
-        d.rectangle([x, y, x + 3, y + 3], fill=(255, 255, 255))
-    ship(d, 300, 430, 4.5, "#FFFFFF", "#FFB23C")
-    d.line([(390, 430), (720, 430)], fill=(255, 236, 80), width=8)
-    for ax, ay, r in ((860, 420, 70), (1040, 650, 46), (760, 170, 38)):
-        d.ellipse([ax - r, ay - r, ax + r, ay + r], fill=(140, 96, 70), outline=(90, 60, 44), width=6)
-    font = ImageFont.truetype(FONTS + "consolab.ttf", 44)
-    d.text((40, 44), "SCORE 001250", font=font, fill=(255, 255, 255), anchor="lm")
-    d.text((W * 4 - 40, 44), "SHIPS 3", font=font, fill=(255, 214, 70), anchor="rm")
-    return img
-
-
-def glass(picture, size):
-    """A screen's region: the raster in the middle of the tube's dark border."""
-    w, h = size
-    image = Image.new("RGB", (w, h), (14, 14, 16))
-    rw, rh = round(w * 0.9), round(h * 0.86)
-    image.paste(picture.resize((rw, rh), Image.LANCZOS), ((w - rw) // 2, (h - rh) // 2))
-    return image
-
-
-def disk_side(rect, label):
-    """One side of the 3.5-inch disk, seen looking at it, its shutter's end at the top."""
-    w, l = L.DISK["size"]
-    blue = (40, 44, 52)
-    reg = Region(rect, w, l, blue)
-    reg.rect_(0.0, 0.0, w, l, shade(blue, 0.06), r=2.0)
-    reg.rect_(26.0, 0.0, 64.0, 36.0, (200, 204, 210))               # the shutter
-    reg.rect_(36.0, 6.0, 54.0, 26.0, (40, 38, 44), r=1.5)
-    reg.rect_(37.5, 7.5, 52.5, 24.5, (92, 64, 44), r=1.0)
-    if label:
-        reg.rect_(8.0, 40.0, w - 8.0, l - 6.0, (244, 242, 234), r=1.2)
-        art = space((640, 300)).convert("RGB")
-        da = ImageDraw.Draw(art)
-        ship(da, 200, 160, 3.0, "#FFFFFF", "#FFB23C")
-        x0, y0, x1, y1 = reg.box(10.0, 42.0, w - 10.0, l - 22.0)
-        reg.img.paste(art.resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-        reg.text("ODYSSEY", "ariblk.ttf", 8.0, w / 2, 50.0, (255, 214, 70))
-        reg.text("Apple IIGS  ·  Disk 1", "arialbd.ttf", 3.8, w / 2, l - 13.0, (40, 40, 60))
-    else:
-        reg.circle(w / 2, l * 0.6, 12.0, (176, 180, 186))
-        reg.circle(w / 2, l * 0.6, 3.0, (30, 30, 34))
-    return reg
-
-
-def media_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (14, 14, 16))
-    for name, picture in (("check", check()), ("boot", boot()), ("title", title()), ("game", game())):
-        x, y, w, h = L.MEDIA_REGIONS[name]
-        image.paste(glass(picture, (w, h)), (x, y))
-    disk_side(L.MEDIA_REGIONS["disk_top"], True).paste(image)
-    disk_side(L.MEDIA_REGIONS["disk_bottom"], False).paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", (14, 14, 16)), ("edge", (40, 44, 52))):
-        x, y = L.MEDIA_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "apple2gs_media.png")
-    image.save(path, optimize=True)
-    print(path)
+VIEWS = (front, lip, foot, top, side, back, monitor_foot, monitor_top, monitor_side, monitor_back, drive_front, drive_top, drive_side,
+         keyboard, strip, mouse, mouse_side, disk)
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    print_atlas(out)
-    media_atlas(out)
+    image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
+    for view in VIEWS:
+        view().paste(image)
+    d = ImageDraw.Draw(image)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 20, y - 20, x + 19, y + 19], fill=C[name])
+    for name, picture in (("apple2gs_print.png", image), ("apple2gs_screen.png", S.frame(0))):
+        path = os.path.join(out, name)
+        picture.save(path, optimize=True)
+        print(path)
 
 
 if __name__ == "__main__":

@@ -1,48 +1,252 @@
-"""The Commodore VIC-20's printing, for the console theme's VIC-20 model (tools/console-models/vic20.py).
+"""The VIC-20 card's printing, for the console theme's VIC-20 model (vic20.py). vic20_layout.py has the measurements and
+where each part is in the atlas.
 
-Draws its two atlases, their regions as vic20_layout.py places them. vic20_print.png: the computer seen from above, in
-millimetres as the model's planar UVs map it (each key's top in its colour with its legends, the badge with commodore
-and the gold VIC 20 plate, the power light, the ribs along the back); the cartridge's label (a made-up game, Odyssey);
-the television's front (portable_tv_print.py's, where its layout puts it) and the swatches small parts take their
-colour from. vic20_media.png: the glass's screens, the VIC's 176 x 184 pixels in the middle of its border (the
-screen it starts on, CBM BASIC V2, 3583 BYTES FREE and READY. in blue on white inside the cyan border; the title
-screen of Odyssey) and a black swatch. Run it with the system Python (Pillow):
+Writes two images into a folder:
+- vic20_print.png: the computer seen from above (its grooves, the badge, the POWER plate, the line round the
+  keyboard, the wells, each key's top with its legend), each key's front with its legend, its two ends, its back and a
+  strip with its seam; the television's front; the cartridge's label (a made-up game's, Odyssey) and the edge of its
+  board; swatches. The words and legends are the real ones (vic20_lettering.svg); the sockets' small ones are Arial.
+- vic20_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
+
+cbm_logo() and chars() are here for the cards that draw with them (pet_print.py,
+screens_print.py). Run with the system Python (Pillow):
 
     python tools/console-models/vic20_print.py <out folder>
-
-It writes vic20_print.png and vic20_media.png there.
 """
 
+import math
 import os
-import random
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import portable_tv_layout as SL  # noqa: E402
+import commodore_64_layout as C64  # noqa: E402
+import commodore_64_print as c64_print  # noqa: E402
 import vic20_layout as L  # noqa: E402
-from portable_tv_print import tv_front  # noqa: E402
-from psp_print import ship, space  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from commodore_64_print import tone  # noqa: E402
+from ngage_print import loops_mask  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from vic20_screens import boot_glass  # noqa: E402
+from windows_pc_print import FONTS  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-KEY = rgb(L.COLOURS["key"])
-TAN = rgb(L.COLOURS["tan"])
-WHITE = (244, 242, 236)
-
-
-def top_point(x, y):
-    return x + L.WIDTH / 2, L.DEPTH - y
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+INK = C["ink"]
+PALE = (122, 123, 126)                          # the words on the right end's black plate
 
 
-def slope_top(points, h):
-    """An (x, s) outline on the top, raised h off it, in the top region's millimetres."""
-    return [top_point(x, L.top_point(s, h)[0]) for x, s in points]
+class View(c64_print.View):
+    """The Commodore 64's View, into this card's regions and with this card's words."""
+
+    def __init__(self, name, x0, x1, y0, y1, ground, up=True):
+        super().__init__(L.REGIONS[name] if isinstance(name, str) else name, x0, x1, y0, y1, ground, up)
+
+    def ink(self, name, colour, place):
+        """One of the traced words: place(x, down) stands its points here."""
+        loops = [[self.p(*self.at(*place(*q))) for q in loop] for loop in L.outlines(name)]
+        xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+        x0, y0 = math.floor(min(xs)) - 2, math.floor(min(ys)) - 2
+        size = (math.ceil(max(xs)) + 3 - x0, math.ceil(max(ys)) + 3 - y0)
+        self.img.paste(colour + (255,), (x0, y0), loops_mask(size, lambda x, y: (x - x0, y - y0), loops))
+
+    def rainbow(self, x0, x1, y0, y1, thick=0.68):
+        """The badge's five stripes between two heights, red at the top."""
+        step = (y1 - y0) / (4 + thick)
+        for k, colour in enumerate(L.RAINBOW):
+            self.fill(x0, x1, y1 - k * step - step * thick, y1 - k * step, rgb(colour))
 
 
-# ---- The keys ----------------------------------------------------------------------------------------------------------
+# ---- The computer ----------------------------------------------------------------------------------------------------
+
+def key_colour(key):
+    return C["fkey"] if key.name[0] == "f" and len(key.name) == 2 else C["key"]
+
+
+def key_top(view, key):
+    """A key's top seen from above, with its legend: where the model's planar UVs find them."""
+    (sf, hf), (sb, hb) = key.top
+    length, middle, half = math.hypot(sb - sf, hb - hf), key.x + key.w * L.U / 2, key.w * L.U / 2
+
+    def place(x, down):
+        t = down / length
+        return middle + x, L.deck_point(sb + (sf - sb) * t, hb + (hf - hb) * t)[0]
+    view.poly([place(-half, -2.4), place(half, -2.4), place(half, length + 2.4), place(-half, length + 2.4)], key_colour(key))
+    if L.outlines("t_" + key.name):                             # a little smaller, clear of the round edges
+        view.ink("t_" + key.name, INK, lambda x, down: place(0.95 * x, length / 2 + 0.93 * (down - length / 2)))
+
+
+def grooves(view, case):
+    """The six across the top, stopping short of the badge and the light's plate. The slits through them can't be seen from
+    in front, so they're left out."""
+    w = L.WIDTH / 2
+    for y in L.RIBS:
+        view.fill(-w, w, y - L.RIB / 2, y + L.RIB / 2, tone(0.78, case))
+        view.fill(-w, w, y - L.RIB / 2 - 0.5, y - L.RIB / 2, tone(1.07, case))
+    for plate in (L.BADGE, L.POWER):
+        x0, x1 = plate["x"]
+        view.pill(x0 - 1.5, x1 + 1.5, plate["y"], plate["h"] + 3.0, tone(1.04, case))
+        view.pill(x0 - 0.3, x1 + 0.3, plate["y"], plate["h"] + 0.6, tone(0.72, case))
+        view.pill(x0, x1, plate["y"], plate["h"], C["badge"])
+
+
+def top():
+    """The computer from above."""
+    case, w = C["case"], L.WIDTH / 2
+    view = View("top", -w, w, 0.0, L.DEPTH, case)
+    grooves(view, case)
+    y0, y1 = (L.deck_point(s, 0.0)[0] for s in L.PLATE["s"])
+    x, r = L.PLATE["x"], L.PLATE["r"]
+    view.fill(-x, x, y0, y1, tone(0.84, case), r=r)
+    view.fill(-x + 0.9, x - 0.9, y0 + 0.9, y1 - 0.9, case, r=r - 0.9)
+    for outline in L.WELLS:
+        view.poly([(x, L.deck_point(s, 0.0)[0]) for x, s in outline], C["well"])
+    b = L.BADGE
+    for word, y in (("commodore", b["y"]), ("vic20", b["y"]), ("power", L.POWER["y"])):
+        view.ink(word, INK, lambda x, down, y=y: (x, y - down))
+    view.rainbow(*b["rainbow"], *(b["y"] + s for s in b["stripes"]))
+    for key in L.keyboard():
+        key_top(view, key)
+    return view
+
+
+def fronts(atlas):
+    """Each key's front with its legend, its cell a unit's width by FRONT_TALL down from its top's front edge."""
+    keys = {key.name: key for key in L.keyboard()}
+    for name, rect in C64.front_cells().items():
+        half = keys[name].w * L.U / 2
+        cell = View(rect, -half, half, 0.0, C64.FRONT_TALL, key_colour(keys[name]), up=False)
+        cell.ink("f_" + name, INK, lambda x, down: (x, down))
+        cell.paste(atlas)
+
+
+def end(name, sign):
+    """One of the computer's ends: its grooves' ends and its seam; the right one's sockets, on the plate in its recess."""
+    case = C["case"]
+    view = View(name, 0.0, L.DEPTH, 0.0, L.HEIGHT + 2.8, case)
+    if sign < 0:                                                # seen from its left the front is at the right
+        view.at = lambda y, z, at=view.at: at(L.DEPTH - y, z)
+    view.fill(0.0, L.DEPTH, L.SEAM - 0.5, L.SEAM + 0.5, tone(0.66, case))
+    for y in L.RIBS:
+        view.fill(y - L.RIB / 2, y + L.RIB / 2, L.RIB_END, L.HEIGHT + 2.8, tone(0.72, case))
+    if sign > 0:
+        plate(view)
+    return view
+
+
+def plate(view):
+    """The black plate in the right end's recess: the control port, the power switch's hole, the power socket."""
+    (y0, y1), (z0, z1) = L.RECESS["y"], L.RECESS["z"]
+    view.fill(y0, y1, z0, z1, C["port"], r=L.RECESS["r"])
+    (a, b), (low, high) = L.CONTROL["y"], L.CONTROL["z"]
+    view.poly([(a, high), (b, high), (b - 1.4, low), (a + 1.4, low)], (58, 59, 60))
+    view.poly([(a + 0.8, high - 0.8), (b - 0.8, high - 0.8), (b - 2.4, low + 0.8), (a + 2.4, low + 0.8)], (13, 13, 13))
+    middle = (a + b) / 2
+    for count, z in ((5, 16.6), (4, 13.0)):
+        for k in range(count):
+            view.disc(middle + (k - (count - 1) / 2) * 2.8, z, 0.5, (206, 204, 196))
+    for word, y, z in (("CONTROL", middle, 28.3), ("PORT", middle, 25.0), ("ON", sum(L.SWITCH["y"]) / 2, 28.3),
+                       ("POWER", L.SOCKET["y"] - 1.6, 28.8)):
+        view.words(word, 2.8, y, z, PALE)
+    round_socket(view, L.SOCKET["y"], L.SOCKET["z"], L.SOCKET["r"], 7)
+
+
+def round_socket(view, x, z, r, pins):
+    """A round DIN socket, r across its rim's half: its ring, its face, its key at the top, its pins' holes."""
+    for share, colour in ((1.0, (50, 50, 51)), (0.76, (13, 13, 13)), (0.66, (43, 44, 45))):
+        view.disc(x, z, r * share, colour)
+    view.fill(x - r * 0.14, x + r * 0.14, z + r * 0.42, z + r * 0.7, (13, 13, 13))
+    for k in range(pins):
+        a = math.radians(-90 - 135 + 270 * k / (pins - 1))
+        view.disc(x + r * 0.4 * math.cos(a), z + r * 0.4 * math.sin(a), r * 0.09, (8, 8, 8))
+
+
+def back():
+    """The computer's back, seen from behind: its seam and its two round sockets; the openings are cut."""
+    w = L.WIDTH / 2
+    view = View("back", -w, w, 0.0, L.HEIGHT + 2.8, C["case"])
+    view.at = lambda x, z, at=view.at: at(-x, z)
+    view.fill(-w, w, L.SEAM - 0.5, L.SEAM + 0.5, tone(0.66, C["case"]))
+    for (x, half, foot, high), pins in zip(L.SOCKETS, (5, 6)):
+        view.fill(x - half, x + half, foot + half, high, C["port"])
+        view.disc(x, foot + half, half, C["port"])
+        round_socket(view, x, foot + half, half * 0.8, pins)
+    return view
+
+
+# ---- The television --------------------------------------------------------------------------------------------------
+
+def tv_front():
+    """Its face: the two dials' black plates, the volume knob's ring and the speaker's slots."""
+    tv, face = L.TV, C["tv_front"]                              # greener than its sides: the launcher's light reddens it
+    half, (z0, z1) = tv["width"] / 2, tv["z"]
+    view = View("tv", -half, half, z0, z1, face)
+    pw, ph = tv["plate"]
+    for x, z in tv["dials"]:
+        view.fill(x - pw / 2, x + pw / 2, z - ph / 2, z + ph / 2, (18, 23, 21), r=1.5)
+        for k in range(12):                                     # the channels round the dial
+            a = math.radians(30 * k)
+            view.disc(x + 25.5 * math.cos(a), z + 22.6 * math.sin(a), 0.9, (150, 150, 148))
+    x, z, r, _ = tv["volume"]
+    view.disc(x, z, r + 1.8, tone(0.8, face))
+    x, z, r = tv["speaker"]
+    for k in range(-9, 10):
+        across = math.sqrt(max(0.0, r * r - (k * 4.2) ** 2))
+        view.fill(x - across, x + across, z + k * 4.2 - 0.8, z + k * 4.2 + 0.8, tone(0.8, face))
+    return view
+
+
+# ---- The cartridge ---------------------------------------------------------------------------------------------------
+
+def cartridge():
+    """The cartridge from above, its front (into the port) at the bottom: its label, in the manner of the real ones', for
+    the made-up game."""
+    cart = L.CART
+    w, (half, y0, y1) = cart["width"] / 2, cart["label"]
+    view = View("cart", -w, w, 0.0, cart["depth"], C["cart"])
+    view.fill(-half, half, y0, y1, C["label"])
+    brown, tan = C["brown"], C["tan"]
+    x0, x1, z0, z1 = -half + 5.0, half - 5.0, y0 + 5.0, y1 - 14.0
+    view.words("VIC 20 GAME CARTRIDGE", 5.4, x0 + 1.0, y1 - 7.4, brown, anchor="lm")
+    view.fill(x0, x1, z0, z1, brown, r=2.4)
+    view.fill(x0 + 1.1, x1 - 1.1, z0 + 1.1, z1 - 1.1, C["label"], r=1.6)
+    view.poly([(x0 + 1.1, z1 - 1.1), (22.0, z1 - 1.1), (17.0, z1 - 7.4), (x0 + 1.1, z1 - 7.4)], tan)
+    view.poly([(-14.0, z0 + 1.1), (x1 - 1.1, z0 + 1.1), (x1 - 1.1, z0 + 7.4), (-9.0, z0 + 7.4)], tan)
+    for dx, z in ((0.0, z0 + 17.4), (8.0, z0 + 7.6)):           # the two arrows
+        a = x0 + 4.0 + dx
+        view.poly([(a, z + 2.4), (a + 3.4, z - 2.4), (a + 22.0, z - 2.4), (a + 20.0, z - 6.4), (a + 30.0, z),
+                   (a + 20.0, z + 6.4), (a + 22.0, z + 2.4)], brown)
+    view.words("ODYSSEY", 12.6, 20.0, (z0 + z1) / 2 + 0.6, brown, font="ariblk.ttf")
+    return view
+
+
+def finger():
+    """The edge of its board: green, its contacts gold."""
+    f = L.CART["finger"]
+    view = View("finger", -f["half"], f["half"], 0.0, f["out"], C["board"])
+    for k in range(f["contacts"]):
+        x = (k - (f["contacts"] - 1) / 2) * f["pitch"]
+        view.fill(x - 1.2, x + 1.2, 0.0, f["out"], C["gold"])
+    return view
+
+
+def print_atlas(out):
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
+    for view in (top(), end("right", 1), end("left", -1), back(), tv_front(), cartridge(), finger()):
+        view.place(atlas)
+    fronts(atlas)
+    front = C["front"]                                          # the case's front, a little greener as the television's is
+    strip = View("seams", 0.0, 18.0, 0.0, L.HEIGHT + 2.8, front)
+    strip.fill(0.0, 18.0, L.SEAM - 0.5, L.SEAM + 0.5, tone(0.66, front))
+    strip.place(atlas)
+    d = ImageDraw.Draw(atlas)
+    for name, (x, y) in L.SWATCHES.items():
+        d.rectangle([x - 17, y - 17, x + 17, y + 17], fill=C[name])
+    path = os.path.join(out, "vic20_print.png")
+    atlas.save(path, optimize=True)
+    print(path)
+
+
+# ---- For other cards -------------------------------------------------------------------------------------------------
 
 def cbm_logo(reg, x, y, s, fill, cut):
     """Commodore's mark, s across, its middle at (x, y): the C, and its two flags."""
@@ -58,148 +262,6 @@ def cbm_logo(reg, x, y, s, fill, cut):
                   (x + 0.06 * s, y + bottom)], fill)
 
 
-def graphics(reg, x, y, k):
-    """The two PETSCII graphics under a letter: small squares, each part filled, varying with the key."""
-    rng = random.Random(k)
-    for i in range(2):
-        x0 = x - 3.2 + i * 3.6
-        reg.rect_(x0, y - 1.3, x0 + 2.8, y + 1.3, None, outline=WHITE, width=0.22)
-        kind = rng.randrange(4)
-        if kind == 0:
-            reg.rect_(x0, y - 1.3, x0 + 1.4, y + 1.3, WHITE)
-        elif kind == 1:
-            reg.rect_(x0, y, x0 + 2.8, y + 1.3, WHITE)
-        elif kind == 2:
-            reg.circle(x0 + 1.4, y, 0.8, WHITE)
-        else:
-            reg.line([(x0, y + 1.3), (x0 + 2.8, y - 1.3)], WHITE, 0.25)
-
-
-def key_top(reg, name, outline, colour, legend, k):
-    i = L.KEY_INSET
-    (x0, s0), (x1, s1) = outline[0], outline[2]
-    pts = slope_top([(x0 + i, s0 + i), (x1 - i, s0 + i), (x1 - i, s1 - i), (x0 + i, s1 - i)], L.KEY_HEIGHT)
-    fill = shade(KEY if colour == "brown" else TAN, 0.08)
-    reg.poly(pts, fill)
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    ax, ay, bx, by = min(xs), min(ys), max(xs), max(ys)
-    cx, cy = (ax + bx) / 2, (ay + by) / 2
-    ink = WHITE if colour == "brown" else (74, 52, 30)
-    if not legend:
-        return
-    if name == "cbm":
-        cbm_logo(reg, cx, cy, 7.0, ink, fill)
-        return
-    lines = legend.split("\n")
-    if len(lines) == 1 and len(legend) == 1 and legend.isalpha():
-        reg.text(legend, "arialbd.ttf", 4.6, cx, cy - 2.2, ink)
-        graphics(reg, cx, cy + 3.0, k)
-        return
-    if name.startswith("d") and len(lines) == 3:          # the digits: the shifted symbol, the digit, the colour
-        reg.text(lines[0], "arialbd.ttf", 3.0, cx, cy - 4.2, ink)
-        reg.text(lines[1], "arialbd.ttf", 4.0, cx, cy - 0.6, ink)
-        reg.text(lines[2], "arialbd.ttf", 2.4, cx, cy + 3.6, ink)
-        return
-    if name == "d0":
-        reg.text(lines[0], "arialbd.ttf", 4.0, cx, cy - 2.0, ink)
-        reg.text(lines[1], "arialbd.ttf", 2.2, cx, cy + 2.6, ink)
-        return
-    size = 2.6 if max(len(line) for line in lines) > 3 else 3.6
-    font = "seguisym.ttf" if not legend.isascii() else "arialbd.ttf"
-    for j, line in enumerate(lines):
-        reg.text(line, "seguisym.ttf" if not line.isascii() else font, size, cx,
-                 cy + (j - (len(lines) - 1) / 2) * (size + 0.6), ink)
-
-
-def keys(reg):
-    for k, (name, xu, row, wu, colour, legend) in enumerate(L.KEYS):
-        x0, s0, x1, s1 = L.key_rect(xu, row, wu)
-        key_top(reg, name, [(x0, s0), (x1, s0), (x1, s1), (x0, s1)], colour, legend, k)
-    for name, row, legend in L.FKEYS:
-        x0, s0 = L.FKEYS_X + L.GAP / 2, L.ROW_S[row] + L.GAP / 2
-        x1, s1 = L.FKEYS_X + L.FKEY_W * L.U - L.GAP / 2, L.ROW_S[row] + L.U - L.GAP / 2
-        key_top(reg, name, [(x0, s0), (x1, s0), (x1, s1), (x0, s1)], "tan", legend, 0)
-
-
-# ---- The top -----------------------------------------------------------------------------------------------------------
-
-def badge(reg):
-    (x0, x1), (s0, s1), (p0, p1) = L.BADGE["x"], L.BADGE["s"], L.BADGE["plate"]
-    (_, y1), (_, y0) = top_point(0, L.top_point(s0, 0)[0]), top_point(0, L.top_point(s1, 0)[0])
-    ax, bx = top_point(x0, 0)[0], top_point(p0, 0)[0]
-    h = y1 - y0
-    reg.rect_(ax, y0, bx + h / 2, y1, (20, 20, 22), r=h / 2)
-    cbm_logo(reg, ax + h * 0.8, (y0 + y1) / 2, h * 0.62, (236, 236, 236), (20, 20, 22))
-    reg.text("commodore", "arialbd.ttf", h * 0.72, ax + h * 1.4, (y0 + y1) / 2, (236, 236, 236), anchor="lm")
-    px0, px1 = top_point(p0, 0)[0], top_point(p1, 0)[0]
-    gold = (196, 170, 112)
-    reg.poly([(px0, y0), (px1, y0), (px1 - h * 0.5, y1), (px0 - h * 0.5, y1)], gold)
-    reg.text("VIC", "arialbd.ttf", h * 0.8, px0 + h * 1.6, (y0 + y1) / 2 - h * 0.08, (30, 26, 20))
-    layer = reg.layer()
-    f = ImageFont.truetype(FONTS + "arialbd.ttf", max(1, round(h * 0.8 * reg.sx)))
-    ImageDraw.Draw(layer).text(reg.p(px0 + h * 3.3, (y0 + y1) / 2 - h * 0.08), "20", font=f, fill=gold + (255,),
-                               anchor="mm", stroke_width=max(1, round(0.25 * reg.sx)), stroke_fill=(30, 26, 20, 255))
-    reg.over(layer)
-    reg.text("COMPUTER", "arialbd.ttf", h * 0.22, px0 + h * 2.4, y1 - h * 0.14, (30, 26, 20))
-
-
-def top():
-    reg = Region(L.REGIONS["top"], L.WIDTH, L.DEPTH, CASE)
-    for s in L.RIBS["s"]:                                    # the ribs along the back
-        y = top_point(0, L.top_point(s, 0)[0])[1]
-        reg.line([(4.0, y), (L.WIDTH - 4.0, y)], shade(CASE, -0.16), 0.9)
-        reg.line([(4.0, y + 0.9), (L.WIDTH - 4.0, y + 0.9)], shade(CASE, 0.08), 0.5)
-    badge(reg)
-    lx, ly = top_point(L.LIGHT["x"], L.top_point(L.LIGHT["s"], 0)[0])
-    reg.rect_(lx - 16.0, ly - 3.0, lx + 4.0, ly + 3.0, shade(CASE, -0.05), r=3.0)
-    reg.text("POWER", "arialbd.ttf", 2.6, lx - 7.0, ly, (70, 66, 58))
-    reg.circle(lx, ly, L.LIGHT["r"] + 0.4, (40, 24, 20))
-    reg.circle(lx, ly, L.LIGHT["r"], (110, 26, 22))
-    keys(reg)
-    return reg
-
-
-def label():
-    lw, ld = L.CART["label"]
-    reg = Region(L.REGIONS["label"], lw, ld, rgb(L.COLOURS["cart"]))
-    brown, orange, tan = (90, 52, 30), (214, 120, 40), (226, 184, 120)
-    reg.rect_(2.0, 2.0, lw - 2.0, ld - 2.0, None, outline=brown, width=1.0)
-    for k, colour in enumerate((tan, orange, brown)):                      # the stripes across it, at a slant
-        y = 22.0 + k * 5.0
-        reg.poly([(4.0, y), (lw - 4.0, y - 9.0), (lw - 4.0, y - 5.5), (4.0, y + 3.5)], colour)
-    cbm_logo(reg, 9.0, 9.0, 6.0, (40, 40, 44), rgb(L.COLOURS["cart"]))
-    reg.text("commodore", "arialbd.ttf", 4.4, 14.0, 9.0, (40, 40, 44), anchor="lm")
-    art = space((520, 220))
-    d = ImageDraw.Draw(art)
-    ship(d, 150, 110, 2.6, "#FFFFFF", "#FFB23C")
-    x0, y0, x1, y1 = reg.box(6.0, 34.0, lw - 6.0, ld - 6.0)
-    reg.img.paste(art.convert("RGB").resize((round(x1 - x0), round(y1 - y0)), Image.LANCZOS), (round(x0), round(y0)))
-    reg.text("ODYSSEY", "ariblk.ttf", 9.0, lw / 2 + 14.0, 44.0, (255, 214, 70))
-    return reg
-
-
-def print_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), label(), tv_front()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(SL.COLOURS["bezel"])), ("silver", rgb(SL.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = SL.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    for name, colour in (("red", (255, 40, 30)), ("lit", (255, 60, 40)), ("dark", rgb(L.COLOURS["dark"])),
-                         ("cart", rgb(L.COLOURS["cart"])), ("key", KEY), ("tan", TAN)):
-        x, y = L.SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    path = os.path.join(out, "vic20_print.png")
-    image.save(path, optimize=True)
-    print(path)
-
-
-# ---- The screens -------------------------------------------------------------------------------------------------------
-
-VIC = dict(black=(0, 0, 0), white=(255, 255, 255), red=(182, 31, 33), cyan=(77, 240, 255), purple=(180, 63, 255),
-           green=(68, 226, 55), blue=(26, 52, 255), yellow=(220, 209, 78), orange=(202, 84, 0))
 FONT = ImageFont.truetype(FONTS + "consolab.ttf", 10)
 
 
@@ -212,57 +274,13 @@ def chars(img, col, row, text, ink, scale=1):
         d.text(((col + k * scale) * 8 + 4 * scale, row * 8 + 4 * scale), ch, font=f, fill=ink, anchor="mm")
 
 
-def boot():
-    img = Image.new("RGB", L.VIC_PX, VIC["white"])
-    chars(img, 0, 0, "**** CBM BASIC V2 ****", VIC["blue"])
-    chars(img, 0, 1, "3583 BYTES FREE", VIC["blue"])
-    chars(img, 0, 3, "READY.", VIC["blue"])
-    ImageDraw.Draw(img).rectangle([0, 32, 7, 39], fill=VIC["blue"])
-    return img, VIC["cyan"]
-
-
-def title():
-    img = Image.new("RGB", L.VIC_PX, VIC["black"])
-    d = ImageDraw.Draw(img)
-    rng = random.Random(20)
-    for _ in range(40):
-        d.point((rng.randrange(176), rng.randrange(184)), fill=rng.choice([VIC["white"], VIC["cyan"], VIC["yellow"]]))
-    chars(img, 1, 1, "ODYSSEY", VIC["yellow"], scale=2)
-    chars(img, 2, 4, "A SPACE TRIP", VIC["cyan"])
-    d.ellipse([110, 96, 158, 144], fill=VIC["orange"])
-    d.ellipse([116, 100, 150, 130], fill=VIC["yellow"])
-    d.line([(96, 124), (172, 112)], fill=VIC["white"], width=2)
-    ship(d, 60, 116, 1.4, VIC["white"], VIC["red"])
-    chars(img, 2, 20, "PRESS F1 TO START", VIC["green"])
-    return img, VIC["purple"]
-
-
-def glass(picture_and_border):
-    """A screen's region: the border filling the glass, the VIC's picture in its middle, its pixels wide as a TV draws
-    them."""
-    picture, border = picture_and_border
-    w, h = L.SCREEN_PX
-    image = Image.new("RGB", (w, h), border)
-    pw, ph = round(w * 0.62), round(h * 0.8)
-    image.paste(picture.resize((pw, ph), Image.NEAREST), ((w - pw) // 2, (h - ph) // 2))
-    return image
-
-
-def media_atlas(out):
-    image = Image.new("RGB", (1024, 1024), (0, 0, 0))
-    for name, screen in (("boot", boot()), ("title", title())):
-        x, y, _, _ = L.MEDIA_REGIONS[name]
-        image.paste(glass(screen), (x, y))
-    path = os.path.join(out, "vic20_media.png")
-    image.save(path, optimize=True)
-    print(path)
-
-
 def main(out):
     os.makedirs(out, exist_ok=True)
     print_atlas(out)
-    media_atlas(out)
+    path = os.path.join(out, "vic20_screen.png")
+    boot_glass().save(path, optimize=True)
+    print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(os.path.abspath(sys.argv[1]))
