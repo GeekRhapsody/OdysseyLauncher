@@ -1,4 +1,4 @@
-"""The console theme's computer cards (godot/themes/console/models/systems/<id>.glb): the IBM PC, PC-88, X1, X68000,
+"""The console theme's computer cards (godot/themes/console/models/systems/<id>.glb): the IBM PC, PC-88, X1,
 FM-7, FM Towns, MO5, TO8, SAM Coupé, Spectravideo, ADAM, TRS-80 Color Computer and TRS-80, each from its own
 `<card>_layout.py` (computer_layout.py says what one holds), measured from the real machine.
 

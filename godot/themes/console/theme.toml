@@ -131,7 +131,8 @@ model = "models/systems/pc88.glb"              # built by tools/console-models/c
 model = "models/systems/x1.glb"                # built by tools/console-models/computer.py (x1_layout.py): Sharp's X1 in Rose Red, its keyboard and its CZ-800D display on it; its focused clip opens the cassette deck's door, drops in a cassette (a made-up game), loads it through Hu-BASIC and plays it, then takes the cassette out
 
 [systems.x68000]
-model = "models/systems/x68000.glb"            # built by tools/console-models/computer.py (x68000_layout.py): Sharp's X68000, its twin towers and handle, a CZ-600DE display beside it, its keyboard and mouse; its focused clip slides a disk (a made-up game) edge-on into the first slot, boots Human68k and plays the game, then ejects the disk
+model = "models/systems/x68000.glb"            # built by tools/console-models/x68000.py: Sharp's X68000 (CZ-600C) in office grey, its twin towers in front with the handle up, its CZ-600DE display behind, its keyboard and mouse; its focused clip plays a made-up game on the keys, the drive pushes its disk out, and a disk goes back in and starts it again through Human68k
+video = "videos/x68000.mp4"                    # the display's screen while the clip plays (x68000_video.py)
 
 [systems.fm7]
 model = "models/systems/fm7.glb"               # built by tools/console-models/computer.py (fm7_layout.py): Fujitsu's FM-7, a colour display behind it and a data recorder beside it; its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, loads it from F-BASIC and plays it, then takes the cassette out

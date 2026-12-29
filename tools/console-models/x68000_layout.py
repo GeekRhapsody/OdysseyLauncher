@@ -1,141 +1,181 @@
-"""The X68000 card's measurements (computer.py's card `x68000`; computer_layout.py says what a card holds).
+"""The X68000 card's measurements, shared by its model (x68000.py), its print (x68000_print.py), its screens
+(x68000_screens.py) and its video (x68000_video.py). Millimetres: x to the right from the left tower's side, y back from the
+towers' fronts, z up from the table.
 
-Sharp's X68000 (CZ-600C, 1987) in office grey, its keyboard, its mouse and a CZ-600DE display: the unit 155 x 270 x 364
-mm, the keyboard 463 x 196 x 33 and the mouse 105 x 73 x 32 (Sharp's figures as listed), the display about 380 x 400 x
-370 (scaled from photographs); the parts placed from photographs. The unit: two towers on a darker plinth, the round
-handle rising from the gap between them, two bridges joining them; the left tower's two vertical 5.25-inch slots with
-their lights, X68000 at its top; the right tower's HIGH RESO, TIMER and POWER lights and SHARP; on the plinth the jacks
-and the red rocker. The display beside it on its tilt stand; the keyboard in front of the display (the function row,
-the main block with its large RETURN, the editing block with the cursor keys, the keypad), the mouse at its right.
+Sharp's X68000, the first model (CZ-600C, 1987), in office grey (CZ-600CE), its display (CZ-600DE), its keyboard and its mouse
+that turns into a trackball.
 
-The clip: a disk (a made-up game) slides edge-on into the left tower's first slot and the drive's light flickers while
-Human68k loads it; the game's title, and the game played on the cursor keys and the space bar; the disk is ejected and
-goes.
+The towers come from six photographs whose cameras were solved together (medians 0.4 to 0.9 of a pixel), three of a CZ-600C and
+three of an ACE-HD, whose case is the same but for its badge and its first lamp's name; scaled by Sharp's 155 x 270 x 364 mm
+(the grilles' own depth then agrees with the 270). The display comes from its front, its two sides and the catalogue's
+photograph of the whole set, which gives its size beside the towers: its glass comes out 354 mm across the corners, a 15-inch
+tube's. The keyboard comes from two photographs, scaled by the keys' 19.05 mm: it comes out 465 x 196 mm, where 463 x 196 is
+recorded. The mouse is its recorded 105 x 73 x 32 mm, its shape from close photographs.
+
+The display is drawn at DISPLAY["k"] of its size and set back: the computer is the star of its card.
 """
 
-NAME = "X68000"
-YAW, PITCH = -26.0, 18.0
+import os
+import re
 
-COLOURS = dict(case="#A2A39E", plinth="#7E8180", handle="#757B7E", red="#D8402E", kbd="#8C9192", key="#B8BCBA",
-               ink="#333333", mouse="#97A3A6", monitor="#C9CBC6", panel="#B4B6B1", dark="#2A2A2C", slot="#1A1A1C",
-               lit="#FF3A2C", green="#3AE060", sleeve="#141416", label="#F2F0E8", cable="#8C9192")
+# ---- The towers ------------------------------------------------------------------------------------------------------
+WIDE, DEEP, HIGH = 155.0, 270.0, 364.0
+LEFT, RIGHT = (0.0, 67.0), (88.0, 155.0)                         # the towers' sides
+CORNER = 10.5                                                    # their upright corners
+FOOT = 34.6                                                      # their feet, over the plinth's neck
+SEAM = 31.5                                                      # the front moulding's joint
+SCOOPS = dict(left=(124.4, 143.5), right=(292.7, 313.2), deep=7.1)
+SLOT_X = (19.3, 47.4)
+SLOT_Z, SLOT_WIDE = (65.7, 202.3), 3.4
+DOTS_Z, NUMBERS_Z, EJECT_Z = 217.6, 210.4, 49.6                  # the drives' lamps, their numbers, their buttons
+LAMPS_X, LAMPS_Z = (102.1, 120.2, 138.3), 303.4                  # HIGH RESO., TIMER, POWER
+BADGE = (18.2, 51.2, 301.3, 306.9)                               # X68000: its sides, its foot and top
+MAKER = (109.1, 133.7, 48.0, 51.6)                               # SHARP
 
-TX = (152.0, 222.0, 236.0, 307.0)                          # the left tower's sides, the right tower's
-SLOT_X = (173.0, 201.0)
-SLOT_Z = (171.0, 303.0)
+GRILLES = dict(left=(10.5, 57.4), right=(98.0, 144.0), y=(27.0, 261.0))
+RIBS = 7.2                                                       # the ribs' pitch along a grille
+BUTTONS = ((106.2, 36.5), (106.2, 62.4), 4.6)                    # RESET, INTERRUPT, and their size
 
-BLOCKS = [
-    dict(shape=("box", TX[0], TX[3], 0.0, 270.0, 0.0, 31.0), round=3.0, colour="plinth",
-         faces=dict(front=[("circle", 14.0, 15.0, 3.0, "dark"), ("text", "PHONES", "arialbd.ttf", 2.0, 14.0, 24.0,
-                                                                       "#DDDDDD"),
-                           ("rect", 26.0, 10.0, 46.0, 20.0, "dark", 2.0), ("text", "JOY STICK 1", "arialbd.ttf", 1.8,
-                                                                             36.0, 24.0, "#DDDDDD"),
-                           ("rect", 72.0, 6.0, 82.0, 25.0, "red", 1.5), ("text", "POWER", "arialbd.ttf", 1.8, 77.0,
-                                                                          28.0, "#DDDDDD"),
-                           ("circle", 102.0, 15.0, 4.0, "dark"), ("circle", 122.0, 15.0, 3.6, "dark"),
-                           ("circle", 140.0, 15.0, 3.6, "dark")])),
-    dict(shape=("box", TX[0], TX[1], 0.0, 270.0, 31.0, 364.0), round=4.0, colour="case",
-         cuts=[(x - 1.6, x + 1.6, -5.0, 60.0, SLOT_Z[0], SLOT_Z[1]) for x in SLOT_X],
-         faces=dict(front=[("text", "X68000", "arialbi.ttf", 7.0, 35.0, 14.0, "ink"),
-                           ("text", "0", "arialbd.ttf", 2.6, SLOT_X[0] - TX[0], 47.0, "ink"),
-                           ("text", "1", "arialbd.ttf", 2.6, SLOT_X[1] - TX[0], 47.0, "ink"),
-                           ("circle", SLOT_X[0] - TX[0], 54.0, 1.6, "#5A1A16"),
-                           ("circle", SLOT_X[1] - TX[0], 54.0, 1.6, "#5A1A16"),
-                           ("line", [(4.0, 150.0), (66.0, 150.0)], "plinth", 1.2),
-                           ("rect", SLOT_X[0] - TX[0] - 5.0, 202.0, SLOT_X[0] - TX[0] + 5.0, 210.0, "plinth", 1.5),
-                           ("rect", SLOT_X[1] - TX[0] - 5.0, 202.0, SLOT_X[1] - TX[0] + 5.0, 210.0, "plinth", 1.5),
-                           ("text", "EJECT", "arialbd.ttf", 2.0, 35.0, 216.0, "ink")],
-                    top=[("slots", 8.0, 30.0, 62.0, 240.0, 14, "plinth")])),
-    dict(shape=("box", TX[2], TX[3], 0.0, 270.0, 31.0, 364.0), round=4.0, colour="case",
-         faces=dict(front=[("text", "HIGH RESO", "arialbd.ttf", 2.0, 14.0, 30.0, "ink"),
-                           ("text", "TIMER", "arialbd.ttf", 2.0, 36.0, 30.0, "ink"),
-                           ("text", "POWER", "arialbd.ttf", 2.0, 57.0, 30.0, "ink"),
-                           ("circle", 14.0, 36.0, 1.5, "#1E4A2A"), ("circle", 36.0, 36.0, 1.5, "#1E4A2A"),
-                           ("circle", 57.0, 36.0, 1.6, "green"),
-                           ("text", "SHARP", "arialbd.ttf", 5.0, 35.5, 316.0, "ink")],
-                    top=[("circle", 18.0, 250.0, 4.0, "plinth"), ("circle", 50.0, 250.0, 4.0, "plinth"),
-                         ("text", "RESET   INTERRUPT", "arialbd.ttf", 1.8, 35.0, 258.0, "ink"),
-                         ("slots", 8.0, 30.0, 62.0, 230.0, 14, "plinth")])),
-    dict(shape=("box", TX[1] - 1.0, TX[2] + 1.0, 10.0, 260.0, 336.0, 348.0), round=2.0, colour="case"),
-    dict(shape=("box", TX[1] - 1.0, TX[2] + 1.0, 10.0, 260.0, 40.0, 52.0), round=2.0, colour="case"),
-    dict(shape=("box", -230.0, 110.0, 70.0, 330.0, 0.0, 22.0), round=6.0, colour="monitor"),
-    dict(shape=("profile", -291.5, 171.5, [(-236.0, 0.0), (-40.0, 0.0), (-40.0, 33.0), (-56.0, 33.0), (-228.0, 20.0),
-                                           (-236.0, 15.0)]), round=3.0, colour="kbd",
-         faces=dict(top=[("text", "SHARP", "arialbd.ttf", 5.0, 30.0, 14.0, "ink"),
-                         ("text", "X68000", "arialbi.ttf", 6.0, 420.0, 186.0, "ink")])),
-    dict(shape=("box", 196.0, 268.0, -205.0, -100.0, 0.0, 30.0), round=12.0, colour="mouse",
-         faces=dict(top=[("line", [(36.0, 4.0), (36.0, 34.0)], "kbd", 0.8), ("line", [(4.0, 34.0), (68.0, 34.0)],
-                                                                              "kbd", 0.8)])),
-]
+HANDLE = dict(x=78.0, y=(64.8, 206.5), top=397.3, foot=38.0, r=5.6, turn=22.0)      # popped up
+POSTS = ((40.5, 301.0), (40.5, 102.0), (229.5, 301.0))           # what joins the towers: (y, z)
+POST_R = 9.6
 
+PLINTH = dict(high=30.0, r=10.0, front=0.9, neck=3.0)
+RECESS = [(64.0, 0.9), (68.0, 2.0), (72.0, 5.0), (75.0, 7.2), (81.0, 7.5), (85.0, 6.0), (87.5, 3.0), (88.6, 0.9)]
+SWITCH = (75.9, 79.2, 1.8, 4.7, 27.4)                            # the red bar: its sides, its front, its foot and top
+JACKS = dict(phones=(19.9, 17.4), joystick=(47.0, 17.4), volume=(99.3, 17.4), keyboard=(118.3, 17.4), mouse=(135.9, 17.4))
+
+# ---- The keyboard, from its front left corner on the table --------------------------------------------------------------
 U = 19.05
-X0 = -60.0 - 219.0
-S5 = 8.0
-S = [S5 + 4 * U, S5 + 3 * U, S5 + 2 * U, S5 + U, S5]
-FROW = S5 + 5 * U + 4.0
-ED = 15.5                    # the editing block's left edge, in U
-KP = 19.0                    # the keypad's
+KEYBOARD = dict(wide=465.0, deep=196.0, at=(-302.0, -260.0), left=10.8,
+                side=[(0.0, 2.0), (0.0, 7.0), (4.0, 11.0), (12.0, 13.6), (190.0, 31.0), (196.0, 27.0), (196.0, 2.0)])
+DECK = (12.0, 13.6, (31.0 - 13.6) / (190.0 - 12.0))              # it starts at y, at z, and rises so much a millimetre
+ROW_Y = (156.8, 130.1, 111.05, 92.0, 72.95, 53.9)                # the rows' middles, from the front
+F_ROW = 153.0
+ED, KP = 15.93, 19.3                                             # the cursor block's left edge and the keypad's, in keys
+KEY = dict(high=(9.0, 8.6, 7.6, 7.2, 7.4, 8.0), top=(12.4, 14.2))      # each row's height off the deck
+LED_KEYS = ("かな", "ローマ字", "コード入力", "CAPS", "INS", "ひらがな", "全角")
+MOVING = {"⇦": "left", "⇨": "right", "Z": "punch", "X": "kick"}
 
-KEYBOARD = dict(
-    origin=(0.0, -224.0, 21.0), slope=4.6, U=U, gap=1.2, height=8.0, taper=2.0, ink="ink", legend=2.8, ground="kbd",
-    rows=[
-        dict(s=FROW, x=X0, depth=14.0, keys=[("BREAK", 1, "key"), ("COPY", 1, "key"), (None, 0.5)]
-             + [(f"F{k}", 1.3, "key") for k in range(1, 6)] + [(None, 0.25)]
-             + [(f"F{k}", 1.3, "key") for k in range(6, 11)] + [(None, 0.25), ("かな", 1, "key"), ("ローマ字", 1, "key"),
-                                                                ("コード", 1, "key"), ("CAPS", 1, "key"),
-                                                                ("記号", 1, "key"), ("登録", 1, "key"),
-                                                                ("HELP", 1, "key")]),
-        dict(s=S[0], x=X0, keys=[("ESC", 1, "key")] + [(c, 1, "key") for c in "1234567890-^¥"]
-             + [("BS", 1, "key"), (None, 0.5), ("HOME", 1, "key"), ("INS", 1, "key"), ("DEL", 1, "key"), (None, 0.5),
-                ("CLR", 1, "key"), ("/", 1, "key"), ("*", 1, "key"), ("-", 1, "key")]),
-        dict(s=S[1], x=X0, keys=[("TAB", 1.75, "key")] + [(c, 1, "key") for c in "QWERTYUIOP@["]
-             + [("↵", 1.25, "key", 2), (None, 0.5), ("ROLL\nUP", 1, "key"), ("ROLL\nDOWN", 1, "key"),
-                ("UNDO", 1, "key"), (None, 0.5), ("7", 1, "key"), ("8", 1, "key"), ("9", 1, "key"),
-                ("+", 1, "key")]),
-        dict(s=S[2], x=X0, keys=[("CTRL", 1.75, "key")] + [(c, 1, "key") for c in "ASDFGHJKL;:]"]
-             + [(None, 1.25), (None, 0.5), ("⇦", 1, "key", 2), ("⇧", 1, "key"), ("⇨", 1, "key", 2), (None, 0.5),
-                ("4", 1, "key"), ("5", 1, "key"), ("6", 1, "key"), ("=", 1, "key")]),
-        dict(s=S[3], x=X0, keys=[("SHIFT", 2.25, "key")] + [(c, 1, "key") for c in "ZXCVBNM,./_"]
-             + [("SHIFT", 1.75, "key"), (None, 0.5), (None, 1), ("⇩", 1, "key"), (None, 1), (None, 0.5),
-                ("1", 1, "key"), ("2", 1, "key"), ("3", 1, "key"), ("ENTER", 1, "key", 2)]),
-        dict(s=S[4], x=X0, keys=[(None, 2.25), ("ひらがな", 1, "key"), ("XF1", 1.25, "key"), ("XF2", 1.25, "key"),
-                                 (" ", 4, "key"), ("XF3", 1.25, "key"), ("XF4", 1.25, "key"), ("XF5", 1.25, "key"),
-                                 ("全角", 1, "key"), (None, 1.0), ("OPT.1", 1.5, "key"), ("OPT.2", 1.5, "key"),
-                                 (None, 0.5), ("0", 1, "key"), (",", 1, "key"), (".", 1, "key")]),
-    ])
+# ---- The display, its own millimetres from the middle of its foot's front edge ------------------------------------------
+DISPLAY = dict(k=0.82, at=(-170.0, 46.0), half=195.0, high=341.0, seam=114.0,
+               rings=[(2.0, 186.0, 26.0, 333.0, 18.0), (9.0, 194.0, 21.0, 340.0, 22.0), (114.0, 195.0, 20.0, 341.0, 22.0),
+                      (131.0, 193.0, 20.0, 339.0, 22.0), (146.0, 189.0, 20.0, 321.0, 20.0), (348.0, 170.0, 30.0, 295.0, 18.0),
+                      (354.0, 164.0, 36.0, 289.0, 14.0)],
+               frame=(156.5, 79.2, 325.8, 12.0), glass=(143.2, 101.4, 310.9, 9.0), sunk=9.0, bulge=7.0,
+               foot=(150.0, 34.0, 300.0))
+DOOR = (-135.3, 95.6, 22.0, 63.0)
+LED_PANEL = (95.6, 134.0)
+PILL = (154.8, 45.4, 40.0, 17.0)
+SENSOR = (-151.0, 43.6, 17.0, 11.5)
 
-DISPLAY = dict(at=(-60.0, 40.0, 22.0), size=(380.0, 345.0, 70.0), back=(300.0, 260.0, 320.0), radius=14.0,
-               colour="monitor", glass=(296.0, 222.0), glass_at=(0.0, 188.0), recess=24.0, bulge=8.0, frame=14.0,
-               corner=12.0, back_dz=8.0,
-               faces=dict(front=[("rect", 6.0, 298.0, 374.0, 339.0, "panel", 3.0),
-                                 ("text", "SHARP", "arialbd.ttf", 6.0, 40.0, 318.0, "ink"),
-                                 ("text", "CZ-600DE", "arialbd.ttf", 3.0, 80.0, 318.0, "ink", "lm"),
-                                 ("dots", 230.0, 310.0, 330.0, 326.0, 5, 1, 3.0, "dark"),
-                                 ("rect", 344.0, 308.0, 360.0, 328.0, "red", 2.0)]))
+# ---- The mouse and the disk --------------------------------------------------------------------------------------------
+MOUSE = dict(at=(222.0, -108.0), turn=-8.0, long=105.0, wide=73.0, nose=55.0, body=19.0, dome=32.0, split=22.0)
+DISK = dict(size=133.3, thick=1.7, out=46.0, wait=60.0)
 
-SEAT = (SLOT_X[0], 76.0, (SLOT_Z[0] + SLOT_Z[1]) / 2)
-OUT = -150.0
-MEDIA = dict(kind="box", size=(133.0, 133.0, 1.6), seat=SEAT, turn=(0.0, 90.0, 0.0), colour="sleeve",
-             label=[("circle", 66.5, 66.5, 19.0, "#08080A"), ("circle", 66.5, 66.5, 14.0, "#5A5A5E"),
-                    ("rect", 64.0, 100.0, 69.0, 118.0, "#08080A", 2.0),
-                    ("rect", 14.0, 6.0, 119.0, 40.0, "label", 1.0), ("logo", 18.0, 8.0, 115.0, 38.0)],
-             keys=[(0, dict(y=OUT, scale=0.0)), (8, dict(y=OUT, scale=0.0)), (16, dict(y=OUT)), (32, dict(y=0.0)),
-                   (198, dict(y=0.0)), (206, dict(y=-60.0)), (212, dict(y=-60.0)),
-                   (224, dict(y=-90.0, z=40.0, scale=0.0))])
+# ---- Colours ---------------------------------------------------------------------------------------------------------
+COLOURS = dict(case="#AAB4AF", front="#A1B49E", top="#BCC2AB", inner="#6B7370", neck="#666C69", post="#8E9793",
+               handle="#98A19C", plinth="#818883", plinth_front="#75836F", plinth_top="#878D83", red="#D8452F", cream="#B9AF8C",
+               knob="#8F8B76", dark="#1D1F1F", deck="#A5A58C", deck_front="#A3A88C", well="#96957D", key="#BBB492",
+               key_side="#ADAD88", ink="#33352F", display="#A9B2AB", display_front="#A3B095", display_foot="#8A928B",
+               recess="#9BA78F", mouse="#A8A88F", mouse_dome="#AEAE95", cord="#8D9087", plug="#6F736C", disk="#1B1B1E",
+               label="#E8E4D8", hub="#07070A", green="#5CF24A", lamp="#62C858", turned="#A6B4A6", leftward="#A9B392",
+               mouse_front="#A3AA8A", ruby="#FF3B45", glass="#0A0C10")
 
-LIGHTS = [dict(name="drive_light", at=(SLOT_X[0], -0.1, 364.0 - 54.0), face="front", size=(3.0, 3.0), colour="lit",
-               on=[(34, 92, "flicker"), (196, 204, "flicker")])]
+# ---- The atlas: a region shows a box in millimetres --------------------------------------------------------------------
+ATLAS = 2048
+FRONT_BOX = (0.0, WIDE, 31.0, HIGH)
+PLINTH_BOX = (0.0, WIDE, 0.0, 31.0)
+TOP_BOX = (0.0, WIDE, 0.0, DEEP)
+BACK_BOX = (0.0, WIDE, 0.0, HIGH)
+SIDE_BOX = (0.0, 120.0, 31.0, HIGH)
+KEYS_BOX = (0.0, KEYBOARD["wide"], 0.0, KEYBOARD["deep"])
+DISPLAY_BOX = (-195.0, 195.0, 0.0, 345.0)
+VENTS_BOX = (110.0, 354.0, 20.0, 345.0)
+MOUSE_BOX = (-36.5, 36.5, -52.5, 52.5)
+DISK_BOX = (0.0, 133.3, 0.0, 133.3)
+REGIONS = dict(front=(4, 4, 527, 1132), top=(535, 4, 527, 918), plinth=(1066, 4, 930, 186), back=(1066, 194, 372, 874),
+               vents=(1442, 194, 270, 360), side=(1716, 194, 328, 700), display_back=(1442, 898, 270, 239),
+               keys=(4, 1144, 1350, 568), display=(1362, 1144, 663, 586), mouse=(4, 1720, 219, 315), disk=(230, 1720, 293, 293))
+SWATCHES = {name: (556 + 44 * (k % 18), 1764 + 44 * (k // 18)) for k, name in enumerate(COLOURS)}
 
-CABLES = [dict(points=[(229.0, 40.0, 344.0), (229.0, 40.0, 374.0), (229.0, 230.0, 374.0), (229.0, 230.0, 344.0)], r=8.0,
-               colour="handle"),
-          dict(points=[(232.0, -100.0, 18.0), (226.0, -80.0, 4.0), (190.0, -66.0, 4.0), (168.0, -60.0, 20.0)], r=1.8,
-               colour="cable")]
+# ---- The screen ------------------------------------------------------------------------------------------------------
+GAME = ("Stormfist (Europe)", "megadrive")                       # a made-up game (tools/made-up-games)
+GAME_PX, SCREEN_PX = (320, 224), (640, 468)                      # the game's picture, twice its size on the glass
 
-PRESS = {"⇦": (122, 170), "⇨": (134, 180), "⇧": (110, 150), "⇩": (144,), " ": (100, 128, 160, 188)}
+# ---- The clip: frames at FPS (the video follows them) ------------------------------------------------------------------
+# It starts on the game's title, its disk in the drive: what the machine shows with no disk isn't in any source found.
+FPS = 30
+LENGTH = 300                   # 10 s
+START = 16                     # the game's title until here
+OVER = 148                     # the game until here; the disk's ejected
+EJECT = (150, 160, 170, 184)   # the drive pushes the disk out until; it waits; it's taken away until
+LOAD = (190, 198, 204, 222)    # a disk appears; waits; slides in until, the drive drawing in its last part
+BOOT, TITLE = 230, 276         # Human68k's lines; the title again
+READS = (224, 274)             # the drive's lamp flickers
+PRESSES = dict(left=((56, 66),), right=((22, 34), (78, 90), (112, 122)), punch=((36, 41), (92, 97), (124, 129)), kick=((68, 73), (102, 107)))
 
-SCREEN = dict(px=(512, 256), palette=None, ink="#FFFFFF", paper="#101830", border=("#000000", 0.05),
-              prompt="PUSH START",
-              boot=["X68000 IPL-ROM", "", "Insert a disk into drive 0"],
-              load=["Human68k version 3.02", "Copyright 1987-93 SHARP/Hudson", "", "A>STORMFST", "Loading..."],
-              game=("Stormfist (Europe)", "megadrive"))
-SHOW = [(40, 74, "load"), (74, 98, "title"), (98, 196, "game")]
+
+def deck(s, h=0.0):
+    """The keyboard's deck s from its front: its height, h over it."""
+    y, z, rise = DECK
+    return z + (s - y) * rise + h
+
+
+def keys():
+    """Every key: (legend, x0, x1, y0, y1, row): its cell on the keyboard."""
+    out = []
+
+    def row(r, x, legends):
+        for legend, wide in legends:
+            if legend is not None:
+                out.append((legend, KEYBOARD["left"] + x * U, KEYBOARD["left"] + (x + wide) * U, ROW_Y[r] - U / 2, ROW_Y[r] + U / 2, r))
+            x += wide
+    ones = lambda letters: [(c, 1) for c in letters]  # noqa: E731
+    row(0, 0.0, [("BREAK", 1), (None, 0.22), ("COPY", 1)])
+    for k in range(10):
+        x = KEYBOARD["left"] + (2.58 + 1.235 * k + (0.32 if k > 4 else 0.0)) * U
+        out.append((f"F{k + 1}", x, x + 1.2 * U, F_ROW - 6.6, F_ROW + 6.6, 0))
+    row(0, ED, ones(LED_KEYS[:3]))
+    row(0, KP, [("CAPS", 1), ("記号入力", 1), ("登録", 1), ("HELP", 1)])
+    row(1, 0.0, [("ESC", 1)] + ones("1234567890-^¥") + [("BS", 1.35)])
+    row(2, 0.0, [("TAB", 1.5)] + ones("QWERTYUIOP@["))
+    row(3, 0.0, [("CTRL", 1.75)] + ones("ASDFGHJKL;:]"))
+    row(4, 0.0, [("SHIFT", 2.25)] + ones("ZXCVBNM,./_") + [("SHIFT ", 2.1)])
+    row(5, 1.65, [("ひらがな", 1), ("XF1", 1.25), ("XF2", 1.25), (" ", 3.5), ("XF3", 1.5), ("XF4", 1.25), ("XF5", 1.25), ("全角", 1)])
+    row(1, ED, [("HOME", 1), ("INS", 1), ("DEL", 1)])
+    row(2, ED, [("ROLL\nUP", 1), ("ROLL\nDOWN", 1), ("UNDO", 1)])
+    row(3, ED, [(None, 1), ("⇧", 1)])
+    row(4, ED, [(None, 1), ("⇩", 1)])
+    row(5, ED, [("OPT.1", 1.5), ("OPT.2", 1.5)])
+    for r, line in enumerate(("7 8 9 +", "4 5 6 =", "1 2 3", "0 , .")):
+        row(2 + r, KP, ones(line.split()))
+    row(1, KP, [("CLR", 1), ("/", 1), ("*", 1), ("-", 1)])
+    tall = lambda legend, x, wide, r: out.append((legend, KEYBOARD["left"] + x * U, KEYBOARD["left"] + (x + wide) * U,  # noqa: E731
+                                                  ROW_Y[r + 1] - U / 2, ROW_Y[r] + U / 2, r))
+    tall("RETURN", 13.75, 1.6, 2)
+    tall("⇦", ED, 1, 3)
+    tall("⇨", ED + 2, 1, 3)
+    tall("ENTER", KP + 3, 1, 4)
+    return out
+
+
+def key_top(key):
+    """The box a key's top fills on the keyboard, seen from above."""
+    legend, x0, x1, y0, y1, row = key
+    w, h = KEY["top"]
+    ex, ey = (U - w) / 2, (U - h) / 2
+    if y1 - y0 < U - 1.0:                              # a function key
+        return x0 + 1.5, x1 - 1.5, y0 + 2.2, y1 - 1.6
+    grow = 2.5 if x1 - x0 > U + 1.0 and legend not in ("SHIFT", "SHIFT ", " ", "RETURN") else 0.0
+    return x0 + ex + grow, x1 - ex - grow, y0 + ey - 0.4, y1 - ey + 0.8
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def maker():
+    """SHARP's loops, [(x, down)] over its height, from x68000_lettering.svg."""
+    with open(os.path.join(HERE, "x68000_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(r'<path id="sharp" d="([^"]*)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()] for loop in d.split("z") if loop.strip()]
