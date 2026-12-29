@@ -1,4 +1,4 @@
-"""The portable television seven of the console theme's cards share: the measurements portable_tv_print.py (which draws
+"""The portable television six of the console theme's cards share: the measurements portable_tv_print.py (which draws
 its front) and portable_tv.py (which builds it) read. Plain Python: Blender's Python imports it too.
 
 Millimetres: x from its middle (left to right), y back, z up from the table. A made-up 1980s portable (the Odyssey

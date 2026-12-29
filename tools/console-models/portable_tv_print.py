@@ -1,4 +1,4 @@
-"""The front of the portable television seven of the console theme's cards share (portable_tv.py), drawn where
+"""The front of the portable television six of the console theme's cards share (portable_tv.py), drawn where
 portable_tv_layout.py puts it in a card's `print` texture. Run by the cards' own print scripts, with the system Python
 (Pillow).
 """

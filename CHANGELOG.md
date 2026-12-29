@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's VIC-20 has been remade to match the real one, including the symbols on its keys and its rainbow badge. The computer is larger, and the small television behind it now moves smoothly while a made-up game is played from a cartridge.
 - The Console theme's BBC Micro has been remade to match the real one, including the lettering on its keys and its owl badge. The keyboard is easier to see, and the disk drive is now beside the computer instead of under the monitor. Its screen moves smoothly while a made-up game loads from a floppy and is played.
 - The Console theme's Apple II has been remade to match the real one, including its beige case, its keys and the black fronts of its two disk drives. Its green screen now moves smoothly as a made-up game loads from a floppy, line by line, and is played with the arrow keys.
 - The Console theme's Desktop Apps laptop has been remade from the measurements of a real one. It's larger, its screen shows a desktop of big shortcuts, and while it's focused a made-up game opens from its shortcut and plays smoothly as the keys go down.
