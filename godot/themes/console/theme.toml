@@ -368,7 +368,8 @@ model = "models/systems/vic20.glb"             # built by tools/console-models/v
 video = "videos/vic20.mp4"                     # drawn by tools/console-models/vic20_video.py: the screen through the clip (the start-up screen, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.zx81]
-model = "models/systems/zx81.glb"              # built by tools/console-models/zx81.py: a ZX81 and the ZX Spectrum's portable television; its focused clip types LOAD "" and loads a game through its flickering bands
+model = "models/systems/zx81.glb"              # built by tools/console-models/zx81.py: a ZX81 with its 16K RAM pack in front of a small portable television; its focused clip types LOAD "" and loads a game (Odyssey) from tape, steers its ship for a moment, then switches off and on again
+video = "videos/zx81.mp4"                      # drawn by tools/console-models/zx81_video.py: the television's picture through the clip, the tape's bands included, played on the glass's video material
 
 # The generic MSX shares MSX1's card.
 [systems.msx]
