@@ -122,7 +122,8 @@ model = "models/systems/desktop.glb"          # built by tools/console-models/de
 video = "videos/desktop.mp4"                  # drawn by tools/console-models/desktop_video.py: the screen through the clip (a made-up desktop of shortcuts, Odyssey in its window, its title and its play, the desktop again), played on the glass's video material
 
 [systems.pc]
-model = "models/systems/pc.glb"                # built by tools/console-models/computer.py (pc_layout.py): the IBM PC 5150, its 5151 display on it and its Model F keyboard; its focused clip opens drive A's latch, slides in a disk (a made-up game) and shuts it, loads from DOS's prompt and plays the game in green on the keypad's arrows, then takes the disk out
+model = "models/systems/pc.glb"                # built by tools/console-models/pc.py: the IBM Personal Computer (5150), its 5151 display on it and its Model F keyboard in front; its focused clip swings up drive A's flap, slides in a disk (a made-up game) and shuts it, starts the game at DOS's prompt and plays it in green characters on the keypad's arrows, then lists the disk and takes it out
+video = "videos/pc.mp4"                        # the display's screen while the clip plays (pc_video.py)
 
 [systems.pc88]
 model = "models/systems/pc88.glb"              # built by tools/console-models/computer.py (pc88_layout.py): NEC's PC-8801mkII SR, its keyboard and a PC-KD851 display on it; its focused clip turns DRIVE 1's latch, slides in a disk (a made-up game), runs it from N88-BASIC and plays it on the arrows, then takes the disk out

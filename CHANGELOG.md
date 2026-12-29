@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's IBM PC has been remade to match the real one, including its two black disk drives, its IBM badges and the white and grey keys of its keyboard. It's also larger, and its green screen now moves smoothly while a made-up game loads from a floppy and is played in text characters.
 - The Console theme's MSX2 has been remade to match a real one, and it's now a Philips NMS 8250: a desktop case with a disk drive in its front, a separate keyboard, and a Philips monitor on top. The screen moves smoothly while a made-up game is played and loaded from its disk.
 - The Console theme's X68000 has been remade to match the real one, including the lettering on its case and keys. Its two towers, with the carrying handle up, are larger and now stand in front of the monitor, and the screen moves smoothly while a made-up fighting game is played and loaded from its disk.
 - The Console theme's Macintosh has been remade to match the real one, including its beige case and brown-grey keys. It's also larger, and its screen now moves smoothly as it starts up from a floppy and runs a made-up game, played with the mouse.
