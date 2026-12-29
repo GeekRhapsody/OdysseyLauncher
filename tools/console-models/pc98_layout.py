@@ -59,12 +59,13 @@ CORD_AT = -150.0                                                 # where the cor
 # ---- The disk ----------------------------------------------------------------------------------------------------------------------
 DISK = dict(size=133.35, thick=1.7, inside=5.0, wait=50.0, x=107.5)
 
-# ---- Colours: the launcher's lights redden what faces the viewer, so those are greener --------------------------------------------------
-COLOURS = dict(case="#D3D094", case_side="#C9C294", case_top="#C2B889", lid="#B3AF9E", lid_top="#A6A08B", back="#B9B49C", skirt="#BFBC88",
-               band="#4B4640", groove="#8A8666", hole="#14130F", gap="#38352B", drive="#D4CD94", drive_dark="#100F0C", lever="#DBD8A6", power="#6E6654",
-               lens="#3E0F0C", red="#FF3A2C", dim="#26352A", green="#7CFF3A", display="#D1CE93", display_edge="#ADA97C", display_side="#C0BA90", display_top="#BCB386",
-               brown="#4A3833", clip="#0E0D0D", tube="#0B0B0D", keyboard="#CDC398", keyboard_side="#CECA98", foot="#3A3833", lip="#F2EDBE", well="#2E2B26",
-               light="#CFB984", light_side="#AA9668", light_front="#AA9B6B", dark="#6C6455", dark_side="#4B453A", dark_front="#4C4839",
+# ---- Colours: the plastic as it was new, ivory beside a neutral steel lid, after NEC's own advertisements of the time and an unaged keyboard
+# (the yellow in most photographs is age). The launcher's lights redden what faces the viewer, so those are greener -------------------------
+COLOURS = dict(case="#DDE4B8", case_side="#D1CEB4", case_top="#CCC4A4", lid="#C0C2B7", lid_top="#BAB6A4", back="#C2C2B0", skirt="#CCD2AA",
+               band="#4B4640", groove="#92977A", hole="#14130F", gap="#38352B", drive="#DEE3B4", drive_dark="#100F0C", lever="#E6ECC4", power="#6E6654",
+               lens="#3E0F0C", red="#FF3A2C", dim="#26352A", green="#7CFF3A", display="#DCE2B6", display_edge="#B5B896", display_side="#C9C6A9", display_top="#C6C09F",
+               brown="#4A3833", clip="#0E0D0D", tube="#0B0B0D", keyboard="#D4CEAE", keyboard_side="#D3D1AF", foot="#3A3833", lip="#EFE6C2", well="#2E2B26",
+               light="#C8B68A", light_side="#A49876", light_front="#A39E79", dark="#66645A", dark_side="#47463F", dark_front="#474A3F",
                ink="#3C3A36", pale="#E6E2D0", cord="#8E8A78", disk="#1B1B1E", label="#E9E2CC", hub="#060608")
 
 # ---- The atlas: a region shows a box in millimetres ------------------------------------------------------------------------------------

@@ -171,17 +171,18 @@ def louvres(view):
 
 
 def drive(view, foot):
-    """What's printed on a drive's front: the dark gap round it, its light's lens, the arrow in its lower hollow."""
-    d, (x0, x1) = L.DRIVE, L.DRIVE_X
+    """What's printed on a drive's front, a little warmer than the unit's: the dark gap round it, its light's lens, the arrow in its lower hollow."""
+    d, (x0, x1), plastic = L.DRIVE, L.DRIVE_X, C["drive"]
+    view.fill(x0, x1, foot, foot + d["high"], plastic)
     view.frame(x0 - 0.7, x1 + 0.7, foot - 0.7, foot + d["high"] + 0.7, C["gap"], 1.6)
     a, b, w, h = d["light"]
-    view.fill(x0 + a - w / 2 - 0.4, x0 + a + w / 2 + 0.4, foot + b - h / 2 - 0.4, foot + b + h / 2 + 0.4, view.tone(0.7))
+    view.fill(x0 + a - w / 2 - 0.4, x0 + a + w / 2 + 0.4, foot + b - h / 2 - 0.4, foot + b + h / 2 + 0.4, tone(0.7, plastic))
     view.fill(x0 + a - w / 2, x0 + a + w / 2, foot + b - h / 2, foot + b + h / 2, C["lens"])
     s0, s1 = foot + d["slot"][0], foot + d["slot"][1]
     a0, a1 = x0 + d["scoop"][0], x0 + d["right"][1]
     for k in range(8):                                    # the slot's dark runs a little way down the scoop under it: alone, it's under a pixel in the grid
-        view.fill(a0, a1, s0 - 2.6 + 0.35 * k, s1 + 0.6, tone(0.8 - 0.09 * k, view.ground))
-    ink = view.tone(0.86)
+        view.fill(a0, a1, s0 - 2.6 + 0.35 * k, s1 + 0.6, tone(0.8 - 0.09 * k, plastic))
+    ink = tone(0.86, plastic)
     curve = [(x0 + 123.0 - 17.0 * t, foot + 17.5 - 9.0 * t * t) for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)]
     view.path(curve, ink, 0.7)
     x, z = curve[-1]
