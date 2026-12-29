@@ -1,29 +1,31 @@
-"""The console theme's Macintosh system model (godot/themes/console/models/systems/macintosh.glb): the original Apple
-Macintosh, its keyboard and its mouse.
+"""The console theme's Macintosh system model (godot/themes/console/models/systems/macintosh.glb): the original Apple Macintosh,
+its keyboard in front of it and its mouse beside that.
 
-Built in Blender (macintosh_layout.py has the measurements, taken from its housing's design patent and photographs). The
-case is its side outline extruded across its width; the screen's sunk frame, the floppy slot and its finger recess are
-cut into the front face in the face's frame, the handle into the back of the top, the vents into the sides' foot. The
-tube's faces are curved screens sitting in the frame; the rainbow Apple a badge on the face. The keyboard is a slab, its
-keys standing on its sloping top, its coiled cord sagging between the modular plugs in its back and the chin's front;
-the mouse a rounded box, its button a plate across the front of its top, its cable running from its strain relief round
-the case's right to its 9-pin plug in the back (the plugs are plugs.py's). The printing and the screens are one texture
-(macintosh_print.py's), projected from above onto the keys, the mouse and the floppy, and onto the badge and the screens
-along the face.
+Built in Blender from the real machine's measurements (macintosh_layout.py has them, and the photographs they come from). The
+head is the front moulding, square to its lean: the flat face, the wide chamfer round it, back to the seam; the rest is the
+case's side outline across its width, every long edge rounded. The screen's frame slopes in to the tube's edge, and the drive's
+slot, with the finger notch at its end, to its opening; the handle is cut into the back of the top. The keyboard's chamfered
+case has its keys in a well, each with its dished top; the mouse is its wedge, the button a plate of its own. The coiled cord
+runs from the keyboard's back to the chin, the mouse's cable to the back (the plugs are plugs.py's). The seams, the vents and the
+ribs on the top are printed: cut, lines so thin break into dots in the grid. relief.shade() bakes how much of the sky each
+corner sees. The printing is one texture drawn by macintosh_print.py, with the glass's still.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
-top tipped up; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the set
-holding the floppy (waiting in front of the slot, shrunk to nothing), the tube's four faces (each in its frame, those
-not shown a hair behind the one shown), the mouse and its button.
+The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays
+the theme's video for it there (godot/themes/console/videos/macintosh.mp4, drawn by macintosh_video.py), starting it again each
+time the clip loops (A6 Card videos); otherwise, and where there's no decoder, it shows its own texture, the question mark.
 
-The `focused` clip (8 s, looping): the floppy slides into the drive; the question mark gives way to the happy Mac, then
-Welcome to Macintosh., then the game in its window, the mouse moving and clicking; then the floppy comes out of the
-drive and goes, and the question mark is back.
+A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the
+viewer, the top tipped up; then the model spec's fit) holding the set; the set holding the floppy (waiting in the slot, shrunk to
+nothing), the mouse, its button and its cable.
 
-Four materials (case, keys, screen, floppy) and one 1024² texture, within the system model budget. Run from the repo
-root:
+The `focused` clip (10 s, looping; its timing is macintosh_layout.py's, which the video follows frame for frame): a floppy (a
+made-up game, Odyssey) slides into the drive; the question mark gives way to the happy Mac, Welcome to Macintosh. and the game,
+played with the mouse; then the drive pushes the floppy out by itself, as the real one does, and it's taken away.
+
+Two materials (print, video) and two textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/macintosh_print.py artifacts/macintosh
+    python tools/console-models/macintosh_video.py godot/themes/console/videos/macintosh.mp4
     blender -b --factory-startup --python tools/console-models/macintosh.py -- artifacts/macintosh godot/themes/console/models/systems/macintosh.glb
 """
 
@@ -38,244 +40,422 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import macintosh_layout as L  # noqa: E402
 import plugs  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import (bevel, boolean, box, export, join, material, new_object, prism_x,  # noqa: E402
-                                  triangles)
+from amiga import paint, rounded, solid  # noqa: E402
+from card import Atlas, coloured, curve, finish, materials, smoothed  # noqa: E402
+from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
+from mega_drive_cartridge import bevel, boolean, box, join  # noqa: E402
+from relief import shade, strip  # noqa: E402
+from retro_pc_kit import grid, tube  # noqa: E402
 
-TILT_YAW = -24.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 16.0    # degrees about the horizontal: the top tips up towards the viewer
-ROUGHNESS = dict(case=0.55, keys=0.45, screen=0.3, floppy=0.4)
-OUT = Vector(L.face_point(0.0, 0.0, 1.0)) - Vector(L.face_point(0.0, 0.0, 0.0))     # out of the front face
-UP = Vector(L.face_point(0.0, 1.0, 0.0)) - Vector(L.face_point(0.0, 0.0, 0.0))      # up it
-BEHIND = 1.5              # how far back the tube's faces not shown wait
-SCREENS = ("disk", "happy", "welcome", "game")
-
-
-def atlas_uv(region, w, h):
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+TILT_YAW = -19.0     # degrees about the vertical: the right end comes towards the viewer
+TILT_PITCH = 18.0    # degrees about the horizontal: the top tips up towards the viewer
+ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
+OUT = Vector(L.face(0.0, 0.0, 1.0)) - Vector(L.face(0.0, 0.0))           # out of the front face
+UP = Vector(L.face(0.0, 1.0)) - Vector(L.face(0.0, 0.0))                 # up it
+FOOT = Vector(L.face(0.0, 0.0))
+LIFT = Vector((0.0, 0.0, L.FEET))                                        # the case stands on its feet
 
 
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
-
-
-def colour(obj, mat, name):
-    paint(obj, mat, swatch(name), lambda c, n, kind: True)
+def tint(obj, mat, name, keep=None):
+    """obj in the swatch `name`, or only the faces keep(centre, normal) accepts."""
+    if keep is None:
+        return coloured(obj, mat, ATLAS, name)
+    paint(obj, mat, ATLAS.swatch(name), lambda c, n, kind: keep(c, n))
     return obj
 
 
-def on_face(name, outline, w0, w1, mat, outline1=None):
-    """A solid from a (u, v) outline in the front face's frame, from w0 out of it to w1 (its outline there outline1)."""
-    top = outline1 or outline
-    return solid(name, [[L.face_point(u, v, w0) for u, v in outline], [L.face_point(u, v, w1) for u, v in top]], mat)
+def printed(obj, mat, region, bounds, place, keep):
+    """The faces keep(centre, normal) accepts, printed with a region that shows bounds (across from, to, up from, to); place(co)
+    gives where a corner stands in it."""
+    a0, a1, b0, b1 = bounds
+    uv = ATLAS.uv(region, a1 - a0, b1 - b0)
+
+    def at(co):
+        a, b = place(co)
+        return uv(min(a1, max(a0, a)) - a0, b1 - min(b1, max(b0, b)))
+    paint(obj, mat, at, lambda c, n, kind: keep(c, n))
+    return obj
 
 
-def rect(u0, u1, v0, v1):
-    return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+def in_face(co):
+    """A point in the front face's frame: (u, v, w)."""
+    d = Vector(co) - FOOT
+    return co.x, d.dot(UP), d.dot(OUT)
 
 
-def face_frame(c):
-    """A point's (u, v, w) in the front face's frame."""
-    d = c - Vector(L.face_point(0.0, 0.0, 0.0))
-    return c.x, d.dot(UP), d.dot(OUT)
+def on_face(outline, w):
+    return [L.face(u, v, w) for u, v in outline]
+
+
+def ring(half, v0, v1, r):
+    return rounded(0.0, (v0 + v1) / 2, 2 * half, v1 - v0, r, 4)
 
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 
-def case(m):
-    """The case with the screen's frame, the slot, its finger recess, the handle and the vents cut in; painted."""
-    half = L.WIDTH / 2
-    body = prism_x("macintosh", L.PROFILE, -half, half, m["case"])
-    bevel(body, 4.0, segments=3, angle=30)
-    (fw, fh, fr), (gw, gh, gr), sv, depth = L.SCREEN["frame"], L.SCREEN["glass"], L.SCREEN["v"], L.SCREEN["depth"]
-    rim = rounded(0.0, sv, fw, fh, fr, 4)
-    tube = rounded(0.0, sv, gw, gh, gr, 4)
-    boolean(body, solid("frame", [[L.face_point(u, v, w) for u, v in ring] for ring, w in
-                                  ((tube, -depth), (rim, 0.0), (rim, 8.0))], m["case"]))
-    (u0, u1), (v0, v1) = L.SLOT["u"], L.SLOT["v"]
-    boolean(body, on_face("slot", rect(u0, u1, v0, v1), -L.SLOT["depth"], 5.0, m["case"]))
-    (nu0, nu1), (nv0, nv1) = L.NOTCH["u"], L.NOTCH["v"]
-    notch = rounded((nu0 + nu1) / 2, (nv0 + nv1) / 2, nu1 - nu0, nv1 - nv0, L.NOTCH["r"], 3)
-    boolean(body, on_face("notch", notch, -L.NOTCH["depth"], 5.0, m["case"]))
-    hx, hy, hz = L.HANDLE["x"], L.HANDLE["y"], L.HANDLE["z"]
-    boolean(body, box("handle", -hx, hx, hy, L.DEPTH + 10.0, hz, L.HEIGHT + 10.0, m["case"]))
-    (vy0, vy1), vh, vd = L.VENTS["y"], L.VENTS["height"], L.VENTS["depth"]
-    for z in L.VENTS["z"]:
-        for side in (-1, 1):
-            boolean(body, box("vent", side * half - vd, side * half + vd, vy0, vy1, z - vh / 2, z + vh / 2, m["case"]))
-    colour(body, m["case"], "case")
-    paint(body, m["case"], swatch("tube"), lambda c, n, kind: -depth - 0.5 < face_frame(c)[2] < -depth + 0.5
-          and abs(c.x) < gw / 2 + 1.0 and abs(face_frame(c)[1] - sv) < gh / 2 + 1.0)
-    paint(body, m["case"], swatch("dark"), lambda c, n, kind: u0 - 0.5 < c.x < u1 + 0.5
-          and v0 - 0.5 < face_frame(c)[1] < v1 + 0.5 and face_frame(c)[2] < -L.NOTCH["depth"] - 0.5)
-    paint(body, m["case"], swatch("dark"), lambda c, n, kind: abs(abs(c.x) - half) < vd + 0.3 and vy0 - 0.5 < c.y
-          < vy1 + 0.5 and any(abs(c.z - z) < vh / 2 + 0.3 for z in L.VENTS["z"]) and abs(n.x) < 0.9)
-    (au0, au1), (av0, av1) = L.APPLE["u"], L.APPLE["v"]
-    badge = on_face("apple", rect(au0, au1, av0, av1), -0.5, 0.5, m["case"])
-    colour(badge, m["case"], "case")
-    face = atlas_uv(L.REGIONS["apple"], au1 - au0, av1 - av0)
-    paint(badge, m["case"], lambda co: face(co.x - au0, av1 - face_frame(co)[1]),
-          lambda c, n, kind: n.dot(OUT) > 0.9)
-    return join([body, badge], "macintosh")
+def head(mat):
+    """The front moulding: the face, its chamfer, and its sides back to the seam."""
+    f, r = L.FACE, L.RIM
+    face, rim = ring(f["half"], *f["v"], f["r"]), ring(L.WIDTH / 2, *r["v"], r["r"])
+    inner = ring(f["half"] - 0.8, f["v"][0] + 0.8, f["v"][1] - 0.8, f["r"])
+    return solid("head", [on_face(rim, L.SEAM), on_face(rim, r["w"] - 0.8), on_face(rim, r["w"]), on_face(face, 0.0),
+                          on_face(inner, 0.0)], mat)
 
 
-def screen(m, name):
-    """One of the tube's faces, its middle at its origin, facing out of the front face."""
-    gw, gh, _ = L.SCREEN["glass"]
-    rx, ry, rw, rh = L.REGIONS[name]
-    part = curved(name, gw, gh, L.SCREEN["bulge"], lambda a, b: ((rx + a * rw) / L.ATLAS, 1 - (ry + b * rh) / L.ATLAS),
-                  m["screen"], 16, 12)
-    part.data.transform(Matrix.Rotation(-L.LEAN, 4, "X"))
-    return part
+def inset(outline, d, fixed):
+    """A closed (y, z) outline, anticlockwise, moved in by d, but for the edge that starts at corner `fixed`."""
+    n, lines = len(outline), []
+    for k in range(n):
+        (y0, z0), (y1, z1) = outline[k], outline[(k + 1) % n]
+        size = math.hypot(y1 - y0, z1 - z0)
+        ny, nz = -(z1 - z0) / size, (y1 - y0) / size
+        lines.append((ny, nz, ny * y0 + nz * z0 + (0.0 if k == fixed else d)))
+    out = []
+    for k in range(n):
+        (a, b, c), (d_, e, f) = lines[k - 1], lines[k]
+        det = a * e - b * d_
+        out.append(((c * e - b * f) / det, (a * f - c * d_) / det))
+    return out
 
 
-# ---- The keyboard, the mouse, the floppy, the cords ------------------------------------------------------------------
-
-def keyboard(m):
-    """The keyboard: the slab and its keys, at its place."""
-    w, d = L.KEYBOARD["size"]
-    hf, hb = L.KEYBOARD["height"]
-    slope = math.atan2(hb - hf, d)
-    c, k = math.cos(slope), math.sin(slope)
-
-    def deck(s, h):
-        return s * c - h * k, hf + s * k + h * c
-    slab = prism_x("keyboard", [(0.0, 0.0), (d, 0.0), (d, hb), (0.0, hf)], -w / 2, w / 2, m["case"])
-    bevel(slab, 3.0, segments=3, angle=30)
-    colour(slab, m["case"], "case")
-    face = atlas_uv(L.REGIONS["keys"], w, d)
-    parts, inset = [slab], L.KEY["inset"]
-    for legend, x0, x1, s in L.keys():
-        foot = [(x0 + 0.5, s - 9.0), (x1 - 0.5, s - 9.0), (x1 - 0.5, s + 9.0), (x0 + 0.5, s + 9.0)]
-        cap = [(x0 + inset, s - 9.5 + inset), (x1 - inset, s - 9.5 + inset), (x1 - inset, s + 9.5 - inset),
-               (x0 + inset, s + 9.5 - inset)]
-        part = solid("key", [[(x, *deck(v, -1.0)) for x, v in foot], [(x, *deck(v, L.KEY["height"])) for x, v in cap]],
-                     m["keys"])
-        colour(part, m["keys"], "key")
-        paint(part, m["keys"], lambda co: face(co.x + w / 2, d - co.y), lambda c_, n, kind: n.z > 0.9)
-        parts.append(part)
-    whole = join(parts, "keyboard")
-    x, y = L.KEYBOARD["at"]
-    whole.data.transform(Matrix.Translation((x, y - d, 0.0)))
-    return whole
+def tail(mat):
+    """The rest of the case: its side outline across its width, its long edges rounded as the head's are."""
+    top, foot = L.face(0.0, L.RIM["v"][1], L.SEAM)[1:], L.face(0.0, L.RIM["v"][0], L.SEAM)[1:]
+    outline = [L.CHIN[0], (L.BACK, 0.0)] + L.TAIL[::-1] + [top, foot] + L.CHIN[:0:-1]
+    fixed, r, half = 4, L.RIM["r"], L.WIDTH / 2
+    steps = [(0.0, r + 0.8)] + [(r * (1 - math.cos(a)), r * (1 - math.sin(a))) for a in (math.pi / 8 * k for k in range(5))]
+    rings = [[(side * (half - out), y, z) for y, z in inset(outline, d, fixed)]
+             for side, order in ((-1, steps), (1, steps[::-1])) for out, d in order]
+    return solid("tail", rings, mat)
 
 
-def mouse(m):
-    """The mouse and its button, each its foot's middle at its origin, its front (the button, the cable) to +y; and
-    where its middle sits."""
-    w, length, h = L.MOUSE["size"]
-    body = solid("mouse", [[(x, y, 0.0) for x, y in rounded(0.0, 0.0, w, length, 6.0, 3)],
-                           [(x, y, h) for x, y in rounded(0.0, 0.0, w - 6.0, length - 6.0, 4.0, 3)]], m["case"])
-    bevel(body, 2.5, segments=3)
-    colour(body, m["case"], "case")
-    face = atlas_uv(L.REGIONS["mouse"], w, length)
-    paint(body, m["case"], lambda co: face(co.x + w / 2, length / 2 - co.y), lambda c, n, kind: n.z > 0.9)
-    span = length * L.MOUSE["button"]
-    button = box("button", -w / 2 + 6.0, w / 2 - 6.0, length / 2 - span, length / 2 - 4.0, h - 1.0, h + 0.8, m["case"])
-    bevel(button, 0.6, segments=1)
-    colour(button, m["case"], "case")
-    paint(button, m["case"], lambda co: face(co.x + w / 2, length / 2 - co.y), lambda c, n, kind: n.z > 0.9)
-    x, y, turn = L.MOUSE["at"]
+def tube_edge(k=1.0):
+    """The tube's edge on the face, (u, v): a rounded oblong with bowed sides, k of its size."""
+    m, points = L.MASK, []
+    (a, b), (bow_u, bow_v), r = m["half"], m["barrel"], m["r"]
+    corners = rounded(0.0, 0.0, 2 * a, 2 * b, r, 5)
+    for p, q in zip(corners, corners[1:] + corners[:1]):
+        count = 7 if math.dist(p, q) > 20.0 else 1
+        points += [(p[0] + (q[0] - p[0]) * i / count, p[1] + (q[1] - p[1]) * i / count) for i in range(count)]
+    return [(k * u * (1 - bow_u * (v / b) ** 2), m["v"] + k * v * (1 - bow_v * (u / a) ** 2)) for u, v in points]
+
+
+def frame_edge(grow=0.0):
+    """The screen's frame at the face, a corner to each of the tube's edge's."""
+    o, m = L.OPENING, L.MASK
+    a, b = m["half"]
+    half, (v0, v1) = o["half"] + grow, o["v"]
+    middle, tall, points = (v0 + v1) / 2, (v1 - v0) / 2 + grow, []
+    for u, v in tube_edge():
+        x, y = u / a, (v - m["v"]) / b
+        k = min(1.0 / max(1e-6, abs(x)), 1.0 / max(1e-6, abs(y)))       # out to the square's side
+        points.append((half * max(-1.0, min(1.0, x * k)), middle + tall * max(-1.0, min(1.0, y * k))))
+    return points
+
+
+def case(mat):
+    """The whole case, painted."""
+    front, rear = head(mat), tail(mat)
+    deep = L.MASK["w"]
+    cut = solid("frame", [on_face(tube_edge(), deep - 3.0), on_face(tube_edge(), deep), on_face(frame_edge(), 0.0),
+                           on_face(frame_edge(0.4), 1.0)], mat)
+    boolean(front, cut)
+    d0, d1, d2 = L.SLOT_DEEP
+    boolean(front, solid("slot", [on_face(L.SLOT_IN, d2), on_face(L.SLOT_IN, d1), on_face(L.SLOT, d0), on_face(L.SLOT_RIM, 0.0),
+                                  on_face(L.SLOT_RIM, 3.0)], mat))
+    h = L.HANDLE
+    (low, high), y, z = h["half"], h["y"], h["z"]
+    boolean(rear, solid("handle", [[(-low, y, z), (low, y, z), (low, 300.0, z), (-low, 300.0, z)],
+                                   [(-high, y, 330.0), (high, y, 330.0), (high, 300.0, 330.0), (-high, 300.0, 330.0)]], mat))
+    boolean(rear, box("grip", 2.0 - low, low - 2.0, h["under"][0], y + 1.0, z + 0.01, h["under"][1], mat))
+    for part in (front, rear):
+        grid(part, 22.0)
+        tint(part, mat, "case")
+        printed(part, mat, "side", L.SIDE_BOX, lambda co: (co.y, co.z), lambda c, n: abs(n.x) > 0.95 and abs(c.x) > 121.0)
+    in_frame = lambda c: abs(c.x) < 100.1 and 84.0 < in_face(c)[1] < 238.0 and in_face(c)[2] < -0.05  # noqa: E731
+    in_slot = lambda c: -8.1 < c.x < 99.7 and 28.0 < in_face(c)[1] < 53.0 and in_face(c)[2] < -0.05  # noqa: E731
+    printed(front, mat, "face", L.FACE_BOX, lambda co: in_face(co)[:2], lambda c, n: n.dot(OUT) > 0.5 and in_face(c)[2] > -5.4
+            and not in_frame(c) and not in_slot(c))
+    for tone, faces in (("front", lambda n: n.x > 0.3), ("deck", lambda n: n.dot(UP) > 0.5),
+                        ("under", lambda n: n.dot(UP) < -0.5), ("inner", lambda n: n.x < -0.5)):
+        tint(front, mat, tone, lambda c, n, faces=faces: (in_frame(c) or in_slot(c)) and faces(n))
+    tint(front, mat, "glass", lambda c, n: in_face(c)[2] < deep - 0.1 and in_face(c)[1] > 80.0 and abs(c.x) < 100.0)
+    tint(front, mat, "dark", lambda c, n: d2 - 0.1 < in_face(c)[2] < d1 - 0.1 and 30.0 < in_face(c)[1] < 50.0
+         and -2.0 < c.x < 93.0)
+    tint(front, mat, "dark", lambda c, n: d1 < in_face(c)[2] < d0 - 0.1 and 38.0 < in_face(c)[1] < 44.0 and -2.0 < c.x < 64.9)
+    tint(front, mat, "front", lambda c, n: n.dot(UP) < -0.9 and in_face(c)[1] < -10.0)
+    out = L.WIDTH / 2 - L.RIM["r"]
+    printed(rear, mat, "top", L.TOP_BOX, lambda co: (co.x, L.RIM["w"] - in_face(co)[2]),
+            lambda c, n: n.dot(UP) > 0.97 and c.z > 300.0 and abs(c.x) < out + 1.0)
+    printed(front, mat, "top", L.TOP_BOX, lambda co: (co.x, L.RIM["w"] - in_face(co)[2]), lambda c, n: n.dot(UP) > 0.9
+            and in_face(c)[1] > 260.0)
+    printed(rear, mat, "back", L.BACK_BOX, lambda co: (-co.x, co.z), lambda c, n: n.y > 0.7 and c.y > 240.0)
+    printed(rear, mat, "chin", L.CHIN_BOX, lambda co: (co.x, co.z), lambda c, n: n.y < -0.95 and c.z < 40.0 and c.y < 40.0)
+    tint(rear, mat, "front", lambda c, n: n.y < -0.55 and c.y < 45.0 and abs(c.x) > out)     # the chin's round corners
+    tint(rear, mat, "well", lambda c, n: h["under"][0] - 0.1 < c.y < y - 1.0 and abs(c.x) < low and z < c.z < h["under"][1])
+    feet = [tint(box("foot", x - 9.0, x + 9.0, y0 - 9.0, y0 + 9.0, -L.FEET, 0.6, mat), mat, "dark")
+            for x in (-94.0, 94.0) for y0 in (72.0, 235.0)]
+    parts = [smoothed(part, 30.0) for part in (front, rear)] + feet
+    for part in parts:
+        part.data.transform(Matrix.Translation(LIFT))
+    return parts
+
+
+def glass(mat):
+    """The tube's face, bulging out towards the viewer, its picture drawn as it's seen from in front."""
+    m, (w, h) = L.MASK, L.GLASS_MM
+    (a, b), out = m["half"], m["w"] + m["bulge"] / 2
+
+    def point(u, v):                                         # its corners further back than its sides
+        return Vector(L.face(u, v, out - m["bulge"] / 2 * ((u / a) ** 2 + ((v - m["v"]) / b) ** 2))) + LIFT
+    rings = [[point(u, v) for u, v in tube_edge(k)] for k in (0.0, 0.2, 0.38, 0.55, 0.7, 0.82, 0.92, 1.0)]
+    part = strip("glass", rings, mat, closed=True)
+    bm = bmesh.new()
+    bm.from_mesh(part.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)   # its middle
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(part.data)
+    bm.free()
+    if part.data.polygons[0].normal.dot(OUT) < 0:
+        part.data.flip_normals()
+
+    def uv(co):
+        u, v, _ = in_face(co - LIFT)
+        return 0.5 + u / w, 0.5 + (v - m["v"]) / h
+    paint(part, mat, uv, lambda c, n, kind: True)
+    return smoothed(part, 60.0)
+
+
+# ---- The keyboard ----------------------------------------------------------------------------------------------------
+
+def on_deck(x, s, h):
+    return (x, *L.deck(s, h))
+
+
+def key_solid(mat, spec):
+    """A key: its foot in the well, its sides leaning in, its top dished across (the space bar's bowed up instead)."""
+    legend, x0, x1, s, front, back = spec
+    k = L.KEY
+    a0, a1, b0, b1 = x0 + k["inset"], x1 - k["inset"], s + k["front"], s + L.U - k["back"]
+    sag = -k["dish"] if legend else 0.5
+    half, middle = (a1 - a0) / 2, (a0 + a1) / 2
+
+    def row(across, along, lift, dip):
+        """Points round an oblong: its four corners cut, and a point in the middle of its front and back."""
+        cut = 1.1
+        (p0, p1), (q0, q1) = across, along
+        round_ = [(p0 + cut, q0), ((p0 + p1) / 2, q0), (p1 - cut, q0), (p1, q0 + cut), (p1, q1 - cut), (p1 - cut, q1),
+                  ((p0 + p1) / 2, q1), (p0 + cut, q1), (p0, q1 - cut), (p0, q0 + cut)]
+        return [on_deck(p, q, lift(q) + dip * (1 - min(1.0, abs(p - middle) / half) ** 2)) for p, q in round_]
+
+    slope = lambda q: front + (back - front) * (q - b0) / (b1 - b0)  # noqa: E731
+    foot = row((x0 + 0.45, x1 - 0.45), (s + 0.45, s + L.U - 0.45), lambda q: -3.0, 0.0)
+    brim = row((a0 - 0.5, a1 + 0.5), (b0 - 0.6, b1 + 0.3), lambda q: slope(q) - 0.9, sag)
+    lip = row((a0, a1), (b0, b1), slope, sag)
+    part = solid("key", [foot, brim, lip], mat)
+    bm = bmesh.new()                                        # the top in quads across, so its dish shows
+    bm.from_mesh(part.data)
+    bm.faces.ensure_lookup_table()
+    cap = max(bm.faces, key=lambda f: f.calc_center_median().z if len(f.verts) == 10 else -99.0)
+    v = list(cap.verts)
+    ring_ = sorted(v, key=lambda p: (p.co.x, p.co.y))
+    bm.faces.remove(cap)
+    left, right = ring_[:2], ring_[-2:]
+    inner = sorted(ring_[2:-2], key=lambda p: (round(p.co.x, 3), p.co.y))
+    columns = [left] + [inner[i:i + 2] for i in range(0, len(inner), 2)] + [right]
+    for (a, b), (c, d) in zip(columns, columns[1:]):
+        bm.faces.new([a, c, d, b])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(part.data)
+    bm.free()
+    tint(part, mat, "key")
+    normal = Vector(on_deck(0, 0, 1)) - Vector(on_deck(0, 0, 0))
+    printed(part, mat, "keys", L.KEYS_BOX, lambda co: (min(x1 - 0.6, max(x0 + 0.6, co.x)), up_deck(co)),
+            lambda c, n: n.dot(normal) > 0.9)
+    return smoothed(part, 38.0)
+
+
+def up_deck(co):
+    """How far up the deck a point stands."""
+    k = L.KEYBOARD
+    return (co.y - k["front"]) * math.cos(k["slope"]) + (co.z - k["high"]) * math.sin(k["slope"])
+
+
+def foot_print(obj, mat, which, keep):
+    """The seam round the foot of the keyboard (which 0) or the mouse (1), on the faces keep(centre, normal) accepts."""
+    uv = ATLAS.uv("edge", 20.0, 30.0)
+    for side, towards in enumerate((lambda n: n.y >= -0.7, lambda n: n.y < -0.7)):
+        paint(obj, mat, lambda co, side=side: uv(10.0 * which + 5.0 * side + 2.5, 30.0 - min(30.0, co.z)),
+              lambda c, n, kind, towards=towards: keep(c, n) and towards(n))
+
+
+def keyboard(mat):
+    """The keyboard, at its place: its case, its well, its keys."""
+    k, w = L.KEYBOARD, L.WELL
+    long, half, r = k["depth"], k["half"], k["r"]
+    edge = lambda y: k["edge"][0] + (k["edge"][1] - k["edge"][0]) * y / long  # noqa: E731
+    plan = lambda d, z: [(x, y, z(y)) for x, y in rounded(0.0, long / 2, 2 * (half - d), long - 2 * d, r - d, 4)]  # noqa: E731
+    rim = [on_deck(x, s, 0.0) for x, s in rounded(0.0, k["long"] / 2, 2 * k["deck"], k["long"], 4.0, 4)]
+    flat = [on_deck(x, s, 0.0) for x, s in rounded(0.0, k["long"] / 2, 2 * k["deck"] - 1.6, k["long"] - 1.6, 3.4, 4)]
+    body = solid("keyboard", [plan(3.0, lambda y: k["foot"]), plan(0.4, lambda y: k["foot"] + 3.4), plan(0.0, lambda y: k["seam"]),
+                              plan(0.0, edge), rim, flat], mat)
+    left, s0, s1, s2 = 7.25 * L.U + w["gap"], w["front"] - w["gap"], w["front"] + L.U, w["front"] + 5 * L.U + w["gap"]
+    step = 6.25 * L.U + w["gap"]
+    outline = [(-step, s0), (step, s0), (step, s1 - w["gap"]), (left, s1 - w["gap"]), (left, s2), (-left, s2),
+               (-left, s1 - w["gap"]), (-step, s1 - w["gap"])]
+    boolean(body, solid("well", [[on_deck(x, s, h) for x, s in outline] for h in (-w["deep"], 9.0)], mat))
+    grid(body, 22.0, "xy")
+    tint(body, mat, "case")
+    normal = Vector(on_deck(0, 0, 1)) - Vector(on_deck(0, 0, 0))
+    height = lambda c: (Vector(c) - Vector(on_deck(0, 0, 0))).dot(normal)  # noqa: E731
+    printed(body, mat, "keys", L.KEYS_BOX, lambda co: (co.x, up_deck(co)), lambda c, n: n.dot(normal) > 0.99 and height(c) > -0.2)
+    inside = lambda c: (abs(c.x) < left + 0.1 and s0 - 0.1 < up_deck(c) < s2 + 0.1  # noqa: E731
+                        and height(c) < -0.3 and c.z > k["foot"] + 9.0)
+    tint(body, mat, "well", lambda c, n: inside(c))
+    foot_print(body, mat, 0, lambda c, n: abs(n.z) < 0.4 and not inside(c) and c.z < k["edge"][1] and height(c) < -1.0)
+    tint(body, mat, "front", lambda c, n: n.y < -0.4 and 0.4 <= n.z < 0.9 and not inside(c))
+    parts = [smoothed(body, 30.0)] + [key_solid(mat, spec) for spec in L.keys()]
+    feet = [tint(box("foot", x - 14.0, x + 14.0, y - 4.0, y + 4.0, 0.0, k["foot"] + 0.6, mat), mat, "dark")
+            for x in (-140.0, 140.0) for y in (14.0, 132.0)]
+    x, y = k["at"]
+    for part in parts + feet:
+        part.data.transform(Matrix.Translation((x, y - long, 0.0)))
+    return parts + feet
+
+
+# ---- The mouse and the floppy ----------------------------------------------------------------------------------------
+
+def mouse(mat):
+    """The mouse and its button, each with the mouse's foot's middle at its origin, the cable's end to +y; and its place."""
+    m, d = L.MOUSE, L.MOUSE["deck"]
+    long = m["long"] / 2
+    along = lambda y, pair: pair[0] + (pair[1] - pair[0]) * (y + long) / (2 * long)  # noqa: E731
+    top = lambda y: d["z"][0] + (d["z"][1] - d["z"][0]) * (y - d["back"]) / (long - 2.0 - d["back"])  # noqa: E731
+    plan = lambda half, length, r, z: [(x, y, z(y)) for x, y in rounded(0.0, 0.0, 2 * half, 2 * length, r, 4)]  # noqa: E731
+    middle, reach = (long - 2.0 + d["back"]) / 2, (long - 2.0 - d["back"])
+    deck = lambda e: [(x, y, top(y)) for x, y in rounded(0.0, middle, 2 * (d["half"] - e), reach - 2 * e, 2.2, 4)]  # noqa: E731
+    body = solid("mouse", [plan(m["half"] - 1.2, long - 1.2, 5.0, lambda y: m["foot"]), plan(m["half"], long, 6.0, lambda y: m["seam"]),
+                           plan(m["rim_half"], long - 0.9, 5.6, lambda y: along(y, m["rim"])), deck(0.0), deck(0.8)], mat)
+    half, y0, y1 = m["button"]
+    boolean(body, box("hollow", -half - 0.5, half + 0.5, y0 - 0.5, y1 + 0.5, 30.0, 60.0, mat))
+    tint(body, mat, "case")
+    view = (-m["half"], m["half"], -long, long)
+    printed(body, mat, "mouse", view, lambda co: (co.x, co.y), lambda c, n: n.z > 0.95 and c.z > 31.0)
+    in_hollow = lambda c: abs(c.x) < half + 0.6 and y0 - 0.6 < c.y < y1 + 0.6  # noqa: E731
+    tint(body, mat, "cord", lambda c, n: in_hollow(c) and (n.z < 0.5 or c.z < 31.0) and c.z > 25.0)
+    foot_print(body, mat, 1, lambda c, n: abs(n.z) < 0.6 and c.z < 27.0 and not in_hollow(c))
+    corners = [(-half, y0), (half, y0), (half, y1), (-half, y1)]
+    button = solid("button", [[(x, y, 30.2) for x, y in corners], [(x, y, top(y) + 0.5) for x, y in corners]], mat)
+    bevel(button, 0.7, segments=1)
+    tint(button, mat, "button")
+    x, y, turn = m["at"]
     for part in (body, button):
         part.data.transform(Matrix.Rotation(math.radians(turn), 4, "Z"))
-    return body, button, Vector((x, y, 0.0))
+    return smoothed(body, 30.0), smoothed(button, 30.0), Vector((x, y, 0.0))
 
 
-def floppy(m):
-    """The floppy, its back edge's middle at its origin, lying in the slot's plane, its shutter going in first."""
-    w, d, t = L.FLOPPY["size"]
-    part = box("floppy", -w / 2, w / 2, 0.0, d, -t / 2, t / 2, m["floppy"])
-    colour(part, m["floppy"], "floppy")
-    top = atlas_uv(L.REGIONS["floppy"], w, d)
-    paint(part, m["floppy"], lambda co: top(co.x + w / 2, d - co.y), lambda c, n, kind: n.z > 0.9)
-    frame = Matrix(((1.0, 0.0, 0.0, 0.0), (0.0, -OUT.y, UP.y, 0.0), (0.0, -OUT.z, UP.z, 0.0), (0.0, 0.0, 0.0, 1.0)))
-    part.data.transform(frame)                           # +y going in (against the face), +z up the face
-    return part
+def floppy(mat):
+    """The floppy, its outer edge's middle at its origin, lying in the slot's plane, its shutter's end going in."""
+    w, d, t = L.FLOPPY["width"], L.FLOPPY["long"], L.FLOPPY["thick"]
+    part = box("floppy", -w / 2, w / 2, 0.0, d, -t / 2, t / 2, mat)
+    bevel(part, 0.5, segments=1)
+    tint(part, mat, "floppy")
+    printed(part, mat, "floppy", (-w / 2, w / 2, 0.0, d), lambda co: (co.x, co.y), lambda c, n: n.z > 0.9)
+    part.data.transform(Matrix(((1.0, 0.0, 0.0, 0.0), (0.0, -OUT.y, UP.y, 0.0), (0.0, -OUT.z, UP.z, 0.0), (0.0, 0.0, 0.0, 1.0))))
+    return smoothed(part, 30.0)
 
 
-def tube(name, m, path, radius, tone):
-    """A cable: a tube along a path of points."""
-    bm = bmesh.new()
-    rings, normal = [], Vector((0.0, 0.0, 1.0))
-    n = len(path)
-    for k, p in enumerate(path):
-        tangent = (path[min(k + 1, n - 1)] - path[max(k - 1, 0)]).normalized()
-        normal = (normal - tangent * normal.dot(tangent))
-        if normal.length < 1e-6:
-            normal = Vector((1.0, 0.0, 0.0))
-        normal.normalize()
-        binormal = tangent.cross(normal)
-        rings.append([bm.verts.new(p + (normal * math.cos(a) + binormal * math.sin(a)) * radius)
-                      for a in [2 * math.pi * j / 6 for j in range(6)]])
-    for a, b in zip(rings, rings[1:]):
-        for j in range(6):
-            bm.faces.new([a[j], a[(j + 1) % 6], b[(j + 1) % 6], b[j]])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    return colour(new_object(name, bm, m["case"]), m["case"], tone)
+# ---- The cords -------------------------------------------------------------------------------------------------------
 
-
-def bezier(points, count):
-    p0, p1, p2, p3 = (Vector(p) for p in points)
-    return [p0 * (1 - t) ** 3 + p1 * 3 * t * (1 - t) ** 2 + p2 * 3 * t * t * (1 - t) + p3 * t ** 3
-            for t in [k / (count - 1) for k in range(count)]]
-
-
-def coiled(points, turns, radius):
-    """A coiled cord's path: a helix wound round the Bézier curve through four control points."""
-    centre = bezier(points, turns * 10 + 1)
-    out, normal = [], Vector((0.0, 0.0, 1.0))
-    for k, p in enumerate(centre):
-        tangent = (centre[min(k + 1, len(centre) - 1)] - centre[max(k - 1, 0)]).normalized()
+def coiled(points, turns, radius, steps=7):
+    """The coiled cord's path: a helix round a line of points, straight where it plugs in."""
+    line = [Vector(p) for p in curve(points, 24)]
+    far = [0.0]
+    for a, b in zip(line, line[1:]):
+        far.append(far[-1] + (b - a).length)
+    count, out, j, normal = turns * steps, [], 0, Vector((0.0, 0.0, 1.0))
+    for k in range(count + 1):
+        at = far[-1] * k / count
+        while j < len(far) - 2 and far[j + 1] < at:
+            j += 1
+        tangent = (line[j + 1] - line[j]).normalized()
+        p = line[j] + (line[j + 1] - line[j]) * ((at - far[j]) / (far[j + 1] - far[j]))
         normal = (normal - tangent * normal.dot(tangent)).normalized()
-        binormal = tangent.cross(normal)
-        a = 2 * math.pi * k / 10
-        fade = min(1.0, k / 10, (len(centre) - 1 - k) / 10)     # straight where it plugs in
-        out.append(p + (normal * math.cos(a) + binormal * math.sin(a)) * radius * fade)
+        a = 2 * math.pi * k / steps
+        fade = min(1.0, k / steps, (count - k) / steps)
+        out.append(p + (normal * math.cos(a) + tangent.cross(normal) * math.sin(a)) * radius * fade)
     return out
+
+
+def cords(mat):
+    """The keyboard's coiled cord to the chin's jack, and the mouse's cable round to its port in the back: the set's parts, the
+    cable, which turns about its plug as the mouse moves, and where that is, and the strain relief, which goes with the mouse."""
+    dull = lambda obj: tint(obj, mat, "cord")  # noqa: E731
+    kx, ky = L.KEYBOARD["at"]
+    x0, x1, z0, z1 = L.JACK
+    k_plug, k_end, k_way = plugs.place(*plugs.modular(dull, dull), mat, (kx - 88.0, ky, 24.0), (0.0, 1.0, 0.0))
+    jack = ((x0 + x1) / 2, L.CHIN[0][0], (z0 + z1) / 2 + L.FEET)
+    j_plug, j_end, j_way = plugs.place(*plugs.modular(dull, dull), mat, jack, (0.0, -1.0, 0.0))
+    middle = [(x, 14.0 + 3.0 * math.sin(x / 26.0), 8.5) for x in (-96.0, -60.0, -20.0, 20.0, 50.0)]
+    way = coiled([k_end, k_end + k_way * 4.0] + middle + [j_end + j_way * 5.0, j_end], 60, 4.3)
+    cord = dull(tube("keyboard_cord", way, 1.8, mat, 5))
+    m = L.MOUSE
+    x, y, turn = m["at"]
+    ahead = Matrix.Rotation(math.radians(turn), 3, "Z") @ Vector((0.0, 1.0, 0.0))
+    nose = ahead * (m["long"] / 2 - 0.6) + Vector((0.0, 0.0, 14.0))
+    relief, end, way = plugs.place(*plugs.grommet(dull, 3.6), mat, nose, ahead)
+    inside = Vector((x, y, 0.0)) + end - way * 26.0            # far enough in that it stays in as the mouse comes nearer
+    m_plug, m_end, m_way = plugs.place(*plugs.dsub(dull, dull, 13.0), mat, (73.0, L.BACK, 22.0 + L.FEET), (0.0, 1.0, 0.0))
+    path = curve([inside + way * 26.0, inside + way * 38.0 + Vector((0.0, 0.0, -5.0)), (156.0, 36.0, 2.2), (133.0, 120.0, 2.2),
+                  (134.0, 215.0, 2.2), (122.0, 286.0, 2.6), (96.0, 312.0, 8.0), m_end + m_way * 14.0, m_end], 7)
+    cable = dull(tube("mouse_cable", [inside] + [Vector(p) for p in path], 2.1, mat, 6))
+    cable.data.transform(Matrix.Translation(-m_end))
+    return k_plug + j_plug + m_plug + [cord], (smoothed(cable, 40.0), m_end), relief
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
 
-def tap(f, f0, hold=2):
-    return smooth(phase(f, f0, f0 + 3)) * (1 - smooth(phase(f, f0 + 3 + hold, f0 + 7 + hold)))
+REACH = L.BACK + 25.0 - L.MOUSE["at"][1] - L.MOUSE["long"] / 2            # from the mouse's nose back to its cable's plug
 
 
-def shown(f):
-    if f < 36 or f >= 178:
-        return "disk"
-    if f < 64:
-        return "happy"
-    if f < 92:
-        return "welcome"
-    return "game"
+def floppy_out(f):
+    """How far out of the slot the floppy is, and its size."""
+    a, b, c, d = L.FLOPPY_IN
+    e0, e1, e2, e3 = L.EJECT
+    inside, far, half = -22.0, L.FLOPPY["long"] + L.FLOPPY["wait"], L.FLOPPY["eject"]
+    if f < a or f >= e3:
+        return inside, HIDDEN
+    if f < b:
+        return far, max(HIDDEN, back_out(phase(f, a, b), 1.4))
+    if f < d:
+        return far + (inside - far) * smooth(phase(f, c, d)), 1.0
+    if f < e1:
+        return inside + (half - inside) * smooth(phase(f, e0, e1)), 1.0
+    if f < e2:
+        return half, 1.0
+    t = phase(f, e2, e3)
+    return half + (far - half) * smooth(t), max(HIDDEN, 1 - ease_in(phase(f, e2 + 5, e3)))
+
+
+def pressed(f):
+    return max(smooth(phase(f, c - 3, c)) * (1 - smooth(phase(f, c + 2, c + 6))) for c in L.CLICKS)
 
 
 def timeline(f):
-    far = L.FLOPPY["size"][1] + L.FLOPPY["out"]
-    if f < 10 or f >= 198:
-        out, scale = far, HIDDEN
-    elif f < 16:
-        out, scale = far, max(HIDDEN, back_out(phase(f, 10, 16)))
-    elif f < 176:
-        out, scale = far * (1 - smooth(phase(f, 16, 32))), 1.0
-    elif f < 186:
-        out, scale = 40.0 * smooth(phase(f, 176, 186)), 1.0
-    else:
-        out, scale = 40.0 + (far - 40.0) * smooth(phase(f, 186, 196)), max(HIDDEN, 1 - ease_in(phase(f, 192, 198)))
+    out, scale = floppy_out(f)
     d = OUT * out
-    poses = {"floppy": Pose(x=d.x, y=d.y, z=d.z, scale=scale)}
-    behind = -OUT * BEHIND
-    for name in SCREENS:
-        poses[name] = Pose() if name == shown(f) else Pose(x=behind.x, y=behind.y, z=behind.z)
-    t = phase(f, 96, 170)
-    k = math.sin(math.pi * t)
-    mx, my = 14.0 * k * math.sin(2 * math.pi * 1.5 * t), 9.0 * k * math.sin(2 * math.pi * 2.5 * t)
-    poses["mouse"] = Pose(x=mx, y=my)
-    poses["button"] = Pose(x=mx, y=my, z=-0.8 * max(tap(f, f0, 1) for f0 in (112, 134, 154)))
-    return poses
+    x, y = L.mouse_at(f)
+    return {"floppy": Pose(x=d.x, y=d.y, z=d.z, scale=scale), "mouse": Pose(x=x, y=y),
+            "button": Pose(x=x, y=y, z=-1.0 * pressed(f)), "mouse_cable": Pose(spin=math.degrees(x / REACH))}
+
+
+def lit_from_above(obj, foot, tall):
+    """Lets the baked light fall off down a part tall high, to foot of it at the table: the case's flat sides, a room's light on
+    them, would otherwise come out one even tone."""
+    layer = obj.data.color_attributes.active_color
+    for corner, colour in zip(obj.data.loops, layer.data):
+        k = foot + (1 - foot) * smooth(min(1.0, obj.data.vertices[corner.vertex_index].co.z / tall))
+        colour.color = tuple(k * v for v in colour.color[:3]) + (1.0,)
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
@@ -284,68 +464,30 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
-    atlas = bpy.data.images.load(os.path.join(images, "macintosh_print.png"))
-    m = {name: material(name, L.COLOURS["print"], r, atlas) for name, r in ROUGHNESS.items()}
+    bpy.context.scene.render.fps = L.FPS
+    load = lambda name: bpy.data.images.load(os.path.join(images, name))   # noqa: E731
+    m = materials(dict(print="#FFFFFF", video="#FFFFFF"), dict(print=0.6, video=0.4),
+                  dict(print=load("macintosh_print.png"), video=load("macintosh_screen.png")))
+    mat = m["print"]
 
-    body, button, at = mouse(m)
-    kw, kd = L.KEYBOARD["size"]
-    kx, ky = L.KEYBOARD["at"]
-    jx, jz = L.JACK
-    chin = L.PROFILE[2][0]
-    beige = (lambda o: colour(o, m["case"], "cord"))
-    k_plug, k_end, k_back = plugs.place(*plugs.modular(beige, beige), m["case"], (kx + 80.0, ky, 20.0), (0.0, 1.0, 0.0))
-    j_plug, j_end, j_back = plugs.place(*plugs.modular(beige, beige), m["case"], (jx, chin, jz), (0.0, -1.0, 0.0))
-    cord = tube("keyboard_cord", m, coiled([k_end, k_end + k_back * 20.0 + Vector((0.0, 0.0, -12.0)),
-                                            j_end + j_back * 30.0 + Vector((0.0, 0.0, -14.0)), j_end], 9, 3.2), 1.2,
-                "cord")
-    turn = math.radians(L.MOUSE["at"][2])
-    ahead = Vector((-math.sin(turn), math.cos(turn), 0.0))
-    front = at + ahead * (L.MOUSE["size"][1] / 2 - 1.0) + Vector((0.0, 0.0, 12.0))
-    relief, start, leaving = plugs.place(*plugs.grommet(beige, 3.2), m["case"], front, ahead)
-    port = Vector((L.WIDTH / 2 - 30.0, L.DEPTH, 20.0))
-    m_plug, m_end, m_back = plugs.place(*plugs.dsub(beige, beige, 13.0), m["case"], port, (0.0, 1.0, 0.0))
-    cable = tube("mouse_cable", m, bezier([start, start + leaving * 40.0 + Vector((0.0, 0.0, -9.0)),
-                                           (L.WIDTH / 2 + 40.0, L.DEPTH + 60.0, 2.4), m_end], 30), 1.6, "cord")
-    whole = join([case(m), keyboard(m), cord, cable] + k_plug + j_plug + relief + m_plug, "macintosh")
-    for p in whole.data.polygons:
-        p.use_smooth = p.area < 400.0                     # the big flat faces flat: no streaks across the sides
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
-
-    root = bpy.data.objects.new("macintosh_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    (u0, u1), (v0, v1) = L.SLOT["u"], L.SLOT["v"]
-    glass = L.face_point(0.0, L.SCREEN["v"], -L.SCREEN["depth"] + 0.6)
-    parts = {"floppy": (floppy(m), Vector(L.face_point((u0 + u1) / 2, (v0 + v1) / 2, -2.0))), "mouse": (body, at),
-             "button": (button, at)}
-    for name in SCREENS:
-        parts[name] = (screen(m, name), Vector(glass))
-    nodes = {}
-    for name, (part, where) in parts.items():
-        if name not in SCREENS:
-            for p in part.data.polygons:
-                p.use_smooth = True
-            part.data.set_sharp_from_angle(angle=math.radians(35))
-        part.parent = whole
-        part.location = where
-        nodes[name] = part
-
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole] + list(nodes.values())
-    print(f"Macintosh: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    screen = glass(m["video"])
+    body, button, at = mouse(mat)
+    leads, (cable, plug), relief = cords(mat)
+    body = join([body] + [smoothed(part, 40.0) for part in relief], "mouse")
+    shell = case(mat)
+    whole = shell + keyboard(mat) + [smoothed(part, 40.0) for part in leads]
+    u = (L.SLOT[0][0] + L.SLOT[3][0]) / 2
+    slot = Vector(L.face(u, (L.SLOT[0][1] + L.SLOT[7][1]) / 2)) + LIFT
+    parts = {"floppy": (floppy(mat), slot), "mouse": (body, at), "button": (button, at), "mouse_cable": (cable, plug)}
+    for obj, where in parts.values():
+        obj.location = where
+    solids = whole + [body, button, cable]
+    shade(solids, solids, reach=70.0, strength=0.8, ground=0.0)
+    for part in shell:
+        lit_from_above(part, 0.74, L.FEET + L.TAIL[0][1])
+    shade([screen, parts["floppy"][0]], [], strength=0.0)
+    finish("macintosh", join(whole + [screen], "macintosh"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Macintosh",
+           shaded=True)
 
 
 if __name__ == "__main__":

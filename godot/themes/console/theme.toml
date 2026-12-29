@@ -340,7 +340,8 @@ model = "models/systems/electron.glb"          # built by tools/console-models/e
 model = "models/systems/ti99.glb"              # built by tools/console-models/ti99.py: the silver and black TI-99/4A and its two joysticks; its focused clip slides a command module into the slot, the power light comes on, presses 2 and plays on the joystick, then slides the module out
 
 [systems.macintosh]
-model = "models/systems/macintosh.glb"         # built by tools/console-models/macintosh.py: the original Macintosh, its keyboard and its mouse; its focused clip slides a floppy into the drive, boots from the question mark through the happy Mac and Welcome to Macintosh. to the game, plays with the mouse, then ejects the floppy
+model = "models/systems/macintosh.glb"         # built by tools/console-models/macintosh.py: the original Macintosh, its keyboard and its mouse, the question mark on its screen; its focused clip slides a floppy into the drive, boots through the happy Mac and Welcome to Macintosh. to the game, plays it with the mouse, then the drive ejects the floppy
+video = "videos/macintosh.mp4"                # drawn by tools/console-models/macintosh_video.py: the screen through the clip (the question mark, the happy Mac, Welcome to Macintosh., the game, the question mark again), played on the glass's video material
 
 [systems.archimedes]
 model = "models/systems/archimedes.glb"        # built by tools/console-models/archimedes.py: a BBC A3000, its three-button mouse and an Acorn colour monitor; its focused clip slides a floppy into the drive, opens its filer window and !Odyssey with the mouse and plays the game on the cursor keys, then ejects the floppy
