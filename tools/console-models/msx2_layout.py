@@ -1,127 +1,100 @@
-"""The Philips VG-8235's measurements, shared by msx2_print.py (which draws its printing) and msx2.py (which builds it).
-Plain Python: Blender's Python imports it too.
+"""The MSX2 card's measurements, shared by msx2_print.py and msx2_screens.py (which draw it), msx2_computer.py and msx2.py (which
+build it) and msx2_video.py. Plain Python: Blender's Python imports it too.
 
-The VG-8235 (1986), an MSX2, anthracite: its keyboard in front, the main unit behind it with the 3.5-inch drive in
-its right end. No maker's dimensions were found (a seller's listing gives 43 x 30 x 10 cm), so the plan was measured
-from photographs (msx.org's views of it from above, from the right and from behind, the Home Computer Museum's from
-in front, Wikimedia Commons's from above and in front), scaled by its keys' 19.05 mm pitch: the keyboard 418 x 158 mm,
-the main unit 384 x 127 mm. The heights are estimated from the views from in front and from the right. Millimetres: x
-from its middle (left to right), y back from the keyboard's front edge, z up from the table.
+The machine is a Philips NMS 8250 (1986): a desktop unit with its 3.5-inch drive in its front, and its keyboard on a lead. Its
+measurements come from five photographs whose cameras were solved together (msx.org's wiki: the set from above, the unit from in
+front, the keyboard from above, twice, and an NMS 8255, the same case with a second drive, under its keyboard; Home Computer
+Museum's of the unit from in front), scaled by the keys' 19.05 mm pitch; the disk standing out of the drive then measures 90.5 mm
+in the flattened front, and a real one is 90. The two cartridge slots in the unit's right side are read off a photograph of that
+side, the sockets off one of its back (both msx.org's).
 
-The keyboard: its side outline (KB_PROFILE) extruded across its width, its corners rounded in plan; its front lip
-over the set-back base, the handle's groove along its front, the deck rising gently to the back, gunmetal grey, the
-ribbed grips at its ends, a LOCK slider at each end. The keys stand in wells (the /00's QWERTY layout, as the MSX1
-model's VG-8020): the light grey letters and digits, the dark grey modifiers, the function and editing keys in a row
-behind them, RETURN an inverted L, the four cursor keys round a square at the right, black with salmon arrows. A key
-stands on the deck in the slope's frame (x across, s up the slope from the deck's front edge, h off it); deck_point()
-maps a point of that frame to the model's (y, z).
+The monitor is the VS 0080, Philips's own for its MSX computers, as msx_layout.py has it; generation-msx.nl's photograph
+shows one standing on an NMS 8250, and Philips's own box has the set drawn that way.
 
-The main unit: its side outline (MAIN_PROFILE) extruded across its width, darker; its top's vents at both ends, the
-band along its front (RESET, the POWER, CAPS and FDD BUSY lights, the front cartridge slot's cover, PHILIPS), VG-8235,
-the memory's lettering, the MSX2 badge and New Media Systems at its right. Its right end: the drive's black bezel, its
-slot, its eject button and its light, and the two joystick ports under it.
-
-One texture (ATLAS square, REGIONS): `top` (the whole top seen from above: the key tops and legends, the deck's grips
-and LOCK labels, the main unit's printing and lights; planar-mapped onto every face facing up), `end` (the main unit's
-right end: the joystick ports under the bezel), `disk_top` and `disk_bottom` (the 3.5-inch disk's sides: a made-up
-game, Odyssey), and swatches. A region is (x, y, width, height) in pixels.
+Millimetres: x from the middle, y back from the unit's front, z up from the table. The keyboard has a frame of its own: x across, s
+up its slope from a line in front of it, h off the plane through its silver edges; on_table() gives a point's place on the table.
 """
 
 import math
 
-ATLAS = 1024
+# ---- The unit --------------------------------------------------------------------------------------------------------
 
-WIDTH, DEPTH, HEIGHT = 418.0, 283.0, 70.0
+HALF, TALL, DEEP = 188.0, 75.0, 337.0           # its case: half its width, its height, its depth
+FEET = 6.0                                      # what it stands on
+JOINT = 27.0                                    # where its front moulding meets its cover
+PANEL = dict(x=(-73.5, 134.5), z=(30.5, 66.0), deep=1.6)            # the black panel: a blank cover, and the drive from SPLIT on
+SPLIT = 30.5
+STRIP = dict(x=(-173.5, 172.5), z=(14.6, 27.4), deep=2.2)           # the black strip under it, its ends round
+SEAM = (20.0, 22.2)                             # the groove from the strip's ends to the case's edges
+SLOT = dict(x=(37.0, 131.0), z=(53.6, 57.8))    # the drive's slot, and the finger's hollows over and under it
+HOLLOW = dict(x=(57.0, 107.0), z=(47.0, 63.6), deep=5.0)
+EJECT = dict(x=(62.4, 102.0), z=(41.2, 45.2), out=1.4, rim=1.0)
+DRIVE_LIGHT = dict(x=(121.4, 126.0), z=(42.0, 44.2))
+POWER = dict(x=(-170.0, -150.6), z=(18.4, 23.8), out=1.6)           # the power switch, a push button
+RESET = dict(x=(148.6, 168.4), z=(18.8, 23.6), out=0.8)
+POWER_LIGHT = dict(x=(-144.6, -140.4), z=(20.2, 21.9))
+CARTRIDGES = dict(y=(99.0, 227.0), z=((31.4, 61.4), (2.6, 30.4)))   # the two slots' doors in the right side
+VENTS = dict(x=(-170.0, -134.5, -100.0, -47.0, -12.4, 21.6, 75.4, 110.4, 145.6), y=(99.5, 124.4, 149.4, 174.6), slots=6, pitch=4.7,
+             wide=1.9, long=17.0)
 
-# The keyboard's side outline, (y, z), anticlockwise seen from the right end: the base set back under the front lip,
-# the deck rising from the lip to the main unit.
-DECK = ((2.0, 30.0), (158.0, 42.0))                        # the deck's top: its front and back edges
-SLOPE = math.atan2(DECK[1][1] - DECK[0][1], DECK[1][0] - DECK[0][0])
-KB_PROFILE = [(5.0, 0.0), (DECK[1][0], 0.0), DECK[1], DECK[0], (0.0, 28.0), (0.0, 21.0), (5.0, 19.0)]
-KB = dict(width=WIDTH, corner=14.0)
+# ---- The keyboard ----------------------------------------------------------------------------------------------------
 
-# The main unit: its outline across x0..x1, its top's front edge rounded.
-MAIN = dict(x=(-192.0, 192.0), y=(156.0, DEPTH))
-MAIN_PROFILE = [(MAIN["y"][0], 0.0), (DEPTH, 0.0), (DEPTH, HEIGHT - 3.0), (DEPTH - 3.0, HEIGHT),
-                (MAIN["y"][0] + 5.0, HEIGHT), (MAIN["y"][0], HEIGHT - 5.0)]
+SLOPE = 0.139                                   # its slope, in radians
+LINE = 20.0                                     # the height of the plane's front line (s = 0)
+KB_HALF, DECK_HALF = 205.0, 202.6               # half its width at its silver parts, and at the black deck
+FRONT = dict(s=10.0, flat=134.0, side=17.0, corner=10.0, lip=(-3.3, -14.2))     # its front edge: straight in the middle, slanting back
+#                                                 towards its ends; its lip's top and foot, off the plane
+REST, PLATE = 43.0, (169.0, 187.0)              # the palm rest's back edge, and the name's strip along the back, level
+SUNK = 3.2                                      # how far the black deck lies under the plane
+KEY_TOP = 5.0                                   # the keys' tops, off the plane
 
-
-def deck_point(s, h):
-    """The model's (y, z) of the point s up the deck's slope from its front edge and h off it."""
-    c, k = math.cos(SLOPE), math.sin(SLOPE)
-    return DECK[0][0] + s * c - h * k, DECK[0][1] + s * k + h * c
-
-
-# The keyboard: KEYS_X0 is the main block's left edge (ESC's), U a key's pitch, GAP between two keys. A key stands from
-# the well's floor (WELL below the deck) to its top, KEY_HEIGHT above the deck, tapering by KEY_INSET on every side.
-U, GAP = 19.05, 1.0
-KEYS_X0 = -175.0
-ROW_S = {5: 26.0, 4: 26.0 + U, 3: 26.0 + 2 * U, 2: 26.0 + 3 * U, 1: 26.0 + 4 * U}   # each row's front edge
-FROW = (129.8, 13.3)                                       # the function keys' row: its front edge and depth
-WELL, KEY_HEIGHT, KEY_INSET = 3.0, 9.5, 2.3
-
-
-def kx(u):
-    return KEYS_X0 + u * U
-
-
-def key_rect(xu, row, wu):
-    """A key's base, (x0, s0, x1, s1) in the slope's frame."""
-    if row == 0:
-        s0, s1 = FROW[0], FROW[0] + FROW[1]
-    else:
-        s0, s1 = ROW_S[row], ROW_S[row] + U
-    return kx(xu) + GAP / 2, s0 + GAP / 2, kx(xu + wu) - GAP / 2, s1 - GAP / 2
+U = 19.05
+MAIN, ROW = -189.9, 49.0                        # the main block's left edge and its lowest row's front edge
+PAD = 112.3                                     # the number pad's left edge
+INSET = dict(foot=0.45, side=3.0, front=4.6, back=2.4)              # a key's foot in its place; its top in its foot
+SPACE_FRONT = 2.6                               # the space bar's front is steeper
 
 
-def _row(names, x0, row, colour, legends):
-    return [(n, x0 + i, row, 1.0, colour, legend) for i, (n, legend) in enumerate(zip(names, legends))]
+class Key:
+    """A key: where it stands, in units from the block's left edge and up from its lowest row, and what its top says."""
+
+    def __init__(self, name, x, row, w=1.0, tall=1, tone="dark", legend="", pad=False):
+        self.name, self.tone, self.legend = name, tone, legend
+        left = (PAD if pad else MAIN) + x * U
+        self.box = (left, left + w * U, ROW + row * U, ROW + (row + tall) * U)
+
+    def foot(self):
+        i = INSET["foot"]
+        x0, x1, s0, s1 = self.box
+        return x0 + i, x1 - i, s0 + i, s1 - i
+
+    def top(self):
+        x0, x1, s0, s1 = self.box
+        front = SPACE_FRONT if self.name == "space" else INSET["front"]
+        return x0 + INSET["side"], x1 - INSET["side"], s0 + front, s1 - INSET["back"]
 
 
-FKEYS = (0.1, 1.34)                                        # the function keys: the first's x and their pitch, in units
-EDIT = (8.4, 1.33, 1.25)                                   # the editing keys: the first's x, their pitch, their width
+def _row(legends, x, row, **more):
+    return [Key(legend, x + k, row, tone="light", legend=legend, **more) for k, legend in enumerate(legends)]
 
-# (name, x in units, row, width in units, "light" or "dark", legend): a legend's line break splits its upper and lower
-# characters. RETURN is an inverted L over rows 2 and 3 (RETURN below).
+
 KEYS = (
-    [(name, FKEYS[0] + FKEYS[1] * k, 0, FKEYS[1], "light", legend) for k, (name, legend) in
-     enumerate([("f1", "F1-6"), ("f2", "F2-7"), ("f3", "F3-8"), ("f4", "F4-9"), ("f5", "F5-10")])]
-    + [(name, EDIT[0] + EDIT[1] * k, 0, EDIT[2], "light", legend) for k, (name, legend) in
-       enumerate([("select", "SELECT"), ("stop", "STOP"), ("home", "CLR HOME"), ("ins", "INS"), ("del", "DEL")])]
-    + [("esc", 0.0, 1, 1.0, "dark", "ESC")]
-    + _row([f"d{k}" for k in "1234567890"] + ["minus", "equals", "backslash"], 1.0, 1, "light",
-           ["!\n1", "@\n2", "#\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n=", "|\n\\"])
-    + [("bs", 14.0, 1, 1.0, "dark", "BS\n←")]
-    + [("tab", -0.1, 2, 1.6, "dark", "TAB")]
-    + _row(list("qwertyuiop") + ["lbracket", "rbracket"], 1.5, 2, "light", list("QWERTYUIOP") + ["{\n[", "}\n]"])
-    + [("ctrl", -0.2, 3, 1.95, "dark", "CTRL")]
-    + _row(list("asdfghjkl") + ["semicolon", "quote", "grave"], 1.75, 3, "light",
-           list("ASDFGHJKL") + [":\n;", '"\n\'', "~\n`"])
-    + [("lshift", -0.3, 4, 2.3, "dark", "↑")]
-    + _row(list("zxcvbnm") + ["comma", "period", "slash"], 2.0, 4, "light", list("ZXCVBNM") + ["<\n,", ">\n.", "?\n/"])
-    + [("rshift", 12.0, 4, 2.0, "dark", "↑"), ("dead", 14.0, 4, 1.0, "dark", "` ¨\n´ ^")]
-    + [("caps", 2.0, 5, 1.0, "dark", "⇧"), ("grph", 3.0, 5, 1.0, "dark", "GRPH"),
-       ("space", 4.0, 5, 8.25, "light", ""), ("code", 12.25, 5, 1.0, "dark", "CODE")]
+    [Key(f"f{k + 1}", 1.5 * k, 5, 1.5, legend=f"F{k + 1}-{k + 6}") for k in range(5)]
+    + [Key(name, 10.0 + k, 5, legend=name) for k, name in enumerate(("SELECT", "STOP", "CLR\nHOME", "INS", "DEL"))]
+    + [Key("esc", 0.0, 4, legend="ESC"), Key("bs", 14.0, 4, legend="BS")]
+    + _row(["!\n1", "@\n2", "#\n3", "$\n4", "%\n5", "^\n6", "&\n7", "*\n8", "(\n9", ")\n0", "_\n-", "+\n=", "|\n\\"], 1.0, 4)
+    + [Key("tab", 0.0, 3, 1.5, legend="TAB")] + _row(list("QWERTYUIOP") + ["{\n[", "}\n]"], 1.5, 3)
+    + [Key("ctrl", 0.0, 2, 1.75, legend="CTRL")] + _row(list("ASDFGHJKL") + [":\n;", "\"\n'", "~\n`"], 1.75, 2)
+    + [Key("return", 13.75, 2, 1.25, 2, legend="RETURN")]
+    + [Key("lshift", 0.0, 1, 2.25, legend="shift"), Key("rshift", 13.25, 1, 1.75, legend="shift")]
+    + _row(list("ZXCVBNM") + ["<\n,", ">\n.", "?\n/", "accents"], 2.25, 1)
+    + [Key("caps", 2.25, 0, legend="caps"), Key("graph", 3.25, 0, legend="GRAPH"), Key("space", 4.25, 0, 8.0, tone="light"),
+       Key("code", 12.25, 0, legend="CODE")]
+    + [key for row, legends in enumerate(("0,.+", "123*", "456/", "789-")) for key in _row(list(legends), 0.0, 2 + row, pad=True)]
+    + [Key("left", 0.5, 0, 1.0, 2, legend="left", pad=True), Key("up", 1.5, 1, legend="up", pad=True),
+       Key("down", 1.5, 0, legend="down", pad=True), Key("right", 2.5, 0, 1.0, 2, legend="right", pad=True)]
 )
-RETURN = dict(top=(14.0, 15.0), bottom=(13.75, 15.0))      # its two rows' x, in units: row 3's part is the wider
-
-
-def return_outline():
-    """RETURN's base, an (x, s) outline anticlockwise from its front left corner."""
-    (a, b), (c, _) = RETURN["top"], RETURN["bottom"]
-    g = GAP / 2
-    s3, s2, s1 = ROW_S[3] + g, ROW_S[2] + g, ROW_S[2] + U - g
-    return [(kx(c) + g, s3), (kx(b) - g, s3), (kx(b) - g, s1), (kx(a) + g, s1), (kx(a) + g, s2), (kx(c) + g, s2)]
-
-
-# The cursor keys: a square well, and in it four wedges round a square (the square a dark plug), each wedge's outer
-# edge on the cluster's outline.
-CURSOR = dict(well=(126.0, 189.0, 42.5, 102.8), outer=(61.0, 58.3), inner=(20.0, 18.0), gap=1.4, height=8.5)
-
-
-def cursor_middle():
-    x0, x1, s0, s1 = CURSOR["well"]
-    return (x0 + x1) / 2, (s0 + s1) / 2
+STEP = (13.5, 13.75)                            # the low step beside RETURN's upper half, in units
 
 
 def inset(outline, d):
@@ -144,79 +117,53 @@ def inset(outline, d):
     return points
 
 
-def cursor_outline(name):
-    """A cursor key's base, an (x, s) outline anticlockwise: the wedge between the cluster's outline and the square,
-    on its side, moved in to open the gaps along the diagonals."""
-    cx, cs = cursor_middle()
-    (ow, od), (iw, idp) = CURSOR["outer"], CURSOR["inner"]
-    outer = [(cx - ow / 2, cs - od / 2), (cx + ow / 2, cs - od / 2), (cx + ow / 2, cs + od / 2), (cx - ow / 2, cs + od / 2)]
-    inner = [(cx - iw / 2, cs - idp / 2), (cx + iw / 2, cs - idp / 2), (cx + iw / 2, cs + idp / 2),
-             (cx - iw / 2, cs + idp / 2)]
-    k = {"down": 0, "right": 1, "up": 2, "left": 3}[name]
-    return inset([outer[k], outer[(k + 1) % 4], inner[(k + 1) % 4], inner[k]], CURSOR["gap"] / 2)
+def on_table(s, h):
+    """A point of the keyboard's slope as (y, z): y back from the line s = 0, z up from the table."""
+    return s * math.cos(SLOPE) - h * math.sin(SLOPE), LINE + s * math.sin(SLOPE) + h * math.cos(SLOPE)
 
 
-def wells():
-    """The wells the keys stand in, each an (x, s) outline: the main block (stepped at its left, its bottom row short),
-    the function keys', the editing keys', and the cursor keys'."""
-    m = 0.8
-    s5, s4, s3, s2, s1, top = ROW_S[5], ROW_S[4], ROW_S[3], ROW_S[2], ROW_S[1], ROW_S[1] + U
+KB_DEEP = on_table(PLATE[1], 0.0)[0]            # its back, in its own y
 
-    def rect(x0, x1, a, b):
-        return [(x0, a), (x1, a), (x1, b), (x0, b)]
-    x0, x1, c0, c1 = CURSOR["well"]
-    f0, f1 = FROW[0] - m, FROW[0] + FROW[1] + m
-    return [
-        [(kx(2.0) - m, s5 - m), (kx(13.25) + m, s5 - m), (kx(13.25) + m, s4), (kx(15.0) + m, s4),
-         (kx(15.0) + m, top + m), (kx(0.0) - m, top + m), (kx(0.0) - m, s1), (kx(-0.1) - m, s1), (kx(-0.1) - m, s2),
-         (kx(-0.2) - m, s2), (kx(-0.2) - m, s3), (kx(-0.3) - m, s3), (kx(-0.3) - m, s4), (kx(2.0) - m, s4)],
-        rect(kx(FKEYS[0]) - m, kx(FKEYS[0] + 5 * FKEYS[1]) + m, f0, f1),
-        rect(kx(EDIT[0]) - m, kx(EDIT[0] + 4 * EDIT[1] + EDIT[2]) + m, f0, f1),
-        rect(x0, x1, c0, c1),
-    ]
+# ---- The set ---------------------------------------------------------------------------------------------------------
 
+GAP = 36.0                                      # between the keyboard and the unit
+KB_AT = (0.0, -GAP - KB_DEEP)                   # the keyboard's (x, y)
+MONITOR_AT = (0.0, 22.0)                        # the monitor's front, on the unit
 
-# The deck's ends: the ribbed grips and the LOCK sliders (each a slot, its knob at the slot's front), in the slope's
-# frame; the handle's groove along the front, in the model's plan (x, y).
-GRIPS = dict(x=[(-208.0, -184.0), (192.0, 208.0)], s=(42.0, 98.0), pitch=1.6)
-LOCKS = dict(x=[(-193.9, -182.2), (191.0, 202.7)], s=(103.0, 122.0), knob=8.0, label=125.5)
-HANDLE = dict(x=(-59.4, 65.3), y=(3.0, 21.0), floor=26.5)
+# The keyboard's lead: out from behind it and round the unit's left side, as the photograph of the set has it, to its socket in the back.
+LEAD = dict(r=2.6, path=((-150.0, -GAP - 2.0, 9.0), (-172.0, -GAP + 9.0, 4.0), (-196.0, -14.0, 2.7), (-199.0, 40.0, 2.7), (-198.0, 180.0, 2.7),
+                         (-196.0, 310.0, 2.7), (-172.0, 352.0, 2.7), (-110.0, 360.0, 4.0), (-66.0, 354.0, 20.0), (-52.0, 337.0, 26.0)))
 
-# The main unit's top, in the model's plan (x, y): the vents, the band's seam, RESET, the lights, the cartridge
-# slot's cover, the PHILIPS plate, and the printing at its right.
-VENTS = [dict(x=(-154.3, -97.7), count=16), dict(x=(78.4, 105.2), count=8)]
-VENT_Y, VENT_WIDTH, VENT_DEPTH = (215.0, 279.0), 1.9, 2.0
-BAND = 204.8                                               # the seam behind the band along the front
-RESET = dict(x=(-182.6, -159.0), y=(183.6, 197.8), height=1.6)
-LIGHTS = dict(power=(-148.8, 192.4), caps=(-136.2, 192.4), fdd=(-125.2, 192.4), size=(7.9, 4.6), names=199.5)
-CART_COVER = dict(x=(-81.9, 26.6), y=(182.0, 199.4))
-PHILIPS = dict(x=(131.3, 171.2), y=(188.4, 196.2))
-MODEL = dict(x=114.6, y=265.6, height=6.0)                 # VG-8235: its left edge, its middle, its height
-LETTERING = dict(x=114.8, y=(259.6, 256.9, 254.2), height=1.9,
-                 lines=("64K ROM", "256K RAM", "360K DISK DRIVE CAPACITY"))
-MSX_BADGE = dict(x=(116.2, 126.6), y=(243.6, 248.3))
-SHIELD = dict(x=170.4, y=264.0, height=9.0)
-PUZZLE = dict(x=(150.8, 166.5), y=(215.0, 231.0))
-NMS = dict(x=179.0, y=211.3, height=4.6)                   # New Media Systems: its right edge, its middle, its height
-
-# The right end: the drive's bezel (proud of the end by BEZEL["out"]), its slot, eject button and light; the joystick
-# ports under it. (y, z) on the end.
-BEZEL = dict(y=(163.0, 277.0), z=(20.0, 64.0), out=0.6)
-SLOT = dict(y=(167.0, 263.0), z=(36.5, 41.0))
-EJECT = dict(y=(170.0, 186.0), z=(27.0, 32.0), out=2.0)
-DRIVE_LIGHT = dict(y=(264.0, 271.0), z=(56.5, 59.0))
-PORTS = dict(y=[(181.0, 203.0), (225.0, 247.0)], z=(5.0, 16.0))
-
-# The disk: a 3.5-inch disk, lying flat, its shutter's end in first (towards -x); SEAT its middle in the drive.
 DISK = dict(size=(90.0, 94.0), thickness=3.3)
-SEAT = (MAIN["x"][1] - DISK["size"][1] / 2 - 4.0, (SLOT["y"][0] + SLOT["y"][1]) / 2, (SLOT["z"][0] + SLOT["z"][1]) / 2)
+SEAT = ((SLOT["x"][0] + SLOT["x"][1]) / 2, DISK["size"][1] / 2 + 1.0, FEET + sum(SLOT["z"]) / 2)      # its middle, in the drive
 
-COLOURS = dict(case="#3C3D40", deck="#6C6D71", key_light="#ABA594", key_dark="#3E3F42", black="#141416",
-               top_light="#B4AE9D", top_dark="#46474A")
+# ---- The printing ----------------------------------------------------------------------------------------------------
 
-REGIONS = dict(top=(0, 0, 1024, 693), end=(0, 701, 312, 172), disk_top=(320, 701, 180, 188),
-               disk_bottom=(508, 701, 180, 188))
-SWATCHES = dict(red=(720, 716), green=(752, 716), amber=(784, 716), black=(816, 716), red_off=(848, 716))
+# What faces the viewer is a little greener than the machine: the launcher's lights turn it pink.
+COLOURS = dict(case="#585C5B", cover="#505453", front="#5B615C", edge="#666B67", deck="#17181A", rest="#656863",
+               lip="#363B36", light="#B2B0A5", light_side="#97958A", dark="#3B3D3F", dark_side="#2E3032", black="#121314", panel="#1E2021",
+               hollow="#0C0D0E", button="#26282A", white="#DDDDD6", orange="#E0603F", metal="#B9BBBC", door="#2A2C2D", lit_green="#52F070", lit_red="#FF3B22", off_green="#5F6A60", off_red="#6B2A20",
+               disk="#23407E", rim="#1B2E58", shutter="#A9ACAE",
+               frame="#535655", surround="#434745", groove="#343736", chin="#3A3E3C")                    # the monitor's, near msx_layout.py's
+ATLAS = 2048
+REGIONS = dict(kb=(4, 4, 1800, 790), front=(4, 802, 1800, 360), back=(4, 1170, 1100, 220), right=(1112, 1170, 900, 200),
+               top=(4, 1398, 460, 412), disk_top=(472, 1398, 330, 344), disk_bottom=(810, 1398, 330, 344), chin=(1148, 1398, 832, 106),
+               rear=(1148, 1512, 280, 256))
+SWATCHES = {name: (1460 + 44 * (k % 12), 1540 + 44 * (k // 12)) for k, name in enumerate(COLOURS)}
+VIDEO_PX = (276, 264)                           # the glass, as msx_layout.py has it, with the MSX2's 256 x 212 in the middle of it
+PICTURE_AT = (10, 26)
+
+# ---- The focused clip, in frames at FPS ------------------------------------------------------------------------------
 
 FPS = 30
-LENGTH = 240                 # 8 s
+LENGTH = 480                                    # 16 s
+START = 14                                      # the space bar starts the game, on the glass from PLAY to GAME_OFF
+PLAY, GAME_OFF = 22, 238
+FIRE = (44, 70, 92, 116, 140, 164, 188, 212)    # the space bar, in the game
+STEER = dict(up=((30, 44), (98, 120), (196, 210)), down=((58, 84), (150, 176)), right=((48, 62), (124, 146)), left=((178, 194),))
+EJECT_AT = 246                                  # the eject button; the disk comes out, is pulled clear and goes
+DISK_OUT = (249, 255, 264, 278, 288)
+SWITCH_OFF, SWITCH_ON = 296, 346                # the power switch, pressed twice
+DISK_IN = (306, 316, 322, 338)                  # the disk again: it appears; hangs; slides in; is in
+READING = ((354, 368), (374, 420))              # the drive's light
+PICTURE, TITLE = 376, 420                       # the title's picture, drawn down the screen as it's read; then the whole title
