@@ -8,7 +8,7 @@ Writes two images into a folder:
   board; swatches. The words and legends are the real ones (vic20_lettering.svg); the sockets' small ones are Arial.
 - vic20_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
 
-cbm_logo() and chars() are here for the cards that draw with them (plus4_print.py, dragon32_print.py, pet_print.py,
+cbm_logo() and chars() are here for the cards that draw with them (plus4_print.py, pet_print.py,
 screens_print.py). Run with the system Python (Pillow):
 
     python tools/console-models/vic20_print.py <out folder>
