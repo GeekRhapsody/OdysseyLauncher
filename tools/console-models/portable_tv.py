@@ -1,4 +1,4 @@
-"""The portable television three of the console theme's cards stand in front of (oric.py, plus4.py and zxnext.py).
+"""The portable television two of the console theme's cards stand in front of (oric.py and zxnext.py).
 Blender's Python.
 
 A made-up 1980s portable (portable_tv_layout.py has its measurements): a silver case with its tube's housing tapering

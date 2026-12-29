@@ -300,7 +300,8 @@ model = "models/systems/j2me.glb"              # built by tools/console-models/j
 model = "models/systems/symbian.glb"           # built by tools/console-models/symbian.py: an unbranded two-way slider phone of the late 2000s, after the Nokia N95, standing; its focused clip opens the menu, slides the face up to show the keypad and plays a made-up game, then slides it back down
 
 [systems.plus4]
-model = "models/systems/plus4.glb"             # built by tools/console-models/plus4.py: a Commodore Plus/4 and its 1531 Datassette in front of the ZX Spectrum's television; its focused clip puts a cassette in the Datassette, types LOAD, presses PLAY, finds and loads the game and plays it on the cursor keys, then takes the cassette out
+model = "models/systems/plus4.glb"             # built by tools/console-models/plus4.py: a Commodore Plus/4 with a small charcoal Commodore monitor and a 1531 Datassette behind it, BASIC's start-up screen on the glass; its focused clip puts a cassette in the Datassette, types LOAD, presses PLAY, loads the game with the Commodore key, RUNs it and plays it on the cursor keys, then takes the cassette out
+video = "videos/plus4.mp4"                     # drawn by tools/console-models/plus4_video.py: the screen through the clip (the start-up screen, the tape loading, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.pet]
 model = "models/systems/pet.glb"               # built by tools/console-models/pet.py: the Commodore PET 2001, its cassette deck, keyboard and monitor in one case; its focused clip puts a cassette (a made-up game) in, types LOAD, plays the tape through SEARCHING and LOADING, types RUN and plays the game in quarter-block graphics, then stops the tape and takes the cassette out

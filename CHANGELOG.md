@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Commodore Plus/4 has been remade to match the real one, including its cooling fins, arrow-shaped cursor keys and rainbow badge. It's also much larger, in front of Commodore's own dark monitor and cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
 - The Console theme's Dragon 32 and Tano Dragon have been remade to match the real ones, each with its own badge and case colour. The computers are much larger, in front of a small white television whose screen now moves smoothly while a made-up game is played from a cartridge.
 - The Console theme's Acorn Electron has been remade to match the real one, with the green acorn on its dark band and the BASIC words on the fronts of its keys. It's also larger, in front of a smaller television whose screen now moves smoothly while a made-up game is played from a cartridge.
 - The Console theme's Watara Supervision has been remade to match the real one, including its lettering and the ribbed neck that bends to tilt its screen. The screen now moves smoothly while a made-up game is played from a cartridge.
