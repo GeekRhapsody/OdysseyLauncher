@@ -348,7 +348,8 @@ model = "models/systems/macintosh.glb"         # built by tools/console-models/m
 video = "videos/macintosh.mp4"                # drawn by tools/console-models/macintosh_video.py: the screen through the clip (the question mark, the happy Mac, Welcome to Macintosh., the game, the question mark again), played on the glass's video material
 
 [systems.archimedes]
-model = "models/systems/archimedes.glb"        # built by tools/console-models/archimedes.py: a BBC A3000, its three-button mouse and an Acorn colour monitor; its focused clip slides a floppy into the drive, opens its filer window and !Odyssey with the mouse and plays the game on the cursor keys, then ejects the floppy
+model = "models/systems/archimedes.glb"        # built by tools/console-models/archimedes.py: a BBC A3000 and its three-button mouse in front of Acorn's RGB Colour Monitor showing RISC OS's desktop; its focused clip slides a floppy into the drive, opens its filer window and !Odyssey with the mouse, plays the game on the cursor keys, goes back with Escape and ejects the floppy
+video = "videos/archimedes.mp4"                # drawn by tools/console-models/archimedes_video.py: the monitor's glass through the clip (the desktop, the disc's window, the game's title, the game played, the desktop again), played on the glass's video material
 
 [systems.dragon32]
 model = "models/systems/dragon32.glb"          # built by tools/console-models/dragon32.py: a Dragon 32 in front of the ZX Spectrum's television; its focused clip slides a cartridge into the slot in its right side, Odyssey starts and is played on the arrow keys, then the cartridge comes out and the Dragon starts again

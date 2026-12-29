@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Archimedes has been remade to match the real BBC A3000, including its red function keys, its cream and grey keyboard and the vents across its back. It's also larger, and its screen now moves smoothly as a made-up 3D game is opened from a floppy with the mouse and played.
 - The Console theme's Apple IIGS has been remade to match the real one: a light grey computer with fine grooves over its lid and sides, under a monitor that no longer dwarfs it. It's also larger, and the screen now moves smoothly while a made-up game is loaded from a 3.5-inch disk and played.
 - The Console theme's PC-98 has been remade to match the real NEC PC-9801VM, with its brown band, the levers on its two floppy drives, and its dark grey and beige keys. It's also larger, and NEC's own brown-framed monitor shows a made-up strategy game being loaded from a floppy and played.
 - The Console theme's FM Towns has been remade to match the real one, including the black-ringed CD door on its grey tower, which is larger and now stands in front of the monitor. The door drops open from the top, as the real one's does, and the screen moves smoothly while a made-up game is played and loaded from a CD. The keyboard has gone, to make room for the tower: the game is played on the computer's own pad.
