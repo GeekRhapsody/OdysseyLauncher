@@ -1,14 +1,14 @@
 """The console theme's Dragon 32 and Tano Dragon system models (godot/themes/console/models/systems/dragon32.glb and
-tanodragon.glb): a Dragon 32, or the Dragon 64 Tano sold in America, with a small portable television behind it, its start-up screen
-on the glass.
+tanodragon.glb): a Dragon 32, or the Dragon 64 Tano sold in America, with a portable television on a plain stand behind it, its
+start-up screen on the glass.
 
 Built in Blender from the real machines' measurements (dragon32_layout.py has them, and the photographs they come from). Both have
 the same case, in their own colour with their own badge and legends: its two halves are one side outline across its width, its sides
 leaning in to the top, on the narrower base; the opening its 53 keys stand in is cut to their rows' outline into the slope, and the
 cartridge's slot into its housing in the right side. Each key tapers from its skirt to a level top. The badge, the grooves across
 the top, the seam, the vents and the sockets are printed: thinner than a pixel in the grid, cut ones would break up there.
-dragon32_tv.py makes the television. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by
-dragon32_print.py, with the glass's still.
+dragon32_tv.py makes the television, on monitor_stand.py's stand. relief.shade() bakes how much of the sky each corner sees. The
+printing is one texture drawn by dragon32_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/<kind>.mp4, drawn by dragon32_video.py), starting it again each time the
@@ -52,8 +52,8 @@ from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E40
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 
-TILT_YAW = -16.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 36.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -13.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 32.0    # degrees about the horizontal: the top tips up towards the viewer
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 W = L.WIDTH / 2
@@ -243,7 +243,7 @@ def main():
     static, moving = keys(mat)
     under, feet = base(mat)
     housing = slot(mat, under)
-    set_, glass = television(mat, m["video"], L.KINDS[kind]["tv_x"])
+    set_, glass = television(mat, m["video"])
     whole = [smoothed(shell(mat), 10.0)] + [smoothed(part, 35.0) for part in [under] + feet + housing + set_] + static
     cart, seat = cartridge(mat)
     cart.location = seat
