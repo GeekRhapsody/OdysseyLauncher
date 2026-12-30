@@ -354,7 +354,7 @@ model = "models/systems/electron.glb"          # built by tools/console-models/e
 video = "videos/electron.mp4"                  # drawn by tools/console-models/electron_video.py: the screen through the clip (the start-up screen, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.ti99]
-model = "models/systems/ti99.glb"              # built by tools/console-models/ti99.py: a Texas Instruments TI-99/4A in front of TI's own colour monitor, a joystick at its side, the title screen on the glass; its focused clip switches off, slides a command module into the slot, switches on, presses 2 and plays the game on the joystick, then takes the module out
+model = "models/systems/ti99.glb"              # built by tools/console-models/ti99.py: a Texas Instruments TI-99/4A in front of TI's own colour monitor on a plain stand, a joystick at its side, the title screen on the glass; its focused clip switches off, slides a command module into the slot, switches on, presses 2 and plays the game on the joystick, then takes the module out
 video = "videos/ti99.mp4"                      # drawn by tools/console-models/ti99_video.py: the screen through the clip (the title screen, the list, the game, the title screen again), played on the glass's video material
 
 [systems.macintosh]
