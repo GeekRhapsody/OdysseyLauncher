@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's MSX turbo R has been remade to match the real Panasonic FS-A1GT, with its gold GT on the black band and the Japanese characters on its keys. It's a little larger and now stands in front of Panasonic's own monitor, where a made-up game is played and then loaded again from a floppy.
 - The Console theme's PC-88 has been remade to match the real NEC PC-8801mkII SR, with its two floppy drives side by side and the lettering on its keys. The computer is larger, and the screen now moves smoothly while a made-up role-playing game is loaded from a floppy and played.
 - The Console theme's ZX Spectrum Next has been remade to match the real one, with four coloured bars where its right end curls over and a red power light. It's also larger, in front of a flat monitor, and the screen now moves smoothly while a made-up game is opened from the Next's own menu and played.
 - The Console theme's TRS-80 has been remade to match the real Model I, including its silver case and its Radio Shack badges. It's also larger, in front of its own display and a cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
