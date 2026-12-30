@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Arcadia 2001 has been remade to match the real Emerson console, which is lower, with both controllers lying between its raised ends on thick coiled cords. Its cartridge now goes in with its picture facing you, through the slot's flaps.
 - The Console theme's Spectravideo has been remade to match the real SV-318, with its red joystick beside the keys and its badge above them. The computer is also larger, in front of the small white television pictured on its box, and the screen now moves smoothly while a made-up game is started from a cartridge and played on the joystick.
 - The Console theme's Game.com has been remade to match the real one, with its silver case, its bowed edges and its stylus lying in the front like a pen. The screen now moves smoothly while a made-up game is picked from the menu with the stylus and played.
 - The Console theme's Bally Astrocade has been remade to match the real Bally Professional Arcade, with gold lines round its walnut case and a smoked cover you can see through. It's also a little larger, with a controller plugged in, and its cassette now slides in and is pressed down as the real one's is.

@@ -1,78 +1,102 @@
-"""The Arcadia 2001 card's measurements, shared by arcadia_print.py (which draws its printing) and arcadia.py (which
-builds it). Plain Python: Blender's Python imports it too.
+"""The Arcadia 2001 card's measurements, shared by arcadia_print.py (which draws its printing) and arcadia.py (which builds it). Plain
+Python: Blender's Python imports it too.
 
-Emerson's Arcadia 2001 (1982) and its two controllers. The console is 292 mm wide, 175 deep and 76 high (Video Games
-magazine, December 1982: "11½ by seven inches and three inches deep"); the rest was measured from photographs (Evan-
-Amos's of the console and a controller on Wikimedia Commons, one of the console square from above, which its width
-scales). Millimetres: x from the console's middle (left to right), y back from its front, z up from the table.
+Emerson's Arcadia 2001 (1982), its two controllers lying in its top. Millimetres: x and y from the console's middle and front (left to right,
+front to back), z up from the foot of its wooden band. Solved from Evan-Amos's photographs on Wikimedia Commons: Emerson-Arcadia-2001-Console-02,
+-03 and -04 (public domain) and Emerson-Arcadia-2001 (only measured) together gave their cameras and the console, to 1.1 to 2.0 pixels (median) of
+1,920. Scaled to its 11.5 inches across (Video Games, December 1982: 11 1/2 by 7 by 3 inches; it comes out 177 mm deep, 7 inches). A controller was measured from Controller-01 and -02 (public domain), its size from where one lies in the console in two of the
+other photographs. The cartridge is the short one, its proportions from Mitch Mastroni's photographs on Commons (only measured), its width from the slot.
 
-The console: a dark shell on a walnut plinth band; a low controller bay either side, its floor flat, a wedge rising at
-its back; the centre block between them, its top sloping up from the front (the ribbed grille, the strip of buttons:
-RESET, SELECT, OPTION, START and the wider POWER; the silver panel with ARCADIA-2001, the three bars, BY Emerson and
-the POWER ON light) to the raised back with the cartridge slot across its top. Each controller lies in its bay, its
-keypad end to the back: a silver strip, the keypad's window (twelve round keys on a champagne face), the raised block
-with the joystick's spun-metal disc in its round recess and the stick standing on it, LEFT (or RIGHT) HAND CONTROLLER on
-the black strip at its foot, a red fire button on each long side; its coiled cord leaves the console's back and comes
-over the wedge into its top corner. The cartridge goes in upright, its title end up.
+The console: a brown case in a wood grain band. Its middle block rises from the front at ten degrees, then runs level: in the slope are sunk the
+grille and the silver panel, on the level stands the cartridge slot's frame, two flaps closing it. A cheek at each end has the same outline;
+between them and the block lie the two bays, level and open at the back, a controller in each. The cords come out of the band's back.
 
-One texture (ATLAS square, REGIONS): `top` (the console from above, planar-mapped onto every face facing up), `wood`
-(the plinth's walnut, round its sides), `left` and `right` (the controllers' faces from above), `cart` (the cartridge's
-face: its blue label) and `cart_end` (its title end), and swatches. A region is (x, y, width, height) in pixels.
+One texture (ATLAS square, REGIONS, each a window of the model in VIEWS, and SWATCHES).
 """
 
 import math
+import os
+import re
 
-ATLAS = 1024
+from colecovision_layout import plastic  # noqa: F401  (the light baked into dark plastic)
 
-WIDTH, DEPTH, HEIGHT = 292.0, 175.0, 76.0
-PLINTH = 15.0                            # the walnut band's top
-CORNER = 8.0                             # the corners, in plan
-FLOOR = 32.0                             # the bays' floor
-RIM = dict(width=4.0, height=3.0)        # the bays' low rims along the ends and the front
-WEDGE = dict(y=(158.0, DEPTH), height=24.0)   # the wedge at the back of each bay, rising over the floor
+WIDTH, DEPTH, CORNER, BAND = 292.0, 177.0, 8.5, 17.1
+# The case over the band, inset from it: (z, how far in). A ledge, then the walls lean in.
+WALL = ((BAND, 0.0), (18.0, 2.8), (52.0, 8.4))
+EDGE, EDGE_TOP = (2.6, 17.6), 6.0                     # the front edge's slope: its foot (y, z), and where it meets the top
+SLOPE = ((0.0, 19.4), (116.9, 39.85))                 # the top's outline: up from the front, then level
+LEVEL = 40.6
+BLOCK, CHEEK = 61.2, 131.5                            # half the middle block's width; the cheeks' inner faces
+FLOOR, RIM = 19.9, 12.4                               # the bays' floor, and their front edge
 
-BLOCK = dict(x=63.0)                     # the centre block's half width
-# The centre block's side outline (y, z): the slope from the front up to the step, the raised back with the slot.
-SLOPE = ((4.0, 40.0), (104.0, 62.0))     # the slope: its front and back edges
-BLOCK_PROFILE = [(0.0, PLINTH), (DEPTH, PLINTH), (DEPTH, HEIGHT - 4.0), (DEPTH - 4.0, HEIGHT), (114.0, HEIGHT),
-                 (108.0, HEIGHT - 4.0), SLOPE[1], SLOPE[0], (0.0, 36.0)]
-GRILLE = dict(x=(-52.0, 52.0), s=(4.0, 34.0), ribs=30, depth=2.0)     # along the slope from its front edge
-BUTTONS = dict(s=(38.0, 52.0), depth=3.0, x=(-44.0, -22.0, 0.0, 22.0), r=7.0, power=(37.0, 50.0), height=3.0)
-PANEL = dict(x=(-56.0, 56.0), s=(55.0, 101.0))                         # the silver panel
-LIGHT = dict(x=42.0, s=92.0, r=2.2)                                    # POWER ON's light
-SLOT = dict(x=(-51.0, 51.0), y=(132.0, 156.0), depth=50.0, frame=3.0)  # in the raised back's top
+# The silver panel: half its bed's width, the bed's two ends along y, then the panel's half width, its two ends (y, z), its corners.
+PANEL = dict(bed=(54.3, 55.0, 116.4), half=51.4, front=(58.4, 26.63), back=(112.88, 37.57), r=1.4)
+GRILLE = dict(bed=(53.7, 12.8, 47.8), half=49.6, y=(17.5, 43.7), deep=1.6, count=33, pitch=2.985, slot=(1.25, 1.5))   # a slot's width, how far it ends from the floor's edge
+BUTTONS = dict(frame=(-44.8, 43.8, 5.35, 20.85), cuts=(-30.0, -14.3, 1.3, 17.1), x=(-36.9, -21.7, -6.4, 8.85), v=13.7, r=5.6, top=1.9)   # on the panel: x, and v up it from its front edge
+POWER = dict(box=(19.6, 42.4, 8.3, 19.25), top=2.9, hole=0.6, travel=1.6)
+LIGHT = dict(x=38.4, v=50.5, r=2.3, top=1.7)
+FRAME = dict(foot=(52.9, 125.2, 157.25), crest=(51.0, 128.6, 155.3), top=43.6)      # the slot's: half its width and its two ends
+SLOT = dict(x=49.7, y=(129.9, 154.0), flap=39.2, floor=1.0)
 
-# The controllers: their middles, each lying keypad end to the back; length, width, height; the regions along it, from
-# its top end (the keypad's end): the label strip, the keypad's window and keys, the joystick's block and disc.
-PAD = dict(x=(-105.0, 105.0), y=82.0, size=(152.0, 68.0, 18.0), corner=8.0,
-           strip=(4.0, 17.0), window=(19.0, 80.0, 5.0, 2.0),           # from, to its top end; inset from its sides; deep
-           keys=dict(cols=(-17.0, 0.0, 17.0), rows=(29.0, 44.0, 59.0, 74.0), r=6.2),
-           block=(84.0, 144.0, 3.0), disc=dict(v=113.0, r=19.0, recess=22.0, depth=3.0), stick=(3.6, 24.0), knob=4.6,
-           fire=dict(v=(54.0, 70.0), z=(5.0, 13.0), out=2.5), foot=(144.0, 152.0))
-CORD = dict(r=1.3, coil=4.0, pitch=3.6, out=(80.0, 22.0))   # the coiled cords: the wire, the coil, where they leave
-                                                            # the console's back (x either side, z)
+BASE = -18.0                                          # the underside: a tray whose walls slope in to UNDER (half its width, its two ends) this far down
+UNDER = (130.0, 25.6, 169.0)
+FEET = dict(at=((-119.4, 43.0), (119.4, 43.0), (-119.4, 153.0), (119.4, 153.0)), r=8.3)
+GROUND = -22.0
+BACK = dict(cords=(-44.1, 45.1), z=5.3, r=4.6, jacks=(-130.8, 130.8), power=(-105.4, -90.3, 0.5, 14.9), switch=0.2)
 
-CART = dict(size=(97.0, 22.0, 101.0), inserted=62.0, above=60.0)      # width, thickness, height; how deep it goes in
+# A controller in its own frame: a across (to the 3's side), b up to its cord, c up from its keys, the middle of its keys the origin.
+PAD = dict(half=33.5, rail=32.4, b=(-96.0, 58.0), foot=-12.5, front=-10.3, x=96.3, y=109.4, z=34.5, lean=2.5)
+BLOCK_TOP, LIP_TOP = 2.9, 1.1                         # the joystick's block, and its edge over the keypad
+SHOULDER = (-36.8, 41.0)                              # where the blocks stand out past the keypad's sides
+WINDOW = (-31.5, 34.7, 23.8, 28.7)                    # the keypad's: its two ends, half the plate's width, the rails' inner sides
+HEAD = ((37.6, 2.9), (56.9, -0.9))                    # the head's top, sloping down to its end: (b, c)
+LABEL = dict(half=28.6, b=(40.4, 52.1), r=1.4)
+KEYS = dict(across=14.96, along=15.15, ring=5.95, line=1.0)
+DISC = dict(b=-66.5, r=17.15, top=6.35, mound=((23.0, BLOCK_TOP - 0.1), (22.2, 4.2), (21.2, 5.2), (20.2, 5.4), (19.9, 4.6)), rubber=((19.9, 4.6), (18.6, 5.9), (17.5, 5.9), (17.2, 2.6)))
+STICK = dict(collar=((5.9, 0.0), (5.9, 0.7), (4.3, 2.8)), shaft=((3.55, 2.6), (4.2, 17.5)), grip=((4.3, 17.5), (4.85, 29.8), (4.5, 31.5), (3.4, 32.6), (0.0, 33.0)), tip=7.0)
+FIRE = dict(b=(-10.2, 10.6), c=(-9.3, -1.8), out=((-10.2, 1.5), (-8.7, 2.2), (-5.3, 2.4), (-2.4, 1.6), (1.4, 1.1), (4.6, 1.5), (7.3, 1.9), (9.1, 1.7), (10.6, 0.6)))   # how far each point along it stands out of the side
+TAPE = dict(half=21.4, up=(-9.8, -4.2))               # the strip across its front end, up from its key plane
 
-COLOURS = dict(shell="#3A3533", floor="#4A4544", wood="#6A5143", silver="#979892", gold="#C5BA9C", dark="#2A2624",
-               champagne="#9B957B", disc="#B8AE94", stick="#2E2922", red="#941322", cart="#2B282B", label="#05598F",
-               light="#FF3A30", cord="#2A2624")
+CORD = dict(wire=2.05, coil=4.5, core=3.1, pitch=4.5, steps=10, sides=6, exit=24.2)
+# The way each cord runs, from the controller's end to the console's back.
+CORD_PATHS = (((-72.0, 185.0, 34.0), (-73.0, 201.0, 37.0), (-79.0, 217.0, 25.0), (-74.0, 230.0, 5.0), (-60.0, 231.0, -11.0), (-48.0, 218.0, -15.2), (-44.1, 198.0, -9.0)),
+              ((121.0, 185.0, 34.0), (121.5, 202.0, 36.0), (113.0, 219.0, 23.0), (96.0, 228.0, 3.0), (74.0, 227.0, -11.0), (53.0, 214.0, -15.2), (45.1, 197.0, -9.0)))
 
-REGIONS = dict(top=(0, 0, 1024, 614), wood=(0, 622, 1024, 56), left=(0, 686, 160, 338), right=(176, 686, 160, 338),
-               cart=(352, 686, 232, 242), cart_end=(352, 936, 232, 56))
-SWATCHES = {name: (616 + 32 * (k % 12), 712 + 32 * (k // 12)) for k, name in enumerate(
-    ("shell", "floor", "gold", "dark", "champagne", "disc", "stick", "red", "cart", "silver", "light", "black"))}
+CART = dict(size=(95.0, 20.4, 100.0), out=57.6, label=(85.0, 91.0), end=(85.0, 14.8))   # width, thickness, height; how far it stands out of the slot's frame seated
+
+YAW, PITCH = -16.0, 40.0                              # the card's turn (its right end to the viewer) and tip
+
+
+def top_at(y):
+    """The case's top over a point y back from its front."""
+    (y0, z0), (y1, z1) = SLOPE
+    return z0 + (z1 - z0) * (y - y0) / (y1 - y0) if y < y1 else z1 + (LEVEL - z1) * min(1.0, (y - y1) / 12.0)
+
+
+def key_middles():
+    """The twelve keys' names and middles."""
+    names = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "enter")
+    return [(name, (k % 3 - 1) * KEYS["across"], (1.5 - k // 3) * KEYS["along"]) for k, name in enumerate(names)]
+
+
+def outlines(name):
+    """A word's outlines from arcadia_lettering.svg: closed lines of (x, y down) points, in millimetres."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "arcadia_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'id="{name}" d="([^"]+)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z") if loop]
+
+
+COLOURS = dict(case="#524B40", floor="#544D42", pad="#524B40", gap="#332E28", dark="#1A1715", rubber="#3A3532", collar="#6B6864", silver="#B8B8A5", frame="#48423A", gold="#C1B791", power="#BAAA78",
+               champagne="#BBB38E", ring="#25221F", ink="#1D1B1B", flap="#4B4F55", seam="#2F3338", deep="#17181B", steel="#A8AC9A", disc="#B9B493", grip="#38332F", red="#8A1326", ledOff="#5E1620", ledOn="#FF2B3E",
+               cord="#2C2D30", core="#1D1E20", wood="#98815E", woodDark="#69553A", woodLight="#B59C73", tape="#383424", white="#E4E4DE", brass="#B9B49C", cart="#272A2A", black="#111517",
+               yellow="#F2E03C", sky="#A9CBE8", barRed="#D8372F", barGreen="#6CC24A", barBlue="#2F6FC8", under="#3A3431")
+
+ATLAS = 2048
+VIEWS = dict(panel=(-51.4, 51.4, 0.0, 55.56), grille=(-51.0, 51.0, 16.0, 46.0), wood=(0.0, 300.0, 0.0, BAND), back=(-146.0, 146.0, 0.0, BAND), pad=(-29.0, 29.0, -32.4, 35.4), label=(-29.4, 29.4, 0.0, 12.0),
+             disc=(-18.0, 18.0, -18.0, 18.0), left=(-22.0, 22.0, 0.0, 6.4), right=(-22.0, 22.0, 0.0, 6.4), cart=(-42.5, 42.5, 0.0, 91.0), end=(-42.5, 42.5, 0.0, 14.8))
+REGIONS = dict(panel=(12, 12, 1144, 616), grille=(12, 652, 1100, 360), wood=(12, 1036, 2024, 118), back=(12, 1178, 2024, 122), pad=(12, 1324, 464, 542), label=(12, 1890, 588, 120), disc=(500, 1324, 288, 288),
+               left=(500, 1636, 484, 70), right=(500, 1730, 484, 70), cart=(1180, 12, 688, 736), end=(1180, 772, 688, 120))
+SWATCHES = {name: (860 + 48 * (k % 20), 1350 + 48 * (k // 20)) for k, name in enumerate(COLOURS)}
 
 FPS = 30
 LENGTH = 240                 # 8 s
-
-
-def slope_point(s, h=0.0):
-    """The model's (y, z) of the point s up the centre block's slope from its front edge and h off it."""
-    (y0, z0), (y1, z1) = SLOPE
-    a = math.atan2(z1 - z0, y1 - y0)
-    return y0 + s * math.cos(a) - h * math.sin(a), z0 + s * math.sin(a) + h * math.cos(a)
-
-
-SLOPE_ANGLE = math.atan2(SLOPE[1][1] - SLOPE[0][1], SLOPE[1][0] - SLOPE[0][0])
-SLOPE_LENGTH = math.hypot(SLOPE[1][0] - SLOPE[0][0], SLOPE[1][1] - SLOPE[0][1])
