@@ -154,7 +154,8 @@ model = "models/systems/samcoupe.glb"          # built by tools/console-models/s
 video = "videos/samcoupe.mp4"                  # drawn by tools/console-models/samcoupe_video.py: the screen through the clip (the start-up stripes, the disk loading, the game's title and its play, the stripes again), played on the glass's video material
 
 [systems.spectravideo]
-model = "models/systems/spectravideo.glb"      # built by tools/console-models/computer.py (spectravideo_layout.py): Spectravideo's SV-318, its built-in red-ball joystick, and a 14-inch television (unbranded) behind it; its focused clip drops a cartridge (a made-up game) into the slot and plays it on the joystick, then takes the cartridge out
+model = "models/systems/spectravideo.glb"      # built by tools/console-models/spectravideo.py: Spectravideo's SV-318 of 1983, its red joystick built in beside its keys, and the small white television of its box's picture (unbranded) behind it showing its start-up screen; its focused clip switches it off, puts a cartridge (a made-up game) in, switches it on and plays the game on the joystick and the space bar, then takes the cartridge out
+video = "videos/spectravideo.mp4"              # drawn by tools/console-models/spectravideo_video.py: the screen through the clip (the start-up screen, BASIC, nothing while it's off, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.adam]
 model = "models/systems/adam.glb"              # built by tools/console-models/adam.py: Coleco's ADAM of 1983, its memory console and its keyboard with a controller in the holder, and the television of Coleco's advertisement (unbranded) on the console; its focused clip opens the drive's door, puts a data pack (a made-up game) in, starts it with COMPUTER RESET and plays it on the controller, then takes the pack out

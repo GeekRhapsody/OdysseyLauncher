@@ -1,105 +1,140 @@
-"""The Spectravideo card's measurements (computer.py's card `spectravideo`; computer_layout.py says what a card holds).
+"""The Spectravideo card's measurements, shared by spectravideo_print.py (which draws its printing), spectravideo_screens.py (the television's
+screens), spectravideo_video.py (which draws the card's video), spectravideo_devices.py (the television, the cartridge and the joystick) and
+spectravideo.py (which builds it). Plain Python: Blender's Python imports it too.
 
-Spectravideo's SV-318 (1983) and a 14-inch television (unbranded) behind it: the SV-318 405 x 215 x 77 mm (the SV-328's
-figures, its case the same); the parts placed from photographs of it from above and the right. The off-white case: the
-deck with the charcoal chiclet keys in their frame (the spaced function row, the main block, SELECT apart), the built-in
-joystick at its right (the charcoal disc with its four arrow pads, the red ball on its stem), the raised back section
-with the badge at its left, the cartridge slot and its vents at its right.
+The set: Spectravideo's SV-318 of 1983, the first one, with its white panel and red joystick (the later SVI-318 MKII has a grey panel and a
+black stick), and behind it the small white portable television of "The SV-318 System", the picture on the computer's own box. The computer
+is measured from ten photographs whose cameras were solved together (Wikimedia Commons' and samdal.com's; medians 0.4 to 2.5 pixels). At
+the service manual's 405 mm wide its keys come out 19.06 mm apart and its case 216 mm deep, where the manual has 218. The back and the
+right side's photographs are partly the MKII's, whose case is the same.
 
-The clip: a cartridge (a made-up game) drops into the slot; the SV-318's BASIC banner, the game's title, and the game
-played on the joystick and the space bar; the cartridge rises out and goes.
+The television's shape is that picture's, which is small; its size is a 12-inch tube's, and it has no name there or here. The cartridge is
+measured in the slot, its length from a photograph of its front. The badge is a public domain drawing of the real one
+(spectravideo_lettering.svg).
+
+Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table.
+
+The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
-NAME = "Spectravideo"
-YAW, PITCH = -24.0, 26.0
+import math
+import os
+import re
+from collections import namedtuple
 
-COLOURS = dict(case="#EEECE6", key="#26282C", white="#F2F2EE", black="#141416", red="#C8302E", base="#3D3E43",
-               silver="#C8C8CC", orange="#F08A2A", yellow="#F2D23A", tv="#2A2A2C", panel="#3A3A3E", cart="#2A2A2E",
-               label="#F2F0E8", vent="#C8C6BC", well="#E2E0D8")
+# ---- The case --------------------------------------------------------------------------------------------------------
+HALF, DEPTH = 202.5, 215.6
+KINK = 142.0                                    # where the deck and the line between the case's halves stop rising
+SEAM = (33.3, 45.9)                             # that line's height at the front, and from the kink back
+LIP = 3.8                                       # the lower half's rim under it
+DECK = dict(y=10.4, z=44.8, tilt=7.53)          # a point of the deck, and its slope
+STEP = dict(foot=141.8, front=149.3, back=212.6, high=(74.9, 75.9), half_foot=196.2, half=194.0)     # the raised part behind
+POCKET = dict(x=(50.0, 142.7), drop=2.5, lean=3.6)          # the cartridge slot's lower strip of it
+FUNNEL = dict(x=(56.2, 136.5), y=(154.8, 180.3), door=(62.8, 129.7, 155.4, 176.4), deep=3.0, well=27.0)
+VENTS = dict(x=(56.0, 136.2), y=184.0, step=4.98, count=6, wide=2.3)
+TUB = dict(foot=6.0, half=(191.0, 196.0), front=(19.7, 5.5), back=(209.9, 213.0))                    # at its foot, and at its top
+FEET = dict(x=142.0, y=(74.0, 196.0), r=10.0)
+PANEL = dict(half=184.0, b=(5.2, 123.6), line=103.4)        # the keys' panel; b runs up the deck from DECK's point
+BADGE = (-174.8, -84.9, 157.2, 173.6)
 
-W = 405.0
-JOY = (142.5, 62.0, 38.5)
+# The right side's sunk panel, and what's in it: y0, y1, z0, z1.
+SOCKETS = dict(panel=(68.0, 197.0, 10.0), ports=((74.0, 94.0), (108.2, 128.2)), port_z=(15.0, 27.0), switch=(136.2, 158.4, 17.0, 24.5),
+               power=(167.2, 192.4, 14.5, 30.2))
+# The back's openings, x as seen from the front.
+BACK = dict(vents=(72.4, 5.05, 18, 8.0, 29.0), openings=((-59.0, 38.0), (-136.0, -86.0)), z=(8.0, 26.0), din=(-155.0, 8.6, 8.0, 27.0))
 
-BLOCKS = [
-    dict(shape=("profile", -W / 2, W / 2, [(0.0, 0.0), (215.0, 0.0), (215.0, 74.0), (212.0, 77.0), (150.0, 77.0),
-                                          (145.0, 72.0), (145.0, 52.0), (10.0, 32.0), (0.0, 28.0)]), round=3.0,
-         colour="case", cuts=[(100.0, 185.0, 152.0, 207.0, 40.0, 90.0)],
-         faces=dict(top=[("rect", 20.0, 26.0, 112.0, 43.0, "black", 1.0),
-                         ("line", [(26.0, 30.0), (60.0, 30.0)], "red", 1.0),
-                         ("line", [(26.0, 33.0), (60.0, 33.0)], "orange", 1.0),
-                         ("line", [(26.0, 36.0), (60.0, 36.0)], "yellow", 1.0),
-                         ("text", "SPECTRAVIDEO", "arialbi.ttf", 4.0, 66.0, 33.0, "white", "lm"),
-                         ("rect", 140.0, 26.0, 186.0, 43.0, "silver", 1.0),
-                         ("text", "SV·318", "arialbd.ttf", 5.0, 163.0, 32.0, "black"),
-                         ("text", "PERSONAL COMPUTER", "arial.ttf", 2.0, 163.0, 39.0, "black"),
-                         ("slots", 302.0, 2.0, 388.0, 8.0, 9, "vent"),
-                         ("circle", 300.0, 88.0, 2.0, "red"), ("text", "POWER ON", "arialbd.ttf", 2.2, 314.0, 88.0,
-                                                                "black", "lm")],
-                    right=[("rect", 60.0, 30.0, 82.0, 42.0, "black", 2.0), ("rect", 90.0, 30.0, 112.0, 42.0, "black", 2.0),
-                           ("text", "JOYSTICK 1     2", "arialbd.ttf", 2.2, 86.0, 26.0, "black"),
-                           ("rect", 130.0, 30.0, 146.0, 40.0, "black", 1.5), ("text", "ON/OFF", "arialbd.ttf", 2.2,
-                                                                               138.0, 26.0, "black")])),
-    dict(shape=("lathe", *JOY, [(0.0, -4.0), (31.0, -4.0), (31.0, 4.0), (29.0, 6.0), (0.0, 6.0)]), colour="base",
-         faces=dict(top=[("text", "▲", "seguisym.ttf", 6.0, 31.0, 10.0, "#5A5B60"),
-                         ("text", "▼", "seguisym.ttf", 6.0, 31.0, 52.0, "#5A5B60"),
-                         ("text", "◀", "seguisym.ttf", 6.0, 10.0, 31.0, "#5A5B60"),
-                         ("text", "▶", "seguisym.ttf", 6.0, 52.0, 31.0, "#5A5B60")])),
-    dict(shape=("box", -150.0, 150.0, 250.0, 520.0, 0.0, 30.0), round=6.0, colour="tv"),
-]
+# ---- The keys --------------------------------------------------------------------------------------------------------
+PITCH = 19.06
+ROWS_B = ((108.1, 116.5), (88.0, 98.3), (69.0, 79.4), (50.0, 60.4), (31.0, 41.4), (12.0, 22.5))      # each row's feet up the deck, the back one first
+KEY = dict(high=3.0, inset=0.75, r=0.9)
+Key = namedtuple("Key", "name row x0 x1")
 
-U = 20.0
-X0 = -185.0
-S = [4.0 + 4 * U, 4.0 + 3 * U, 4.0 + 2 * U, 4.0 + U, 4.0]
-FROW = 4.0 + 5 * U + 3.0
 
-KEYBOARD = dict(
-    origin=(0.0, 14.0, 32.5), slope=8.4, U=U, gap=5.0, height=6.0, taper=1.2, ink="white", legend=3.0, ground="well",
-    rows=[
-        dict(s=FROW, x=X0, depth=14.0, keys=[(f"F{k}", 1.25, "key") if j == 0 else (None, 0.25)
-                                             for k in range(1, 6) for j in (0, 1)]
-             + [(None, 0.5), ("STOP", 1, "key"), ("CLS", 1, "key"), ("INS", 1, "key"), ("DEL", 1, "key")]),
-        dict(s=S[0], x=X0, depth=16.0, keys=[("ESC", 1, "key")] + [(c, 1, "key") for c in "1234567890-="]
-             + [("⇐", 1.5, "key"), (None, 1.5), ("SELECT", 1, "key")]),
-        dict(s=S[1], x=X0, depth=16.0, keys=[("⇒", 1.5, "key")] + [(c, 1, "key") for c in "QWERTYUIOP[]\\"]),
-        dict(s=S[2], x=X0, depth=16.0, keys=[("CAPS", 1, "key"), (None, 0.25), ("CTRL", 1, "key")]
-             + [(c, 1, "key") for c in "ASDFGHJKL;'"] + [("ENTER", 1.75, "key")]),
-        dict(s=S[3], x=X0, depth=16.0, keys=[("SHIFT", 1.5, "key")] + [(c, 1, "key") for c in "ZXCVBNM,./"]
-             + [("SHIFT", 1.5, "key")]),
-        dict(s=S[4], x=X0, depth=16.0, keys=[(None, 2.0), ("GRPH", 1.25, "key"), ("GRPH", 1.25, "key"),
-                                             (" ", 6.5, "key")]),
-    ])
+def keyboard():
+    """Every key, the rows from the back to the front."""
+    out = [Key(f"F{k + 1}", 0, -170.0 + 33.1 * k, -148.3 + 33.1 * k) for k in range(5)]
+    out += [Key(name, 0, x0, x1) for name, x0, x1 in (("STOP", 12.8, 34.4), ("CLS", 48.3, 63.3), ("INS", 67.4, 82.4), ("DEL", 86.6, 101.6))]
+    wide = {1: (("ESC", -170.0, -155.3), ("back", 77.2, 101.9), ("SELECT", 113.0, 128.2)), 2: (("tab", -170.6, -146.0),),
+            3: (("CAPS", -175.4, -160.2), ("CTRL", -156.3, -141.3), ("ENTER", 72.8, 102.5)), 4: (("SHIFT", -156.5, -132.2), ("SHIFT", 63.4, 88.3)),
+            5: (("LEFT", -128.0, -113.1), ("RIGHT", -109.0, -94.0), ("space", -90.0, 20.6))}
+    for row, x, names in ((1, -151.0, "1234567890-="), (2, -141.8, "QWERTYUIOP[]\\"), (3, -137.3, "ASDFGHJKL;'"), (4, -128.0, "ZXCVBNM,./")):
+        out += [Key(name, row, x + PITCH * k, x + PITCH * k + 14.9) for k, name in enumerate(names)]
+    return out + [Key(name, row, x0, x1) for row, keys in wide.items() for name, x0, x1 in keys]
 
-DISPLAY = dict(at=(0.0, 260.0, 30.0), size=(390.0, 310.0, 50.0), back=(320.0, 250.0, 250.0), radius=14.0, colour="tv",
-               glass=(268.0, 200.0), glass_at=(-45.0, 162.0), recess=18.0, bulge=10.0, frame=13.0, corner=18.0,
-               back_dz=0.0,
-               faces=dict(front=[("rect", 325.0, 24.0, 382.0, 286.0, "panel", 4.0),
-                                 ("hslots", 333.0, 32.0, 374.0, 130.0, 10, "black"),
-                                 ("dots", 336.0, 160.0, 371.0, 242.0, 2, 4, 5.0, "black"),
-                                 ("circle", 333.0, 263.0, 1.4, "#FF3A2C")]))
 
-WAGGLE = [(100 + 6 * k, dict(pitch=(14.0, 0.0, -14.0, 0.0)[k % 4], roll=(0.0, 14.0, 0.0, -14.0)[(k + 1) % 4]))
-          for k in range(15)]
-MOVERS = [dict(name="stick", shape=("lathe", JOY[0], JOY[1], JOY[2] + 6.0,
-                                     [(0.0, -2.0), (4.0, -2.0), (4.0, 26.0), (10.0, 28.0), (14.0, 33.0), (15.0, 38.0),
-                                      (14.0, 43.0), (10.0, 47.0), (0.0, 49.0)]),
-               colour="red", origin=(JOY[0], JOY[1], JOY[2] + 6.0),
-               keys=[(0, dict()), (96, dict())] + WAGGLE + [(196, dict())])]
+def deck(y):
+    """The deck's height, flat from the kink back."""
+    return DECK["z"] + (min(y, KINK) - DECK["y"]) * math.tan(math.radians(DECK["tilt"]))
 
-SEAT = (142.5, 180.0, 75.0)
-MEDIA = dict(kind="box", size=(80.0, 70.0, 18.0), seat=SEAT, turn=(90.0, 0.0, 0.0), colour="cart",
-             label=[("rect", 5.0, 4.0, 75.0, 52.0, "label", 1.5), ("cover", 7.0, 6.0, 73.0, 50.0),
-                    ("text", "SPECTRAVIDEO", "arialbd.ttf", 3.6, 40.0, 60.0, "white")],
-             keys=[(0, dict(z=60.0, scale=0.0)), (6, dict(z=60.0, scale=0.0)), (14, dict(z=60.0)),
-                   (20, dict(z=64.0, spin=180.0)), (28, dict(z=60.0, spin=360.0)), (40, dict(spin=360.0)),
-                   (198, dict(spin=360.0)), (210, dict(z=60.0, spin=360.0)), (222, dict(z=80.0, spin=360.0, scale=0.0))])
 
-PRESS = {" ": (104, 128, 150, 176, 188), "SELECT": (90,)}
+def seam(y):
+    return SEAM[0] + (SEAM[1] - SEAM[0]) * min(1.0, max(0.0, y / KINK))
 
-SCREEN = dict(px=(256, 192), palette=["#000000", "#21C842", "#5EDC78", "#5455ED", "#7D76FC", "#D4524D", "#42EBF5",
-                                      "#FC5554", "#FF7978", "#D4C154", "#E6CE80", "#21B03B", "#C95BBA", "#CCCCCC",
-                                      "#FFFFFF"],
-              ink="#FFFFFF", paper="#5455ED", border=("#5455ED", 0.1), prompt="PRESS SPACE",
-              boot=["SV extended BASIC version 1.1", "Copyright 1983 (C)", "by Microsoft corp.", "12815 Bytes free", "Ok"],
-              load=["", "", "", "    SPECTRAVIDEO", "", "    RING ROYALE", "", "    Cartridge"],
-              game=("Ring Royale (Europe)", "n64"))
-SHOW = [(42, 72, "load"), (72, 96, "title"), (96, 196, "game")]
+
+def place(x, b, h=0.0):
+    """A point over the deck: b up its slope, h off it."""
+    a = math.radians(DECK["tilt"])
+    return x, DECK["y"] + b * math.cos(a) - h * math.sin(a), DECK["z"] + b * math.sin(a) + h * math.cos(a)
+
+
+# ---- The joystick ----------------------------------------------------------------------------------------------------
+# On the deck at (x, b): its round pad with an arrow at each side, a shallow ring round it, and the red stick, whose ball is 24 mm across.
+STICK = dict(at=(145.6, 55.3), dish=(28.8, 24.2), pad=23.2, high=4.4, arrows=15.0, arrow_r=6.4, hole=6.4, ball=12.0, middle=34.6)
+
+# ---- The cartridge ---------------------------------------------------------------------------------------------------
+CART = dict(size=(65.0, 20.4, 79.0), seat=(96.3, 165.9, 18.0), r=5.0)          # its width, thickness and height; its foot's middle when it's in
+
+# ---- The television --------------------------------------------------------------------------------------------------
+# In its own millimetres: x from its middle, y back from its front, z up from the table.
+TV = dict(half=188.0, high=288.0, r=(34.0, 12.0), face=(-168.0, 172.0, 24.0, 258.0), controls=(104.0, 172.0), glass=(-152.0, 92.0, 48.0, 231.0),
+          corner=20.0, swell=6.0, bulge=9.0, recess=15.0, body=92.0, tail=(150.0, 128.0, 40.0, 236.0))
+TV_SCALE, TV_AT = 0.61, (-40.0, 242.0)
+
+COLOURS = dict(case="#CFCEB9", front="#DAF0C8", side="#C6C8B4", low="#BFC0AE", step="#CCD3B0", dim="#FFFBE2", under="#93A2A4", crease="#A5A59A", groove="#8E8D82", key="#33373C",
+               keyside="#1F2226", ink="#ECECE6", mark="#3A3D42", pad="#37383B", padside="#222325", padlight="#56575B", hole="#0C0C0D", ball="#B8141C",
+               vent="#A79F8C", door="#C5C6B4", well="#121314", red="#FF2A1E", lens="#5E1513", black="#0C0D10", silver="#8D9094",
+               stripe_red="#E03A2A", stripe_orange="#F08A2C", stripe_yellow="#F2D84A", white="#ECECE6", socket="#1A1B1D", rubber="#2B2B2D",
+               cart="#34343A", cartdark="#1C1C20", tv="#DFF2C2", tvside="#C1C2B0", surround="#4B4440", controls="#2E2622", tvblack="#141113", back="#8B8C86")
+
+# ---- The atlas -------------------------------------------------------------------------------------------------------
+ATLAS = 2048
+REGIONS = dict(top=(0, 0, 1932, 1030), right=(0, 1040, 950, 352), tv=(960, 1040, 630, 486), cart=(1600, 1040, 330, 401), carttop=(1600, 1451, 330, 104),
+               back=(0, 1402, 940, 190), front=(0, 1602, 1932, 104))
+SWATCHES = {name: (40 + 56 * (k % 32), 1750 + 56 * (k // 32)) for k, name in enumerate(COLOURS)}
+
+# ---- The badge -------------------------------------------------------------------------------------------------------
+PLATE_PX = (8.0, 994.0, 8.0, 200.0)             # the badge's edges in its drawing
+PLATE_SILVER = (566.8, 977.7, 25.7, 181.7)
+STRIPES = (("stripe_red", 119.4, 127.4, 65.9, 499.7), ("stripe_orange", 130.3, 138.4, 75.1, 490.5), ("stripe_yellow", 141.3, 148.3, 84.4, 481.3))
+DOT_318 = (763.0, 82.8, 10.6)
+
+
+def outlines(name):
+    """Some of the badge's words from spectravideo_lettering.svg: closed lines of (x, y down) points."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spectravideo_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'id="{name}" d="([^"]+)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z") if loop.strip()]
+
+
+# ---- The screens -----------------------------------------------------------------------------------------------------
+PICTURE_PX, FRAME_PX, PICTURE_AT = (256, 192), (296, 224), (20, 16)         # the machine's picture, and what the glass shows of its border
+DOT = 2
+SCREEN_PX = (FRAME_PX[0] * DOT, FRAME_PX[1] * DOT)                          # the video's frames and the glass's still
+
+# ---- The clip: frames at FPS (the video follows them) ----------------------------------------------------------------
+FPS = 30
+LENGTH = 300                    # 10 s
+BASIC = 12                      # the start-up screen gives way to BASIC
+OFF = 32                        # the manual: switch off before a cartridge goes in
+CART_IN = (34, 44, 54, 70)      # appears; shows its label; goes down; home
+ON = 78                         # on again: the cartridge starts by itself
+PRESENTS, TITLE = 82, 100
+START = 120                     # the space bar
+GAME = 124
+OFF_AGAIN = 248
+CART_OUT = (252, 264, 268, 277)              # drawn out; clear; held; gone
+ON_AGAIN = 280
+LOGO = ((283, "green"), (289, "yellow"), (295, "white"))                    # the start-up screen's three colours
+# How the ship is flown: the stick held from a frame to a frame. And the space bar, which fires.
+PLAYED = ((128, 140, "up"), (144, 158, "right"), (160, 178, "down"), (182, 194, "left"), (196, 210, "up"), (212, 226, "right"), (228, 240, "down"))
+SHOTS = (142, 178, 210)
