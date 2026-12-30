@@ -161,7 +161,8 @@ model = "models/systems/adam.glb"              # built by tools/console-models/c
 model = "models/systems/coco.glb"              # built by tools/console-models/computer.py (coco_layout.py): Tandy's TRS-80 Color Computer, the grey one, and a 14-inch television (unbranded) behind it; its focused clip slides a Program Pak (a made-up game) into its right side and plays it from the green screen, then takes the Pak out
 
 [systems.trs-80]
-model = "models/systems/trs-80.glb"            # built by tools/console-models/computer.py (trs80_layout.py, its file renamed): Tandy's TRS-80 Model I, its Video Display and a cassette recorder (unbranded); its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, loads it from Level II BASIC and plays it, then takes the cassette out
+model = "models/systems/trs-80.glb"            # built by tools/console-models/trs80.py: a TRS-80 Model I with the numeric keypad, its first Video Display and a CTR-80 cassette recorder behind it, Level II BASIC's start on the screen; its focused clip puts a cassette in the recorder, presses PLAY, types CLOAD and RUN, plays the game on the arrow keys, then switches it off and on and takes the cassette out
+video = "videos/trs-80.mp4"                    # drawn by tools/console-models/trs80_video.py: the screen through the clip (BASIC's start, the asterisks while the tape loads, the game's title and its play, BASIC's start again), played on the glass's video material
 
 [systems.dos]
 model = "models/systems/dos.glb"              # built by tools/console-models/retro_pc.py (dos_layout.py): a 386 AT desktop of about 1991, a 14-inch VGA monitor on it and a 101-key keyboard; its focused clip slides a floppy (a made-up game) into drive A, types a: and rotor, plays the game on the arrows and the space bar, ejects the floppy and types c:
