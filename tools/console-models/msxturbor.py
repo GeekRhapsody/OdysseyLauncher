@@ -1,5 +1,5 @@
 """The console theme's MSX turbo R system model (godot/themes/console/models/systems/msxturbor.glb): Panasonic's FS-A1GT, with Panasonic's
-TH-14G2 behind it showing a game.
+TH-14G2 behind it on a plain stand, showing a game.
 
 Built in Blender from the real machine's measured shape (msxturbor_layout.py has the measurements and where they come from;
 msxturbor_computer.py builds the parts). The printing is one texture drawn by msxturbor_print.py, on two materials: the case's, and the
@@ -36,8 +36,8 @@ from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from mega_drive_cartridge import join  # noqa: E402
 from relief import shade  # noqa: E402
 
-TILT_YAW = -20.0     # degrees about the vertical: the right end (the drive) comes towards the viewer
-TILT_PITCH = 35.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -17.0     # degrees about the vertical: the right end (the drive) comes towards the viewer
+TILT_PITCH = 33.0    # degrees about the horizontal: the top tips up towards the viewer
 CLEAR_OF_IT = 106.0  # how far right of its seat the disk is wholly out of the drive
 POPPED = 26.0        # how far the drive pushes it out
 PRESSED = ("up", "down", "left", "right", "SPACE")

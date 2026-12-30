@@ -9,7 +9,7 @@ Computer Museum's from in front), its width and depth held to its manual's speci
 
 The display is Panasonic's TH-14G2, a 14-inch colour monitor with a tuner, which MSX Magazine (December 1990) names and pictures for the
 turbo R. That picture, from in front, is the only one found: its front is measured from it, scaled by its 14-inch tube; its depth is an
-ordinary 14-inch set's.
+ordinary 14-inch set's. It stands at its real size on monitor_stand.py's plain stand, which lifts its whole screen over the computer.
 
 Millimetres: x from the middle, y back from the keyboard's front, z up from the machine's own foot (which stands FEET over the table).
 The keyboard's deck has a frame of its own: x across, s up its slope, h off it.
@@ -19,6 +19,7 @@ import math
 import os
 import re
 
+import monitor_stand
 from msx2_layout import inset  # noqa: F401  (msxturbor_computer.py takes it from here)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -139,12 +140,11 @@ LIGHTS = dict(first=89.4, step=16.3, b=19.1, size=(2.2, 2.5), names=("power", "c
 
 # ---- The display and the disk ----------------------------------------------------------------------------------------
 
-SET_SCALE = 0.65                                # how large the display is drawn beside the computer
 SET = dict(half=168.5, tall=307.0, cut=(13.0, 16.0), deep=64.0, foot=15.0, chin=38.0,
            opening=dict(half=139.0, z=(52.0, 266.0), r=9.0), tube=dict(size=(268.0, 201.0), r=17.0, swell=3.5, deep=15.0, z=159.0),
            glass=dict(size=(278.0, 211.0), bulge=9.0),
            case=[(62.0, 162.0, 8.0, 299.0), (150.0, 148.0, 12.0, 284.0), (330.0, 104.0, 40.0, 214.0)])      # (y, half, foot, top)
-SET_AT = (14.0, 324.0)                          # its front's middle, behind the computer
+SET_AT, STAND_HIGH = (0.0, 311.0), 74.0         # the middle of its front in the set, and the height of the stand it's on
 
 DISK = dict(size=(90.0, 94.0), thickness=3.3)
 SEAT = (HALF - DISK["size"][1] / 2 - 4.0, sum(DRIVE["y"]) / 2, sum(DRIVE["z"]) / 2 + 0.6)           # its middle, in the drive
@@ -217,7 +217,7 @@ COLOURS = dict(case="#666C71", side="#62686D", edge="#474C50", flank="#5E646A", 
                dark="#9E9F98", dark_side="#7A7B75", well="#1C1E21", groove="#33383D", tray="#33383C", band="#17191B", knob="#1E2022",
                ink="#36405C", violet="#8482D6", label="#A5A3E6", gold="#B09764", name="#B3A06A", teal="#42BDB9", cream="#E4E1CC",
                slate="#5A5F78", navy="#1D2130", mark="#2B3036", lit_red="#FF2E1C", off_red="#4A1512", metal="#B9BBBC", disk="#2A3F8C", rim="#1F2F69",
-               shutter="#AEB1B3", set="#26282A", set_dark="#17181A", red_line="#A33A30", black="#101113")
+               shutter="#AEB1B3", set="#26282A", set_dark="#17181A", red_line="#A33A30", black="#101113", shelf=monitor_stand.COLOUR)
 ATLAS = 2048
 REGIONS = dict(deck=(4, 4, 2040, 862), band=(4, 872, 2040, 180), top=(4, 1058, 2040, 392), right=(4, 1456, 993, 289),
                left=(1003, 1456, 993, 289), back=(4, 1751, 1000, 166), disk_top=(1010, 1751, 270, 282), disk_bottom=(1286, 1751, 270, 282),

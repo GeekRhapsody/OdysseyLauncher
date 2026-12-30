@@ -407,7 +407,7 @@ model = "models/systems/msx2.glb"              # built by tools/console-models/m
 video = "videos/msx2.mp4"                      # drawn by tools/console-models/msx2_video.py: the monitor's glass through the clip (the title, the game played, dark while it's off, the title read from the disk), played on the glass's video material
 
 [systems.msxturbor]
-model = "models/systems/msxturbor.glb"         # built by tools/console-models/msxturbor.py: a Panasonic FS-A1GT in front of a TH-14G2 showing a game's title; its focused clip plays the game with the cursor keys and the space bar, slides the autofire up to fast and back, ejects the disk from its right end, slides it in again and presses RESET, FDD IN USE flickering as the game is loaded
+model = "models/systems/msxturbor.glb"         # built by tools/console-models/msxturbor.py: a Panasonic FS-A1GT in front of a TH-14G2 on a plain stand, showing a game's title; its focused clip plays the game with the cursor keys and the space bar, slides the autofire up to fast and back, ejects the disk from its right end, slides it in again and presses RESET, FDD IN USE flickering as the game is loaded
 video = "videos/msxturbor.mp4"                 # drawn by tools/console-models/msxturbor_video.py: the display's glass through the clip (the title, the game flown over a rushing ground, dark after RESET, the title read from the disk), played on the glass's video material
 
 [systems.flash]

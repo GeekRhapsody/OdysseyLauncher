@@ -17,6 +17,7 @@ from amiga import curved, paint, rounded, solid
 from atari_st_computer import hollowed
 from card import Atlas, coloured, smoothed
 from mega_drive_cartridge import bevel, boolean, box, join
+from monitor_stand import stand
 from relief import strip
 from retro_pc_kit import barrel, grid, loft, slab
 
@@ -305,7 +306,7 @@ def disk(mat):
 # ---- The display -----------------------------------------------------------------------------------------------------
 
 def display(mat, video):
-    """The TH-14G2, its front's foot at its origin: its solids and its glass."""
+    """The TH-14G2 at its place in the set, on its stand: their solids, and its glass."""
     s, o, t, g = L.SET, L.SET["opening"], L.SET["tube"], L.SET["glass"]
     half, tall, (cx, cz) = s["half"], s["tall"], s["cut"]
     front = slab("front", [(-half, 0.0), (half, 0.0), (half, tall - cz), (half - cx, tall), (-half + cx, tall), (-half, tall - cz)], 0.0, s["deep"], mat)
@@ -324,8 +325,8 @@ def display(mat, video):
     tint(grid(case, 48.0), mat, "set")
     printed(case, mat, "rear", lambda co: (-co.x, co.z), lambda c, n: n.y > 0.8)
     foot = tint(box("foot", -half + 18.0, half - 18.0, 14.0, 220.0, -s["foot"], 9.0, mat), mat, "set_dark")
-    place = Matrix.Translation((*L.SET_AT, L.SET_SCALE * s["foot"])) @ Matrix.Scale(L.SET_SCALE, 4)
-    solids = [smoothed(part, 32.0) for part in (front, behind, case, foot)]
+    solids = [front, behind, case, foot]
     for part in solids + [glass]:
-        part.data.transform(place)
-    return solids, glass
+        part.data.transform(Matrix.Translation((*L.SET_AT, L.STAND_HIGH + s["foot"])))
+    shelf = tint(stand(2 * half, s["case"][-1][0], L.STAND_HIGH, L.SET_AT, mat), mat, "shelf")
+    return [smoothed(part, 32.0) for part in solids + [shelf]], glass
