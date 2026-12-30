@@ -12,6 +12,7 @@ import zx81_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured
 from mega_drive_cartridge import bevel, boolean
+from monitor_stand import stand
 from retro_pc_kit import barrel, cylinder, grid
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
@@ -73,7 +74,7 @@ def controls(mat):
 
 
 def television(mat, video):
-    """The set at its place and its size in the card: its parts, and its glass."""
+    """The set at its place in the card, on its stand: its parts with the stand, and its glass."""
     half, z0, z1, end = T["tail"]
     tail = tint(solid("tail", [ring(T["width"] / 2 - 4.0, 4.0, T["height"] - 4.0, 9.0, T["cabinet"] - 1.0),
                                ring(half, z0, z1, 16.0, end)], mat), mat, "tail")
@@ -82,7 +83,7 @@ def television(mat, video):
     x0, x1, z0, z1 = T["glass"]
     glass = curved("glass", x1 - x0 + 14.0, z1 - z0 + 14.0, T["bulge"], lambda a, b: (a, 1 - b), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, T["recess"], (z0 + z1) / 2))))
-    place = Matrix.Translation(Vector((*T["at"], 0.0))) @ Matrix.Scale(T["scale"], 4)
     for obj in parts + [glass]:
-        obj.data.transform(place)
-    return parts, glass
+        obj.data.transform(Matrix.Translation(L.TV_AT))
+    shelf = stand(T["width"], end, L.STAND_HIGH, L.TV_AT[:2], mat)
+    return parts + [tint(shelf, mat, "shelf")], glass

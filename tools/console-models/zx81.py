@@ -1,12 +1,12 @@
 """The console theme's ZX81 system model (godot/themes/console/models/systems/zx81.glb): a ZX81 with the 16K RAM pack in its
-slot, in front of a small portable television, its K cursor on the screen.
+slot, in front of a portable television on a plain stand, its K cursor on the screen.
 
 Built in Blender from the real computer's measurements (zx81_layout.py has them, and the photographs they come from). The
 case is one skin through rings round it: the lower shell drawing in under the seam, the upper one leaning in to rounded edges,
 and the top between them following the real outline: the keyboard's rim, the fold, the long slope and the turn up at the back.
 The left end's openings and the back's slot are cut, with the sockets and the RAM pack's connector in them. The membrane, its
 keys and the moulded names are printed. relief.shade() bakes how much of the sky each corner sees. The television is
-zx81_tv.py's. The printing is one texture drawn by zx81_print.py, with the glass's still.
+zx81_tv.py's, its stand monitor_stand.py's. The printing is one texture drawn by zx81_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the
 launcher plays the theme's video for it there (godot/themes/console/videos/zx81.mp4, drawn by zx81_video.py), starting it
@@ -46,8 +46,8 @@ from mega_drive_cartridge import boolean, box, join, new_object  # noqa: E402
 from relief import shade  # noqa: E402
 from zx81_tv import ATLAS, television, tint  # noqa: E402
 
-TILT_YAW = -18.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 34.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -15.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 31.0    # degrees about the horizontal: the top tips up towards the viewer
 ACROSS = (1.0, 0.6, 0.2, -0.2, -0.6, -1.0)                     # where the top is sampled across the case, for the shade
 
 
