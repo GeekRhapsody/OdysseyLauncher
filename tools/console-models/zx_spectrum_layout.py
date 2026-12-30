@@ -16,13 +16,15 @@ edge. The 40 rubber keys stand through the plate.
 
 The television is a real one's shape, a Sylvania CAF 140 WA (the Milan science museum, inventory 14848, CC BY-SA 4.0: its
 camera solved from the one photograph, held to the museum's 38 x 33 x 35 cm): a grey front with a dark mask round the
-tube, the controls in a strip below, wood-grain sides. It carries no name here, and it's drawn at TV["scale"] of its size,
-a nine-inch set's, with its tail shortened, so that the computer comes out larger.
+tube, the controls in a strip below, wood-grain sides. It carries no name here, its tail is shortened, and it stands at its
+real size on monitor_stand.py's plain stand, which lifts its whole front over the computer. The Electron's card has it too.
 
 One `print` texture (ATLAS square; REGIONS, (x, y, width, height) in pixels, and SWATCHES), and the glass's still.
 """
 
 import math
+
+import monitor_stand
 
 # -- The computer ------------------------------------------------------------------------------------------------------
 
@@ -116,10 +118,9 @@ PORTS = dict(power=(87.1, 99.2, 5.4, 19.6), edge=(1.6, 77.6, 0.0, 12.9), mic=(-4
              ear=(-59.7, -47.9, 6.4, 18.0), tv=(-106.0, -93.2, 11.2, 24.8))
 PORT_WORDS = [("9V DC", 94.5, 25.2), ("MIC", -38.5, 21.6), ("EAR", -54.0, 21.6), ("TV", -99.9, 26.3)]
 
-# -- The television, at its full size; its own x from its middle, y back from its front, z up ----------------------------
+# -- The television; its own x from its middle, y back from its front, z up from its foot --------------------------------
 
 TV = dict(
-    scale=0.62, at=(0.0, 152.0),                # its front's middle, in the computer's (x, y)
     width=380.0, height=330.0,
     face=178.0, top=320.0, chamfer=35.0,        # the front face's half width and top; how far back the full size begins
     line=51.0,                                  # the red line between the tube's frame and the strip of controls
@@ -130,6 +131,8 @@ TV = dict(
     knob=(-150.1, 28.0, 9.0, 9.0),              # x, z, radius, out
     keypad=(-4.8, 132.0, 17.3, 43.6), keys_x=(5.3, 15.5), keys_z=(33.0, 22.0), window=(78.0, 108.0), rocker=121.0,
 )
+STAND_HIGH = 44.0                               # the stand it's on
+TV_AT = (0.0, 175.0, STAND_HIGH)                # its front's middle, in the computer's (x, y, z)
 
 # -- The atlas ---------------------------------------------------------------------------------------------------------
 
@@ -137,12 +140,14 @@ ATLAS = 2048
 TOP_WIDTH = 244.0                               # `top`: the plate and the hump from above, their ends unfolded
 REGIONS = dict(top=(0, 0, 1920, 1166), tv=(0, 1178, 990, 860), back=(1000, 1178, 1040, 152), wood=(1000, 1340, 600, 420))
 SWATCHES = {name: (1984, 32 + 64 * k) for k, name in enumerate(
-    ("case", "slope", "front", "key", "dark", "frame", "mask", "tail", "metal", "knob", "foot", "base", "socket"))}
+    ("case", "slope", "front", "key", "dark", "frame", "mask", "tail", "metal", "knob", "foot", "base", "socket",
+     "shelf"))}
 
 COLOURS = dict(case="#302F2D", slope="#211F17", front="#26251F", plate="#1B1B1D", key="#4B636A", dark="#08080A", base="#2A2928",
                foot="#19191B", socket="#101012", metal="#8E8A80", frame="#7D7B75", mask="#2E2D2D", tail="#3C3A39",
                knob="#232324", wood="#745641", white="#E9EBEC", red="#D8352B", green="#4FC43A", blue="#1F8FD6",
-               magenta="#C04BB4", cyan="#27A3DD", yellow="#E9B223", flash=("#DE3226", "#EDB820", "#46B02E", "#1390D4"))
+               magenta="#C04BB4", cyan="#27A3DD", yellow="#E9B223", flash=("#DE3226", "#EDB820", "#46B02E", "#1390D4"),
+               shelf=monitor_stand.COLOUR)
 
 # -- The focused clip, which the video follows frame for frame -----------------------------------------------------------
 

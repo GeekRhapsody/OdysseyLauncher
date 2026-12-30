@@ -378,7 +378,7 @@ model = "models/systems/oric.glb"              # built by tools/console-models/o
 video = "videos/oric.mp4"                      # drawn by tools/console-models/oric_video.py: the screen through the clip (the start-up message, the tape searched and loaded, the game's title and its play, the start-up message again), played on the glass's video material
 
 [systems.zxspectrum]
-model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K in front of a small portable television; its focused clip types LOAD "" and loads a game (Springheel Sam) from tape, plays it for a moment, then switches off and on again
+model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx_spectrum.py: a ZX Spectrum 48K in front of a portable television on a plain stand; its focused clip types LOAD "" and loads a game (Springheel Sam) from tape, plays it for a moment, then switches off and on again
 video = "videos/zxspectrum.mp4"               # drawn by tools/console-models/zx_spectrum_video.py: the television's picture through the clip, the tape's stripes and the loading screen coming in included, played on the glass's video material
 
 [systems.zxnext]

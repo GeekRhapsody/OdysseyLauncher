@@ -1,5 +1,5 @@
 """The console theme's ZX Spectrum system model (godot/themes/console/models/systems/zxspectrum.glb): a ZX Spectrum 48K
-in front of a small portable television, its copyright message on the screen.
+in front of a portable television on a plain stand, its copyright message on the screen.
 
 Built in Blender from the real computer's measurements (zx_spectrum_layout.py has them, and the photographs they come
 from). The case is one skin through its sections, front to back: the lip and its curl under, the ends curving in, the
@@ -7,8 +7,8 @@ keyboard's metal plate folded down over them, the slope across the case, the hum
 sections stopped at each height where the real ones lean, so its corners meet in the real one's ridge. The base is set in
 under the lip, on four feet; the back's openings are cut, with the sockets in them. The 40 rubber keys stand in the plate,
 rounding over to their printed tops. The words, the flash and the moulded sinclair are printed. relief.shade() bakes how
-much of the sky each corner sees. The television is zx_spectrum_tv.py's. The printing is one texture drawn by
-zx_spectrum_print.py, with the glass's still.
+much of the sky each corner sees. The television is zx_spectrum_tv.py's, its stand
+monitor_stand.py's. The printing is one texture drawn by zx_spectrum_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the
 launcher plays the theme's video for it there (godot/themes/console/videos/zxspectrum.mp4, drawn by
@@ -37,7 +37,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import zx_spectrum_layout as L  # noqa: E402
@@ -45,11 +45,12 @@ from amiga import held, paint, rounded, solid, tap  # noqa: E402
 from card import finish, materials, smoothed  # noqa: E402
 from clip import Pose  # noqa: E402
 from mega_drive_cartridge import boolean, box, join, new_object  # noqa: E402
+from monitor_stand import stand  # noqa: E402
 from relief import shade  # noqa: E402
 from zx_spectrum_tv import ATLAS, television, tint  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 28.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -15.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 26.0    # degrees about the horizontal: the top tips up towards the viewer
 PRESS = 1.7          # how far a key goes down
 PLATE_FOOT = L.FOLD[0][1]                                      # the plate's lower edge, where the slope ends too
 STATIONS = (24.0, 46.0, 68.0), (114.0, 128.0)                  # where the plate and the hump are sampled, for the shade
@@ -201,8 +202,12 @@ def main():
     mat = m["print"]
     static, moving = keys(mat)
     machine = [smoothed(part, 32.0) for part in computer(mat)]
-    behind, glass = television(mat, m["video"])
-    behind = [smoothed(part, 32.0) for part in behind]
+    set_, glass = television(mat, m["video"])
+    for part in set_ + [glass]:
+        part.data.transform(Matrix.Translation(L.TV_AT))
+    ledge, (x, y, high) = L.TV["lip"][1], L.TV_AT                  # the ledge along its foot stands out in front
+    shelf = stand(L.TV["width"], ledge + L.TV["tail"], high, (x, y - ledge), mat)
+    behind = [smoothed(part, 32.0) for part in set_ + [tint(shelf, mat, "shelf")]]
     solids = machine + static + list(moving.values()) + behind
     shade(solids, solids, reach=60.0, strength=0.7, ground=0.0)
     shade([glass], [], strength=0.0)

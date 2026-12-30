@@ -206,8 +206,7 @@ def placed_television(mat, video):
     short: from in front it's hardly seen, and the card's fit takes its depth."""
     parts, glass = television(mat, video)
     face = L.TV_AT[1] + ZX.TV["chamfer"]
-    move = (Matrix.Translation(Vector((*L.TV_AT, L.STAND_HIGH))) @ Matrix.Scale(1 / ZX.TV["scale"], 4)
-            @ Matrix.Translation(-Vector((*ZX.TV["at"], 0.0))))
+    move = Matrix.Translation((*L.TV_AT, L.STAND_HIGH))
     for obj in parts + [glass]:
         obj.data.transform(move)
         for v in obj.data.vertices:
