@@ -1,199 +1,370 @@
-"""The ZX Spectrum Next card's printing and screens (zxnext_print.png, zxnext_media.png), for the console theme's model
-(zxnext.py).
+"""The ZX Spectrum Next card's printing, for the console theme's model (zxnext.py). zxnext_layout.py has the measurements and where each
+part is in the atlas.
 
-`zxnext_print.png`, laid out as zxnext_layout.PRINT_REGIONS says: the Next from above (its keys' tops and legends: the
-main one large, its keyword over it, the colours' names on the digits; sinclair moulded in gloss and ZX Spectrum Next in
-red; the bands right of the keys and the four stripes in their grooves; the vents), the right end (the stripes running
-down it), the left end (RESET, DRIVE, SD and NMI), and swatches; the television's front (portable_tv_print.py's) and
-its swatches where portable_tv_layout.py puts them. `zxnext_media.png`: the screens, the Next's 256 x 192 paper in its
-black border: the start-up menu, the browser with a made-up game chosen, the game's title and two moments of it in the
-Next's 256 colours (3 bits of red and green, 2 of blue). The game is tools/made-up-games's (made up: no real game's
-art). Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow,
-numpy, scipy):
+Writes two images into a folder:
+- zxnext_print.png: the computer seen from above with its right end laid flat (the grooves, the vents, the logo, every key's gloss block
+  and matt pad with its legends), its back with the sockets and their names, its front with the joystick sockets, its left end; the
+  panel's front; swatches. The logo is sinclair_logo.svg (public domain); the legends are set in Century Gothic, the nearest face to the
+  real ones here, each where the photograph from above, flattened, has it.
+- zxnext_screen.png: the panel's glass with the start-up menu, the `video` material's texture: the video's first frame.
+
+Run it with the system Python (Pillow, numpy; ImageMagick for the logo):
 
     python tools/console-models/zxnext_print.py artifacts/made-up-games <out folder>
 """
 
+import math
 import os
 import sys
 
-import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import portable_tv_layout as SL  # noqa: E402
-import screens_print as S  # noqa: E402
+import commodore_64_print as c64_print  # noqa: E402
 import zxnext_layout as L  # noqa: E402
-from portable_tv_print import tv_front  # noqa: E402
-from retro_pc_print import rgb, shade  # noqa: E402
-from windows_pc_print import FONTS, Region  # noqa: E402
+from commodore_64_print import tone  # noqa: E402
+from dreamcast_print import mask  # noqa: E402
+from retro_pc_print import rgb  # noqa: E402
+from zx_spectrum_print import words as line_of_type  # noqa: E402
+from zxnext_screens import Game, screen  # noqa: E402
 
-CASE = rgb(L.COLOURS["case"])
-KEY = rgb(L.COLOURS["key"])
-LEGEND = rgb(L.COLOURS["legend"])
-RED = rgb(L.COLOURS["red"])
-GAME = ("Rotorstorm (Europe)", "megadrive")
-FILES = ["ROTORSTORM.NEX", "SPRINGHEEL.NEX", "KALEIDROP.NEX", "TIDECALLER.NEX", "GRAVELKING.NEX", "DEEPFATHOM.NEX"]
+C = {name: rgb(value) for name, value in L.COLOURS.items()}
+HEAVY = "GOTHICB.TTF"
 
 
-# ---- The printing ----------------------------------------------------------------------------------------------------
+class View(c64_print.View):
+    """The Commodore 64's View, into this card's regions and with its lettering."""
+
+    def __init__(self, region, x0, x1, y0, y1, ground):
+        super().__init__(L.REGIONS[region], x0, x1, y0, y1, ground)
+
+    def words(self, text, x, y, capitals, colour, anchor="m", face=HEAVY, across=0.94, width=None):
+        """A line of type by its capitals' height, their middle at y."""
+        a, b = self.at(x, y - capitals / 2)
+        line_of_type(self, text, a, b, capitals, colour, anchor, across, face, width)
+
+    def way(self, points, thick, colour):
+        self.line([self.at(*p) for p in points], colour, thick)
+
+
+# ---- The keys --------------------------------------------------------------------------------------------------------
+
+def pad_outline(x0, x1, middle, k=L.KEY, steps=20):
+    """A pad's outline: a stadium cut flat at its back, its two back corners eased. Clockwise from its back left."""
+    r, flat = k["r"], k["flat"]
+    a = math.asin(flat / r)
+    turn = [a - (math.pi + 2 * a) * t / steps for t in range(steps + 1)]
+    points = [(x1 - r + r * math.cos(v), middle + r * math.sin(v)) for v in turn if v >= -math.pi / 2 - 1e-6]
+    points += [(x0 + r + r * math.cos(v), middle + r * math.sin(v)) for v in turn if v <= -math.pi / 2 + 1e-6]
+    return points
+
+
+def sign(view, ch, x, y, colour):
+    """One of the signs beside a word, drawn: the face's own are too light."""
+    if ch == "^":
+        view.way([(x, y - 1.0), (x, y + 1.1)], 0.34, colour)
+        view.way([(x - 0.7, y + 0.4), (x, y + 1.2), (x + 0.7, y + 0.4)], 0.34, colour)
+    elif ch in "_-":
+        view.way([(x - 1.0, y), (x + 1.0, y)], 0.42, colour)
+    else:
+        view.words(ch, x, y, 2.4 if ch in "!@#$%&'()" else 1.9, colour)
+
+
+def block_graphic(view, name, x, y):
+    """The character a digit gives with GRAPH: a white line round it, the quarters it fills in white."""
+    s, line = 1.6, 0.32
+    view.fill(x - s, x + s, y - s, y + s, C["legend"])
+    view.fill(x - s + line, x + s - line, y - s + line, y + s - line, C["block"])
+    for k, on in enumerate(L.BLOCKS[name]):
+        if on == "1":
+            view.fill(x - s * (1 - k % 2), x + s * (k % 2), y - s * (k // 2), y + s * (1 - k // 2), C["legend"])
+
+
+def over(view, key):
+    """The words on a key's gloss part, over its pad."""
+    first, second = L.OVER[key.name].split("|", 1)
+    x, a, b = key.x, key.back - 2.0, key.back - 3.85
+    if key.name == "0":                                       # BLACK stands dark in a white box
+        view.fill(x - 3.7, x + 3.7, a - 1.15, a + 1.15, C["legend"])
+        view.words(first, x, a, 1.6, tone(1.6, C["block"]))
+    elif first:
+        view.words(first, x + (0.9 if second and second in "[]{|}\\" else 0.0), a, 1.6, C["legend"])
+    if second and second in "[]{|}\\~":
+        if second == "~":
+            view.way([(x - 1.9, b - 0.3), (x - 0.7, b + 0.7), (x + 0.5, b - 0.3), (x + 1.7, b + 0.7)], 0.34, C["legend"])
+        else:
+            view.words(second, x - 2.6, b + 0.2, 1.5, C["legend"])
+    else:
+        view.words(second, x, b, 1.6, C["legend"])
+
+
+def character(view, key):
+    """A letter's or digit's pad: its words, its sign and the character it's named after."""
+    x, back = key.x, key.back
+    if key.name in L.ON:
+        lines = L.ON[key.name].split("|")
+        for k, word in enumerate(lines):
+            view.words(word, x, back - 7.7 - 2.3 * k, 1.75, C["legend"], face=HEAVY)
+    if key.name in L.BLOCKS:
+        block_graphic(view, key.name, x - 2.5, back - 9.0)
+    if key.name in L.BESIDE:
+        digit = key.name.isdigit()
+        far = (3.7 if digit else 3.4) - 0.5 * (len(L.BESIDE[key.name]) - 1)
+        y = back - (9.0 if digit else 10.0)
+        if len(L.BESIDE[key.name]) > 1:
+            view.words(L.BESIDE[key.name], x + far + 0.5, y, 1.7, C["legend"])
+        else:
+            sign(view, L.BESIDE[key.name], x + far, y, C["legend"])
+    view.words(key.name, x, back - 13.9, 3.2, C["legend"])
+    if key.name == "0":
+        view.way([(x - 1.0, back - 15.0), (x + 1.0, back - 12.8)], 0.4, C["legend"])
+
+
+def arrow(view, x, y, dx, dy):
+    """A cursor key's outlined arrow, pointing along (dx, dy)."""
+    points = [(3.1, 0.0), (0.4, 2.45), (0.4, 1.05), (-3.1, 1.05), (-3.1, -1.05), (0.4, -1.05), (0.4, -2.45)]
+    at = [(x + a * dx - b * dy, y + a * dy + b * dx) for a, b in points]
+    view.way(at + at[:2], 0.62, C["legend"])
+
+
+ARROWS = dict(left=(-1, 0), right=(1, 0), up=(0, 1), down=(0, -1))
+
+
+def legends(view, key):
+    if key.name in L.OVER:
+        over(view, key)
+        character(view, key)
+    elif key.name in ARROWS:
+        arrow(view, key.x, key.back - 11.5, *ARROWS[key.name])
+    elif key.name in L.WORDS:
+        lines = L.WORDS[key.name].split("|")
+        for k, word in enumerate(lines):
+            view.words(word, key.x - (1.3 if key.name in ("caps", "true") else 0.0), key.back - (9.0 if len(lines) == 1 else 7.9 + 2.25 * k), 1.75,
+                       C["legend"])
+    elif key.name in ";\",.":
+        view.words({'"': "\u201d"}.get(key.name, key.name), key.x, key.back - 10.2 - (0.9 if key.name in ",." else 0.0), 3.0, C["legend"])
+
+
+def rise(view, points):
+    """The light a pad's standing front edge catches."""
+    n = len(points)
+    view.way(points[n // 8: n - n // 8], 0.5, C["rise"])
+
+
+def keyboard(view):
+    k = L.KEY
+    view.fill(L.KEYS_X, L.KEYS_X + L.ACROSS * L.U, L.KEYS_Y - 5 * L.U, L.KEYS_Y, C["gap"])
+    for key in L.keyboard():
+        view.fill(key.x0 + k["gap"], key.x1 - k["gap"], key.back - L.U + k["gap"], key.back - k["gap"], C["block"], r=0.5)
+        points = pad_outline(key.x0 + k["side"], key.x1 - k["side"], key.back - k["centre"])
+        view.poly(points, C["pad"])
+        rise(view, points)
+        legends(view, key)
+    a, b = (L.KEYS_X + v * L.U for v in L.ENTER["x"])
+    right, back = L.KEYS_X + L.ACROSS * L.U, L.KEYS_Y - L.U
+    view.fill(a + k["gap"], right - k["gap"], back - 2 * L.U + k["gap"], back - k["gap"], C["block"], r=0.5)
+    view.fill(b + k["gap"], right - k["gap"], back - 2 * L.U + k["gap"], back - L.U - k["gap"], C["block"], r=0.5)
+    points = enter_outline()
+    view.poly(points, C["pad"])
+    view.way(points[8:-3], 0.5, C["rise"])
+    view.words("ENTER", 82.6, back - L.U - 9.2, 1.75, C["legend"])
+
+
+def enter_outline():
+    """ENTER's pad, an L with its corners rounded, clockwise from its back left."""
+    k = L.KEY
+    a, b = (L.KEYS_X + v * L.U + k["side"] for v in L.ENTER["x"])
+    right, back = L.KEYS_X + L.ACROSS * L.U - k["side"], L.KEYS_Y - L.U
+    top, step, low, r = back - 5.0, back - L.U - 5.0, back - 2 * L.U + k["centre"] - 8.95, 7.95
+    bend = lambda cx, cy, a0, a1, n=5: [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * t / n)),  # noqa: E731
+                                         cy + r * math.sin(math.radians(a0 + (a1 - a0) * t / n))) for t in range(n + 1)]
+    return ([(a + 1.2, top), (right - 1.8, top), (right - 0.4, top - 1.6)] + bend(right - r, low + r, 0, -90) + bend(b + r, low + r, -90, -180)
+            + [(b + 0.6, step - 1.2), (b + 1.8, step), (a - 0.6, step), (a, step + 0.8)])
+
+
+# ---- The computer ----------------------------------------------------------------------------------------------------
+
+def logo(view):
+    """sinclair, raised in gloss black, and the machine's name in red under it."""
+    g, w = L.LOGO, L.LOGO["width"]
+    wide = round(w * view.sx)
+    tall = round(w * 519.3 / 3840 * view.sy)
+    letters = mask("sinclair_logo.svg", round(wide * 519.3 / 3840)).resize((wide, tall), Image.LANCZOS)
+    px, py = view.p(*view.at(g["x"], g["y"]))
+    for dx, dy, ink in ((0.4, 0.45, C["dark"]), (-0.28, -0.32, tone(2.1, C["case"])), (0, 0, C["gap"])):
+        view.img.paste(ink + (255,), (round(px + dx * view.sx), round(py - tall + dy * view.sy)), letters)
+    view.words("ZX Spectrum Next", g["x"], g["name_y"] + 1.75, 3.5, C["name"], "l", "arialbd.ttf", width=g["name_width"])
+
+
+def vents(view):
+    """The ribs along the back edge: dark slots, each with a glint at its front end."""
+    v = L.VENTS
+    a, b = v["x"]
+    for k in range(v["count"]):
+        x = a + (b - a) * k / (v["count"] - 1)
+        view.fill(x - v["width"] / 2, x + v["width"] / 2, v["y"], L.DEPTH + 1, C["dark"], r=0.7)
+        view.disc(x, v["y"] + 0.1, 0.55, C["glint"])
+
 
 def top():
-    """The Next from above: x across (-WIDTH/2 at the left), y down from its back edge to its front."""
-    reg = Region(L.PRINT_REGIONS["top"], L.WIDTH, L.DEPTH, CASE)
-
-    def at(x, y):
-        return x + L.WIDTH / 2, L.DEPTH - y
-    # The bands right of the keys, the stripes in the grooves between them.
-    x0, x1 = L.PANEL["x"]
-    for k, colour in enumerate(L.STRIPES):
-        y = L.ROW_FRONT + (len(L.KEYS) - 1 - k) * L.KEY_PITCH
-        reg.rect_(*at(x0, y + 1.6), *at(x1, y - 1.6), shade(CASE, -0.5))
-        reg.rect_(*at(x0 + 40.0, y + 0.9), *at(x1, y - 0.9), rgb(colour))
-    v = L.VENTS
-    for k in range(v["count"]):
-        x = v["x"][0] + (v["x"][1] - v["x"][0]) * (k + 0.5) / v["count"]
-        reg.rect_(*at(x - 0.9, v["y"][1]), *at(x + 0.9, v["y"][0]), (8, 8, 9), r=0.6)
-    # sinclair, moulded gloss on the matt top, ZX Spectrum Next in red under it.
-    f = ImageFont.truetype(FONTS + "ariblk.ttf", round(11.0 * reg.sx))
-    lx, ly = at(L.LOGO["x"], L.LOGO["y"])
-    for dx, colour in ((0.3, shade(CASE, -0.4)), (-0.2, shade(CASE, 0.35)), (0.0, shade(CASE, 0.12))):
-        reg.draw.text(reg.p(lx + dx, ly + dx), "sinclair", font=f, fill=colour, anchor="ls")
-    reg.text("ZX Spectrum Next", "arialbi.ttf", 4.6, lx, ly + 5.0, RED, anchor="lm")
-    # The keys.
-    g, inset = L.KEY["gap"] / 2, L.KEY["inset"]
-    enter = 0
-    for legend, kx0, kx1, ky0, ky1 in L.keys():
-        if legend == "ENTER":                              # one L-shaped key: its upper part runs down into its lower
-            enter += 1
-            reg.rect_(*at(kx0 + g + inset, ky1 - g - inset), *at(kx1 - g - inset, ky0 + g + inset - (
-                L.KEY["gap"] + 2 * inset if enter == 1 else 0.0)), KEY, r=L.KEY["r"])
-            if enter == 1:
-                continue
-        else:
-            reg.rect_(*at(kx0 + g + inset, ky1 - g - inset), *at(kx1 - g - inset, ky0 + g + inset), KEY,
-                      r=L.KEY["r"])
-        cx, cy = at((kx0 + kx1) / 2, (ky0 + ky1) / 2)
-        if len(legend) == 1 and legend.isalnum():
-            reg.text(legend, "arialbd.ttf", 5.4, cx - 2.0, cy + 2.6, LEGEND)
-            word = L.KEYWORDS.get(legend, "")
-            reg.text(word, "arial.ttf", 2.0, cx, cy - 2.0, LEGEND)
-            colour = L.COLOUR_KEYS.get(legend)
-            if colour:
-                reg.text(colour, "arial.ttf", 1.6, cx, cy - 5.2, LEGEND)
-        elif legend in "⇦⇧⇨⇩" and legend.strip():
-            reg.text(legend, "seguisym.ttf", 6.0, cx, cy, LEGEND)
-        elif legend.strip():
-            lines = legend.split(" ") if " " in legend else [legend]
-            for k, line in enumerate(lines):
-                reg.text(line, "arialbd.ttf", 2.3, cx, cy + (k - (len(lines) - 1) / 2) * 2.8, LEGEND)
-    return reg
+    """The computer from above, its right end laid flat (zxnext_layout.unrolled)."""
+    view = View("top", L.LEFT, L.UNROLLED, 0.0, L.DEPTH, C["case"])
+    for x0, x1 in ((L.LEFT, L.KEYS_X), (L.KEYS_X + L.ACROSS * L.U, L.UNROLLED)):
+        for y in L.GROOVES:
+            view.fill(x0, x1, y - 0.42, y + 0.42, C["groove"])
+            view.fill(x0, x1, y - 0.72, y - 0.42, C["edge"])
+    keyboard(view)
+    logo(view)
+    vents(view)
+    x, y, r = L.LIGHT
+    view.disc(x, y, r + 0.7, C["gap"])
+    view.disc(x, y, r, C["light"])
+    view.disc(x, y + 0.2, r * 0.55, (255, 158, 96))
+    return view
 
 
-def right_end():
-    """The right end from the right: y across (0, the front, at the right), z down from the top."""
-    reg = Region(L.PRINT_REGIONS["end"], L.DEPTH, L.BACK[1], CASE)
-    for k, colour in enumerate(L.STRIPES):
-        y = L.ROW_FRONT + (len(L.KEYS) - 1 - k) * L.KEY_PITCH
-        reg.rect_(L.DEPTH - y - 1.6, 0.0, L.DEPTH - y + 1.6, L.BACK[1] - 4.0, shade(CASE, -0.5))
-        reg.rect_(L.DEPTH - y - 0.9, 0.0, L.DEPTH - y + 0.9, L.BACK[1] - 6.0, rgb(colour))
-    return reg
+def dee(view, x, z, w, h, colour):
+    """A D-shaped socket's outline, wide at its top."""
+    a, b, c = w / 2, w / 2 - h * 0.17, h / 2
+    view.poly([(x - a, z + c), (x + a, z + c), (x + b, z - c), (x - b, z - c)], colour)
 
 
-def left_end():
-    """The left end from the left: y across (0, the front, at the left), z down from the top."""
-    reg = Region(L.PRINT_REGIONS["left"], L.DEPTH, L.BACK[1], CASE)
-    b = L.BUTTONS
-    for name in ("reset", "drive", "nmi"):
-        y, _ = b[name]
-        reg.text(name.upper(), "arialbd.ttf", 2.2, y, L.BACK[1] - b["z"] - 5.4, shade(CASE, 0.6))
-    reg.text("SD", "arialbd.ttf", 2.2, sum(L.SD["y"]) / 2, L.BACK[1] - L.SD["z"][1] - 3.0, shade(CASE, 0.6))
-    reg.rect_(L.SD["y"][0], L.BACK[1] - L.SD["z"][1], L.SD["y"][1], L.BACK[1] - L.SD["z"][0], (6, 6, 7))
-    return reg
+def pins(view, x, z, rows, pitch, r, colour):
+    for row, count in enumerate(rows):
+        for k in range(count):
+            view.disc(x + pitch * (k - (count - 1) / 2), z + 1.4 * (len(rows) - 1) - 2.8 * row, r, colour)
 
+
+def front():
+    """The lower part's front: the seam, stepping up round the two joystick sockets."""
+    view = View("front", L.LEFT, L.RIGHT, 0.0, L.TOP, C["wall"])
+    s, (a, b) = L.SEAM, L.SEAM["step"]
+    for low, colour, thick in ((-0.55, C["edge"], 0.4), (0.0, C["groove"], 0.7)):
+        view.way([(L.LEFT, s["z"] + low), (a, s["z"] + low), (a + 1.5, s["up"] + low), (b - 1.5, s["up"] + low), (b, s["z"] + low),
+                  (L.RIGHT, s["z"] + low)], thick, colour)
+    j = L.JOYSTICKS
+    for k, x in enumerate(j["x"]):
+        w, h = j["size"]
+        dee(view, x, j["z"], w + 1.6, h + 1.6, C["wall"])
+        dee(view, x, j["z"], w, h, C["metal"])
+        dee(view, x, j["z"], w - 1.2, h - 1.2, C["dark"])
+        pins(view, x, j["z"], (5, 4), 2.77, 0.55, C["metal"])
+        view.words(f"JOY {k + 1}", x + (-16.0 if k == 0 else 16.5), j["z"] - 1.4, 2.3, C["mark"])
+    return view
+
+
+def back():
+    """The back, seen from behind: its left is the computer's right end."""
+    view = View("back", -L.RIGHT, -L.LEFT, 0.0, L.TOP + 1.0, C["wall"])
+    b, ink = L.BACK, C["legend"]
+    vent = L.VENTS
+    for k in range(vent["count"]):
+        x = -(vent["x"][0] + (vent["x"][1] - vent["x"][0]) * k / (vent["count"] - 1))
+        view.fill(x - vent["width"] / 2, x + vent["width"] / 2, L.TOP - vent["down"], L.TOP + 1, C["dark"], r=0.6)
+    view.fill(-L.RIGHT, -L.LEFT, L.SEAM["back"] - 0.3, L.SEAM["back"] + 0.3, C["groove"])
+    x0, x1, z0, z1 = b["door"]
+    view.fill(-x0, -x1, z0, z1, C["groove"])
+    view.fill(-x0 + 0.5, -x1 - 0.5, z0 - 2.0, z1 - 0.6, C["wall"])
+    x, z = b["power"]
+    view.disc(-x, z, 6.1, C["dark"])
+    view.disc(-x, z - 0.4, 3.6, tone(1.5, C["dark"]))
+    view.disc(-x, z, 1.0, C["metal"])
+    view.words("DC 9V  - o +", -x, z - 9.0, 2.0, ink)
+    x, z = b["hdmi"]
+    view.fill(-x - 8.0, -x + 8.0, z - 3.2, z + 3.2, C["metal"], r=1.0)
+    view.fill(-x - 7.3, -x + 7.3, z - 2.5, z + 2.5, C["dark"], r=0.8)
+    view.words("DIGITAL VIDEO", -x, z - 5.6, 1.9, ink, width=16.6)
+    view.words("DIGITAL VIDEO DEBUG", -9.6, 20.0, 2.0, ink, "r")
+    for x in b["usb"]:
+        view.fill(-x - 5.0, -x + 5.0, b["usb_z"] - 2.5, b["usb_z"] + 2.5, C["groove"], r=2.0)
+        view.fill(-x - 3.7, -x + 3.7, b["usb_z"] - 1.3, b["usb_z"] + 1.3, C["dark"], r=0.8)
+    view.words("USB", -b["usb"][0] - 6.6, b["usb_z"], 2.0, ink, "r")
+    for name in ("ear", "audio"):
+        x, z = b[name]
+        view.disc(-x, z, 5.0, C["dark"])
+        view.disc(-x, z, 3.3, C["metal"])
+        view.disc(-x, z, 1.8, C["dark"])
+    x, z = b["ear"]
+    view.words("EAR", -x - 6.2, z - 2.0, 2.0, ink, "r")
+    view.words("MIC", -x - 6.2, z - 4.8, 2.0, ink, "r")
+    x, z = b["audio"]
+    view.words("AUDIO", -x + 6.2, z - 2.0, 2.0, ink, "l")
+    view.words("OUT", -x + 6.2, z - 4.8, 2.0, ink, "l")
+    x, z = b["vga"]
+    view.fill(-x - 16.2, -x + 16.2, z - 3.2, z + 3.2, C["metal"], r=1.6)
+    dee(view, -x, z, 17.6, 9.6, C["metal"])
+    dee(view, -x, z, 15.6, 7.6, C["dark"])
+    pins(view, -x, z + 0.4, (5, 5, 5), 2.3, 0.42, C["metal"])
+    for x in b["screws"]:
+        view.disc(-x, z, 2.2, C["dark"])
+        view.disc(-x, z, 1.5, C["metal"])
+    view.words("RGB/VGA", -b["vga"][0], z - 8.2, 2.0, ink)
+    x, z = b["mouse"]
+    view.disc(-x, z, 6.2, C["dark"])
+    view.disc(-x, z, 5.0, tone(2.2, C["dark"]))
+    for k in range(6):
+        view.disc(-x + 2.7 * math.cos(math.radians(60 * k)), z + 2.7 * math.sin(math.radians(60 * k)), 0.6, C["dark"])
+    view.words("KEYBOARD/MOUSE", -x, z - 8.5, 2.0, ink)
+    return view
+
+
+def left():
+    """The left end, seen from the left: its front at the right."""
+    view = View("left", -L.DEPTH, 0.0, 0.0, L.TOP, C["wall"])
+    ink = C["legend"]
+    view.fill(-L.NOTCHES[1][0], 0.0, L.SEAM["z"] - 0.3, L.SEAM["z"] + 0.3, C["groove"])
+    view.fill(-L.DEPTH, -L.NOTCHES[1][0], L.SEAM["back"] - 0.3, L.SEAM["back"] + 0.3, C["groove"])
+    for a, b in L.NOTCHES:
+        view.fill(-b, -a, L.SEAM["back"], L.TOP, C["dark"], r=0.6)
+    s = L.SD
+    view.fill(-s["y"][1], -s["y"][0], s["z"] - s["h"] / 2, s["z"] + s["h"] / 2, C["dark"], r=1.2)
+    for y in L.BUTTONS.values():
+        view.disc(-y, L.BUTTON["z"], L.BUTTON["r"] + 0.5, C["dark"])
+    view.words("RESET", -L.BUTTONS["reset"] - 5.4, L.BUTTON["z"], 2.2, ink, "r")
+    view.words("DRIVE", -L.BUTTONS["drive"], L.BUTTON["z"] + 5.6, 2.2, ink)
+    view.words("SD", -s["y"][1] + 2.4, s["z"] + 4.4, 2.2, ink)
+    view.words("NMI", -L.BUTTONS["nmi"], L.BUTTON["z"] + 5.6, 2.2, ink)
+    return view
+
+
+# ---- The panel -------------------------------------------------------------------------------------------------------
+
+def panel():
+    """The panel's front: its frame, the dark rim round the picture and its row of buttons, their bar a wave."""
+    p = L.PANEL
+    view = View("panel", -p["half"], p["half"], p["low"], p["high"], C["frame"])
+    w, h = p["picture"][0] / 2 + p["rim"], p["picture"][1] / 2 + p["rim"]
+    view.fill(-w - 1.2, w + 1.2, p["middle"] - h - 1.2, p["middle"] + h + 1.2, tone(1.35, C["frame"]))
+    view.fill(-w, w, p["middle"] - h, p["middle"] + h, C["rim"])
+    z = p["low"] + 9.0
+    wave = [(46.0 + 128.0 * t / 60, z + 1.6 * math.cos(2 * math.pi * 5 * t / 60)) for t in range(61)]
+    view.way(wave, 3.6, C["rim"])
+    for k in range(5):
+        view.disc(58.6 + 25.6 * k, z + 8.0, 1.7, C["mark"])
+    return view
+
+
+# ---- Main ------------------------------------------------------------------------------------------------------------
 
 def print_atlas(out):
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), CASE)
-    for reg in (top(), right_end(), left_end(), tv_front()):
-        reg.paste(image)
-    d = ImageDraw.Draw(image)
-    for name, colour in (("black", rgb(SL.COLOURS["bezel"])), ("silver", rgb(SL.COLOURS["handle"])),
-                         ("red", (255, 40, 30))):
-        x, y = SL.PRINT_SWATCHES[name]
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colour)
-    colours = dict(case=CASE, key=KEY, dark=(8, 8, 9), reset=rgb(L.BUTTONS["reset"][1]),
-                   drive=rgb(L.BUTTONS["drive"][1]), nmi=rgb(L.BUTTONS["nmi"][1]))
+    atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
+    for view in (top(), back(), front(), left(), panel()):
+        view.place(atlas)
+    d = ImageDraw.Draw(atlas)
     for name, (x, y) in L.SWATCHES.items():
-        d.rectangle([x - 12, y - 12, x + 11, y + 11], fill=colours[name])
+        d.rectangle([x - 24, y - 24, x + 24, y + 24], fill=C[name])
     path = os.path.join(out, "zxnext_print.png")
-    image.save(path, optimize=True)
-    print(path)
-
-
-# ---- The screens -----------------------------------------------------------------------------------------------------
-
-RAINBOW = [(216, 0, 0), (216, 216, 0), (0, 216, 0), (0, 216, 216)]
-
-
-def rgb332(img):
-    """A picture in the Next's 256 colours: 3 bits of red and green, 2 of blue."""
-    a = np.asarray(img.convert("RGB")).astype(np.float32)
-    a[..., 0] = np.round(a[..., 0] / 255 * 7) * 255 / 7
-    a[..., 1] = np.round(a[..., 1] / 255 * 7) * 255 / 7
-    a[..., 2] = np.round(a[..., 2] / 255 * 3) * 255 / 3
-    return Image.fromarray(a.astype(np.uint8))
-
-
-def boxed(title, entries, chosen):
-    """A menu in the Spectrum's manner: a white box, its title in a black bar with the rainbow at its right, a cyan bar
-    over the chosen entry."""
-    w, h = L.PAPER
-    img = Image.new("RGB", L.PAPER, (0, 0, 0))
-    d = ImageDraw.Draw(img)
-    x0, y0, x1 = 24, 24, w - 24
-    y1 = y0 + 16 + 12 * len(entries) + 6
-    d.rectangle([x0, y0, x1, y1], fill=(216, 216, 216))
-    d.rectangle([x0, y0, x1, y0 + 11], fill=(0, 0, 0))
-    S.chars(img, (x0 + 4) / 8, (y0 + 2) / 8, title, (255, 255, 255))
-    for k, colour in enumerate(RAINBOW):
-        d.polygon([(x1 - 44 + k * 9, y0 + 11), (x1 - 36 + k * 9, y0), (x1 - 30 + k * 9, y0), (x1 - 38 + k * 9, y0 + 11)],
-                  fill=colour)
-    for k, entry in enumerate(entries):
-        y = y0 + 16 + 12 * k
-        if k == chosen:
-            d.rectangle([x0 + 2, y - 2, x1 - 2, y + 9], fill=(0, 216, 216))
-        S.chars(img, (x0 + 8) / 8, y / 8, entry, (0, 0, 0))
-    return img
-
-
-def glass(picture):
-    """A screen's region: the black border filling the glass, the paper in its middle."""
-    w, h = L.SCREEN_PX
-    image = Image.new("RGB", (w, h), (0, 0, 0))
-    pw, ph = L.PAPER
-    image.paste(picture.resize((pw, ph), Image.NEAREST), ((w - pw) // 2, (h - ph) // 2))
-    return image
-
-
-def media_atlas(made_up, out):
-    game = S.made_up(*GAME, made_up)
-    shots = dict(menu=boxed("NextZXOS", ["Browser", "Command Line", "Calculator", "NextBASIC", "48K BASIC"], 0),
-                 browser=boxed("Browser", FILES, 0),
-                 title=rgb332(S.title(game, L.PAPER, prompt="PRESS SPACE")))
-    shots["game1"], shots["game2"] = (rgb332(frame) for frame in S.play(game, L.PAPER))
-    image = Image.new("RGB", (L.ATLAS, L.ATLAS), (0, 0, 0))
-    for name, (x, y, w, h) in L.MEDIA_REGIONS.items():
-        image.paste(glass(shots[name]).resize((w, h), Image.LANCZOS), (x, y))
-    path = os.path.join(out, "zxnext_media.png")
-    image.save(path, optimize=True)
+    atlas.save(path, optimize=True)
     print(path)
 
 
 def main(made_up, out):
     os.makedirs(out, exist_ok=True)
     print_atlas(out)
-    media_atlas(made_up, out)
+    path = os.path.join(out, "zxnext_screen.png")
+    screen(Game(made_up), 0).save(path, optimize=True)
+    print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], os.path.abspath(sys.argv[2]))

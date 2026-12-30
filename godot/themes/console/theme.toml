@@ -372,7 +372,8 @@ model = "models/systems/zxspectrum.glb"       # built by tools/console-models/zx
 video = "videos/zxspectrum.mp4"               # drawn by tools/console-models/zx_spectrum_video.py: the television's picture through the clip, the tape's stripes and the loading screen coming in included, played on the glass's video material
 
 [systems.zxnext]
-model = "models/systems/zxnext.glb"           # built by tools/console-models/zxnext.py: the ZX Spectrum Next, its stripes round its right end, in front of the ZX Spectrum's television; its focused clip opens the browser, loads a made-up game and plays it on the arrows and SPACE, then presses RESET
+model = "models/systems/zxnext.glb"           # built by tools/console-models/zxnext.py: a ZX Spectrum Next, its coloured bars round its right end, in front of a flat panel; its focused clip opens the Browser, loads a made-up game (Rotorstorm) and plays it on the up and down keys and SPACE, then presses RESET
+video = "videos/zxnext.mp4"                   # drawn by tools/console-models/zxnext_video.py: the panel's picture through the clip (the menu, the Browser, the game, the menu again), played on the glass's video material
 
 [systems.vic20]
 model = "models/systems/vic20.glb"             # built by tools/console-models/vic20.py: a Commodore VIC-20 in front of a portable television, READY. on the screen; its focused clip switches off, plugs a cartridge into the expansion port, switches on to the game and plays it, then takes it out

@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's ZX Spectrum Next has been remade to match the real one, with four coloured bars where its right end curls over and a red power light. It's also larger, in front of a flat monitor, and the screen now moves smoothly while a made-up game is opened from the Next's own menu and played.
 - The Console theme's TRS-80 has been remade to match the real Model I, including its silver case and its Radio Shack badges. It's also larger, in front of its own display and a cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
 - The Console theme's Tandy Color Computer has been remade to match the first model, from 1980, with its silver-grey case and the black panel round its keys. It's also larger, with Radio Shack's own television behind it and a joystick in front, and the screen now moves smoothly while a made-up game is played from a cartridge.
 - The Console theme's Oric has been remade to match the real Oric Atmos, with the red keys at the ends of its black keyboard and the red base under it. It's also much larger, in front of a small television and a cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
