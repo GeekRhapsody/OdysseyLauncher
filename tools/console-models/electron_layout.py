@@ -9,7 +9,7 @@ their points; medians 0.15 to 0.6 mm), scaled by the keys' 19.05 mm pitch, their
 side outline and the sockets are from the Centre for Computing History's photographs of its ends. The cartridge is
 Acornsoft's, from the same museum's scan of one, scaled by the 22 contacts of another maker's board. The television is the
 ZX Spectrum's card's (zx_spectrum_tv.py's, with its regions and swatches kept where zx_spectrum_layout.py has them), at
-TV_SCALE of its real size.
+its real size on monitor_stand.py's plain stand, which lifts its whole screen over the computer.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the bottom of its case. The top
 slopes up to CREASE and is level behind it (deck_z).
@@ -24,6 +24,7 @@ import os
 import re
 from collections import namedtuple
 
+import monitor_stand
 import zx_spectrum_layout as ZX
 
 # ---- The computer ----------------------------------------------------------------------------------------------------
@@ -99,12 +100,13 @@ SOCKETS = [(-34.0, 41.0, 12.0), (-111.0, 55.0, 9.0)]             # in its back, 
 CART = dict(width=92.4, thick=15.0, height=70.5, label=(-43.7, 42.9, 19.4, 66.9), seat=23.0, x=101.6)
 
 # ---- The television --------------------------------------------------------------------------------------------------
-TV_SCALE, TV_AT = 0.62, (-30.0, 258.0)          # its front's middle, in the computer's (x, y)
+TV_AT, STAND_HIGH = (0.0, 282.0), 62.0          # the middle of its front in the set, and the height of the stand it's on
 TV_SHORT = 0.6                                  # what is left of its case's depth behind its front
 
 COLOURS = dict(case="#CAC2A6", front="#C2C4A6", key="#D8CFAF", keyfront="#CFCEA9", keyside="#AFA78B", ink="#26221E",
                brown="#7E5A30", band="#322D26", line="#655F53", words="#E8E6DF", acorn="#5C9A36", well="#6E6351", dark="#121110",
-               lit="#FFCB2E", foot="#161616", label="#26282C", grid="#4C86A8", yellow="#E2CF3E", pin="#B9B4A6", flap="#BDB59A")
+               lit="#FFCB2E", foot="#161616", label="#26282C", grid="#4C86A8", yellow="#E2CF3E", pin="#B9B4A6", flap="#BDB59A",
+               shelf=monitor_stand.COLOUR)
 SETS = ("frame", "mask", "tail", "knob")         # the television's swatches, where its own atlas has them
 
 ATLAS = 2048

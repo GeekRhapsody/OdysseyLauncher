@@ -1,13 +1,13 @@
 """The console theme's Acorn Electron system model (godot/themes/console/models/systems/electron.glb): an Acorn Electron with a
-Plus 1 on its back, a portable television behind them, its start-up screen on the glass.
+Plus 1 on its back, a portable television on a plain stand behind them, its start-up screen on the glass.
 
 Built in Blender from the real machine's measurements (electron_layout.py has them, and the photographs they come from). The
 computer is its side outline across its width, its edges rounded and its base leaning in from the seam, the well cut into its
 top; each key stands in it on its own sides, bulging as the real ones do, to its printed top, tipped as each row's is. The Plus 1
 is a second case on its back, its first slot cut into its top under a flap of its own; the second slot's flap, the joints, the
-seam and the sockets are printed. The television is the ZX Spectrum's card's (zx_spectrum_tv.py's), moved and shrunk to
-TV_SCALE. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by electron_print.py, with
-the glass's still.
+seam and the sockets are printed. The television is the ZX Spectrum's card's (zx_spectrum_tv.py's), at its real size on
+monitor_stand.py's stand. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by
+electron_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays
 the theme's video for it there (godot/themes/console/videos/electron.mp4, drawn by electron_video.py), starting it again each
@@ -45,12 +45,13 @@ from clip import HIDDEN, Pose, back_out, ease_in, ease_out, phase, smooth  # noq
 from commodore_64 import dished, tap  # noqa: E402
 from commodore_64_devices import cylinder_up  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E402
+from monitor_stand import stand  # noqa: E402
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 from zx_spectrum_tv import television  # noqa: E402
 
-TILT_YAW = -15.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 30.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 28.0    # degrees about the horizontal: the top tips up towards the viewer
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 W = L.WIDTH / 2
@@ -201,17 +202,20 @@ def cartridge(mat):
 
 
 def placed_television(mat, video):
-    """The ZX Spectrum's card's television, moved to TV_AT and shrunk to TV_SCALE, its case behind its front cut short: from in
-    front it's hardly seen, and the card's fit takes its depth."""
+    """The ZX Spectrum's card's television at its real size, its front's middle at TV_AT, on its stand, its case behind its front cut
+    short: from in front it's hardly seen, and the card's fit takes its depth."""
     parts, glass = television(mat, video)
-    face = L.TV_AT[1] + ZX.TV["chamfer"] * L.TV_SCALE
-    move = (Matrix.Translation(Vector((*L.TV_AT, 0.0))) @ Matrix.Scale(L.TV_SCALE / ZX.TV["scale"], 4)
+    face = L.TV_AT[1] + ZX.TV["chamfer"]
+    move = (Matrix.Translation(Vector((*L.TV_AT, L.STAND_HIGH))) @ Matrix.Scale(1 / ZX.TV["scale"], 4)
             @ Matrix.Translation(-Vector((*ZX.TV["at"], 0.0))))
     for obj in parts + [glass]:
         obj.data.transform(move)
         for v in obj.data.vertices:
             v.co.y = min(v.co.y, face + (v.co.y - face) * L.TV_SHORT)
-    return [smoothed(part, 35.0) for part in parts], glass
+    ledge = ZX.TV["lip"][1]                                      # the ledge along its foot stands out in front
+    end = ZX.TV["chamfer"] + (ZX.TV["tail"] - ZX.TV["chamfer"]) * L.TV_SHORT
+    shelf = stand(ZX.TV["width"], ledge + end, L.STAND_HIGH, (L.TV_AT[0], L.TV_AT[1] - ledge), mat)
+    return [smoothed(part, 35.0) for part in parts + [tint(shelf, mat, "shelf")]], glass
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------

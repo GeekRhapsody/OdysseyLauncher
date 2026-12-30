@@ -350,7 +350,7 @@ model = "models/systems/bbcmicro.glb"          # built by tools/console-models/b
 video = "videos/bbcmicro.mp4"                  # drawn by tools/console-models/bbcmicro_video.py: the Cub's glass through the clip (the banner, CHAIN"ODYSSEY", the title in Mode 7, the game in Mode 2), played on the glass's video material
 
 [systems.electron]
-model = "models/systems/electron.glb"          # built by tools/console-models/electron.py: an Acorn Electron with a Plus 1 on its back, in front of a portable television, BASIC's prompt on the screen; its focused clip pushes a ROM cartridge into the Plus 1, starts it with CTRL and BREAK and plays it, then takes it out and presses BREAK
+model = "models/systems/electron.glb"          # built by tools/console-models/electron.py: an Acorn Electron with a Plus 1 on its back, in front of a portable television on a plain stand, BASIC's prompt on the screen; its focused clip pushes a ROM cartridge into the Plus 1, starts it with CTRL and BREAK and plays it, then takes it out and presses BREAK
 video = "videos/electron.mp4"                  # drawn by tools/console-models/electron_video.py: the screen through the clip (the start-up screen, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.ti99]
