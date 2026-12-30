@@ -263,7 +263,7 @@ model = "models/systems/multivision.glb"       # built by tools/console-models/m
 model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, charcoal, its controller plugged in; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
 
 [systems.vsmile]
-model = "models/systems/vsmile.glb"            # built by tools/console-models/vsmile.py: VTech's V.Smile, orange and periwinkle under its smoked lid, its controller plugged in; its focused clip drops a Smartridge (a made-up game) into the pocket, presses ON, then ENTER, plays on the stick and the coloured buttons, and takes the Smartridge out
+model = "models/systems/vsmile.glb"            # built by tools/console-models/vsmile.py: VTech's first V.Smile, its wavy orange case under its smoked lid, its big joystick plugged in, in front of it; its focused clip drops a Smartridge (a made-up game) into the pocket, presses ON, which lights green, plays on ENTER, the stick and the coloured buttons, which light in turn, then presses OFF and takes the Smartridge out
 
 [systems.uzebox]
 model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the red Uzebox V1.2 kit board with an SNES-style pad in SNES P1; its focused clip slides the SD card in, presses POWER (LED1 lights), plays on the pad, presses RESET and POWER, then the SD card springs out
