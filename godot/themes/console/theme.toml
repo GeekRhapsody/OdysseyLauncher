@@ -130,7 +130,8 @@ model = "models/systems/pc88.glb"              # built by tools/console-models/p
 video = "videos/pc88.mp4"                      # drawn by tools/console-models/pc88_video.py: the screen through the clip (the made-up game Starhallow), played on its video material
 
 [systems.x1]
-model = "models/systems/x1.glb"                # built by tools/console-models/computer.py (x1_layout.py): Sharp's X1 in Rose Red, its keyboard and its CZ-800D display on it; its focused clip opens the cassette deck's door, drops in a cassette (a made-up game), loads it through Hu-BASIC and plays it, then takes the cassette out
+model = "models/systems/x1.glb"                # built by tools/console-models/x1.py: Sharp's first X1 (CZ-800C, 1982) in Rose Red, its keyboard and its CZ-800D display television on it; its focused clip plays a made-up game on the keypad's arrows and the space bar, ejects the cassette through the deck's door and puts it back, switches off and on, and loads the game again
+video = "videos/x1.mp4"                        # the display's screen while the clip plays (x1_video.py)
 
 [systems.x68000]
 model = "models/systems/x68000.glb"            # built by tools/console-models/x68000.py: Sharp's X68000 (CZ-600C) in office grey, its twin towers in front with the handle up, its CZ-600DE display behind, its keyboard and mouse; its focused clip plays a made-up game on the keys, the drive pushes its disk out, and a disk goes back in and starts it again through Human68k

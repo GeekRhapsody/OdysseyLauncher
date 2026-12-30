@@ -1,131 +1,159 @@
-"""The X1 card's measurements (computer.py's card `x1`; computer_layout.py says what a card holds).
+"""The X1 card's measurements (x1.py builds it, x1_devices.py what goes with the computer, x1_print.py draws its printing, x1_screens.py its
+screen).
 
-Sharp's X1 (CZ-800C, 1982) in Rose Red, its keyboard and its CZ-800D display: the unit 390 x 331.5 x 108 mm and the
-keyboard 391 x 188.5 x 52.5 (Sharp's figures), the display 390 wide (the set's unified width), about 320 x 400 (from
-photographs); the parts placed from photographs. The unit's front: the X1 logo, the keyboard's jack, the built-in
-cassette deck's door in the middle, the black transport panel and the red POWER button; slanted vents across the top's
-back. The keyboard: the flat keys on the case behind the rows (F1 to F5, CHANNEL, VOLUME, COMPUTER/TV, the tape keys),
-the dark main keys in their dark well, the khaki named keys, the yellow keypad digits; its coiled cord to the jack. The
-display stands on the unit: its black smoked front, SHARP under the screen, the silver band along its foot.
+Sharp's first X1, the CZ-800C of 1982, in Rose Red, with its keyboard and its CZ-800D display television, in millimetres. The computer and the
+display are measured from the middle of their fronts (x right, y back, z up from the table or from the display's feet), the keyboard from the
+middle of its front edge.
 
-The clip: the deck's door swings open, a cassette (a made-up game) drops into it and it shuts; the X1's IPL, Hu-BASIC
-loading the game from tape, its title, and the game played on the keypad's arrows and the space bar; the door opens,
-the cassette rises out and goes, and the door shuts.
+Measured from photographs whose cameras were solved together, each part on its own: the computer from six (AKIBA PC Hotline's and a blog's of a
+silver one, setsuhiwa.com's of a red one, the Centre for Computing History's, Wikimedia Commons' "Sharp X1 computer set.jpg" and Sharp's
+advertisement of 1983), median 0.5 to 1.9 pixels; the keyboard from five and the display from four. Scaled by the 390 mm Sharp publish for
+the computer, whose depth and height, 331.5 and 108, are theirs too; the keyboard comes out 391 x 188.5 mm, as published, and the tube's picture
+as a 14-inch one's. The display's back is in no photograph found.
+
+The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
-NAME = "X1"
-YAW, PITCH = -24.0, 22.0
+import math
+import os
+import re
+from collections import namedtuple
 
-COLOURS = dict(case="#A33A44", well="#2B2D2B", dark="#3A3E3A", khaki="#C4C6B3", yellow="#C9B85E", fkey="#3E4448",
-               silver="#D5D8E0", black="#1A1A16", red="#C83A3A", white="#F2F2EE", smoked="#1E1A19",
-               body="#BDBAAE", vent="#6A2A30", shell="#2A2A2E", label="#F2F0E8", ink="#1E1E1E", window="#3A3430",
-               cable="#2A2A2E")
+# Sharp's Rose Red after its photographs and advertisements (hue 356 to 359), the plastic as new: the keypad's digits, yellow by now on every
+# machine photographed, are a pale grey in the advertisements.
+COLOURS = dict(case="#AA2A2D", side="#A0292C", back="#932628", seam="#7A1F23", crease="#C04449", groove="#7A1F23", white="#F1ECE6", black="#1B1D20", pane="#17191C",
+               bezel="#2A2B2E", bevel="#1D1E20", inner="#121315", word="#C9CBCB", faint="#4A4D51", chrome="#D4D7DA", silver="#C6C9CC", lit="#FF2A36", lens="#4A4D4A",
+               green="#2F6A34", red="#CF2230", under="#3A1517", foot="#33191A", well="#2B2C31", strip="#1C1D21", dark="#46484F", darkside="#35373C", darkfront="#2E3034",
+               named="#949491", namedside="#6F6F6C", namedfront="#7C7C79", digit="#CFCCC5", digitside="#A09E98", digitfront="#B1AEA8", ink="#3A3B3E", key="#4B4D54",
+               keyside="#3A3C41", cord="#232427", shell="#26272B", paper="#EFEDE6", blue="#1C49B4", hole="#0C0C0E", metal="#9A9C9E", vent="#5E1A1D")
 
-W, D, H = 390.0, 331.5, 108.0
-DOOR = dict(x=(-90.0, 78.0), z=(24.0, 86.0))
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-BLOCKS = [
-    dict(shape=("box", -W / 2, W / 2, 0.0, D, 0.0, H), round=3.0, colour="case",
-         cuts=[(DOOR["x"][0] + 0.5, DOOR["x"][1] - 0.5, -1.0, 24.0, DOOR["z"][0] + 0.5, DOOR["z"][1] - 0.5)],
-         faces=dict(front=[
-             ("line", [(4.0, 13.0), (386.0, 13.0)], "vent", 0.8),
-             ("text", "X1", "arialbi.ttf", 16.0, 38.0, 36.0, "case"), ("text", "X1", "arialbi.ttf", 16.0, 37.4, 35.4,
-                                                                         "white"),
-             ("rect", 15.0, 70.0, 36.0, 91.0, "black", 2.0), ("circle", 25.5, 80.5, 3.0, "#0A0A0A"),
-             ("text", "KEY BOARD", "arialbd.ttf", 2.4, 25.5, 66.0, "white"),
-             ("rect", 278.0, 22.0, 342.0, 84.0, "black", 2.0),
-             ("text", "EJECT", "arialbd.ttf", 2.4, 290.0, 28.0, "white"), ("text", "000", "consola.ttf", 5.0, 326.0,
-                                                                             29.0, "white"),
-             ("rect", 282.0, 46.0, 293.0, 54.0, "fkey", 1.0), ("rect", 296.0, 46.0, 307.0, 54.0, "fkey", 1.0),
-             ("rect", 310.0, 46.0, 323.0, 54.0, "fkey", 1.0), ("rect", 326.0, 46.0, 338.0, 54.0, "fkey", 1.0),
-             ("text", "REW   FF   PLAY  STOP", "arialbd.ttf", 2.0, 310.0, 59.0, "white"),
-             ("text", "SHARP", "arialbd.ttf", 4.0, 310.0, 76.0, "silver"),
-             ("rect", 350.0, 22.0, 370.0, 33.0, "red", 1.5), ("text", "POWER", "arialbd.ttf", 2.6, 377.0, 27.5,
-                                                               "white", "lm")],
-                    top=[("slots", 30.0, 12.0, 360.0, 52.0, 24, "vent")])),
-    dict(shape=("profile", -195.5, 195.5, [(-230.0, 0.0), (-41.5, 0.0), (-41.5, 52.5), (-60.0, 52.5), (-222.0, 26.0),
-                                           (-230.0, 20.0)]), round=3.0, colour="case",
-         faces=dict(top=[("text", "SHARP", "arialbd.ttf", 5.0, 24.0, 8.0, "white")],
-                    front=[("text", "X1", "arialbi.ttf", 9.0, 30.0, 12.0, "white")])),
-]
+def outlines(name):
+    """A name's loops, [(x, down)] over its height, from x1_lettering.svg."""
+    with open(os.path.join(HERE, "x1_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'<path id="{name}" d="([^"]*)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.strip("M ").split()] for loop in d.split("z") if loop.strip()]
 
+
+# ---- The computer ----------------------------------------------------------------------------------------------------
+
+HALF, DEPTH, HIGH = 195.0, 331.5, 108.0
+FRONT = dict(foot=13.1, lean=3.0, lid=101.3, top=105.0, crease=52.4)          # it narrows a little to its foot; the lid's front edge; the crease across its top
+DOOR = dict(x=(-64.2, 104.4), z=(18.0, 97.8), ledge=(61.0, 63.4), brow=76.0, sunk=2.6, thick=5.0, open=38.0)
+DECK = dict(x=(-64.4, 104.6), z=(17.8, 98.0), deep=44.0)                     # the hole the door shuts, and how far back it goes
+WINDOW = (-59.0, 61.0, 63.6, 75.8)
+COUNTER = (62.6, 98.6, 63.6, 75.8)
+PANEL = (106.2, 152.4, 17.4, 98.2)                                           # the black one with EJECT and the deck's signs
+EJECT = (115.4, 128.2, 86.0, 91.6)
+SIGNS = dict(rows=(68.0, 53.4, 38.4), lines=(83.8, 63.4, 48.6, 34.0), x=((112.0, 125.0), (132.6, 146.2)), high=4.6)
+POWER = dict(frame=(153.6, 174.4, 81.4, 98.2), hole=(158.4, 169.6, 85.2, 94.6), button=(160.6, 167.6, 88.0, 91.4))
+JACK = dict(plate=(-177.6, -157.0, 18.6, 33.8), at=(-166.9, 22.9))
+VENTS = dict(first=-178.7, pitch=17.02, count=22, wide=12.2, y=(229.5, 307.0), slots=20)
+
+# ---- The cassette ----------------------------------------------------------------------------------------------------
+
+CASSETTE = dict(size=(100.4, 63.8, 12.0), seat=(1.0, 14.6, 63.2), rise=92.0)    # its middle in the shut deck, and how far it's drawn out
+
+# ---- The keyboard ----------------------------------------------------------------------------------------------------
+# Its keys' tops lie in one plane, KEYS up at its front and leaning by LEAN: (x, b) are a place on it, b up its slope.
+
+BOARD = dict(half=195.5, y=(2.0, 190.5), r=5.0, groove=((2.0, 12.6), (190.5, 24.0)), foot=((2.0, 5.0), (190.5, 1.0)))
+PROFILE = ((2.0, 17.3), (7.5, 18.7), (25.0, 23.0), (44.8, 27.2), (110.0, 38.4), (145.5, 44.2), (169.0, 47.2), (190.5, 48.8))
+WELL = ((-192.4, 44.8), (192.4, 44.8), (192.4, 183.8), (109.6, 183.8), (109.6, 145.0), (-17.0, 145.0), (-17.0, 169.2), (-192.4, 169.2))
+WELL_DEEP = 1.6
+LEAN = math.radians(8.07)
+KEYS_Z = 29.66
 U = 19.05
-X0 = -190.5
-S6 = 6.0
-S = [S6 + 5 * U, S6 + 4 * U, S6 + 3 * U, S6 + 2 * U, S6 + U, S6]
-FROW = S6 + 6 * U + 3.0
+ROW_B = {k: 96.6 + U * (k - 2) for k in range(6)}                            # the space bar's row is 0, the keypad's top one 5
+CAP = dict(wide=12.4, deep=12.6, gap=0.5, foot=-11.0, back=0.7)              # a cap's top, 0.7 mm nearer its key's back
+Key = namedtuple("Key", "name x0 x1 row kind")
 
-KEYBOARD = dict(
-    origin=(0.0, -216.0, 27.0), slope=9.3, U=U, gap=1.2, height=8.0, taper=2.0, ink="ink", legend=3.0, ground="well",
-    inks=dict(dark="white", fkey="white"),
-    rows=[
-        dict(s=FROW, x=X0, depth=13.0, keys=[(f"F{k}", 1.5, "fkey") for k in range(1, 6)]
-             + [(None, 1.0), ("∨", 1, "silver"), ("∧", 1, "silver"), (None, 0.5), ("∨", 1, "silver"),
-                ("∧", 1, "silver"), (None, 0.5), ("TV", 1.5, "silver"), (None, 1.0), ("◀◀", 1, "fkey"),
-                ("■", 2, "fkey"), ("▶▶", 1, "fkey")]),
-        dict(s=S[0], x=X0, keys=[("ESC", 1, "khaki")] + [(c, 1, "dark") for c in "1234567890-^¥"]
-             + [("BREAK", 1.5, "khaki"), (None, 0.5), ("CLR", 1, "khaki"), ("/", 1, "khaki"), ("*", 1, "khaki"),
-                ("-", 1, "khaki")]),
-        dict(s=S[1], x=X0, keys=[("TAB", 1.5, "khaki")] + [(c, 1, "dark") for c in "QWERTYUIOP@["]
-             + [("INS\nDEL", 1, "khaki"), ("↵", 1, "khaki"), (None, 0.5), ("7", 1, "yellow"), ("8", 1, "yellow"),
-                ("9", 1, "yellow"), ("+", 1, "khaki")]),
-        dict(s=S[2], x=X0, keys=[("CTRL", 1.75, "khaki")] + [(c, 1, "dark") for c in "ASDFGHJKL;:]"]
-             + [("↵", 1.75, "khaki"), (None, 0.5), ("4", 1, "yellow"), ("5", 1, "yellow"), ("6", 1, "yellow"),
-                ("=", 1, "khaki")]),
-        dict(s=S[3], x=X0, keys=[("SHIFT", 2.25, "khaki")] + [(c, 1, "dark") for c in "ZXCVBNM,./_"]
-             + [("SHIFT", 2.25, "khaki"), (None, 0.5), ("1", 1, "yellow"), ("2", 1, "yellow"), ("3", 1, "yellow"),
-                (".", 1, "khaki")]),
-        dict(s=S[4], x=X0, keys=[(None, 2.0), ("GRAPH", 1, "khaki"), ("CAPS", 1, "khaki"), (" ", 8.3, "dark"),
-                                 ("カナ", 1, "khaki"), (None, 2.7), ("0", 1, "yellow"), (",", 1, "khaki"),
-                                 ("⇧", 1, "khaki"), ("↵", 1, "khaki", 2)]),
-        dict(s=S[5], x=X0 + 16.0 * U, keys=[("⇦", 1, "khaki"), ("⇨", 1, "khaki"), ("⇩", 1, "khaki")]),
-    ])
 
-DISPLAY = dict(at=(0.0, 20.0, H), size=(390.0, 320.0, 60.0), back=(320.0, 250.0, 330.0), radius=10.0,
-               colour="body", glass=(290.0, 218.0), glass_at=(0.0, 165.0), recess=20.0, bulge=8.0, frame=12.0,
-               corner=10.0, back_dz=6.0,
-               faces=dict(front=[("rect", 6.0, 6.0, 384.0, 262.0, "smoked", 4.0),
-                                 ("text", "SHARP", "arialbd.ttf", 7.0, 195.0, 251.0, "body"),
-                                 ("circle", 18.0, 18.0, 2.0, "#3A3634"), ("circle", 372.0, 18.0, 2.0, "#3A3634"),
-                                 ("circle", 18.0, 240.0, 2.0, "#3A3634"), ("circle", 372.0, 240.0, 2.0, "#3A3634"),
-                                 ("text", "X1", "arialbi.ttf", 12.0, 36.0, 292.0, "case"),
-                                 ("rect", 250.0, 284.0, 266.0, 296.0, "silver", 2.0),
-                                 ("rect", 272.0, 284.0, 288.0, 296.0, "silver", 2.0),
-                                 ("rect", 300.0, 284.0, 316.0, 296.0, "silver", 2.0),
-                                 ("rect", 322.0, 284.0, 338.0, 296.0, "silver", 2.0),
-                                 ("text", "CHANNEL      VOLUME", "arialbd.ttf", 2.6, 294.0, 278.0, "#3A3A3A"),
-                                 ("rect", 352.0, 283.0, 372.0, 297.0, "red", 2.0)]))
+def row(x, r, names):
+    """Keys side by side from x: each a name with its width in U and its kind (dark ones unless said)."""
+    out = []
+    for spec in names:
+        name, wide, kind = (spec, 1.0, "dark") if isinstance(spec, str) else spec
+        out.append(Key(name, x, x + wide * U, r, kind))
+        x += wide * U
+    return out
 
-DOOR_PIVOT = ((DOOR["x"][0] + DOOR["x"][1]) / 2, 0.0, DOOR["z"][0])
-MOVERS = [dict(name="door", shape=("box", DOOR["x"][0] + 1.0, DOOR["x"][1] - 1.0, -2.5, 0.2, DOOR["z"][0] + 0.5,
-                                   DOOR["z"][1] - 0.5),
-               round=1.0, colour="smoked", origin=DOOR_PIVOT,
-               faces=dict(front=[("rect", 2.0, 2.0, 166.0, 10.0, "case"),
-                                 ("text", "CENTRAL PROCESSING UNIT", "arialbd.ttf", 2.8, 83.0, 6.0, "white"),
-                                 ("rect", 42.0, 18.0, 126.0, 40.0, "window", 2.0),
-                                 ("text", "▼", "seguisym.ttf", 4.0, 83.0, 52.0, "white")]),
-               keys=[(0, dict()), (6, dict()), (14, dict(pitch=28.0)), (38, dict(pitch=28.0)), (46, dict()),
-                     (190, dict()), (198, dict(pitch=28.0)), (214, dict(pitch=28.0)), (222, dict())])]
 
-MEDIA = dict(kind="box", size=(100.0, 63.0, 12.0), seat=(DOOR_PIVOT[0], 8.0, DOOR["z"][0] + 33.0), turn=(90.0, 0.0, 0.0),
-             colour="shell", rides="door",
-             label=[("rect", 6.0, 4.0, 94.0, 40.0, "label", 1.5), ("logo", 10.0, 6.0, 90.0, 26.0),
-                    ("rect", 26.0, 30.0, 74.0, 38.0, "window", 3.0), ("circle", 36.0, 34.0, 3.0, "white"),
-                    ("circle", 64.0, 34.0, 3.0, "white")],
-             keys=[(0, dict(z=90.0, scale=0.0)), (10, dict(z=90.0, scale=0.0)), (18, dict(z=90.0)), (32, dict()),
-                   (200, dict()), (210, dict(z=90.0)), (212, dict(z=90.0)), (222, dict(z=110.0, scale=0.0))])
+LEFT = -190.1
+NUMBERS, QWERTY, ASDF, ZXCV = list("1234567890-^") + ["YEN"], list("QWERTYUIOP@["), list("ASDFGHJKL;:]"), list("ZXCVBNM,./_")
+KEYBOARD = (
+    row(LEFT, 4, [("ESC", 1.0, "named")] + NUMBERS + [("BREAK", 1.5, "named")])
+    + row(LEFT, 3, [("H TAB", 1.5, "named")] + QWERTY + ["INS"])
+    + row(LEFT, 2, [("CTRL", 1.75, "named")] + ASDF)
+    + row(LEFT, 1, [("SHIFT", 2.25, "named")] + ZXCV + [("SHIFT ", 2.25, "named")])
+    + row(LEFT + 2.25 * U, 0, [("GRAPH", 1.0, "named"), ("CAPS", 1.0, "named"), ("space", 8.0, "dark"), ("KANA", 1.0, "named")]))
+PAD_LEFT = 113.7
+PAD = [key for r, names in ((5, ("CLR", "/", "*", "-")), (4, ("7", "8", "9", "+")), (3, ("4", "5", "6", "=")), (2, ("1", "2", "3", ".")), (1, ("0", ",", "up")), (0, ("left", "right", "down")))
+       for key in row(PAD_LEFT, r, [("pad " + n, 1.0, "digit" if n.isdigit() else "named") for n in names])]
+RETURN = dict(x=(71.5, 90.6, 105.1), rows=(2, 3))                            # its foot's left, the upper part's left, its right
+PAD_RETURN = dict(x=(PAD_LEFT + 3 * U, PAD_LEFT + 4 * U), rows=(0, 1))
+# The flat keys behind: F1 to F5, the silver ones for the television, the tape's. Each (x0, x1, y0, y1).
+FLAT = dict(key=[(-178.6 + 29.9 * k, -148.7 + 29.9 * k, 156.6, 166.4) for k in range(5)] + [(111.8, 130.8, 172.6, 180.4), (130.8, 169.4, 172.6, 180.4), (169.4, 189.0, 172.6, 180.4)],
+            silver=[(-3.4, 15.4, 156.4, 164.6), (15.4, 34.4, 156.4, 164.6), (36.4, 55.2, 156.4, 164.6), (55.2, 74.0, 156.4, 164.6), (76.0, 95.0, 156.4, 164.6)])
+STRIP = (-189.0, -19.6, 140.8, 151.6)                                        # the card holder for F1 to F5's names
 
-CABLES = [dict(points=[(-160.0, -41.5, 30.0), (-166.0, -25.0, 7.0), (-172.0, -8.0, 12.0), (-169.5, -0.5, 28.0)],
-               r=2.4, colour="cable")]
 
-PRESS = {"⇦": (122, 170), "⇨": (134, 180), "⇧": (110, 150), "⇩": (144,), " ": (100, 128, 160, 188)}
+def deck(y):
+    """The keyboard's top, off the table."""
+    for (a, p), (b, q) in zip(PROFILE, PROFILE[1:]):
+        if y <= b:
+            return p + (q - p) * (y - a) / (b - a)
+    return PROFILE[-1][1]
 
-SCREEN = dict(px=(320, 200), palette=["#000000", "#0000FF", "#FF0000", "#FF00FF", "#00FF00", "#00FFFF", "#FFFF00",
-                                      "#FFFFFF"],
-              ink="#FFFFFF", paper="#000000", border=("#000000", 0.06), prompt="HIT SPACE KEY",
-              boot=["", "IPL is looking for a program", "", "F:Floppy R:ROM C:CMT T:Timer"],
-              load=["SHARP-HuBASIC CZ-8CB01", "(C) 1982 SHARP/Hudson", "20989 Bytes free", "Ok",
-                    'LOAD"COGWORK"', "Found:COGWORK", "Ok", "RUN"],
-              game=("Cogwork Castle (Europe)", "snes"))
-SHOW = [(50, 78, "load"), (78, 98, "title"), (98, 190, "game")]
+
+def level(line, y):
+    """A straight edge's height at y: ((y, z), (y, z))."""
+    (a, p), (b, q) = line
+    return p + (q - p) * (y - a) / (b - a)
+
+
+def on(x, b, h=0.0):
+    """A place on the plane of the keys' tops, h off it, in the keyboard's frame."""
+    return x, b * math.cos(LEAN) - h * math.sin(LEAN), KEYS_Z + b * math.sin(LEAN) + h * math.cos(LEAN)
+
+
+# ---- The display ------------------------------------------------------------------------------------------------------
+
+SHOWN = 0.82                                     # the display's size on the card, so that the computer is the star
+DISPLAY = dict(half=195.0, foot=9.4, high=330.2, strip=33.2, hood=200.0, tail=(330.0, 136.0, 40.0, 260.0), side=(26.0, 294.0),
+               pane=(-181.0, 181.0, 59.6, 315.6), sunk=5.0, mouth=(-152.0, 152.0, 77.4, 301.4), glass=(-141.6, 141.6, 83.6, 291.0), recess=30.0, bulge=9.0, corner=16.0, swell=4.0,
+               knobs=((-165.9, 311.6), (165.9, 311.6)), split=32.3, small=(45.0, 60.0), buttons=(71.7, 92.4, 113.2, 134.0, 154.6), power=(155.0, 175.2), button_z=(25.6, 33.6),
+               logo=(-183.0, 17.0, 9.4), maker=(0.0, 68.8, 40.0), signs=((89.0, "COMPUTER"), (110.4, "POWER")), feet=((-146.0, 30.0), (146.0, 30.0), (-146.0, 160.0), (146.0, 160.0)))
+
+# ---- Where they stand, in the set's frame: the computer's front is y = 0 ---------------------------------------------
+
+GAP = 27.0                                       # behind the keyboard: the open door swings over it
+AT = dict(board=(0.0, -BOARD["y"][1] - GAP, 0.0), display=(0.0, 12.0, HIGH - 0.4))
+CORD = dict(coil=(-140.0, -76.0), r=3.6, wire=1.3, turns=22)
+
+# ---- The atlas and the screen ------------------------------------------------------------------------------------------
+
+ATLAS = 2048
+REGIONS = dict(board=(0, 0, 1640, 791), front=(0, 800, 1640, 400), display=(0, 1210, 940, 779), top=(950, 1210, 440, 374), back=(950, 1594, 690, 170),
+               cassette=(950, 1776, 440, 264), inner=(1400, 1776, 400, 190), dside=(1400, 1210, 224, 374), seen=(1650, 1210, 380, 40))      # x, y, w, h
+SWATCHES = {name: (1690 + 44 * (k % 8), 30 + 44 * (k // 8)) for k, name in enumerate(COLOURS)}
+SCREEN_PX = (720, 536)                                                       # the video's frames and the glass's still
+PICTURE_BOX = (28, 22, 692, 514)                                             # where the picture is on the glass
+
+# ---- The clip: frames at FPS (the video follows them) ----------------------------------------------------------------
+
+FPS = 30
+LENGTH = 348                                     # 11.6 s
+EJECTED = 66                                     # EJECT goes down, and the door opens
+OPEN, SHUT = (68, 80), (150, 162)
+TAPE_OUT, TAPE_IN = (80, 96, 106, 112), (118, 124, 132, 150)    # up out of the door, held, gone; there again, held, back in
+OFF, ON = 172, 186                               # the power switch
+IPL, ASKED = 192, 210                            # the start-up program's question; C, for the cassette, answers it
+LOADED, START, GAME = 236, 262, 266              # the game's title, the space bar, and the game
+RIGHT = ((8, 30), (276, 292))
+LEFT_ = ((44, 56), (322, 336))
+UP = ((22, 40), (284, 300), (336, 343))
+DOWN = ((4, 9), (46, 58), (306, 322))
+FIRE = (14, 26, 36, 50, 60, 280, 292, 304, 318, 332, 342)

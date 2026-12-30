@@ -1,5 +1,5 @@
-"""The console theme's computer cards (godot/themes/console/models/systems/<id>.glb): the X1,
-MO5 and TO8, each from its own
+"""The console theme's computer cards (godot/themes/console/models/systems/<id>.glb): the MO5
+and TO8, each from its own
 `<card>_layout.py` (computer_layout.py says what one holds), measured from the real machine.
 
 Built in Blender: the blocks (boxes, side outlines across their width, upright plan outlines), their edges rounded, cut

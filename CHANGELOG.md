@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's X1 has been remade to match Sharp's first model in red: the computer with its built-in cassette deck, the keyboard with the Japanese characters on its keys, and Sharp's matching display, which used to be beige. It's a little larger, and the screen now moves smoothly while a made-up game is loaded from a cassette and played.
 - The Console theme's FM-7 has been remade to match the real Fujitsu one: a white case under a cream cover, with the FUJITSU MICRO 7 badge and the Japanese characters on its keys. It's also larger, in front of Fujitsu's own display and cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
 - The Console theme's Arcadia 2001 has been remade to match the real Emerson console, which is lower, with both controllers lying between its raised ends on thick coiled cords. Its cartridge now goes in with its picture facing you, through the slot's flaps.
 - The Console theme's V.Smile has been remade to match the real one, including its wavy orange case, its lettering and its big joystick, whose coloured buttons now light up. It's also larger on screen.
