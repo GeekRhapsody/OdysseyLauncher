@@ -20,7 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
-- The displays behind 18 of the Console theme's computers are now their real size next to the computer, each raised on a plain stand so that you can see the whole screen.
+- The displays behind 17 of the Console theme's computers are now their real size next to the computer, each raised on a plain stand so that you can see the whole screen.
 - The Console theme's Mega Duck has been remade to match the real one, including its hand-drawn name and the four raised fingers of its D-pad. The screen now moves smoothly while a made-up pinball game is played, and the battery light no longer glows.
 - The Console theme's Super Cassette Vision has been remade to match Epoch's real one: a deeper light grey case, the real lettering on its black panel, and a controller in front of it on its cord. The smoked cover over the controllers' bay is now see-through when it opens.
 - The Console theme's CreatiVision has been remade to match VTech's real one: a lower case that slopes to the front and the back, black joysticks, and the real lettering on its keys and its case. The controller that comes out to play is now on its coiled cord.
@@ -66,7 +66,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 - The Console theme's Channel F has been remade to match the real one, including its sloping walnut sides and its two controllers with their triangular knobs. It's also larger, and its black lid no longer disappears into the background.
 - The Console theme's Amstrad GX4000 has been remade to match the real one, including its lettering and the front edge that curves out over its ports. It's also larger, with its controller plugged in.
 - The Console theme's ZX Spectrum has been remade to match the real one, including the words on and around its keys and the rainbow that runs down its side. The wood-grain television behind it shows a made-up game loading from tape and being played.
-- The Console theme's ZX81 has been remade to match the real one, down to the printing on its flat keyboard. It has a 16K RAM pack plugged in, and the television behind it shows a made-up game loading from tape and being played.
+- The Console theme's ZX81 has been remade to match the real one, down to the printing on its flat keyboard. It's also larger, with a 16K RAM pack plugged in, and its small television shows a made-up game loading from tape and being played.
 - The Console theme's N-Gage has been remade to match the real one, including the lettering on its keys and its patterned silver panel. Its screen now moves smoothly through the phone's menu and a made-up game.
 - The Console theme's Commodore 64 has been remade to match the real one, including its beige case and the symbols on its keys. The computer is also larger, and now stands in front of its monitor and disk drive.
 - The Console theme's Game & Watch has been remade to match a real one, including its lettering and its metal lid. It's also larger, and a new made-up game plays across its two screens.

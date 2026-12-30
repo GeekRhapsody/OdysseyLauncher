@@ -19,15 +19,12 @@ BY-SA 3.0), which agree within 1 to 3 mm; the connector spans 23 contacts of 2.5
 
 The television is a real one's shape, a 14-inch Ferguson portable in a photograph of a ZX81 at work ("Sinclair ZX81
 Setup.jpg", CC BY 2.0), its front flattened from that one photograph and scaled by the computer beside it. It carries no name
-here, it's shortened, and it stands at its real size on monitor_stand.py's plain stand, which lifts its whole front over the
-RAM pack.
+here, it's shortened, and it's drawn at TV["scale"] of its size, so that the computer comes first.
 
 One `print` texture (ATLAS square; REGIONS, (x, y, width, height) in pixels, and SWATCHES), and the glass's still.
 """
 
 import math
-
-import monitor_stand
 
 # -- The computer ------------------------------------------------------------------------------------------------------
 
@@ -97,9 +94,10 @@ PACK = dict(x=(1.4, 75.6), z=(1.5, 73.2), y=(180.3, 193.0, 203.8), draft=0.8, r=
             sinclair=(6.0, 3.0, 29.6), ram=(6.2, 12.2))
 CONNECTOR = (13.0, 74.0, 4.6, 14.2)
 
-# -- The television; its own x from its middle, y back from its front, z up from its foot --------------------------------
+# -- The television, at its full size; its own x from its middle, y back from its front, z up ----------------------------
 
 TV = dict(
+    scale=0.42, at=(-86.0, 186.0),              # its front's middle, in the computer's (x, y)
     width=400.0, height=281.0, r=11.0,
     panel=(-191.0, 129.0, 9.0, 266.0), sunk=2.5,                # the sunken panel round the tube: x and z
     mask=(-185.5, 114.0, 14.5, 268.0), corner=34.0, swell=6.0,  # the tube's black surround
@@ -109,8 +107,6 @@ TV = dict(
     dial=(171.0, 38.0, 25.0, 3.0), tuner=(17.5, 22.0),
     ribs=(142.0, 198.0, 72.0, 201.0), rib=4.3,
 )
-STAND_HIGH = 61.0                               # the stand it's on
-TV_AT = (0.0, 223.0, STAND_HIGH)                # its front's middle, in the computer's (x, y, z)
 
 # -- The atlas ---------------------------------------------------------------------------------------------------------
 
@@ -119,13 +115,11 @@ MARGIN = 2.0                                    # what the top's and the ends' r
 REGIONS = dict(top=(0, 0, 1420, 1487), tv=(1428, 0, 612, 430), pack=(1428, 438, 440, 425), left=(0, 1495, 1074, 252),
                right=(0, 1755, 1074, 252), pressed=(1428, 871, 380, 580))
 SWATCHES = {name: (1982, 470 + 64 * k) for k, name in enumerate(
-    ("case", "lower", "pack", "dark", "metal", "socket", "cream", "side", "tail", "mask", "chrome", "knob", "ring",
-     "shelf"))}
+    ("case", "lower", "pack", "dark", "metal", "socket", "cream", "side", "tail", "mask", "chrome", "knob", "ring"))}
 
 COLOURS = dict(case="#2E2E30", lower="#28282A", pack="#2B2B2D", membrane="#161618", key="#D0D3C6", ink="#141416", red="#E0382C",
                name="#E2502A", words="#DADAD8", dark="#0A0A0B", metal="#A8A49A", socket="#17171A", ring="#A85C54",
-               cream="#B1AB7E", side="#A69970", tail="#4A443A", mask="#131314", chrome="#B4B4B2", knob="#1E1E20",
-               shelf=monitor_stand.COLOUR)
+               cream="#B1AB7E", side="#A69970", tail="#4A443A", mask="#131314", chrome="#B4B4B2", knob="#1E1E20")
 
 # -- The focused clip, which the video follows frame for frame -----------------------------------------------------------
 
