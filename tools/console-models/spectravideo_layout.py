@@ -8,9 +8,9 @@ is measured from ten photographs whose cameras were solved together (Wikimedia C
 the service manual's 405 mm wide its keys come out 19.06 mm apart and its case 216 mm deep, where the manual has 218. The back and the
 right side's photographs are partly the MKII's, whose case is the same.
 
-The television's shape is that picture's, which is small; its size is a 12-inch tube's, and it has no name there or here. The cartridge is
-measured in the slot, its length from a photograph of its front. The badge is a public domain drawing of the real one
-(spectravideo_lettering.svg).
+The television's shape is that picture's, which is small; its size is a 12-inch tube's, and it has no name there or here. It's drawn at that size, on
+monitor_stand.py's plain stand, which lifts its whole screen over the computer. The cartridge is measured in the slot, its length from a
+photograph of its front. The badge is a public domain drawing of the real one (spectravideo_lettering.svg).
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table.
 
@@ -21,6 +21,8 @@ import math
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 HALF, DEPTH = 202.5, 215.6
@@ -88,13 +90,15 @@ CART = dict(size=(65.0, 20.4, 79.0), seat=(96.3, 165.9, 18.0), r=5.0)          #
 # In its own millimetres: x from its middle, y back from its front, z up from the table.
 TV = dict(half=188.0, high=288.0, r=(34.0, 12.0), face=(-168.0, 172.0, 24.0, 258.0), controls=(104.0, 172.0), glass=(-152.0, 92.0, 48.0, 231.0),
           corner=20.0, swell=6.0, bulge=9.0, recess=15.0, body=92.0, tail=(150.0, 128.0, 40.0, 236.0))
-TV_SCALE, TV_AT = 0.61, (-40.0, 242.0)
+TV_DEEP = TV["body"] + 34.0                     # as far as it's drawn: it's cut short behind
+TV_AT, STAND_HIGH = (0.0, 235.0), 79.0          # the middle of its front in the set, and the height of the stand it's on
 
 COLOURS = dict(case="#CFCEB9", front="#DAF0C8", side="#C6C8B4", low="#BFC0AE", step="#CCD3B0", dim="#FFFBE2", under="#93A2A4", crease="#A5A59A", groove="#8E8D82", key="#33373C",
                keyside="#1F2226", ink="#ECECE6", mark="#3A3D42", pad="#37383B", padside="#222325", padlight="#56575B", hole="#0C0C0D", ball="#B8141C",
                vent="#A79F8C", door="#C5C6B4", well="#121314", red="#FF2A1E", lens="#5E1513", black="#0C0D10", silver="#8D9094",
                stripe_red="#E03A2A", stripe_orange="#F08A2C", stripe_yellow="#F2D84A", white="#ECECE6", socket="#1A1B1D", rubber="#2B2B2D",
-               cart="#34343A", cartdark="#1C1C20", tv="#DFF2C2", tvside="#C1C2B0", surround="#4B4440", controls="#2E2622", tvblack="#141113", back="#8B8C86")
+               cart="#34343A", cartdark="#1C1C20", tv="#DFF2C2", tvside="#C1C2B0", surround="#4B4440", controls="#2E2622", tvblack="#141113", back="#8B8C86",
+               shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

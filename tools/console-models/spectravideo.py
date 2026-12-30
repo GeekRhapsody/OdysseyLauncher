@@ -5,7 +5,7 @@ Built in Blender from the real machine's measurements (spectravideo_layout.py ha
 shells: the upper one's deck rises to a kink and goes on flat, its walls leaning in, over the lower one's tub, narrower and cut away in
 front; the line between them follows the deck. The raised part behind has the cartridge slot's lower strip in it, and in that the sunk frame
 round the slot's sprung door. The keys are flat caps with a dark gap round each. The panel's grooves, the vents and the sockets are printed:
-cut ones would break up in the grid. spectravideo_devices.py makes the joystick, the cartridge and the television. relief.shade() bakes how
+cut ones would break up in the grid. spectravideo_devices.py makes the joystick, the cartridge and the television on its stand. relief.shade() bakes how
 much of the sky each corner sees. The printing is one texture drawn by spectravideo_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
@@ -47,8 +47,8 @@ from relief import lathe, shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 from spectravideo_devices import cartridge, from_above, pad, printed, stick, television, tint  # noqa: E402
 
-TILT_YAW = -23.0     # degrees about the vertical: the joystick's end comes towards the viewer
-TILT_PITCH = 37.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -20.0     # degrees about the vertical: the joystick's end comes towards the viewer
+TILT_PITCH = 34.0    # degrees about the horizontal: the top tips up towards the viewer
 
 
 # ---- The case --------------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@ behind the computer (spectravideo_layout.py has their measurements). Blender's P
 
 The stick is turned on a lathe: a stem, a collar and a ball whose lower half is a little smaller than its upper one, as in the photographs.
 The television is a white portable with round shoulders, its tube and its dark controls sunk in one dark face; it's cut short behind, where
-nothing sees it.
+nothing sees it, and stands on monitor_stand.py's plain stand.
 """
 
 import math
@@ -14,6 +14,7 @@ import spectravideo_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured, smoothed
 from mega_drive_cartridge import boolean
+from monitor_stand import stand
 from relief import lathe
 from retro_pc_kit import barrel, grid
 
@@ -109,7 +110,7 @@ def tube(y, grow=0.0):
 
 
 def television(mat, video):
-    """The set at TV_AT and TV_SCALE of its size: its parts, and its glass."""
+    """The set on its stand: their parts, and its glass."""
     half, high, (top, foot), body = T["half"], T["high"], T["r"], T["body"]
     ring = lambda inset, y: shell(-half + inset, half - inset, inset, high - inset, top - inset, foot - inset, y)  # noqa: E731
     cabinet = solid("cabinet", [ring(4.0, 0.0), ring(1.2, 1.2), ring(0.0, 4.0), ring(0.0, body), ring(4.0, body + 5.0)], mat)
@@ -126,11 +127,11 @@ def television(mat, video):
          and not (n.y < -0.9 and c.y < 4.5))
     a, b, low, up = T["tail"]
     tail = tint(solid("tail", [[(x, y, z) for x, z in rounded(0.0, (low + up) / 2, 2 * w, up - low + 2 * g, 20.0, 2)]
-                               for y, w, g in ((body + 2.0, a, 12.0), (body + 34.0, b, 0.0))], mat), mat, "back")
+                               for y, w, g in ((body + 2.0, a, 12.0), (L.TV_DEEP, b, 0.0))], mat), mat, "back")
     glass = curved("glass", gx1 - gx0 + 14.0, gz1 - gz0 + 14.0, T["bulge"], lambda u, v: (u, 1 - v), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((gx0 + gx1) / 2, recess, (gz0 + gz1) / 2))))
     parts = [smoothed(cabinet, 35.0), smoothed(tail, 40.0)]
-    x, y = L.TV_AT
     for obj in parts + [glass]:
-        obj.data.transform(Matrix.Translation(Vector((x, y, 0.0))) @ Matrix.Scale(L.TV_SCALE, 4))
-    return parts, glass
+        obj.data.transform(Matrix.Translation((*L.TV_AT, L.STAND_HIGH)))
+    shelf = stand(2 * half, L.TV_DEEP, L.STAND_HIGH, L.TV_AT, mat)
+    return parts + [smoothed(tint(shelf, mat, "shelf"), 35.0)], glass

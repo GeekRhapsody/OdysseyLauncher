@@ -158,7 +158,7 @@ model = "models/systems/samcoupe.glb"          # built by tools/console-models/s
 video = "videos/samcoupe.mp4"                  # drawn by tools/console-models/samcoupe_video.py: the screen through the clip (the start-up stripes, the disk loading, the game's title and its play, the stripes again), played on the glass's video material
 
 [systems.spectravideo]
-model = "models/systems/spectravideo.glb"      # built by tools/console-models/spectravideo.py: Spectravideo's SV-318 of 1983, its red joystick built in beside its keys, and the small white television of its box's picture (unbranded) behind it showing its start-up screen; its focused clip switches it off, puts a cartridge (a made-up game) in, switches it on and plays the game on the joystick and the space bar, then takes the cartridge out
+model = "models/systems/spectravideo.glb"      # built by tools/console-models/spectravideo.py: Spectravideo's SV-318 of 1983, its red joystick built in beside its keys, and the small white television of its box's picture (unbranded) on a plain stand behind it showing its start-up screen; its focused clip switches it off, puts a cartridge (a made-up game) in, switches it on and plays the game on the joystick and the space bar, then takes the cartridge out
 video = "videos/spectravideo.mp4"              # drawn by tools/console-models/spectravideo_video.py: the screen through the clip (the start-up screen, BASIC, nothing while it's off, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.adam]
