@@ -386,7 +386,7 @@ model = "models/systems/zxnext.glb"           # built by tools/console-models/zx
 video = "videos/zxnext.mp4"                   # drawn by tools/console-models/zxnext_video.py: the panel's picture through the clip (the menu, the Browser, the game, the menu again), played on the glass's video material
 
 [systems.vic20]
-model = "models/systems/vic20.glb"             # built by tools/console-models/vic20.py: a Commodore VIC-20 in front of a portable television, READY. on the screen; its focused clip switches off, plugs a cartridge into the expansion port, switches on to the game and plays it, then takes it out
+model = "models/systems/vic20.glb"             # built by tools/console-models/vic20.py: a Commodore VIC-20 in front of a portable television on a plain stand, READY. on the screen; its focused clip switches off, plugs a cartridge into the expansion port, switches on to the game and plays it, then takes it out
 video = "videos/vic20.mp4"                     # drawn by tools/console-models/vic20_video.py: the screen through the clip (the start-up screen, the game's title and its play, the start-up screen again), played on the glass's video material
 
 [systems.zx81]

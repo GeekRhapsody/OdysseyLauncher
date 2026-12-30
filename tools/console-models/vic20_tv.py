@@ -12,6 +12,7 @@ import vic20_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured
 from mega_drive_cartridge import bevel, boolean, box
+from monitor_stand import stand
 from retro_pc_kit import cylinder, grid
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
@@ -69,7 +70,7 @@ def dial(mat, at):
 
 
 def television(mat, video):
-    """The set at its place and its size in the card: its parts, and its glass."""
+    """The set at its place and its size in the card, on its stand: its parts with the stand, and its glass."""
     parts = [face(mat)]
     for at in T["dials"]:
         parts += dial(mat, at)
@@ -87,7 +88,8 @@ def television(mat, video):
     x0, x1, z0, z1 = T["glass"]
     glass = curved("glass", x1 - x0 + 4.0, z1 - z0 + 4.0, T["bulge"], lambda a, b: (a, 1 - b), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, T["recess"], (z0 + z1) / 2))))
-    place = Matrix.Translation(Vector((*T["at"], 0.0))) @ Matrix.Scale(T["scale"], 4)
+    place = Matrix.Translation(L.TV_AT) @ Matrix.Scale(T["scale"], 4)
     for obj in parts + [glass]:
         obj.data.transform(place)
-    return parts, glass
+    shelf = stand(T["width"] * T["scale"], end * T["scale"], L.STAND_HIGH, L.TV_AT[:2], mat)
+    return parts + [tint(shelf, mat, "shelf")], glass
