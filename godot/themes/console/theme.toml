@@ -255,7 +255,7 @@ model = "models/systems/astrocade.glb"         # built by tools/console-models/a
 model = "models/systems/crvision.glb"          # built by tools/console-models/crvision.py: VTech's first CreatiVision, black with wood grain ends, its two controllers in its top as one keyboard; its focused clip slides a cartridge (a made-up game) into its right end, switches on and lifts the right controller out on its cord to play, then puts it back
 
 [systems.scv]
-model = "models/systems/scv.glb"               # built by tools/console-models/scv.py: Epoch's Super Cassette Vision, its controllers stored under its smoked flap; its focused clip drops a cartridge (a made-up game) into the slot, switches on, swings the flap up and lifts the 2P controller out to play, then puts it all back
+model = "models/systems/scv.glb"               # built by tools/console-models/scv.py: Epoch's grey Super Cassette Vision, its 1P controller in front of it on its cord, the 2P one in its bay under the see-through smoked flap; its focused clip drops a cartridge (a made-up game) into the slot, switches on, swings the flap up and lifts the 2P controller out to play, then puts it all back
 
 [systems.pv1000]
 model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy, its raised deck and ribbed back, its TJ-1 joystick plugged in; its focused clip drops a game pack (a made-up game) into the slot, rocks the power switch on, presses START and plays on the stick and its red button, then switches off and takes the game pack out
