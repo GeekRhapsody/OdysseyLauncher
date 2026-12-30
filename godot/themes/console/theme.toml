@@ -146,7 +146,8 @@ model = "models/systems/fmtowns.glb"           # built by tools/console-models/f
 video = "videos/fmtowns.mp4"                   # the display's screen while the clip plays (fmtowns_video.py)
 
 [systems.moto]
-model = "models/systems/moto.glb"              # built by tools/console-models/computer.py (moto_layout.py): Thomson's MO5, its light pen and a 14-inch television (unbranded) behind it; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, starts it from BASIC and plays it, then takes the cartridge out
+model = "models/systems/moto.glb"              # built by tools/console-models/moto.py: Thomson's MO5 of 1984 and its light pen, in front of a Thomson television of that year; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, plays it with the right arrow and the space bar, takes the cartridge out and presses INITIAL PROG.
+video = "videos/moto.mp4"                      # the television's screen while the clip plays (moto_video.py)
 
 [systems.to8]
 model = "models/systems/to8.glb"               # built by tools/console-models/to8.py: Thomson's TO8D, the TO8 with a disk drive in its right end, in front of Thomson's MC 9J-936 colour monitor; its focused clip slides a 3.5-inch disk (a made-up game) into the drive, starts it with B from the start screen and flies it with the arrow keys, then lets the disk out and presses INIT
