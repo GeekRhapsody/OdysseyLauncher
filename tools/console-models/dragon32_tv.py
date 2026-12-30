@@ -58,7 +58,7 @@ def cabinet(mat):
 
 
 def television(mat, video):
-    """The set, its front's middle at TV_AT, on its stand: their parts, and its glass."""
+    """The set at TV_SCALE, its front's middle at TV_AT, on its stand: their parts, and its glass."""
     half, z0, z1, end = T["tail"]
     tail = coloured(solid("tail", [ring(T["width"] / 2 - 4.0, T["foot"] + 4.0, T["height"] - 4.0, 13.0, T["cabinet"] - 1.0),
                                    ring(half, z0, z1, 16.0, end)], mat), mat, ATLAS, "set")
@@ -70,7 +70,8 @@ def television(mat, video):
     x0, x1, z0, z1 = T["glass"]
     glass = curved("glass", x1 - x0 + 14.0, z1 - z0 + 14.0, T["bulge"], lambda a, b: (a, 1 - b), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector((0.0, T["recess"], (z0 + z1) / 2))))
+    place = Matrix.Translation((*L.TV_AT, L.STAND_HIGH)) @ Matrix.Scale(L.TV_SCALE, 4)
     for obj in parts + [glass]:
-        obj.data.transform(Matrix.Translation((*L.TV_AT, L.STAND_HIGH)))
-    shelf = stand(T["width"], end, L.STAND_HIGH, L.TV_AT, mat)
+        obj.data.transform(place)
+    shelf = stand(T["width"] * L.TV_SCALE, end * L.TV_SCALE, L.STAND_HIGH, L.TV_AT, mat)
     return parts + [coloured(shelf, mat, ATLAS, "shelf")], glass

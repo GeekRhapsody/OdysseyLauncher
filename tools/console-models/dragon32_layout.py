@@ -8,8 +8,9 @@ Tietokonemuseo, Dragon 32 and Dragon by Tano 64K computer, the Home Computer Mus
 keys' 19.05 mm pitch, and Commons' photographs of its sides and back, straight on: 329 mm wide, 378 deep, 95 high (the museums'
 322 to 325 x 375 to 380 x 90 to 98). The Tano's sides are from oldcomputers.net's two photographs, their cameras solved from the
 same points. The cartridge is Dragon Data's Meteoroids (Commons), scaled by the chip on its board. The television is the one in
-Dragon Data's photograph on the Dragon 32's box and in Tano's on its leaflet, without its name, at its real size on
-monitor_stand.py's plain stand, which lifts its whole screen over the computer.
+Dragon Data's photograph on the Dragon 32's box and in Tano's on its leaflet, without its name, at its real size, measured in
+three of those photographs beside the computers, on monitor_stand.py's plain stand, which lifts its whole screen over the
+computer.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table.
 
@@ -91,7 +92,9 @@ SLOT = dict(top=(149.4, 276.5), foot=(153.8, 269.8), x=160.5, z=(7.3, 36.0), y=(
 CART = dict(size=(78.0, 106.0, 19.0), proud=21.5, mouth=(66.0, 14.0), out=66.0)
 
 # ---- The television --------------------------------------------------------------------------------------------------
-# In its own millimetres: x from its middle, y back from its front, z up from the table.
+# Its shape, x from its middle, y back from its front, z up from the table, drawn 380 wide. The real one is 348 mm wide, give or
+# take 10, in the makers' photographs, their cameras solved from the computers; its 14-inch tube agrees. So it stands at TV_SCALE.
+TV_SCALE = 0.92
 TV = dict(width=380.0, height=368.0, foot=8.0, r=17.0, bezel=(-172.0, 172.0, 66.0, 356.0), sunk=5.0,
           glass=(-141.0, 141.0, 106.0, 324.0), corner=12.0, swell=5.0, recess=17.0, bulge=7.0, cabinet=95.0,
           tail=(155.0, 30.0, 335.0, 108.0), strip=(-150.0, 140.0, 16.0, 52.0), grille=(-110.0, 30.0, 24.0, 46.0))
