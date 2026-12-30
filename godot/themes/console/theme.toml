@@ -126,7 +126,8 @@ model = "models/systems/pc.glb"                # built by tools/console-models/p
 video = "videos/pc.mp4"                        # the display's screen while the clip plays (pc_video.py)
 
 [systems.pc88]
-model = "models/systems/pc88.glb"              # built by tools/console-models/computer.py (pc88_layout.py): NEC's PC-8801mkII SR, its keyboard and a PC-KD851 display on it; its focused clip turns DRIVE 1's latch, slides in a disk (a made-up game), runs it from N88-BASIC and plays it on the arrows, then takes the disk out
+model = "models/systems/pc88.glb"              # built by tools/console-models/pc88.py: an NEC PC-8801mkII SR, NEC's PC-KD852 colour display on it and its keyboard in front, a role-playing game being played; its focused clip plays it with the space bar, opens drive 1's lever, takes the floppy out and switches off, then puts it back, shuts the lever, switches on and runs the game from N88-BASIC, and walks to the elder on the arrows
+video = "videos/pc88.mp4"                      # drawn by tools/console-models/pc88_video.py: the screen through the clip (the made-up game Starhallow), played on its video material
 
 [systems.x1]
 model = "models/systems/x1.glb"                # built by tools/console-models/computer.py (x1_layout.py): Sharp's X1 in Rose Red, its keyboard and its CZ-800D display on it; its focused clip opens the cassette deck's door, drops in a cassette (a made-up game), loads it through Hu-BASIC and plays it, then takes the cassette out
