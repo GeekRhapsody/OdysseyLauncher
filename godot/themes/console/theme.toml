@@ -280,7 +280,8 @@ model = "models/systems/gmaster.glb"           # built by tools/console-models/g
 model = "models/systems/gp32.glb"              # built by tools/console-models/gp32.py: Game Park's GP32, the white unit, standing; its focused clip drops a SmartMedia card (a made-up game) into the slot in its top, lights the power light, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
 
 [systems.gamecom]
-model = "models/systems/gamecom.glb"           # built by tools/console-models/gamecom.py: Tiger's Game.com, silver over its charcoal band, its stylus in its groove, standing; its focused clip slides a cartridge (a made-up game) into its right end, switches on, taps GAME on the menu with the stylus, plays the game, then switches off and takes the cartridge out
+model = "models/systems/gamecom.glb"           # built by tools/console-models/gamecom.py: Tiger's first Game.com, measured from photographs, standing, its two cartridge slots towards the viewer; its focused clip slides a cartridge (a made-up game) into slot 1, switches on, lifts the stylus out of its groove to tap CARTRIDGE on the menu, plays the game on the D-pad and A to D, then switches off and takes the cartridge out
+video = "videos/gamecom.mp4"                   # drawn by tools/console-models/gamecom_video.py: the display through the clip (the menu, Titan Frame), played on its video material
 
 [systems.arduboy]
 model = "models/systems/arduboy.glb"           # built by tools/console-models/arduboy.py: the credit-card Arduboy, its white board under the clear plate, standing; its focused clip slides the power switch on, shows the ARDUBOY logo and a made-up game's title, plays it in white on black, then switches off

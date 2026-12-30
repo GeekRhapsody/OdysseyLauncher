@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Game.com has been remade to match the real one, with its silver case, its bowed edges and its stylus lying in the front like a pen. The screen now moves smoothly while a made-up game is picked from the menu with the stylus and played.
 - The Console theme's Bally Astrocade has been remade to match the real Bally Professional Arcade, with gold lines round its walnut case and a smoked cover you can see through. It's also a little larger, with a controller plugged in, and its cassette now slides in and is pressed down as the real one's is.
 - The Console theme's Coleco Adam has been remade to match the real one, with its two tape windows, its dark function keys and a controller in the holder beside the keyboard. It's also much larger, with a television on top, and the screen now moves smoothly while a made-up game is loaded from a data pack and played.
 - The Console theme's SAM Coupé has been remade to match the real one, with its blue rubber feet, its two-tone keys and the disk drive at the left of its front. The computer is also larger, in front of a cream monitor that starts on the SAM's own coloured stripes, and the screen now moves smoothly while a made-up game is loaded from disk and played.
