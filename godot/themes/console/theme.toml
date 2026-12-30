@@ -244,7 +244,7 @@ model = "models/systems/intellivision.glb"     # built by tools/console-models/i
 model = "models/systems/arcadia.glb"           # built by tools/console-models/arcadia.py: Emerson's Arcadia 2001 on its walnut plinth, its two controllers in their bays on coiled cords; its focused clip drops a cartridge (a made-up game) into the slot, presses POWER and START and plays on the right controller, then takes the cartridge out
 
 [systems.astrocade]
-model = "models/systems/astrocade.glb"         # built by tools/console-models/astrocade.py: the Bally Astrocade, walnut and black under its smoked cover, its pistol-grip controller standing beside it; its focused clip drops a Videocade (a made-up game) into the well and slides it home, starts it on the keypad and plays on the knob and trigger, then ejects it
+model = "models/systems/astrocade.glb"         # built by tools/console-models/astrocade.py: the Bally Professional Arcade, walnut, black and gold under its see-through smoked cover, a pistol-grip controller in front of it on its cord; its focused clip slides a Videocade (a made-up game) into the well and presses it down, starts it with RESET and the keypad, plays on the knob and the trigger, then presses EJECT and takes it out
 
 [systems.crvision]
 model = "models/systems/crvision.glb"          # built by tools/console-models/crvision.py: VTech's CreatiVision, its two controllers docked as one keyboard; its focused clip slides a cartridge (a made-up game) into its right end, switches on and lifts the right controller out to play, then puts it back
