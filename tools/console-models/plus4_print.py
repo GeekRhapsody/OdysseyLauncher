@@ -5,8 +5,8 @@ Writes two images into a folder:
 - plus4_print.png: the computer seen from above (the badge, the line round the keys, the opening they stand in, each key's top
   with its legend, the function keys' names), the fronts of the keys that have a second legend, its two ends and its back with
   their sockets; the 1531 from above (its silver plate, Commodore's band and stripes, the keys' names, the counter, the light);
-  the cassette (a made-up game's, Odyssey); the monitor's front; swatches. The badge's words, on the 1531 and the monitor too,
-  are the real ones (plus4_lettering.svg); the graphics signs are those traced for the Commodore 64's card, whose keys have the
+  the cassette (a made-up game's, Odyssey); the monitor's front, and its foot again, finer; swatches. The badge's words, on the
+  1531 and the monitor too, are the real ones (plus4_lettering.svg); the graphics signs are those traced for the Commodore 64's card, whose keys have the
   same; the keys' legends, a plain sans serif on the real ones, are set in Arial at their measured size and place.
 - plus4_screen.png: the glass with the start-up screen, the `video` material's texture: the video's first frame.
 
@@ -264,11 +264,11 @@ def cassette():
 
 # ---- The monitor -----------------------------------------------------------------------------------------------------
 
-def monitor():
-    """Its front: the dark panel in its frame, the opening's steps, the badge, the light and the knobs' words."""
+def monitor(region, low, high):
+    """Its front between two heights: the dark panel in its frame, the opening's steps, the badge, the light and the knobs' words."""
     m = L.MONITOR
     half, panel = m["half"], C["panel"]
-    view = View("monitor", -half, half, 0.0, m["height"], C["framefront"])
+    view = View(region, -half, half, low, high, C["framefront"])
     x0, x1, z0, z1 = m["panel"]
     view.fill(x0 - 1.6, x1 + 1.6, z0 - 1.6, z1 + 1.6, tone(0.4, panel), r=3.0)
     view.fill(x0, x1, z0, z1, panel, r=2.4)
@@ -297,7 +297,8 @@ def monitor():
 
 def print_atlas(out):
     atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
-    for view in (top(), function_keys(), end("right", True), end("left", False), back(), deck(), cassette(), monitor()):
+    for view in (top(), function_keys(), end("right", True), end("left", False), back(), deck(), cassette(), monitor("monitor", 0.0, L.MONITOR["height"]),
+                 monitor("strip", *L.MONITOR_STRIP)):
         view.place(atlas)
     fronts(atlas)
     d = ImageDraw.Draw(atlas)

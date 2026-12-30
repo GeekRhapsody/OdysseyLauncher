@@ -2,16 +2,18 @@
 monitor's screens), plus4_video.py (which draws the card's video), plus4_devices.py (the Datassette and the monitor) and
 plus4.py (which builds it). Plain Python: Blender's Python imports it too.
 
-The set: the Plus/4 (1984) in front, behind it Commodore's charcoal colour monitor, as in Commodore's own advertisement for
-it, and a 1531 Datassette. The computer is measured from three photographs whose cameras were solved together (Wikimedia
-Commons' Commodore Plus-4 (T Conté) (1) and (angle left), and one of the-liberator.net's; medians 0.4 to 0.7 mm), scaled by
-the keys' 19.05 mm pitch, and from Commons' photographs of its sides and its back, straight on: 335 mm wide, 208 deep with its
-fins, 65 high (a museum's 335 x 205 x 57). The 1531 is measured from the photograph straight down on it on its box, scaled by
-the 42.5 mm between a cassette's hubs, and two owners' photographs for its height; the monitor from one photograph of it,
-scaled by its 13-inch tube.
+The set: the Plus/4 (1984) in front, behind it Commodore's charcoal colour monitor, as in Commodore's own advertisement
+for it, and a 1531 Datassette. The computer is measured from three photographs whose cameras were solved together
+(Wikimedia Commons' Commodore Plus-4 (T Conté) (1) and (angle left), and one of the-liberator.net's; medians 0.4 to 0.7
+mm), scaled by the keys' 19.05 mm pitch, and from Commons' photographs of its sides and its back, straight on: 335 mm
+wide, 208 deep with its fins, 65 high (a museum's 335 x 205 x 57). The 1531 is measured from the photograph straight
+down on it on its box, scaled by the 42.5 mm between a cassette's hubs, and two owners' photographs for its height; the
+monitor from one photograph of it, scaled by its 13-inch tube: 359 x 327 mm (Commodore's 1703, which owners count among
+the Plus/4's monitors, is listed at 368 x 330).
 
 Millimetres. The computer: x from its middle (left to right), y back from its front, z up from the table. The 1531 and the
-monitor have their own frames (DECK, MONITOR), and stand in the set at AT, the monitor at MONITOR_SCALE of its size.
+monitor have their own frames (DECK, MONITOR), and stand in the set at AT, at their real sizes: the monitor on
+monitor_stand.py's plain stand, which lifts its whole front over the computer, the 1531 beside the computer.
 
 The words on the badge, the Datassette and the monitor are plus4_lettering.svg (`outlines`). Everything printed is one texture
 (ATLAS square, REGIONS); `screen` is the glass with the start-up screen, the video's first frame.
@@ -22,6 +24,8 @@ The focused clip's timing (frames at FPS) is shared with the video, which follow
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 WIDTH, DEPTH, HEIGHT = 335.0, 207.6, 65.2
@@ -143,15 +147,16 @@ MONITOR = dict(
     panel=(-174.0, 174.0, 30.0, 319.0), opening=(-162.4, 162.4, 60.0, 306.7), tube=(-144.6, 144.6, 73.5, 291.1), recess=28.0,
     corner=5.6, r=9.0, bulge=11.0, badge=(-140.4, -60.8, 34.3, 54.0), light=(27.5, 39.6), knobs=((77.0, 31.2), (126.7, 31.2)), knob=14.6,
     knob_out=13.0, plinth=173.0)
-MONITOR_SCALE = 0.44
+MONITOR_STRIP = (12.0, 60.0)                     # the foot of its front, up to the opening, which `strip` prints finer: its badge is there
+STAND_HIGH = 69.0                                # the stand it's on
 
-AT = dict(deck=(29.0, 246.0, 0.0), monitor=(-60.0, 268.0, 0.0))
+AT = dict(deck=(176.0, 50.0, 0.0), monitor=(0.0, 227.0, STAND_HIGH))
 
-COLOURS = dict(case="#403F42", front="#353F41", fin="#454548", groove="#313135", key="#C8C6BC", keyside="#B6B4AB",
+COLOURS = dict(case="#403F42", front="#353F41", fin="#454548", groove="#313135", hollow="#3C3C40", key="#C8C6BC", keyside="#B6B4AB",
                keyfront="#B2B6A9", ink="#2B2A2A", sign="#8B8A88", fkey="#85868A", arrow="#8E8E8E", well="#171C1D",
                dark="#0F0F10", white="#EDEDEA", lit="#FF3A2C", unlit="#6A1A16", deck="#3E3D41", plate="#B4B4B6",
                band="#36363A", piano="#A3A19D", pianofront="#83827F", sticker="#E08A2A", cassette="#1D1D21", frame="#66686C",
-               framefront="#57666A", panel="#2A3A3D", opening="#232C2F", knob="#283231", metal="#A8A8A6", gold="#B49A5C")
+               framefront="#57666A", panel="#2A3A3D", opening="#232C2F", knob="#283231", metal="#A8A8A6", gold="#B49A5C", shelf=monitor_stand.COLOUR)
 
 # The front of a part is printed greener than its top (front, keyfront, framefront, panel, opening, well), as the launcher's
 # light reddens it there.
@@ -159,7 +164,8 @@ COLOURS = dict(case="#403F42", front="#353F41", fin="#454548", groove="#313135",
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048
 REGIONS = dict(top=(0, 0, 1675, 1040), fkeys=(1683, 0, 360, 336), fronts=(0, 1048, 2000, 104), deck=(0, 1160, 760, 600), monitor=(768, 1160, 500, 457),
-               cassette=(1276, 1160, 500, 318), right=(1276, 1486, 520, 165), left=(1276, 1659, 520, 165), back=(0, 1768, 737, 143))
+               cassette=(1276, 1160, 500, 318), right=(1276, 1486, 520, 165), left=(1276, 1659, 520, 165), back=(0, 1768, 737, 143),
+               strip=(0, 1912, 1005, 134))
 SWATCHES = {name: (790 + 52 * (k % 9), 1645 + 50 * (k // 9)) for k, name in enumerate(COLOURS)}
 
 
