@@ -2,16 +2,17 @@
 oric_video.py (which draws the card's video), oric_devices.py (the recorder and the television) and oric.py (which builds it).
 Plain Python: Blender's Python imports it too.
 
-The set: an Oric Atmos (1984) in front of a small colour television, as in Electronics & Music Maker's photograph of May 1984, and a
+The set: an Oric Atmos (1984) in front of a portable colour television, as in Electronics & Music Maker's photograph of May 1984, and a
 cassette recorder made for home computers. The Atmos is measured from five photographs whose cameras were solved together (four of
 the Science Museum Group's, one of HomeComputerMuseum's; medians 1.0 to 1.9 pixels, about 0.3 mm), scaled by the keys' pitch,
 19.05 mm (its maker's leaflet: "typewriter style and pitch"): 278 mm wide, 172 deep, 54 high; a collector's list has 280 x 175 x 55.
 The television is measured from the magazine's photograph by the Atmos in front of it; the recorder, Philips's D 6600/30P, from a
 photograph straight down on it, scaled by the 42.5 mm between a cassette's hubs, and Radiomuseum's side view and its 115 x 188 x 30.
 
-Millimetres. The Atmos is measured in its deck's own frame: x from its middle (left to right), s up the deck from its front edge, h off
-it; place() stands that on the table (y back from its front, z up), its deck sloping up TILT degrees to the back. The recorder and the
-television have their own frames (RECORDER, TV) and stand in the set at AT, the television at TV_SCALE of its size.
+Millimetres. The Atmos is measured in its deck's own frame: x from its middle (left to right), s up the deck from its front edge, h
+off it; place() stands that on the table (y back from its front, z up), its deck sloping up TILT degrees to the back. The recorder
+and the television have their own frames (RECORDER, TV) and stand in the set at AT, at their real sizes: the television on
+monitor_stand.py's plain stand, which lifts its whole front over the Atmos, the recorder beside the Atmos.
 
 The keys' legends and the badge are oric_lettering.svg (`outlines`). Everything printed is one texture (ATLAS square, REGIONS);
 `screen` is the glass with the start-up screen, the video's first frame.
@@ -23,6 +24,8 @@ import math
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The Atmos -------------------------------------------------------------------------------------------------------
 TILT = 10.7
@@ -103,15 +106,16 @@ TV = dict(half=212.7, foot=12.0, height=293.5, cap=279.0, depth=95.0, tail=(150.
           speaker=(142.0, 211.0, 172.5, 278.0), rules=(162.0, 131.8, 32.6), words=(("Volume", 166.6), ("Brightness", 157.4), ("Contrast", 148.2),
                                                                                      ("Colour", 139.0)),
           numbers=(124.0, 57.4), switch=(169.4, 204.4, 38.0, 43.8), light=(208.6, 41.2))
-TV_SCALE = 0.355
+STAND_HIGH = 51.0                                # the stand it's on
 
-AT = dict(recorder=(-28.0, 196.0, 0.0), tv=(-110.0, 186.0, 0.0))
+AT = dict(recorder=(151.5, -18.0, 0.0), tv=(0.0, 192.0, STAND_HIGH))
 
 COLOURS = dict(shell="#3E3E42", front="#3A4543", raised="#404044", wall="#525257", band="#1D1D21", hole="#141417", word="#2C2C30", key="#3B3B40",
                keyside="#2D2D32", keyfront="#2F3837", well="#0E1312", redkey="#E2502F", redside="#CB4126", tray="#FF6346", trayside="#B03822",
                ink="#F0EEE4", logo="#F4F4F0", slash="#E2452E", badge="#1D1D20", dark="#101012", metal="#A9A9A8", silver="#B9BBBE", lid="#C3C6C8",
                grille="#8E9093", black="#2B2B2E", gap="#45474B", chrome="#C6C8CB", chromefront="#9A9CA0", paint="#2A2A2D", cassette="#1F1F23",
-               tvcase="#C9CAC4", tvfront="#B9C6BC", tvside="#313A3B", panel="#28302F", bezel="#19201F", switch="#C8432F", pale="#D9D9D4")
+               tvcase="#C9CAC4", tvfront="#B9C6BC", tvside="#313A3B", panel="#28302F", bezel="#19201F", switch="#C8432F", pale="#D9D9D4",
+               shelf=monitor_stand.COLOUR)
 
 # The narrow sides of the raised deck (wall) and of the red tray (trayside), and the gap round the recorder's lid, have a tone near what's
 # beside them: a pixel wide in the grid, they'd break up into dots. Fronts are printed greener than

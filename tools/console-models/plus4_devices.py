@@ -11,6 +11,7 @@ from mathutils import Matrix, Vector
 
 import plus4_layout as L
 from amiga import curved, paint, rounded, solid
+from amstrad_cpc_computer import split
 from card import Atlas, coloured
 from mega_drive_cartridge import bevel, boolean, box
 from retro_pc_kit import barrel, cylinder, grid
@@ -67,6 +68,7 @@ def datassette(mat):
     lx0, lx1, ly0, ly1 = D["lid"]
     for part in (body, nose):
         boolean(part, box("gap", a, b, -5.0, k["y"][1] + 0.2, k["z"][0] - 5.0, h + 5.0, mat))
+    boolean(nose, box("under", a, b, -5.0, k["y"][1] + 0.2, -5.0, k["z"][0], mat))     # what shows under the keys is the dark case
     boolean(body, box("well", lx0, lx1, ly0, ly1, h - D["well"], h + 5.0, mat))
     grid(body, 40.0, "xy")
     tint(body, mat, "deck")
@@ -154,8 +156,12 @@ def cabinet(mat):
     ring = barrel((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 - 6.0, z1 - z0 - 6.0, 3.0, 0.01, 4, 6)
     boolean(body, solid("walls", [[(x, y, z) for x, z in ring] for y in (-5.0, 0.6)] + [tube(M["recess"]), tube(M["recess"] + 14.0)], mat))
     grid(body, 60.0, "xz")
+    low, top = L.MONITOR_STRIP
+    split(body, top, 2)
     tint(body, mat, "frame")
-    printed(body, mat, "monitor", -half, high, 2 * half, high, lambda co: (co.x, co.z), lambda c, n: n.y < -0.9 and c.y < 1.0)
+    front = lambda c, n: n.y < -0.9 and c.y < 1.0  # noqa: E731
+    printed(body, mat, "monitor", -half, high, 2 * half, high, lambda co: (co.x, co.z), front)
+    printed(body, mat, "strip", -half, top, 2 * half, top - low, lambda co: (co.x, co.z), lambda c, n: front(c, n) and c.z < top)
     return tint(body, mat, "opening", lambda c, n: x0 - 0.1 < c.x < x1 + 0.1 and z0 - 0.1 < c.z < z1 + 0.1 and 0.2 < c.y < 60.0
                 and not (n.y < -0.9 and c.y < 1.0))
 

@@ -1,13 +1,14 @@
 """The console theme's VIC-20 system model (godot/themes/console/models/systems/vic20.glb): a Commodore VIC-20 in front of a
-portable television, its start-up screen on the glass.
+portable television on a plain stand, its start-up screen on the glass.
 
 Built in Blender from the real machine's measurements (vic20_layout.py has them, and the photographs they come from). The
 case is its side outline across its width, its ends leaning in from the seam; the wells are cut into its deck, the recess
 into its right end (the control port, the power switch, the power socket) and the openings into its back, the expansion
 port's with its connector inside. The keyboard is the Commodore 64's part, so its keys are commodore_64.key_solid()'s, on
-this deck and with this machine's legends. The power light stands in its collar. The television is vic20_tv.py's. The
-seam, the grooves and the sockets are printed: cut, lines so thin break into dots in the grid. relief.shade() bakes how much
-of the sky each corner sees. The printing is one texture drawn by vic20_print.py, with the glass's still.
+this deck and with this machine's legends. The power light stands in its collar. The television is vic20_tv.py's, its
+stand monitor_stand.py's. The seam, the grooves and the sockets are printed: cut, lines so thin break into dots in the grid.
+relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by vic20_print.py, with the
+glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the
 launcher plays the theme's video for it there (godot/themes/console/videos/vic20.mp4, drawn by vic20_video.py), starting
@@ -51,7 +52,7 @@ from relief import shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 from vic20_tv import ATLAS, television, tint  # noqa: E402
 
-TILT_YAW = -13.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer
 TILT_PITCH = 26.0    # degrees about the horizontal: the top tips up towards the viewer
 
 # The deck's frame: x across, s up the slope, h off it.

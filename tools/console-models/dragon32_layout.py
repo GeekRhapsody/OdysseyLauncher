@@ -8,7 +8,9 @@ Tietokonemuseo, Dragon 32 and Dragon by Tano 64K computer, the Home Computer Mus
 keys' 19.05 mm pitch, and Commons' photographs of its sides and back, straight on: 329 mm wide, 378 deep, 95 high (the museums'
 322 to 325 x 375 to 380 x 90 to 98). The Tano's sides are from oldcomputers.net's two photographs, their cameras solved from the
 same points. The cartridge is Dragon Data's Meteoroids (Commons), scaled by the chip on its board. The television is the one in
-Dragon Data's photograph on the Dragon 32's box and in Tano's on its leaflet, without its name, at TV_SCALE of its size.
+Dragon Data's photograph on the Dragon 32's box and in Tano's on its leaflet, without its name, at its real size, measured in
+three of those photographs beside the computers, on monitor_stand.py's plain stand, which lifts its whole screen over the
+computer.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table.
 
@@ -21,6 +23,8 @@ The focused clip's timing (frames at FPS) is shared with the videos, which follo
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 WIDTH, DEPTH, HEIGHT = 329.0, 377.8, 94.5
@@ -88,29 +92,30 @@ SLOT = dict(top=(149.4, 276.5), foot=(153.8, 269.8), x=160.5, z=(7.3, 36.0), y=(
 CART = dict(size=(78.0, 106.0, 19.0), proud=21.5, mouth=(66.0, 14.0), out=66.0)
 
 # ---- The television --------------------------------------------------------------------------------------------------
-# In its own millimetres: x from its middle, y back from its front, z up from the table.
+# Its shape, x from its middle, y back from its front, z up from the table, drawn 380 wide. The real one is 348 mm wide, give or
+# take 10, in the makers' photographs, their cameras solved from the computers; its 14-inch tube agrees. So it stands at TV_SCALE.
+TV_SCALE = 0.92
 TV = dict(width=380.0, height=368.0, foot=8.0, r=17.0, bezel=(-172.0, 172.0, 66.0, 356.0), sunk=5.0,
           glass=(-141.0, 141.0, 106.0, 324.0), corner=12.0, swell=5.0, recess=17.0, bulge=7.0, cabinet=95.0,
           tail=(155.0, 30.0, 335.0, 108.0), strip=(-150.0, 140.0, 16.0, 52.0), grille=(-110.0, 30.0, 24.0, 46.0))
-TV_SCALE, TV_Y = 0.48, 383.0                     # its front's distance back (y); KINDS has how far across it stands
+TV_AT, STAND_HIGH = (0.0, 397.0), 73.0          # the middle of its front in the set, and the height of the stand it's on
 
 # ---- The two machines ------------------------------------------------------------------------------------------------
 # front: the case's colour on its front, greener, as the launcher's light reddens it there. letters: the prefix of its traced
-# legends. tv_x: how far across its television stands, as in the makers' photographs. rainbow: the colours across DRAGON, left to
-# right (from, colour).
+# legends. rainbow: the colours across DRAGON, left to right (from, colour).
 KINDS = {
     "dragon32": dict(
-        label="Dragon 32", case="#C5BD9F", front="#BCC49F", letters="d", tv_x=-34.0, mark="#E2402C",
+        label="Dragon 32", case="#C5BD9F", front="#BCC49F", letters="d", mark="#E2402C",
         rainbow=[(0.0, "#E23A22"), (0.2, "#E4452A"), (0.29, "#EA6A2A"), (0.4, "#F0B030"), (0.5, "#EDDC3A"), (0.58, "#D9DC44"),
                  (0.66, "#5FA865"), (0.75, "#2FA872"), (0.84, "#2B9E9C"), (0.93, "#2A9ADC"), (1.0, "#2A9ADC")]),
     "tanodragon": dict(
-        label="Tano Dragon", case="#D0C9B3", front="#C9D2B4", letters="t", tv_x=12.0, mark="#C8281E",
+        label="Tano Dragon", case="#D0C9B3", front="#C9D2B4", letters="t", mark="#C8281E",
         rainbow=[(0.0, "#D0281C"), (0.21, "#D4301C"), (0.28, "#DA5A1C"), (0.35, "#E88A24"), (0.47, "#EBA02A"), (0.53, "#E8C030"),
                  (0.6, "#7CAE3A"), (0.67, "#2A9444"), (0.8, "#26924A"), (0.86, "#2C64B8"), (1.0, "#2C5CB0")]),
 }
 COLOURS = dict(key="#2B2B2E", keyside="#1D1D1F", ink="#EDEDE8", badge="#141416", well="#1A1916", dark="#0E0E0F", white="#ECEAE2",
                metal="#8E8E8C", gold="#B49A5C", cart="#232326", carttop="#2A2A2D", foot="#1B1B1C", set="#CCC7B8", bezel="#1B1C1E",
-               strip="#17181A")
+               strip="#17181A", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

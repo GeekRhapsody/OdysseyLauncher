@@ -1,118 +1,180 @@
-"""The FM-7 card's measurements (computer.py's card `fm7`; computer_layout.py says what a card holds).
+"""The FM-7 card's measurements, shared by fm7_print.py (which draws its printing), fm7_screens.py (the display's screens), fm7_video.py
+(which draws the card's video), fm7_devices.py (the display, the recorder and the cassette) and fm7.py (which builds it). Plain Python:
+Blender's Python imports it too.
 
-Fujitsu's FM-7 (1982), a colour display behind it and a data recorder (unbranded) beside it: the computer 430 x 288 x
-100 mm (Wikipedia), the display a 14-inch colour CRT of about 360 x 380 x 330 (from an advertisement); the parts placed
-from photographs of it (and of the FM-NEW7, the same case). The computer: the deck rising gently from its rounded lip,
-the keys on it (the two rows of PF keys, the editing and cursor keys set apart at the back; the main block, the letters
-and digits cream, the rest brown-grey, its tall RETURN; the keypad), the ivory rear housing across the back, FM-7 on its
-front, slats across its top, the power switch and its red light in the recess at its right end.
+The set: Fujitsu's FM-7 (1982) with the FUJITSU MICRO 7 badge of Fujitsu's own advertisement and press photograph, and what they show with
+it: the 12-inch colour display behind it and the data recorder beside that. The computer is measured from seven photographs whose cameras
+were solved together (five of an FM-NEW7, whose case is the same, at hachibitto.com; two of an FM-7, at electrelic.com; medians 1.3 to 1.8
+pixels), scaled by its keys' 19.05 mm. It comes out 432 x 285 mm, as Fujitsu's specification has it, and 97 high (102 there).
 
-The clip: the recorder's lid swings up, a cassette (a made-up game) drops into its well and the lid shuts; PLAY goes
-down and its light comes on while F-BASIC loads the game; its title, and the game played on the keypad's 8, 4, 6 and 2
-and the space bar; STOP, the lid opens, the cassette rises out and goes, and the lid shuts.
+The display is measured in three of Fujitsu's pictures from the solved computer in front of it: 345 mm wide and 350 high, its glass
+240 x 174, a 12-inch tube's. The recorder is measured in the press photograph alone, where it's 80 pixels wide: its layout is right, its
+small parts are not known.
+
+Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table. The deck and its keys have their own
+frame: x, b up the slope, h off it (place()). The display and the recorder have theirs (x from the middle, y back from the front, z up) and
+stand in the set at AT, at their real sizes: the display on monitor_stand.py's plain stand, which lifts its whole front over the computer,
+the recorder beside the stand.
+
+The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
-NAME = "FM-7"
-YAW, PITCH = -24.0, 24.0
+import math
+from collections import namedtuple
 
-COLOURS = dict(case="#D5D8C3", housing="#DDD6AA", light="#E2D8A9", dark="#75705A", ink="#202020", white="#F2F2EE",
-               monitor="#CDCBBE", recorder="#3A3A3E", smoked="#1E1C1A", keycap="#C8C8C4", red="#D03A2E",
-               lit="#FF3A2C", green="#3AE060", shell="#2A2A2E", label="#F2F0E8", window="#3A3430", cable="#1A1A1C")
+import monitor_stand
 
-W = 430.0
-BLOCKS = [
-    dict(shape=("profile", -W / 2, W / 2, [(0.0, 0.0), (288.0, 0.0), (288.0, 96.0), (284.0, 100.0), (196.0, 100.0),
-                                          (193.0, 96.0), (193.0, 58.0), (35.0, 40.0), (8.0, 28.0), (0.0, 20.0)]),
-         round=3.0, colour="case",
-         faces=dict(front=[("rect", 0.0, 0.0, 430.0, 42.0, "housing"),
-                           ("text", "FM-7", "ariblk.ttf", 9.0, 40.0, 22.0, "ink")],
-                    top=[("rect", 0.0, 0.0, 430.0, 95.0, "housing"),
-                         ("hslots", 10.0, 12.0, 370.0, 84.0, 7, "#B8B088"),
-                         ("rect", 380.0, 20.0, 425.0, 75.0, "#C8C098", 3.0),
-                         ("rect", 392.0, 34.0, 408.0, 52.0, "ink", 2.0), ("circle", 400.0, 64.0, 2.0, "red"),
-                         ("text", "POWER", "arialbd.ttf", 2.4, 400.0, 28.0, "ink")])),
-    dict(shape=("box", 230.0, 390.0, -60.0, 170.0, 0.0, 48.0), round=4.0, colour="recorder",
-         cuts=[(255.0, 365.0, 20.0, 110.0, 30.0, 60.0)],
-         faces=dict(top=[("text", "DATA RECORDER", "arialbd.ttf", 4.0, 80.0, 20.0, "white"),
-                         ("text", "000", "consola.ttf", 6.0, 136.0, 40.0, "white")])),
-    dict(shape=("box", -150.0, 150.0, 300.0, 520.0, 0.0, 30.0), round=6.0, colour="monitor"),
-]
-for k in range(6):
-    if k != 2:
-        BLOCKS.append(dict(shape=("box", 240.0 + 23.5 * k, 261.0 + 23.5 * k, -50.0, -14.0, 44.0, 54.0), round=1.5,
-                           colour="keycap"))
+# ---- The case --------------------------------------------------------------------------------------------------------
+HALF, DEPTH = 216.0, 285.0
+TILT, DECK_Z = 8.5, 46.0                        # the deck's slope, and its height carried on to the front's plane
+SPLIT = (165.0, 172.0)                          # the groove between the keys' part and the part behind it
+LIP = 5.2                                       # the lower shell's rim under the upper one
+BELLY = dict(half=203.0, front=20.0, rise=9.0)  # the ribbed part under the keys, which rises to the front
+RIBS = dict(y0=33.0, y1=172.0, pitch=6.95, wide=3.3)
+BODY = dict(half=(207.5, 213.0), front=(183.0, 176.0), back=(259.0, 262.0), over=28.0)      # the deep part behind: at its foot, at its top
+# The cream cover over the expansion slots, (y, z) from its foot in front, and half its width at its foot, its brow and its back.
+COVER = [(171.5, 68.0), (175.6, 87.0), (177.4, 92.4), (181.0, 95.4), (186.0, 96.4), (220.6, 96.8), (223.0, 95.6), (223.8, 92.8), (225.0, 92.4),
+         (267.0, 96.9), (269.2, 95.8), (273.6, 80.0)]
+COVER_HALF = (204.0, 202.0, 200.0)
+SLOTS = dict(first=228.2, pitch=5.97, count=7, wide=2.7, end=197.5)          # its printed louvres
+SWITCH = dict(block=(121.5, 183.0), window=(129.0, 177.5, 230.0, 266.5), r=5.0, deep=11.5, rocker=(137.5, 163.5, 234.5, 245.0), light=(160.0, 255.4))
+BADGE = (-183.2, 192.0)                         # the left of FUJITSU and the foot of the 7's box
+FRAME = dict(half=203.0, front=8.6, back=163.0, line=118.2, r=3.0)           # the groove round the keys' deck, and the one across it
+LEDS = ((-169.8, 27.4, 1), (83.1, 27.4, -1), (106.3, 149.6, 1))              # CAP, kana, INS; which way each one's plate runs
 
+# The back as seen from behind: x here is as seen from the front.
+BACK = dict(inlet=(158.0, 206.0, 31.5, 54.0), din=(132.8, 111.8, 87.6), din_r=6.0, reset=(153.0, 5.0), jack=66.0, volumes=(52.0, 41.0), z=13.0,
+            ports=((-75.0, 20.0), (-158.0, -93.0)), port_z=(5.0, 19.5), switches=(-176.0, -164.0, 7.0, 21.0), clips=((106.0, 113.0), (-181.0, -172.0)),
+            tabs=((-11.5, 45.0), (-143.5, -90.0)))
+
+# ---- The keys --------------------------------------------------------------------------------------------------------
 U = 19.05
-X0 = -214.0
-S5 = 6.0
-S = [S5 + 4 * U, S5 + 3 * U, S5 + 2 * U, S5 + U, S5]
-F1 = S5 + 5 * U + 3.0
-F2 = F1 + 14.0
-KP = 16.0
+MAIN_X, PAD_X = -191.7, 113.65                  # the left of the main block and of the keypad
+ROWS_B = (28.6, 47.65, 66.7, 85.75, 104.8, 132.6, 151.65)                    # each row's middle up the slope, the space bar's first
+TOPS_H = (8.6, 8.6, 8.7, 8.9, 10.2, 8.2, 8.4)                                # how high its tops stand off the deck
+KEY = dict(gap=0.45, foot=-4.0, top=13.6, deep=13.8, shoulder=0.52, raised=14.6)
+WELLS = [[(-192.4, 37.9), (-159.0, 37.9), (-159.0, 18.4), (70.8, 18.4), (70.8, 37.9), (104.2, 37.9), (104.2, 115.0), (-192.4, 115.0)],
+         [(113.0, 18.4), (190.5, 18.4), (190.5, 115.0), (113.0, 115.0)], [(-192.4, 122.4), (-172.0, 122.4), (-172.0, 142.8), (-192.4, 142.8)],
+         [(-153.8, 122.4), (37.9, 122.4), (37.9, 161.8), (-153.8, 161.8)], [(56.0, 122.4), (95.3, 122.4), (95.3, 161.8), (56.0, 161.8)],
+         [(113.0, 122.4), (190.5, 122.4), (190.5, 161.8), (113.0, 161.8)]]
 
-KEYBOARD = dict(
-    origin=(0.0, 30.0, 38.0), slope=6.5, U=U, gap=1.2, height=9.0, taper=2.2, ink="ink", legend=3.0, ground="case",
-    inks=dict(dark="white"),
-    rows=[
-        dict(s=F2, x=X0, depth=13.0, keys=[(None, 1.25)] + [(f"PF{k}", 1.75, "dark") for k in range(6, 11)]
-             + [(None, 0.5), ("EL", 1, "dark"), ("CLS", 1, "dark"), (None, 1.75), ("INS", 1, "dark"),
-                ("↑", 1, "dark"), ("DEL", 1, "dark")]),
-        dict(s=F1, x=X0, depth=13.0, keys=[("BREAK", 1, "dark"), (None, 0.25)]
-             + [(f"PF{k}", 1.75, "dark") for k in range(1, 6)] + [(None, 0.5), ("DUP", 1, "dark"),
-                                                                    ("HOME", 1, "dark"), (None, 1.75),
-                                                                    ("←", 1, "dark"), ("↓", 1, "dark"),
-                                                                    ("→", 1, "dark")]),
-        dict(s=S[0], x=X0, keys=[("ESC", 1, "dark")] + [(c, 1, "light") for c in "1234567890-^¥"]
-             + [("BS", 1.5, "dark"), (None, 0.5), ("*", 1, "dark"), ("/", 1, "dark"), ("+", 1, "dark"),
-                ("-", 1, "dark")]),
-        dict(s=S[1], x=X0, keys=[("TAB", 1.75, "dark")] + [(c, 1, "light") for c in "QWERTYUIOP@["]
-             + [("↵", 1.25, "dark", 2), (None, 1.0), ("7", 1, "light"), ("8", 1, "light"), ("9", 1, "light"),
-                ("=", 1, "dark")]),
-        dict(s=S[2], x=X0, keys=[("CTRL", 1.75, "dark")] + [(c, 1, "light") for c in "ASDFGHJKL;:]"]
-             + [(None, 2.25), ("4", 1, "light"), ("5", 1, "light"), ("6", 1, "light"), (",", 1, "dark")]),
-        dict(s=S[3], x=X0, keys=[("SHIFT", 2.25, "dark")] + [(c, 1, "light") for c in "ZXCVBNM,./_"]
-             + [("SHIFT", 2.25, "dark"), (None, 0.5), ("1", 1, "light"), ("2", 1, "light"), ("3", 1, "light"),
-                ("↵", 1, "dark", 2)]),
-        dict(s=S[4], x=X0, keys=[(None, 1.5), ("CAP", 1.25, "dark"), ("GRAPH", 1.5, "dark"), (" ", 8.5, "dark"),
-                                 ("カナ", 1.25, "dark"), (None, 2.0), ("0", 2, "light"), (".", 1, "light")]),
-    ])
+# A key: its name, its row, its left and right, whether it's a light one, where its raised part's middle is (None: it has no shoulders).
+Key = namedtuple("Key", "name row x0 x1 light raised pad")
 
-DISPLAY = dict(at=(0.0, 310.0, 30.0), size=(360.0, 300.0, 70.0), back=(290.0, 230.0, 290.0), radius=12.0,
-               colour="monitor", glass=(270.0, 202.0), glass_at=(0.0, 160.0), recess=22.0, bulge=8.0, frame=12.0,
-               corner=12.0, back_dz=6.0,
-               faces=dict(front=[("rect", 300.0, 272.0, 330.0, 286.0, "#9A9888", 3.0),
-                                 ("circle", 290.0, 279.0, 1.8, "lit")]))
 
-LID_HINGE = (310.0, 113.0, 49.0)
-MOVERS = [dict(name="lid", shape=("box", 253.0, 367.0, 17.0, 113.0, 46.0, 52.0), round=1.5, colour="smoked",
-               origin=LID_HINGE,
-               faces=dict(top=[("rect", 22.0, 22.0, 92.0, 70.0, "window", 3.0)]),
-               keys=[(0, dict()), (4, dict()), (12, dict(pitch=-62.0)), (32, dict(pitch=-62.0)), (40, dict()),
-                     (190, dict()), (198, dict(pitch=-62.0)), (220, dict(pitch=-62.0)), (228, dict())]),
-          dict(name="play", shape=("box", 287.0, 308.0, -50.0, -14.0, 44.0, 54.0), round=1.5, colour="keycap",
-               origin=(297.5, -32.0, 54.0),
-               keys=[(0, dict()), (42, dict()), (46, dict(z=-5.0)), (186, dict(z=-5.0)), (190, dict())])]
+def keyboard():
+    """Every key, its row counted from the space bar's. Return is two rows deep: its cells are its two parts'."""
+    out = []
 
-MEDIA = dict(kind="box", size=(100.0, 63.0, 12.0), seat=(310.0, 65.0, 37.0), colour="shell",
-             label=[("rect", 6.0, 4.0, 94.0, 40.0, "label", 1.5), ("logo", 10.0, 6.0, 90.0, 26.0),
-                    ("rect", 26.0, 30.0, 74.0, 38.0, "window", 3.0), ("circle", 36.0, 34.0, 3.0, "white"),
-                    ("circle", 64.0, 34.0, 3.0, "white")],
-             keys=[(0, dict(z=70.0, scale=0.0)), (8, dict(z=70.0, scale=0.0)), (16, dict(z=70.0)), (30, dict()),
-                   (200, dict()), (210, dict(z=70.0)), (212, dict(z=70.0)), (222, dict(z=90.0, scale=0.0))])
+    def row(n, x, names, light=True, pad=False):
+        """Keys side by side: a name, or (name, how many units wide, light, where its raised part is, in units from its left)."""
+        for key in names:
+            name, wide, bright, raised = key if isinstance(key, tuple) else (key, 1.0, light, None)
+            if name:
+                out.append(Key(name, n, x, x + wide * U, bright, None if raised is None else x + raised * U, pad))
+            x += wide * U
+    dark = lambda name, wide=1.0, raised=None: (name, wide, False, raised)  # noqa: E731
+    row(4, MAIN_X, [dark("ESC")] + list("1234567890-^") + ["YEN", dark("BS", 1.5, 0.82)])
+    row(3, MAIN_X, [dark("TAB", 1.5, 0.62)] + list("QWERTYUIOP@["))
+    row(2, MAIN_X, [dark("CTRL", 1.75, 0.70)] + list("ASDFGHJKL;:]"))
+    row(1, MAIN_X, [dark("SHIFT", 2.25, 1.08)] + list("ZXCVBNM,./_") + [dark("SHIFT", 2.25, 1.12)])
+    row(0, MAIN_X + 1.75 * U, [dark("CAP"), dark("GRAPH", 1.5, 0.68), dark("space", 8.0), dark("KANA", 1.5, 0.82)])
+    row(6, MAIN_X + 2 * U, [dark(f"PF{n}", 2.0, 1.0) for n in range(6, 11)])
+    row(5, MAIN_X + 2 * U, [dark(f"PF{n}", 2.0, 1.0) for n in range(1, 6)])
+    row(5, MAIN_X, [dark("BREAK")])
+    row(6, 56.5, [dark("EL"), dark("CLS")])
+    row(5, 56.5, [dark("DUP"), dark("HOME")])
+    row(6, PAD_X, [dark("INS", 1.5, 0.82), dark("up"), dark("DEL", 1.5, 0.78)])
+    row(5, PAD_X, [dark("left", 1.5, 0.82), dark("down"), dark("right", 1.5, 0.78)])
+    row(4, PAD_X, [dark(ch) for ch in "*/+-"], pad=True)
+    row(3, PAD_X, list("789") + [dark("=")], pad=True)
+    row(2, PAD_X, list("456") + [dark(",")], pad=True)
+    row(1, PAD_X, list("123"), pad=True)
+    row(0, PAD_X, [("0", 2.0, True, 1.0), dark(".")], pad=True)
+    return out
 
-LIGHTS = [dict(name="play_light", at=(380.0, -30.0, 48.0), face="top", size=(4.0, 4.0), colour="green",
-               on=[(46, 186, "on")])]
 
-CABLES = [dict(points=[(230.0, 100.0, 20.0), (200.0, 140.0, 4.0), (180.0, 230.0, 4.0), (150.0, 289.0, 30.0)], r=2.2,
-               colour="cable")]
+def front_cell(key):
+    """Which cell of the `fronts` region has what's on a light key's front: its column and its row."""
+    names = [k.name for k in keyboard() if k.light and not k.pad]
+    return names.index(key.name) % 12, names.index(key.name) // 12
 
-PRESS = {"8": (110, 150), "4": (122, 170), "6": (134, 180), "2": (144,), " ": (100, 128, 160, 188)}
 
-SCREEN = dict(px=(640, 200), palette=["#000000", "#0000FF", "#FF0000", "#FF00FF", "#00FF00", "#00FFFF", "#FFFF00",
-                                      "#FFFFFF"],
-              ink="#FFFFFF", paper="#000000", border=("#000000", 0.06), prompt="HIT SPACE KEY",
-              boot=["FUJITSU F-BASIC Version 3.0", "Copyright (C) 1981 by FUJITSU", "30358 Bytes Free", "Ready"],
-              load=["FUJITSU F-BASIC Version 3.0", "Copyright (C) 1981 by FUJITSU", "30358 Bytes Free", "Ready",
-                    'LOADM"FAIRWAY",,R', "Searching", "Found:FAIRWAY"],
-              game=("Fairway Legends (Europe)", "snes"))
-SHOW = [(48, 80, "load"), (80, 100, "title"), (100, 188, "game")]
+RETURN = dict(x=(MAIN_X + 13.5 * U, MAIN_X + 13.75 * U, MAIN_X + 15.5 * U), raised=(MAIN_X + 14.02 * U, MAIN_X + 15.0 * U))
+PAD_RETURN = dict(x=(PAD_X + 3 * U, PAD_X + 4 * U), raised=(20.4, 38.6))     # its raised part is the front one, from b to b
+
+
+def deck(y):
+    """The deck's height."""
+    return DECK_Z + y * math.tan(math.radians(TILT))
+
+
+def seam(y):
+    """The height of the line between the shells: a step at the groove, and less steep behind it."""
+    return 17.8 + 0.158 * y if y < 168.5 else 43.3 + 0.115 * (y - 172.0)
+
+
+def place(x, b, h=0.0):
+    """A point over the deck: b up its slope, h off it."""
+    a = math.radians(TILT)
+    return x, b * math.cos(a) - h * math.sin(a), DECK_Z + b * math.sin(a) + h * math.cos(a)
+
+
+# ---- The display -----------------------------------------------------------------------------------------------------
+# From three of Fujitsu's pictures, z from the table it stands on there: its case ends at foot. The computer hides what's under that in
+# all of them, so here the case stands on the shelf itself. Nothing shows it behind its top's back edge.
+DISPLAY = dict(half=172.5, foot=66.0, high=350.0, r=7.0, hood=115.0, back_half=160.0, tail=(128.0, 168.0, 262.0),
+               panel=(-159.0, 158.0, 107.0, 325.0), panel_r=6.0, sunk=2.4, strip=119.5, glass=(-137.0, 103.0, 132.0, 306.0), corner=13.0,
+               swell=3.0, recess=15.0, bulge=8.0, knobs=((137.0, 284.0), (137.0, 239.0)), knob_r=7.4, light=(137.0, 305.0))
+STAND_HIGH = 86.0                               # the stand it's on
+
+# ---- The recorder ----------------------------------------------------------------------------------------------------
+RECORDER = dict(half=71.5, depth=250.0, base=24.0, front=28.0, back=43.0, keys=dict(x0=-59.4, pitch=19.8, w=19.2, y=(3.0, 43.0), down=5.0, count=6),
+                strip=(-62.0, 64.0, 52.0, 66.0), lid=(-62.5, 64.0, 71.0, 160.0), thick=3.0, open=62.0, window=(-59.0, 60.0, 112.0, 146.0),
+                well=(-53.0, 54.0, 78.0, 148.0), sunk=15.5, hubs=(-20.75, 21.75, 118.0), counter=(-34.0, -14.0, 161.5, 168.5), plate=(-54.0, -26.0, 78.0, 86.0))
+CASSETTE = dict(size=(100.4, 63.8, 12.0), above=74.0)
+
+AT = dict(display=(0.0, 304.0, STAND_HIGH - DISPLAY["foot"]), recorder=(-292.0, 290.0, 0.0))
+
+# Fronts are printed greener than tops (front, creamfront, keyfront, darkfront, bezel, strip), as the launcher's light reddens them, and the whites a little yellow,
+# as it turns tops blue.
+COLOURS = dict(case="#C7C8BD", front="#CADCC3", side="#C4C5C1", crease="#8F908C", split="#A9AAA5", cream="#CBC8AB", creamfront="#C6D3AA", creamside="#C2BFA2",
+               slot="#A09B78", low="#C6C3A4", rib="#C0BD9E", belly="#8E8B70", under="#7D7B66", key="#C2C2BA", keyside="#BCBCB4", keyfront="#B4C2AE", dark="#7E7F7A", darkside="#666764", darkfront="#5C665A",
+               well="#2B2B2A", ink="#15181E", badge="#4A5058", plate="#3E4045", platemark="#55575C", rocker="#17181A", dot="#D8D8D2", lens="#4A1416", red="#FF2A1E",
+               socket="#1A1B1D", silver="#A9ABAD", disp="#C7C8BD", dispside="#C0C1BD", bezel="#40483D", strip="#454D42", bevel="#30332D", knob="#1B1B1A", word="#C9CAC4",
+               bar="#B9C6D6", rec="#CBC8BE", recside="#B9B6AD", recbase="#4B474C", reckey="#3F3D42", lid="#707178", window="#24252A", floor="#1B1B1E",
+               cassette="#2A2A2E", paper="#E6E2D2", black="#0B0C10", hub="#C9C9C4", shelf=monitor_stand.COLOUR)
+
+# ---- The atlas -------------------------------------------------------------------------------------------------------
+ATLAS = 2048
+REGIONS = dict(top=(0, 0, 1952, 1288), display=(0, 1296, 656, 540), recorder=(708, 1296, 336, 588), cassette=(1052, 1296, 336, 214), fronts=(1052, 1518, 560, 204),
+               side=(1396, 1296, 640, 214), back=(0, 1844, 700, 164), front=(708, 1892, 1330, 148))
+SWATCHES = {name: (1640 + 40 * (k % 10), 1540 + 40 * (k // 10)) for k, name in enumerate(COLOURS)}
+
+# ---- The screens -----------------------------------------------------------------------------------------------------
+SCREEN_PX = (720, 528)                                                       # the video's frames and the glass's still
+PICTURE_BOX = (38, 28, 682, 500)                                             # where the picture is on the glass
+
+# ---- The clip: frames at FPS (the video follows them) ----------------------------------------------------------------
+FPS = 30
+LENGTH = 360                                    # 12 s
+EJECT = (4, 306)                                # its last key pressed, and the lid opens
+LID_OPEN = ((8, 18), (310, 320))
+LID_SHUT = ((48, 56), (342, 352))
+TAPE_IN = (14, 23, 30, 44)                      # appears, level; over the well; home
+PLAY = (61, 65)                                 # PLAY goes down, and stays down
+LOAD = (("L", 72), ("O", 76), ("A", 80), ("D", 84))
+RETURNS = (90, 154)
+SEARCH, FOUND, READY = 94, 104, 134
+RUN = (("R", 140), ("U", 144), ("N", 148))
+TITLE = 158
+START = 184                                     # the space bar
+GAME = 188
+RIGHT = ((194, 218), (274, 292))                # the keypad's 6, 4 and 8, held from and to
+LEFT = ((238, 256),)
+UP = ((222, 234), (260, 270))
+JUMP = 280                                      # the space bar again
+STOP = 296                                      # the recorder's STOP lets PLAY up
+OFF, ON = 300, 314                              # the computer's switch; it starts afresh
+BANNER = 318
+TAPE_OUT = (322, 334, 342)                      # lifts out; gone

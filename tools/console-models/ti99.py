@@ -1,5 +1,5 @@
 """The console theme's TI-99/4A system model (godot/themes/console/models/systems/ti99.glb): a Texas Instruments TI-99/4A in
-front of TI's own colour monitor, its title screen on the glass, a joystick at its side.
+front of TI's own colour monitor on a plain stand, its title screen on the glass, a joystick at its side.
 
 Built in Blender from the real machine's measurements (ti99_layout.py has them, and the photographs they come from). The
 aluminium is a shell with its edges turned down, level at the back and sloping to the front from a crease; the black case
@@ -45,12 +45,13 @@ from amiga import paint, rounded, solid, tap  # noqa: E402
 from card import curve, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join, new_object  # noqa: E402
+from pc98 import evened  # noqa: E402
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid, tube  # noqa: E402
-from ti99_monitor import ATLAS, monitor, tint  # noqa: E402
+from ti99_monitor import ATLAS, beside_glass, monitor, tint  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 32.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -19.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 29.0    # degrees about the horizontal: the top tips up towards the viewer
 
 SIDE = 60.0                                                 # the height its ends' and its back's regions are drawn to
 PRESSED = ("2", " ")
@@ -393,6 +394,7 @@ def main():
     solids = whole + list(moving.values()) + list(live.values())
     shade(solids + [placed["slider"][0]], solids, reach=60.0, strength=0.8, ground=0.0)
     shade([glass, placed["module"][0], lit[0]], [], strength=0.0)
+    evened(set_[0], 0.85, beside_glass)
     finish("ti99", join(whole + [glass], "ti99"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "TI-99/4A", shaded=True)
 
 

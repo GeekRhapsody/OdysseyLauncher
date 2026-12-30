@@ -1,28 +1,23 @@
-"""The console theme's Arcadia 2001 system model (godot/themes/console/models/systems/arcadia.glb): Emerson's Arcadia
-2001 and its two controllers.
+"""The console theme's Arcadia 2001 system model (godot/themes/console/models/systems/arcadia.glb): Emerson's Arcadia 2001, its two controllers
+lying in its top, their coiled cords behind it.
 
-Built in Blender from the real console's proportions (arcadia_layout.py has the measurements, from the magazine's figures
-and photographs). The console is its walnut plinth, the dark shell on it with the two bays cut out of its top (their
-rims along the ends and the front, a wedge rising at the back of each), and the centre block: its side outline extruded
-across its width, the grille's and the buttons' strips sunk into its slope, the slot into its raised back. RESET,
-SELECT, OPTION, START and POWER stand in their strip. Each controller lies in its bay: its body, the keypad's window sunk
-into its top, the joystick's block standing on it with the spun-metal disc in its recess, the stick on the disc and a
-red fire button on each side; its coiled cord (a helix round a spline) comes from the console's back over the wedge into
-its top corner. The printing is one texture drawn by arcadia_print.py.
+Built in Blender from the real one's measurements (arcadia_layout.py: its photographs' cameras solved with its shape). The case is one solid
+through its outlines, leaning in over its wood grain band, its top cut to the real one's slope and level; the bays, the grille's and the silver
+panel's beds and the cartridge slot are cut into it, the slot's frame stands on it, two flaps close it. A controller is its joystick's block, its
+keypad between two rails and its sloping head, the spun metal disc and its stick on their own.
 
-A node tree (card.finish()): the root holding the set; the set holding the cartridge (waiting over the slot, shrunk to
-nothing), the POWER ON light (shrunk to nothing), POWER, START and the right controller's stick, its fire buttons and
-its 5 key.
+The way each face turns to the light (colecovision_layout.plastic) and the shade in the hollows (relief.shade) are baked into the vertex colours,
+so the dark brown keeps its shape on a dark grid. Its only light is the real one's red POWER ON lamp, lit while it plays.
 
-The `focused` clip (8 s, looping) plays a game: the cartridge (a made-up game, its title in rainbow letters on its end)
-appears over the slot, turns once to show its label and drops in; POWER goes down and the light comes on; START, then
-the right controller's stick waggles and its fire buttons are pressed, 5 once; POWER again, the light goes off, and the
-cartridge rises out and goes.
+A node tree (card.finish()): the root holding the set; the set holding the cartridge (home in the slot, shrunk to nothing), the slot's two
+flaps, POWER, START, the lit lamp (shrunk to nothing) and the right controller's disc with its stick.
 
-Five materials (shell, print, wood, dark, cord) and one texture, within the system model budget. Run from the repo
-root:
+The `focused` clip (8 s, looping) plays a cartridge: it drops into the slot, pushing the flaps down, POWER goes in and the lamp comes on, START
+begins the game and the stick is swung about; POWER again, the lamp goes out, and the cartridge rises out and goes.
 
-    python tools/console-models/arcadia_print.py artifacts/arcadia
+Two materials (case, metal) and one texture, within the system model budget. Run from the repo root:
+
+    python tools/console-models/arcadia_print.py artifacts/made-up-games artifacts/arcadia
     blender -b --factory-startup --python tools/console-models/arcadia.py -- artifacts/arcadia godot/themes/console/models/systems/arcadia.glb
 """
 
@@ -36,315 +31,425 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arcadia_layout as L  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
-from card import Atlas, coloured, curve, finish, materials, smoothed  # noqa: E402
+from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, ease_out, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E402
-from props import tube  # noqa: E402
+from colecovision import diced, level, paced, spread, tap, tube  # noqa: E402
+from mega_drive_cartridge import bevel, boolean, box, join, material, prism_x  # noqa: E402
+from nes_kit import quads  # noqa: E402
+from relief import lathe, shade, strip  # noqa: E402
 
-TILT_YAW = -22.0     # degrees about the vertical: the right end comes towards the viewer
-TILT_PITCH = 34.0    # degrees about the horizontal: the top tips up towards the viewer, the bays' controllers to see
-ROUGHNESS = dict(shell=0.55, print=0.5, wood=0.6, dark=0.7, cord=0.6)
+ROUGHNESS = dict(case=0.55, metal=0.42)
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
-TOP = ATLAS.uv("top", L.WIDTH, L.DEPTH)
-SLOPE_FRAME = Matrix.Translation((0.0, *L.SLOPE[0])) @ Matrix.Rotation(L.SLOPE_ANGLE, 4, "X")
-PRESS = SLOPE_FRAME.to_3x3() @ Vector((0.0, 0.0, -1.0))   # a button's travel
+ON = 0.08                                                   # how far what lies on a face stands out of it
+THIN = dict(console=0.42, controller=0.42, cord=0.55, core=0.55, band=1.0, under=0.3, rubber=0.6, rail=0.78, cartridge=0.85)   # the least of its colour each shows: a gap about a pixel wide in the grid breaks up into dots if it's too dark
 
 
-def top_uv(co):
-    return TOP(co.x + L.WIDTH / 2, L.DEPTH - co.y)
+def tint(obj, mat, tone):
+    return coloured(obj, mat, ATLAS, tone)
 
 
-def prism(name, outline, z0, z1, mat):
-    return solid(name, [[(x, y, z) for x, y in outline] for z in (z0, z1)], mat)
+def printed(obj, mat, name, place, faces=lambda c, n, kind: True):
+    """The faces take a region of the print: place(co) gives a corner's (across, up) in its view."""
+    x0, x1, y0, y1 = L.VIEWS[name]
+    uv = ATLAS.uv(name, x1 - x0, y1 - y0)
+
+    def at(co):
+        x, y = place(co)
+        return uv(min(x1, max(x0, x)) - x0, y1 - min(y1, max(y0, y)))
+    paint(obj, mat, at, faces)
+    return obj
 
 
-def on_slope(name, outline, h0, h1, mat):
-    """A solid from an (x, s) outline on the centre block's slope, from h0 to h1 off it."""
-    return solid(name, [[SLOPE_FRAME @ Vector((x, s, h)) for x, s in outline] for h in (h0, h1)], mat)
+def cut(obj, cutter, tone, mat):
+    """Cuts a hole; the faces it leaves take a tone."""
+    mark = bpy.data.materials.get("cut") or material("cut", "#FF00FF", 0.5)
+    cutter.data.materials.clear()
+    cutter.data.materials.append(mark)
+    boolean(obj, cutter)
+    paint(obj, mat, ATLAS.swatch(tone), lambda c, n, name: name == "cut")
+    obj.data.materials.pop(index=obj.data.materials.find("cut"))
+    return obj
 
 
-def circle(cx, cy, r, n=20):
-    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+def bent(outline, height):
+    """An outline standing at height(x, y)."""
+    return [(x, y, height(x, y)) for x, y in outline]
 
 
-def rect(x0, x1, y0, y1):
-    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+def plan(half, y0, y1, r, steps=3):
+    return rounded(0.0, (y0 + y1) / 2, 2 * half, y1 - y0, r, steps)
 
 
-# ---- The console -----------------------------------------------------------------------------------------------------
+# ---- The console ---------------------------------------------------------------------------------------------------------------------
 
-def plinth(m):
-    """The walnut band round the foot; its sides printed with the grain."""
-    band = prism("plinth", rounded(0.0, L.DEPTH / 2, L.WIDTH, L.DEPTH, L.CORNER, 4), 0.0, L.PLINTH, m["wood"])
-    bevel(band, 1.2, segments=1, angle=40)
-    grain = ATLAS.uv("wood", 1000.0, L.PLINTH)
-    paint(band, m["wood"], lambda co: grain((co.x + co.y * 1.7 + 300.0) % 1000.0, L.PLINTH - co.z),
-          lambda c, n, name: abs(n.z) < 0.5)
-    paint(band, m["wood"], ATLAS.swatch("black"), lambda c, n, name: abs(n.z) >= 0.5)
-    return band
+ON_PANEL = Matrix.Translation((0.0, *L.PANEL["front"])) @ Matrix.Rotation(math.atan2(L.PANEL["back"][1] - L.PANEL["front"][1], L.PANEL["back"][0] - L.PANEL["front"][0]), 4, "X")
+PRESS = ON_PANEL.to_3x3() @ Vector((0.0, 0.0, -1.0))        # a button's way in
 
 
-def shell(m):
-    """The tray over the plinth with the bays cut out of it, the wedges at their backs."""
-    tray = prism("tray", rounded(0.0, L.DEPTH / 2, L.WIDTH - 3.0, L.DEPTH - 3.0, L.CORNER - 1.5, 4), L.PLINTH - 1.0,
-                 L.FLOOR + L.RIM["height"], m["shell"])
-    bevel(tray, 2.0, segments=2, angle=40)
-    rim = L.RIM["width"]
-    for side in (-1, 1):
-        x0, x1 = sorted((side * L.BLOCK["x"], side * (L.WIDTH / 2 - rim)))
-        boolean(tray, box("bay", x0, x1, rim, L.DEPTH + 5.0, L.FLOOR, L.FLOOR + 20.0, m["shell"]))
-    wedges = []
-    (y0, y1), h = L.WEDGE["y"], L.WEDGE["height"]
-    for side in (-1, 1):
-        x0, x1 = sorted((side * (L.BLOCK["x"] - 1.0), side * (L.WIDTH / 2 - 1.6)))
-        wedge = prism_x("wedge", [(y0, L.FLOOR - 1.0), (L.DEPTH - 1.6, L.FLOOR - 1.0), (L.DEPTH - 1.6, L.FLOOR + h),
-                                  (y1 - 6.0, L.FLOOR + h)], x0, x1, m["shell"])
-        bevel(wedge, 1.6, segments=2, angle=40)
-        wedges.append(wedge)
-    return [tray] + wedges
+def hull(mat):
+    """The case's walls, leaning in from its band, cut off at its top's outline."""
+    rows = [level(plan(L.WIDTH / 2 - i, i, L.DEPTH - i, max(1.6, L.CORNER - i * 0.95), 7), z) for z, i in L.WALL]
+    walls = solid("console", rows, mat)
+    (y0, z0), (y1, _) = L.EDGE, L.SLOPE[1]
+    line = [(-20.0, z0 - 10.0), (y0, z0), (L.EDGE_TOP, L.top_at(L.EDGE_TOP)), (y1, L.top_at(y1)), (y1 + 12.0, L.LEVEL), (200.0, L.LEVEL), (200.0, 90.0), (-20.0, 90.0)]
+    boolean(walls, prism_x("roof", line, -170.0, 170.0, mat))
+    return walls
 
 
-def block(m):
-    """The centre block: its outline across its width, the grille's and the buttons' strips sunk into its slope, the
-    slot into its raised back."""
-    half = L.BLOCK["x"]
-    part = prism_x("block", L.BLOCK_PROFILE, -half, half, m["shell"])
-    bevel(part, 2.0, segments=2, angle=35)
-    g, b = L.GRILLE, L.BUTTONS
-    boolean(part, on_slope("grille", rect(*g["x"], *g["s"]), -g["depth"], 10.0, m["shell"]))
-    boolean(part, on_slope("strip", rect(-56.0, 56.0, *b["s"]), -b["depth"], 10.0, m["shell"]))
-    (x0, x1), (y0, y1) = L.SLOT["x"], L.SLOT["y"]
-    boolean(part, box("slot", x0, x1, y0, y1, L.HEIGHT - L.SLOT["depth"], L.HEIGHT + 5.0, m["dark"]))
-    return part
+def bed(rim, floor):
+    """A sunk bed's cutter: its floor's outline, its rim's on the top, and on out above it. Each is (half, y0, y1, r, height)."""
+    (fh, f0, f1, fr, fz), (rh, r0, r1, rr, rz) = floor, rim
+    low, high = bent(plan(fh, f0, f1, fr), fz), bent(plan(rh, r0, r1, rr), rz)
+    over = [tuple(b + (b - a) * 1.5 for a, b in zip(p, q)) for p, q in zip(low, high)]
+    return solid("bed", [low, high, over], None)
 
 
-def button(name, outline, m, swatch):
-    b = L.BUTTONS
-    part = on_slope(name, outline, -b["depth"] - 1.0, -b["depth"] + b["height"] + 1.0, m["print"])
-    bevel(part, 0.8, segments=1, angle=35)
-    return coloured(part, m["print"], ATLAS, swatch)
+def panel_at(_, y):
+    (y0, z0), (y1, z1) = L.PANEL["front"], L.PANEL["back"]
+    return z0 + (z1 - z0) * (y - y0) / (y1 - y0)
 
 
-def buttons(m):
-    """The fixed buttons (RESET, SELECT, OPTION) and the moving ones (START, POWER), each its origin on the strip's
-    floor under its middle."""
-    b = L.BUTTONS
-    mid = (b["s"][0] + b["s"][1]) / 2
-    fixed = [button(name, circle(x, mid, b["r"]), m, "gold") for name, x in zip(("reset", "select", "option"), b["x"])]
-    moving = {}
-    for name, outline, middle in (("start", circle(b["x"][3], mid, b["r"]), b["x"][3]),
-                                  ("power", rect(*b["power"], mid - 4.5, mid + 4.5), sum(b["power"]) / 2)):
-        part = button(name, outline, m, "gold")
-        at = SLOPE_FRAME @ Vector((middle, mid, -b["depth"]))
-        part.data.transform(Matrix.Translation(-at))
-        moving[name] = (part, at)
-    lit = on_slope("power_light", circle(L.LIGHT["x"], L.LIGHT["s"], L.LIGHT["r"], 12), -0.4, 0.3, m["print"])
-    coloured(lit, m["print"], ATLAS, "light")
-    at = SLOPE_FRAME @ Vector((L.LIGHT["x"], L.LIGHT["s"], 0.0))
-    lit.data.transform(Matrix.Translation(-at))
-    moving["power_light"] = (lit, at)
-    return fixed, moving
+def case(m):
+    """The case: its walls, the bays, the beds and the slot cut into it."""
+    mat = m["case"]
+    body = tint(hull(mat), mat, "case")
+    for way in (-1, 1):
+        cut(body, box("bay", *sorted((way * L.BLOCK, way * L.CHEEK)), L.RIM, 200.0, L.FLOOR, 90.0, mat), "floor", mat)
+    top = lambda _, y: L.top_at(y)  # noqa: E731
+    p, g = L.PANEL, L.GRILLE
+    cut(body, bed((*p["bed"], 1.2, top), (p["half"] + 0.3, p["front"][0] - 0.3, p["back"][0] + 0.3, p["r"], lambda x, y: panel_at(x, y) - 0.6)), "case", mat)
+    cut(body, bed((*g["bed"], 1.2, top), (g["half"], *g["y"], 1.6, lambda x, y: L.top_at(y) - g["deep"])), "case", mat)
+    printed(body, mat, "grille", lambda co: (co.x, co.y), lambda c, n, name: abs(c.x) < g["half"] and g["y"][0] < c.y < g["y"][1] and c.z < L.top_at(c.y) - g["deep"] + 0.1)
+    s = L.SLOT
+    cut(body, box("slot", -s["x"], s["x"], *s["y"], 0.0, 90.0, mat), "deep", mat)
+    diced(body, spread(-120.0, 120.0, 30.0), spread(20.0, 160.0, 28.0))
+    return smoothed(body, 17.0)
 
 
-def console(m):
-    whole = join([plinth(m)] + shell(m) + [block(m)], "console")
-    paint(whole, m["print"], ATLAS.swatch("shell"), lambda c, n, name: name == "shell")
-    paint(whole, m["print"], top_uv, lambda c, n, name: name in ("shell", "print") and n.z > 0.5)
-    (x0, x1), (y0, y1) = L.SLOT["x"], L.SLOT["y"]
-    paint(whole, m["print"], ATLAS.swatch("black"),
-          lambda c, n, name: abs(c.x) < x1 + 0.3 and y0 - 0.3 < c.y < y1 + 0.3 and c.z < L.HEIGHT - 0.5)
-    return whole
-
-
-# ---- The controllers -------------------------------------------------------------------------------------------------
-
-def pad_point(side, x, v, z=0.0):
-    """A controller's point (x across it, v from its top end, z up from its foot) in the model."""
-    length = L.PAD["size"][0]
-    return Vector((L.PAD["x"][side] + x, L.PAD["y"] + length / 2 - v, L.FLOOR + z))
-
-
-def controller(side, m):
-    """A controller in its bay: its body, the keypad's window, the joystick's block and recess, the disc; its face
-    printed."""
-    p = L.PAD
-    length, w, h = p["size"]
-    name = ("left", "right")[side]
-    body = prism("pad_" + name, rounded(0.0, 0.0, w, length, p["corner"], 4), 0.0, h, m["shell"])
-    v0, v1, b_h = p["block"]
-    blk = prism("block", rounded(0.0, length / 2 - (v0 + v1) / 2, w - 4.0, v1 - v0, 6.0, 3), h - 1.0, h + b_h,
-                m["shell"])
-    body = join([body, blk], "pad_" + name)
-    bevel(body, 1.6, segments=2, angle=35)
-    wv0, wv1, inset, depth = p["window"]
-    boolean(body, box("window", -w / 2 + inset, w / 2 - inset, length / 2 - wv1, length / 2 - wv0, h - depth, h + 5.0,
-                      m["shell"]))
-    d = p["disc"]
-    boolean(body, prism("recess", circle(0.0, length / 2 - d["v"], d["recess"], 32), h + b_h - d["depth"], h + 10.0,
-                        m["shell"]))
-    disc = prism("disc", circle(0.0, length / 2 - d["v"], d["r"], 32), h + b_h - d["depth"] - 0.5, h + b_h - 1.2,
-                 m["shell"])
-    part = join([body, disc], "pad_" + name)
-    face = ATLAS.uv(name, w, length)
-    coloured(part, m["print"], ATLAS, "shell")
-    paint(part, m["print"], lambda co: face(co.x + w / 2, length / 2 - co.y), lambda c, n, kind: n.z > 0.9)
-    part.data.transform(Matrix.Translation(pad_point(side, 0.0, length / 2)))
-    fixed = [part]
-    f = p["fire"]
-    moving = {}
-    for k, sx in enumerate((-1, 1)):                     # the fire buttons, a red block on each long side
-        fire = box("fire", *sorted((-sx * 1.0, sx * f["out"])), -(f["v"][1] - f["v"][0]) / 2, (f["v"][1] - f["v"][0]) / 2,
-                   *f["z"], m["print"])
-        bevel(fire, 0.6, segments=1, angle=35)
-        coloured(fire, m["print"], ATLAS, "red")
-        at = pad_point(side, sx * w / 2, sum(f["v"]) / 2)
-        if side == 1:
-            moving[f"fire{k + 1}"] = (fire, at)
-        else:
-            fire.data.transform(Matrix.Translation(at))
-            fixed.append(fire)
-    stick = joystick(m)
-    at = pad_point(side, 0.0, d["v"], h + b_h - 1.2)
-    if side == 1:
-        moving["stick"] = (stick, at)
-        key = keytop(m)
-        moving["key5"] = (key, pad_point(side, p["keys"]["cols"][1], p["keys"]["rows"][1], h - depth))
-    else:
-        stick.data.transform(Matrix.Translation(at))
-        fixed.append(stick)
-    return fixed, moving
-
-
-def joystick(m):
-    """The stick standing on its disc, its foot at its origin."""
-    r, length = L.PAD["stick"]
-    k = L.PAD["knob"]
-    shaft = solid("stick", [[(r * math.cos(2 * math.pi * j / 12), r * math.sin(2 * math.pi * j / 12), z)
-                             for j in range(12)] for z in (-1.0, length)], m["print"])
-    knob = solid("knob", [[(k * math.cos(math.radians(lat)) * math.cos(2 * math.pi * j / 14),
-                            k * math.cos(math.radians(lat)) * math.sin(2 * math.pi * j / 14),
-                            length + k * math.sin(math.radians(lat))) for j in range(14)] for lat in range(-60, 81, 20)],
-                 m["print"])
-    part = join([shaft, knob], "stick")
-    return smoothed(coloured(part, m["print"], ATLAS, "stick"), 50.0)
-
-
-def keytop(m):
-    """The 5 key, pressed in the clip: a thin round cap over its printed key, its foot at its origin, printed as the
-    face under it."""
-    k = L.PAD["keys"]
-    length, w, _ = L.PAD["size"]
-    part = prism("key5", circle(0.0, 0.0, k["r"] - 0.6, 20), -0.4, 0.5, m["print"])
-    coloured(part, m["print"], ATLAS, "champagne")
-    face = ATLAS.uv("right", w, length)
-    x, v = k["cols"][1], k["rows"][1]
-    paint(part, m["print"], lambda co: face(x + co.x + w / 2, v - co.y), lambda c, n, kind: n.z > 0.9)
-    return part
-
-
-def cord(side, m):
-    """A coiled cord from the console's back over the wedge into the controller's top corner: a helix round a
-    spline."""
-    c = L.CORD
-    x_out, z_out = c["out"]
-    sx = -1 if side == 0 else 1
-    length, w, h = L.PAD["size"]
-    start = Vector((sx * x_out, L.DEPTH + 1.0, z_out))
-    end = pad_point(side, sx * (w / 2 - 9.0), 2.0, h - 4.0)
-    spine = curve([start, start + Vector((sx * 6.0, 18.0, 6.0)), Vector((sx * (x_out + 20.0), L.DEPTH + 14.0,
-                                                                         L.FLOOR + L.WEDGE["height"] + 16.0)),
-                   end + Vector((0.0, 22.0, 16.0)), end + Vector((0.0, 6.0, 3.0)), end], 12)
-    points, travelled = [], 0.0
-    for i, p in enumerate(spine):
-        p = Vector(p)
-        a, b = Vector(spine[max(0, i - 1)]), Vector(spine[min(len(spine) - 1, i + 1)])
-        t = (b - a).normalized()
-        if i:
-            travelled += (p - Vector(spine[i - 1])).length
-        n = t.cross(Vector((0.0, 0.0, 1.0)))
-        if n.length < 0.1:
-            n = t.cross(Vector((1.0, 0.0, 0.0)))
-        n.normalize()
-        bnorm = t.cross(n)
-        # The coil grows from nothing at the ends (where the plain cord meets the console and the controller).
-        r = c["coil"] * min(1.0, travelled / 10.0, (sum((Vector(spine[j + 1]) - Vector(spine[j])).length
-                                                        for j in range(i, len(spine) - 1))) / 10.0)
-        angle = 2 * math.pi * travelled / c["pitch"]
-        points.append(p + r * (math.cos(angle) * n + math.sin(angle) * bnorm))
-    wire = tube("cord", [tuple(q) for q in points], c["r"], m["cord"], 6)
-    return smoothed(wire, 60.0)
-
-
-def cartridge(m):
-    """The cartridge, its bottom's middle at its origin, standing: its blue label to the front, its title end up."""
-    w, t, h = L.CART["size"]
-    part = box("cartridge", -w / 2, w / 2, -t / 2, t / 2, 0.0, h, m["print"])
-    bevel(part, 2.0, segments=2, angle=35)
-    coloured(part, m["print"], ATLAS, "cart")
-    face = ATLAS.uv("cart", w, h)
-    paint(part, m["print"], lambda co: face(co.x + w / 2, h - co.z), lambda c, n, kind: n.y < -0.9)
-    end = ATLAS.uv("cart_end", w, t)
-    paint(part, m["print"], lambda co: end(co.x + w / 2, t / 2 - co.y), lambda c, n, kind: n.z > 0.9)
+def band(m):
+    """The wood grain band round the foot, its back printed on its own; the slot goes down through it."""
+    mat = m["case"]
+    part = tint(solid("band", [level(plan(L.WIDTH / 2, 0.0, L.DEPTH, L.CORNER, 5), z) for z in (0.0, L.BAND)], mat), mat, "case")
+    cut(part, box("slot", -L.SLOT["x"], L.SLOT["x"], *L.SLOT["y"], L.SLOT["floor"], 60.0, mat), "deep", mat)
+    diced(part, spread(-120.0, 120.0, 40.0), (40.0, 85.0, 130.0))
+    outside = lambda c: abs(c.x) > L.SLOT["x"] + 1.0 or not L.SLOT["y"][0] - 1.0 < c.y < L.SLOT["y"][1] + 1.0  # noqa: E731
+    printed(part, mat, "wood", lambda co: (co.x + 150.0, co.z), lambda c, n, name: n.y < -0.7)
+    printed(part, mat, "wood", lambda co: (co.y + 60.0, co.z), lambda c, n, name: abs(n.x) > 0.7 and outside(c))
+    printed(part, mat, "back", lambda co: (-co.x, co.z), lambda c, n, name: n.y > 0.7 and outside(c))
     return smoothed(part, 40.0)
 
 
-# ---- The focused clip ------------------------------------------------------------------------------------------------
+def under(m):
+    """The tray underneath, its walls sloping in, and its feet."""
+    mat, half, (x, y0, y1) = m["case"], L.WIDTH / 2, L.UNDER
+    tray = tint(solid("under", [level(plan(half - 2.0, 2.0, L.DEPTH - 2.0, 7.0), 0.0), level(plan(x, y0, y1, 6.0), L.BASE)], mat), mat, "under")
+    parts = [smoothed(tray, 30.0)]
+    for at in L.FEET["at"]:
+        foot = tint(smoothed(lathe("foot", [(L.FEET["r"] - 1.6, L.GROUND), (L.FEET["r"], L.GROUND + 1.2), (L.FEET["r"], L.BASE + 0.2)], mat, 20), 40.0), mat, "rubber")
+        cap = tint(quads("sole", [([(6.9 * math.cos(a), 6.9 * math.sin(a), L.GROUND) for a in [2 * math.pi * k / 20 for k in range(20)]], (0, 0, -1))], mat), mat, "rubber")
+        for part in (foot, cap):
+            part.data.transform(Matrix.Translation((*at, 0.0)))
+            parts.append(part)
+    return parts
 
-def tap(f, f0, hold=2):
-    return smooth(phase(f, f0, f0 + 2)) * (1 - smooth(phase(f, f0 + 2 + hold, f0 + 5 + hold)))
+
+def panel(m):
+    """The silver panel, the buttons' frame printed on it."""
+    p = L.PANEL
+    long = math.hypot(p["back"][0] - p["front"][0], p["back"][1] - p["front"][1])
+    face = quads("panel", [([tuple(ON_PANEL @ Vector((x, v, 0.0))) for x, v in rounded(0.0, long / 2, 2 * p["half"], long, p["r"], 3)], (0, 0, 1))], m["metal"])
+    return printed(face, m["metal"], "panel", lambda co: (co.x, (ON_PANEL.inverted() @ co).y))
+
+
+def cap(m, name):
+    """A round button, its origin on the panel under its middle."""
+    b = L.BUTTONS
+    r, h = b["r"], b["top"]
+    part = smoothed(lathe(name, [(r, 0.1), (r, h - 0.8), (r - 0.35, h - 0.45), (r * 0.62, h - 0.08), (0.0, h)], m["metal"], 24), 40.0)
+    part.data.transform(ON_PANEL.to_3x3().to_4x4())
+    return tint(part, m["metal"], "gold"), ON_PANEL @ Vector((b["x"][("reset", "select", "option", "start").index(name)], b["v"], 0.0))
+
+
+def power(m):
+    """POWER, a wide key with rounded edges, its origin on the panel under its middle."""
+    x0, x1, v0, v1 = L.POWER["box"]
+    w, d, h = x1 - x0, v1 - v0, L.POWER["top"]
+    part = solid("power", [level(rounded(0.0, 0.0, w - 2 * i, d - 2 * i, 1.0, 2), z) for i, z in ((0.0, 0.1), (0.0, h - 0.9), (0.3, h - 0.25), (0.9, h))], m["metal"])
+    part.data.transform(ON_PANEL.to_3x3().to_4x4())
+    return smoothed(tint(part, m["metal"], "power"), 50.0), ON_PANEL @ Vector(((x0 + x1) / 2, (v0 + v1) / 2, 0.0))
+
+
+def lamp(m, name, tone, more=0.0):
+    """The POWER ON lamp's dome, its origin on the panel; more: how much bigger, for the lit one over it."""
+    r, h = L.LIGHT["r"] + more, L.LIGHT["top"] + more
+    part = lathe(name, [(r, 0.0), (r * 0.94, h * 0.4), (r * 0.66, h * 0.8), (0.0, h)], m["case"], 18)
+    part.data.transform(ON_PANEL.to_3x3().to_4x4())
+    return tint(smoothed(part, 80.0), m["case"], tone), ON_PANEL @ Vector((L.LIGHT["x"], L.LIGHT["v"], 0.0))
+
+
+def slot(m):
+    """The slot's frame, raised with sloping sides."""
+    f, s = L.FRAME, L.SLOT
+    outline = lambda half, y0, y1, r, z: level(plan(half, y0, y1, r, 2), z)  # noqa: E731
+    rows = [outline(*f["foot"], 1.6, L.LEVEL - 0.3), outline(*f["crest"], 1.0, f["top"] - 0.25), outline(f["crest"][0] - 0.3, f["crest"][1] + 0.3, f["crest"][2] - 0.3, 0.8, f["top"]),
+            outline(s["x"], *s["y"], 0.4, f["top"]), outline(s["x"], *s["y"], 0.4, s["flap"] - 3.0)]
+    return smoothed(tint(diced(strip("console", rows, m["case"], closed=True), (-25.0, 0.0, 25.0)), m["case"], "case"), 30.0)
+
+
+def flap(m, way):
+    """One of the slot's two flaps, its hinge the origin; way: 1 the front one, reaching back, -1 the back one."""
+    s = L.SLOT
+    y0, y1 = s["y"]
+    reach, half = (y1 - y0) / 2, s["x"] - 0.15
+    line = [(0.0, 0.0), (reach - 0.5, 0.0), (reach, -0.5), (reach, -1.2), (0.0, -1.2)]
+    part = tint(solid("flap", [[(x, way * y, z) for y, z in line] for x in (-half, half)], m["case"]), m["case"], "flap")
+    paint(part, m["case"], ATLAS.swatch("seam"), lambda c, n, name: way * c.y > reach - 0.4)
+    return part, Vector((0.0, y0 if way > 0 else y1, s["flap"]))
+
+
+def sockets(m):
+    """What stands out of the band's back: the two aerial leads' jacks, the two cords' collars."""
+    parts, b, turn = [], L.BACK, Matrix.Rotation(math.radians(-90.0), 4, "X")
+    for x in b["jacks"]:
+        parts.append((x, 6.4, "steel", [(5.0, 0.0), (5.0, 1.0), (3.6, 1.6), (3.6, 2.6), (2.0, 2.6), (2.0, 0.4), (0.0, 0.4)]))
+    for x in b["cords"]:
+        parts.append((x, b["z"], "cord", [(b["r"], 0.0), (b["r"], 1.6), (3.6, 4.2), (2.2, 4.4), (0.0, 4.4)]))
+    out = []
+    for x, z, tone, line in parts:
+        part = tint(smoothed(lathe("socket", line, m["case"], 18), 40.0), m["case"], tone)
+        part.data.transform(Matrix.Translation((x, L.DEPTH, z)) @ turn)
+        out.append(part)
+    return out
+
+
+# ---- The controllers, in their own frame -----------------------------------------------------------------------------------------------
+
+def docked(way):
+    """Where a controller lies: its frame's place in the console's."""
+    p = L.PAD
+    return Matrix.Translation((way * p["x"], p["y"], p["z"])) @ Matrix.Rotation(math.radians(p["lean"]), 4, "X")
+
+
+def slab(m, rows):
+    """A block of a controller from outlines: (half its width, b0, b1, its corners, a height at (a, b)) each."""
+    return tint(solid("controller", [bent(plan(half, b0, b1, r), h) for half, b0, b1, r, h in rows], m["case"]), m["case"], "pad")
+
+
+def shell(m):
+    """The controller's body: the joystick's block, the middle under the keypad with its rails, the head, the edges over the keypad."""
+    mat, half, rail, (b0, b1), foot = m["case"], L.PAD["half"], L.PAD["rail"], L.PAD["b"], L.PAD["foot"]
+    top, lip, (s0, s1), (low, high, _, inner) = L.BLOCK_TOP, L.LIP_TOP, L.SHOULDER, L.WINDOW
+    flat = lambda c: lambda a, b: c  # noqa: E731
+    under_ = lambda a, b: foot + (L.PAD["front"] - foot) * min(1.0, max(0.0, (s0 - b) / (s0 - b0)))  # noqa: E731
+    (h0, hc), (h1, hd) = L.HEAD
+    head = lambda drop: lambda a, b: min(hc, hc + (hd - hc) * (b - h0) / (h1 - h0)) - drop  # noqa: E731
+    front = b0 + 3.8                                       # the front end slopes back as it rises
+    parts = [slab(m, ((half - 0.6, b0 + 0.6, s0, 2.6, under_), (half, b0 + 0.3, s0, 3.0, flat(-9.4)), (half - 0.3, front - 1.0, s0, 3.0, flat(top - 1.6)), (half - 0.7, front - 0.3, s0, 2.8, flat(top - 0.5)), (half - 1.4, front + 0.6, s0, 2.4, flat(top)))),
+             slab(m, ((half - 0.6, s1, b1 - 0.6, 2.6, flat(foot)), (half, s1, b1, 3.0, flat(-8.0)), (half - 0.3, s1, b1 - 0.4, 3.0, head(1.6)), (half - 0.7, s1, b1 - 0.7, 2.8, head(0.5)), (half - 1.4, s1, b1 - 1.4, 2.4, head(0.0)))),
+             tint(box("rail", -rail, rail, s0 - 1.0, s1 + 1.0, foot, -0.05, mat), mat, "pad")]
+    for way in (-1, 1):
+        line = [(rail, -0.4), (rail - 0.2, 0.9), (rail - 0.9, 1.4), (inner, 0.0), (inner, -0.4)]
+        parts.append(tint(solid("rail", [[(way * a, b, c) for a, c in line] for b in (s0 - 1.0, s1 + 1.0)], mat), mat, "pad"))
+    for line in ([(s0 - 1.0, -0.4), (low, -0.4), (low, lip), (low - 2.7, top), (s0 - 1.0, top)], [(high, -0.4), (s1 + 1.0, -0.4), (s1 + 1.0, head(0.0)(0.0, s1 + 1.0)), (h0, top), (high, 0.0)]):
+        parts.append(tint(prism_x("controller", line, -inner - 0.2, inner + 0.2, mat), mat, "pad"))
+    return [smoothed(diced(p, (), spread(-80.0, 40.0, 24.0)), 42.0) for p in parts]
+
+
+def faces(m, name):
+    """What is printed on a controller: the keypad, its label, the strip across its front end."""
+    low, high, _, inner = L.WINDOW
+    keys = quads("keypad", [([(a, b, 0.02) for a, b in ((-inner, low - 0.4), (inner, low - 0.4), (inner, high + 0.4), (-inner, high + 0.4))], (0, 0, 1))], m["metal"])
+    parts = [printed(diced(keys, (-24.0, 24.0), (-10.0, 12.0, 30.0)), m["metal"], "pad", lambda co: (co.x, co.y))]
+    (h0, hc), (h1, hd) = L.HEAD
+    fall = (hd - hc) / (h1 - h0)
+    b0, b1 = L.LABEL["b"]
+    plate = [(a, b, hc + fall * (b - h0) + ON) for a, b in plan(L.LABEL["half"], b0, b1, L.LABEL["r"])]
+    parts.append(printed(quads("label", [(plate, (0, 0, 1))], m["metal"]), m["metal"], "label", lambda co: (co.x, co.y - b0)))
+    end, (c0, c1) = L.PAD["b"][0], L.TAPE["up"]
+    face = lambda c: end + 0.3 + (c + 9.4) / (L.BLOCK_TOP - 1.6 + 9.4) * 2.5 - ON  # noqa: E731
+    half = L.TAPE["half"]
+    strip_ = quads("tape", [([(-half, face(c0), c0), (half, face(c0), c0), (half, face(c1), c1), (-half, face(c1), c1)], (0, -1, 0))], m["case"])
+    parts.append(printed(strip_, m["case"], name, lambda co: (co.x, co.z - c0 + 0.2)))
+    return parts
+
+
+def mound(m):
+    """The raised ring round the disc and the rubber in it."""
+    parts = [tint(smoothed(lathe("controller", list(L.DISC["mound"]), m["case"], 48), 40.0), m["case"], "pad"), tint(smoothed(lathe("rubber", list(L.DISC["rubber"]), m["case"], 48), 60.0), m["case"], "rubber")]
+    well = [(17.6 * math.cos(2 * math.pi * k / 24), 17.6 * math.sin(2 * math.pi * k / 24), 3.0) for k in range(24)]
+    parts.append(tint(quads("rubber", [(well, (0, 0, 1))], m["case"]), m["case"], "rubber"))
+    for part in parts:
+        part.data.transform(Matrix.Translation((0.0, L.DISC["b"], 0.0)))
+    return parts
+
+
+def stick(m):
+    """The metal disc and the stick screwed into it, the disc's middle the origin."""
+    r, s = L.DISC["r"], L.STICK
+    ring = [(r * math.cos(2 * math.pi * k / 40), r * math.sin(2 * math.pi * k / 40), 0.0) for k in range(40)]
+    parts = [printed(quads("disc", [(ring, (0, 0, 1))], m["metal"]), m["metal"], "disc", lambda co: (co.x, co.y)),
+             tint(lathe("edge", [(r - 0.6, -2.4), (r, -1.6), (r, 0.0)], m["case"], 40), m["case"], "steel")]
+    for name, tone, line, mat in (("collar", "collar", s["collar"], "case"), ("shaft", "steel", s["shaft"], "case"), ("grip", "grip", s["grip"], "case")):
+        parts.append(tint(smoothed(lathe(name, list(line), m[mat], 20), 40.0), m[mat], tone))
+    return join(parts, "stick"), Vector((0.0, L.DISC["b"], L.DISC["top"]))
+
+
+def fire(m, way):
+    """A red fire button along the controller's side, its face shaped for a fingertip."""
+    half, (c0, c1) = L.PAD["rail"] - 0.6, L.FIRE["c"]
+    line = [(half, L.FIRE["b"][0]), *[(L.PAD["half"] + out, b) for b, out in L.FIRE["out"]], (half, L.FIRE["b"][1])]
+    return smoothed(tint(solid("fire", [[(way * a, b, c) for a, b in line] for c in (c0, c1)], m["case"]), m["case"], "red"), 30.0)
+
+
+def controller(m, way):
+    """A controller in its bay; the right one's stick is apart: (what stays, the stick and its place)."""
+    name, frame = ("left", None, "right")[way + 1], docked(way)
+    still = [*shell(m), *faces(m, name), *mound(m), fire(m, -1), fire(m, 1)]
+    part, at = stick(m)
+    if way < 0:
+        part.data.transform(Matrix.Translation(at))
+        still.append(part)
+    else:
+        part.data.transform(frame.to_3x3().to_4x4())
+    for p in still:
+        p.data.transform(frame)
+    return still, (part, frame @ at)
+
+
+def cord(m, way):
+    """A controller's cord: out of its end, coiled behind the console and round to the band's back. A dark core closes the coil's gaps, which
+    would break up into dots in the grid."""
+    c, mat, frame = L.CORD, m["case"], docked(way)
+    end = frame @ Vector((c["exit"], L.PAD["b"][1] - 0.6, -5.6))
+    home = Vector((L.BACK["cords"][(way + 1) // 2], L.DEPTH + 3.0, L.BACK["z"]))
+    line = paced([end, end + Vector((0.0, 7.0, 1.0)), *[Vector(p) for p in L.CORD_PATHS[(way + 1) // 2]], home + Vector((0.0, 8.0, -1.0)), home], c["pitch"] / c["steps"])
+    normal, last, centre = Vector((0.0, 0.0, 1.0)), len(line), []
+    for k, p in enumerate(line):
+        ahead = (line[min(k + 1, last - 1)] - line[max(k - 1, 0)]).normalized()
+        normal = (normal - ahead * normal.dot(ahead)).normalized()
+        r = c["coil"] * smooth(phase(k, 24, 52)) * (1 - smooth(phase(k, last - 62, last - 34)))
+        a = 2 * math.pi * k / c["steps"]
+        centre.append(p + (normal * math.cos(a) + ahead.cross(normal) * math.sin(a)) * r)
+    wire = tint(tube("cord", [*centre[:24:6], *centre[24:last - 34], *centre[last - 34::6]], c["wire"], c["sides"], mat), mat, "cord")
+    collar = tint(smoothed(lathe("cord", [(5.2, 0.0), (5.2, 0.6), (3.4, 4.4), (2.2, 4.8)], mat, 16), 40.0), mat, "cord")
+    collar.data.transform(Matrix.Translation(end) @ Matrix.Rotation(math.radians(-90.0), 4, "X"))
+    return [wire, collar, tint(tube("core", line[46:last - 56:6], c["core"], 8, mat), mat, "core")]
+
+
+# ---- The cartridge ---------------------------------------------------------------------------------------------------------------------
+
+def cartridge(m):
+    """The cartridge, its foot's middle the origin: a black case, its label on its front, its title on its end."""
+    mat, (w, t, h), (lw, lh), (ew, eh) = m["case"], L.CART["size"], L.CART["label"], L.CART["end"]
+    part = box("cartridge", -w / 2, w / 2, -t / 2, t / 2, 0.0, h, mat)
+    bevel(part, 1.8, segments=2, angle=35)
+    parts = [smoothed(tint(part, mat, "cart"), 40.0)]
+    low = h - 3.6 - lh
+    front = quads("front", [([(x, -t / 2 - ON, z) for x, z in ((-lw / 2, low), (lw / 2, low), (lw / 2, low + lh), (-lw / 2, low + lh))], (0, -1, 0))], mat)
+    parts.append(printed(front, mat, "cart", lambda co: (co.x, co.z - low)))
+    end = quads("end", [([(x, y, h + ON) for x, y in ((-ew / 2, -eh / 2), (ew / 2, -eh / 2), (ew / 2, eh / 2), (-ew / 2, eh / 2))], (0, 0, 1))], mat)
+    parts.append(printed(end, mat, "end", lambda co: (co.x, co.y + eh / 2)))
+    return join(parts, "cartridge"), Vector((0.0, sum(L.SLOT["y"]) / 2, L.FRAME["top"] + L.CART["out"] - h))
+
+
+# ---- The light in it -------------------------------------------------------------------------------------------------------------------
+
+WOOD_SIDES = (0.67, 0.58, 0.61)                            # the launcher's light from below reddens the band's front, so its wood is drawn yellower and lighter than it is; its other sides aren't
+
+
+def in_bay(co):
+    """Whether a point of the case is on a bay's floor or walls: with a controller in it, only the narrow gaps round it show."""
+    return L.BLOCK - 0.1 < abs(co.x) < L.CHEEK + 0.1 and co.y > L.RIM - 0.1 and co.z < L.top_at(co.y) - 0.1
+
+
+def lit(objects):
+    """Bakes the way each part faces (colecovision_layout.plastic) over its shade: all of it into the plastic, little into the metal and the
+    keypad. THIN's parts keep off black."""
+    for obj in objects:
+        mesh, name = obj.data, obj.name.split(".")[0]
+        least = THIN.get(name, 0.0)
+        layer, normals = mesh.color_attributes["Shade"], [tuple(n.vector) for n in mesh.corner_normals]
+        for p in mesh.polygons:
+            metal = mesh.materials[p.material_index].name == "metal"
+            tone = WOOD_SIDES if name == "band" and p.normal.y > -0.6 else (1.0, 1.0, 1.0)
+            for i in p.loop_indices:
+                v, open_ = L.plastic(normals[i]), layer.data[i].color[0]
+                v = (0.4 + 0.6 * open_) * (0.8 + 0.2 * v) if metal else max(open_ * v, least)
+                if name == "console" and in_bay(mesh.vertices[mesh.loops[i].vertex_index].co):
+                    v = max(v, 0.72)
+                layer.data[i].color = (*(v * t for t in tone), 1.0)
+
+
+# ---- The focused clip ------------------------------------------------------------------------------------------------------------------
+
+ABOVE = 62.0         # how far over its seat the cartridge waits
+
+
+def cartridge_at(f):
+    """How far the cartridge is over its seat, its turn and its size."""
+    if f < 6 or f >= 226:
+        return 0.0, 0.0, HIDDEN
+    if f < 16:
+        return ABOVE, 0.0, HIDDEN + (1 - HIDDEN) * back_out(phase(f, 6, 15))
+    if f < 30:
+        return ABOVE, 360.0 * smooth(phase(f, 15, 30)), 1.0
+    if f < 44:
+        return ABOVE * (1 - smooth(phase(f, 31, 44))), 0.0, 1.0
+    if f < 202:
+        return 0.0, 0.0, 1.0
+    return ABOVE * ease_out(phase(f, 202, 216)), 0.0, max(HIDDEN, 1 - ease_in(phase(f, 214, 226)))
+
+
+def flaps_down(over):
+    """How far the flaps are pushed down, in degrees, by a cartridge this far over its seat."""
+    foot = L.FRAME["top"] + L.CART["out"] - L.CART["size"][2] + over
+    into, gap = L.SLOT["flap"] - foot, (L.SLOT["y"][1] - L.SLOT["y"][0] - L.CART["size"][1]) / 2
+    return min(90.0, math.degrees(math.atan2(into, gap * 0.8))) if into > 0 else 0.0
 
 
 def timeline(f):
-    above = L.CART["above"]
-    if f < 6 or f >= 222:
-        cart = Pose(z=above, scale=HIDDEN)
-    elif f < 14:
-        cart = Pose(z=above, scale=HIDDEN + (1 - HIDDEN) * back_out(phase(f, 6, 14)))
-    elif f < 30:
-        cart = Pose(z=above + 5.0 * math.sin(math.pi * phase(f, 14, 30)), spin=360.0 * smooth(phase(f, 14, 30)))
-    elif f < 42:
-        cart = Pose(z=above * (1 - ease_in(phase(f, 30, 42))))
-    elif f < 198:
-        cart = Pose(z=1.4 * math.exp(-(f - 42) / 3.0) * abs(math.sin(math.pi * (f - 42) / 5.0)))
-    elif f < 212:
-        cart = Pose(z=above * ease_out(phase(f, 198, 212)))
-    else:
-        cart = Pose(z=above, scale=max(HIDDEN, 1 - ease_in(phase(f, 212, 222))))
-    poses = {"cartridge": cart, "power_light": Pose() if 52 <= f < 192 else Pose(scale=HIDDEN)}
-    poses["power"] = Pose(*(PRESS * 2.2 * max(tap(f, 48), tap(f, 188))))
-    poses["start"] = Pose(*(PRESS * 2.2 * tap(f, 62)))
-    t = phase(f, 72, 178)
-    wave = math.sin(math.pi * t)
-    poses["stick"] = Pose(pitch=18.0 * math.sin(2 * math.pi * 4 * t) * wave, roll=20.0 * math.sin(2 * math.pi * 3 * t
-                                                                                                 + 1.1) * wave)
-    poses["fire1"] = Pose(x=1.6 * max(tap(f, f0) for f0 in (84, 98, 130, 160)))
-    poses["fire2"] = Pose(x=-1.6 * max(tap(f, f0) for f0 in (106, 118, 146, 168)))
-    poses["key5"] = Pose(z=-0.8 * tap(f, 76))
-    return poses
+    over, spin, size = cartridge_at(f)
+    down = flaps_down(over) if size > HIDDEN else 0.0
+    play = smooth(phase(f, 76, 86)) * (1 - smooth(phase(f, 172, 182)))
+    round_ = 2 * math.pi * 3.0 * smooth(phase(f, 76, 182))
+    swing = L.STICK["tip"] * play
+    return {"cartridge": Pose(z=over, spin=spin, scale=size), "flap_front": Pose(pitch=-down), "flap_back": Pose(pitch=down),
+            "power": Pose(*(PRESS * L.POWER["travel"] * max(tap(f, 50), tap(f, 190)))), "start": Pose(*(PRESS * 1.0 * tap(f, 64))),
+            "lamp_lit": Pose() if 54 <= f < 194 else Pose(scale=HIDDEN),
+            "stick": Pose(pitch=swing * math.cos(round_), roll=swing * math.sin(1.5 * round_ + 0.6))}
 
 
-# ---- Main ------------------------------------------------------------------------------------------------------------
+# ---- Main ------------------------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
-    printed = bpy.data.images.load(os.path.join(images, "arcadia_print.png"))
-    m = materials(dict(shell=L.COLOURS["shell"], print="#FFFFFF", wood="#FFFFFF", dark=L.COLOURS["dark"],
-                       cord=L.COLOURS["cord"]), ROUGHNESS, dict(print=printed, wood=printed))
+    atlas = bpy.data.images.load(os.path.join(images, "arcadia_print.png"))
+    m = materials(dict(case=L.COLOURS["case"], metal=L.COLOURS["silver"]), ROUGHNESS, {name: atlas for name in ROUGHNESS})
 
-    fixed_buttons, moving = buttons(m)
-    statics = [console(m)] + fixed_buttons
-    for side in (0, 1):
-        fixed, parts = controller(side, m)
-        statics += fixed + [cord(side, m)]
-        moving.update(parts)
-    whole = smoothed(join(statics, "arcadia"), 35.0)
-    (x0, x1), (y0, y1) = L.SLOT["x"], L.SLOT["y"]
-    seat = Vector(((x0 + x1) / 2, (y0 + y1) / 2, L.HEIGHT - L.CART["inserted"]))
-    moving["cartridge"] = (cartridge(m), seat)
-    finish("arcadia", whole, moving, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Arcadia 2001")
+    still = [case(m), band(m), *under(m), panel(m), slot(m), *sockets(m)]
+    fixed = [cap(m, name) for name in ("reset", "select", "option")] + [lamp(m, "lamp", "ledOff")]
+    for part, at in fixed:
+        part.data.transform(Matrix.Translation(at))
+        still.append(part)
+    parts = {"cartridge": cartridge(m), "flap_front": flap(m, 1), "flap_back": flap(m, -1), "power": power(m), "start": cap(m, "start"), "lamp_lit": lamp(m, "lamp_lit", "ledOn", 0.12)}
+    for way in (-1, 1):
+        lying, free = controller(m, way)
+        still += [*lying, *cord(m, way)]
+        if way > 0:
+            parts["stick"] = free
+    for part, at in parts.values():
+        part.location = at
+    apart = ("cartridge", "lamp_lit")
+    seated = [part for name, (part, _) in parts.items() if name not in apart]
+    shade(still + seated, still + seated, reach=24.0, strength=0.8, rays=64, ground=L.GROUND)
+    bare = [parts[name][0] for name in apart]
+    shade(bare, bare, strength=0.0)
+    lit(still + seated + bare[:1])
+    whole = join(still, "arcadia")
+    finish("arcadia", whole, parts, timeline, L.LENGTH, L.YAW, L.PITCH, out, "Arcadia 2001", shaded=True)
 
 
 if __name__ == "__main__":

@@ -2,18 +2,19 @@
 screens), vic20_video.py (which draws the card's video), vic20_tv.py (which builds the television) and vic20.py (which
 builds the rest). Plain Python: Blender's Python imports it too.
 
-The set: a Commodore VIC-20 in front, a portable television behind it. The VIC-20 is the later model, with the rainbow on
-its badge and a round power socket. It is measured from six of the BnF's photographs of its own (serial WG C 208488;
-Collection Charles Cros, public domain on Wikimedia Commons), their cameras solved together (medians 0.2 to 0.5 mm) and
-scaled by the keys' 19.05 mm pitch: 405 by 205 mm, where two museums record 403 by 204. The keyboard is the Commodore
-64's part, so its rows come from commodore_64_layout.py; the case is like the 64's but shallower and lower than that
+The set: a Commodore VIC-20 in front, a portable television behind it on monitor_stand.py's plain stand. The VIC-20 is the
+later model, with the rainbow on its badge and a round power socket. It is measured from six of the BnF's photographs of its
+own (serial WG C 208488; Collection Charles Cros, public domain on Wikimedia Commons), their cameras solved together (medians
+0.2 to 0.5 mm) and scaled by the keys' 19.05 mm pitch: 405 by 205 mm, where two museums record 403 by 204. The keyboard is the
+Commodore 64's part, so its rows come from commodore_64_layout.py; the case is like the 64's but shallower and lower than that
 file's, so its outline, its deck and the keys' places down it are its own. The television is the one behind a VIC-20 in a
-photograph of a school science project of the mid-1980s (CC BY, only measured), scaled by that computer, and the cartridge is
-from a photograph of a VIC-1212, scaled by its 22 contacts' 3.96 mm pitch.
+photograph of a school science project of the mid-1980s (CC BY, only measured), sized by that computer and its tube (TV), and
+the cartridge is from a photograph of a VIC-1212, scaled by its 22 contacts' 3.96 mm pitch.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the bottom of its case. Its
 deck slopes: a place on it is (x, s, h), s up the slope from y = 0 and h off it (`deck_point`). The television has its own
-frame, x from its front's middle, y back from its face, z up from the table, its real size; TV["scale"] shrinks it.
+frame, x from its front's middle, y back from its face, z up from its foot, drawn 418 wide; TV["scale"] brings it to its
+real size.
 
 The words and the keys' legends are vic20_lettering.svg (`outlines`), traced from the same photographs. Everything printed
 is one texture (ATLAS square, REGIONS); `screen` is the glass with the start-up screen, the video's first frame (SCREEN_PX,
@@ -28,6 +29,7 @@ import os
 import re
 
 import commodore_64_layout as C64
+import monitor_stand
 
 # ---- The computer ----------------------------------------------------------------------------------------------------
 WIDTH, DEPTH, HEIGHT = 405.4, 205.2, 66.7
@@ -100,8 +102,10 @@ CART = dict(width=134.7, depth=73.3, height=15.0, slope=3.4, shoulder=10.0, labe
 CART_AT = (88.0, 180.0, 10.9)                   # where it sits in the port: its front's middle, at its foot
 
 # ---- The television --------------------------------------------------------------------------------------------------
+# How far behind the computer it stood isn't known, which leaves its width between 420 and 485 mm. At 435 its picture is 335 corner to
+# corner, as a 13 or 14-inch tube's is, and the photograph still fits: hence the scale.
 TV = dict(
-    scale=0.76, at=(-14.0, 299.0),              # its face's middle, in the computer's (x, y)
+    scale=1.04,
     width=418.0, z=(8.0, 286.0), r=13.0, face=26.0,             # its white front, and how deep it goes back
     bezel=(-186.0, 107.0, 31.0, 259.0), band=8.0,               # the dark frame let into it, (x0, x1, z0, z1), and its width
     glass=(-174.0, 90.0, 39.0, 246.0), recess=17.0, bulge=9.0, corner=16.0,
@@ -109,11 +113,14 @@ TV = dict(
     volume=(180.0, 123.0, 5.0, 7.0), speaker=(167.0, 64.0, 41.0),
     case=(202.0, 16.0, 279.0, 118.0), tail=(150.0, 34.0, 250.0, 158.0))      # the dark case behind it, then its tail:
 #                                                             half its width, from z to z, how far back it goes
+STAND_HIGH = 44.0                               # the stand it's on
+TV_AT = (0.0, 310.0, STAND_HIGH)                # its face's middle, in the computer's (x, y, z): clear of the cartridge as it goes in
 
 COLOURS = dict(case="#C4BE9F", front="#BCC1A0", key="#30281C", fkey="#B99A64", badge="#26231F", ink="#E9E6DC", dark="#131312",
                well="#15110D", port="#25272A", lit="#FF2A2A", unlit="#6A1414", connector="#1F5563", board="#26362B",
                gold="#C79A45", cart="#B3B09B", label="#C0BCA4", tan="#C08A3E", brown="#2A1D16", face="#BDBCAE",
-               tv_front="#BCC6A6",               bezel="#181C1A", wall="#5B5D5A", tv_case="#2F2B27", chrome="#8C8F8E", knob="#141414")
+               tv_front="#BCC6A6",               bezel="#181C1A", wall="#5B5D5A", tv_case="#2F2B27", chrome="#8C8F8E", knob="#141414",
+               shelf=monitor_stand.COLOUR)
 RAINBOW = ("#CF3A33", "#DD7A2C", "#E6D04A", "#4E9E63", "#4A7FD0")
 
 ATLAS = 2048

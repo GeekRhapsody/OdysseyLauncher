@@ -1,5 +1,6 @@
-"""The portable television behind the console theme's ZX Spectrum (zx_spectrum.py): a real one's shape, a Sylvania's,
-without its name (zx_spectrum_layout.py's TV has its measurements and where they come from). Blender's Python.
+"""The portable television behind the console theme's ZX Spectrum (zx_spectrum.py) and Electron (electron.py): a real one's
+shape, a Sylvania's, without its name (zx_spectrum_layout.py's TV has its measurements and where they come from). Blender's
+Python.
 
 The grey frame, leaning in from its full size to its face; the wood-grain cabinet behind it and the dark tail; the mask
 sunk into the face, its opening sloping in to the tube's outline, and the tube's curved glass, which wears the card's
@@ -71,7 +72,7 @@ def cabinet(mat):
 
 
 def television(mat, video):
-    """The set, its front's middle at TV["at"] on the table, at TV["scale"] of its size: its parts, and its glass."""
+    """The set at its real size, its front's middle at the origin: its parts, and its glass."""
     half, out, high = T["lip"]
     ledge = tint(box("ledge", -half, half, -out, 6.0, 0.0, high, mat), mat, "frame")
     bevel(ledge, 3.0, segments=2)
@@ -87,8 +88,4 @@ def television(mat, video):
     gw, gh = T["glass"]
     glass = curved("glass", gw, gh, T["bulge"], lambda a, b: (a, 1 - b), video, 16, 12)
     glass.data.transform(Matrix.Translation(Vector((0.0, T["recess"], (T["opening"][1] + T["opening"][2]) / 2))))
-    place = Matrix.Translation(Vector((*T["at"], 0.0))) @ Matrix.Scale(T["scale"], 4)
-    parts = [cabinet(mat), ledge, tail, knob]
-    for obj in parts + [glass]:
-        obj.data.transform(place)
-    return parts, glass
+    return [cabinet(mat), ledge, tail, knob], glass

@@ -1,12 +1,12 @@
-"""The console theme's Oric system model (godot/themes/console/models/systems/oric.glb): an Oric Atmos in front of a small television
-and a cassette recorder, its start-up screen on the glass.
+"""The console theme's Oric system model (godot/themes/console/models/systems/oric.glb): an Oric Atmos in front of a portable
+television on a plain stand, a cassette recorder beside it, its start-up screen on the glass.
 
 Built in Blender from the real machine's measurements (oric_layout.py has them, and the photographs they come from), in the frame of the
 Atmos's deck, which slopes up to its back. Its black top is a round-edged shell with the deck raised on it; its keys stand in an opening
 cut to their rows' outline, each a skirt leaning in to a dished top, SHIFT's and RETURN's tops standing on a wider step. Under it the red
 tray shows as a band all round, over the deep box that props its back up. The shiny inlay, the loudspeaker's holes, the badge, the moulded
-words and the sockets are printed. oric_devices.py makes the recorder and the television. relief.shade() bakes how much of the sky each
-corner sees. The printing is one texture drawn by oric_print.py, with the glass's still.
+words and the sockets are printed. oric_devices.py makes the recorder and the television, monitor_stand.py the stand. relief.shade() bakes
+how much of the sky each corner sees. The printing is one texture drawn by oric_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/oric.mp4, drawn by oric_video.py), starting it again each time the clip loops
@@ -36,6 +36,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import monitor_stand  # noqa: E402
 import oric_layout as L  # noqa: E402
 import plugs  # noqa: E402
 from amiga import rounded, solid  # noqa: E402
@@ -44,11 +45,12 @@ from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from commodore_64 import dished, tap  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join, prism_x  # noqa: E402
 from oric_devices import cassette, lid, piano, printed, recorder, television, tint  # noqa: E402
+from pc98 import evened  # noqa: E402
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid, tube  # noqa: E402
 
-TILT_YAW = -14.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 42.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 37.0    # degrees about the horizontal: the top tips up towards the viewer
 
 PRESSED = {key for key, _ in L.COMMAND} | {"shift", "return", "space", "left", "down", "up", "right"}
 SLOPE = math.radians(L.TILT)
@@ -178,26 +180,27 @@ def timeline(f):
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
 
-def stand(parts, name, scale=1.0):
+def stand(parts, name):
     """Parts of one of the machines moved to its place in the set."""
     for part in parts:
-        part.data.transform(Matrix.Translation(L.AT[name]) @ Matrix.Scale(scale, 4))
+        part.data.transform(Matrix.Translation(L.AT[name]))
     return parts
 
 
 def lead(mat):
-    """The recorder's lead: from the Atmos's TAPE socket round to its EAR and MIC sockets, on its left side."""
+    """The recorder's lead: from the Atmos's TAPE socket, under the stand's shelf, round to its EAR and MIC sockets, on its left side."""
     black = lambda o: tint(o, mat, "dark")  # noqa: E731
     x, down = L.SOCKETS["tape"]
     s = 143.6
     port, up = Vector(L.place(x, s, -17.0 - down)), Vector((0.0, -math.sin(SLOPE), math.cos(SLOPE)))
     plug, end, way = plugs.place(*plugs.din(black, black, 5.0), mat, port, (0.0, math.cos(SLOPE), math.sin(SLOPE)), up)
     rx, ry, _ = L.AT["recorder"]
-    parts, gap = plug, rx - 3.4
+    parts, gap, back = plug, rx - 5.0, L.AT["tv"][1]
     for k, at in enumerate(L.RECORDER["jacks"]):
         jack = tube("jack", [Vector((rx + 0.5, ry + at, 15.0)), Vector((rx - 5.0, ry + at, 15.0))], 2.6, mat, 8)
-        path = [end, end + way * 2.0, Vector((x - 7.0, ry - 13.0, 13.0)), Vector((x - 22.0, ry - 8.0, 3.0)), Vector((gap - 1.0, ry + 4.0, 2.2)),
-                Vector((gap - k * 1.8, ry + 40.0, 2.2)), Vector((gap - k * 1.8, ry + at - 22.0, 2.6)), Vector((rx - 5.0, ry + at, 15.0))]
+        path = [end, end + way * 2.0, Vector((x + 7.0, back + 4.0, 20.0)), Vector((x + 24.0, back + 2.0, 4.0)), Vector((x + 70.0, back - 5.0, 2.2)),
+                Vector((gap - 16.0, back - 11.0, 2.2)), Vector((gap - k * 1.8, back - 22.0, 2.2)), Vector((gap - k * 1.8, ry + at + 20.0, 3.0)),
+                Vector((rx - 5.0, ry + at, 15.0))]
         parts += [tint(jack, mat, "dark"), tint(tube("lead", [Vector(p) for p in curve(path, 5)], 1.4, mat, 6), mat, "dark")]
     return parts
 
@@ -213,6 +216,7 @@ def main():
     mat = m["print"]
 
     whole = [smoothed(part, 35.0) for part in case(mat)]
+    tray = whole[2]
     moving = {}
     for key in L.KEYS:
         cap = key_solid(key, mat)
@@ -226,8 +230,10 @@ def main():
     whole += [smoothed(part, 35.0) for part in feet(mat) + lead(mat)]
     whole += stand([smoothed(part, 35.0) for part in recorder(mat)], "recorder")
     set_, glass = television(mat, m["video"])
-    whole += stand([smoothed(part, 35.0) for part in set_], "tv", L.TV_SCALE)
-    stand([glass], "tv", L.TV_SCALE)
+    whole += stand([smoothed(part, 35.0) for part in set_], "tv")
+    stand([glass], "tv")
+    shelf = monitor_stand.stand(2 * L.TV["half"], L.TV["tail"][3], L.STAND_HIGH, L.AT["tv"][:2], mat)
+    whole.append(smoothed(tint(shelf, mat, "shelf"), 35.0))
 
     parts = {name: (obj, Vector()) for name, obj in moving.items()}
     at = Vector(L.AT["recorder"])
@@ -251,6 +257,7 @@ def main():
     # The lid overlaps the edge of the well it lies on, and would blacken the plate round it.
     shade(solids, [part for part in solids if part is not flap], reach=60.0, strength=0.8, ground=0.0)
     shade([glass, tape], [], strength=0.0)
+    evened(tray, 1.0, lambda c, n: n.y < -0.3)                   # a pixel high in the grid: shaded towards the table, it would break into dashes
     parts["cassette"] = (tape, seat, "lid")                     # it rides in the lid
     finish("oric", join(whole + [glass], "oric"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Oric", shaded=True)
 

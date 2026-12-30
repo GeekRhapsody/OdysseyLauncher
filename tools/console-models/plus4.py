@@ -1,19 +1,20 @@
-"""The console theme's Commodore Plus/4 system model (godot/themes/console/models/systems/plus4.glb): a Plus/4 with a small
-Commodore monitor and a 1531 Datassette behind it, its start-up screen on the glass.
+"""The console theme's Commodore Plus/4 system model (godot/themes/console/models/systems/plus4.glb): a Plus/4 in front of
+a Commodore monitor on a plain stand, a 1531 Datassette beside it, its start-up screen on the glass.
 
 Built in Blender from the real machine's measurements (plus4_layout.py has them, and the photographs they come from). The top half
 is a flat border round a raised part, whose deck slopes up to the chamfer the function keys lie on and to the block behind it; its
-48 cooling fins stand out of the block and run down its back. The lower half stands out in front as a lip and shows as a band round
-the sides, sloping in to the narrower base. The keys stand in an opening cut to their rows' outline, each tapering from its skirt to
-a dished top; the cursor keys are arrows standing off the deck. The badge, the groove between the halves, the line round the keys and
-the sockets are printed. plus4_devices.py makes the Datassette and the monitor. relief.shade() bakes how much of the sky each corner
-sees. The printing is one texture drawn by plus4_print.py, with the glass's still.
+48 cooling fins stand out of the block and run down its back. The lower half stands out in front as a lip and shows as a band
+round the sides, sloping in to the narrower base. The keys stand in an opening cut to their rows' outline, each tapering from its
+skirt to a dished top; the cursor keys are arrows standing off the deck. The badge, the groove between the halves, the line round
+the keys and the sockets are printed. plus4_devices.py makes the Datassette and the monitor, monitor_stand.py the stand.
+relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by plus4_print.py, with the glass's
+still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/plus4.mp4, drawn by plus4_video.py), starting it again each time the clip
 loops (A6 Card videos); otherwise, and where there's no decoder, it shows its own texture, the start-up screen.
 
-A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the left end towards the viewer,
+A node tree (card.finish()): the root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer,
 the top tipped up; then the model spec's fit) holding the set; the set holding the lid, and in it the cassette (seated, shrunk to
 nothing), the Datassette's keys and the computer's keys that the clip presses.
 
@@ -39,6 +40,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import monitor_stand  # noqa: E402
 import plugs  # noqa: E402
 import plus4_layout as L  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
@@ -46,12 +48,13 @@ from card import curve, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from commodore_64 import dished, tap  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join, new_object, prism_x  # noqa: E402
+from pc98 import evened  # noqa: E402
 from plus4_devices import cassette, datassette, lid, monitor, piano, printed, tint  # noqa: E402
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid, tube  # noqa: E402
 
-TILT_YAW = 12.0      # degrees about the vertical: its left end comes towards the viewer
-TILT_PITCH = 39.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 36.0    # degrees about the horizontal: the top tips up towards the viewer
 
 W, U = L.W, L.U
 PRESSED = {"l", "o", "a", "d", "return", "cbm", "r", "u", "n"}
@@ -80,7 +83,7 @@ def top_half(mat):
     tint(tint(body, mat, "case"), mat, "front", lambda c, n: n.y < -0.7)
     ends(body, mat)
     from_above(body, mat, lambda c, n: n.z > 0.45)
-    tint(body, mat, "groove", lambda c, n: 161.0 < c.y and abs(c.x) < 144.5 and c.z < L.block_z(c.y) - 0.6 and n.z > 0.3)
+    tint(body, mat, "hollow", lambda c, n: 161.0 < c.y and abs(c.x) < 144.5 and c.z < L.block_z(c.y) - 0.6 and n.z > 0.3)
     return tint(body, mat, "well", lambda c, n: abs(c.x) < 153.4 and 20.9 < c.y < 122.8 and c.z < L.deck_z(c.y) - 0.3 and c.z > 18.0)
 
 
@@ -291,21 +294,21 @@ def timeline(f):
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
 
-def stand(parts, name, scale=1.0):
+def stand(parts, name):
     """Parts of one of the machines moved to its place in the set."""
     for part in parts:
-        part.data.transform(Matrix.Translation(L.AT[name]) @ Matrix.Scale(scale, 4))
+        part.data.transform(Matrix.Translation(L.AT[name]))
     return parts
 
 
 def lead(mat):
-    """The Datassette's lead, from its back round to its plug in the computer's CASSETTE socket."""
+    """The Datassette's lead, from its plug in the computer's CASSETTE socket, under the stand's shelf and in front of its leg, to its back."""
     black = lambda o: tint(o, mat, "dark")  # noqa: E731
     dx, dy, _ = L.AT["deck"]
     plug, end, back = plugs.place(*plugs.din(black, black, 4.6), mat, (83.8, L.REAR - 1.8, 17.4), (0.0, 1.0, 0.0))
-    gap = dx - 3.4                                              # between the monitor and the Datassette, and round behind it
-    path = [end, end + back * 7.0, Vector((62.0, L.DEPTH + 14.0, 5.0)), Vector((gap + 6.0, dy - 5.0, 3.0)), Vector((gap, dy + 22.0, 3.0)),
-            Vector((gap, dy + 110.0, 3.0)), Vector((dx + 14.0, dy + 156.0, 6.0)), Vector((dx + 26.0, dy + 147.0, 12.0))]
+    x, behind = dx + 26.0, dy + L.DECK["size"][1] + 6.5
+    path = [end, end + back * 6.0, Vector((96.0, end.y + 7.0, 5.0)), Vector((122.0, behind + 14.0, 3.0)), Vector((152.0, behind + 3.0, 3.0)),
+            Vector((x - 22.0, behind, 3.0)), Vector((x - 6.0, behind, 5.0)), Vector((x, behind - 3.0, 10.0)), Vector((x, dy + 147.0, 12.0))]
     return plug + [tint(tube("lead", [Vector(p) for p in curve(path, 5)], 2.1, mat, 6), mat, "dark")]
 
 
@@ -325,12 +328,15 @@ def main():
                                               + power_light(mat) + lead(mat)] + static
     whole += stand([smoothed(part, 35.0) for part in datassette(mat)], "deck")
     set_, glass = monitor(mat, m["video"])
-    whole += stand([smoothed(part, 35.0) for part in set_], "monitor", L.MONITOR_SCALE)
-    stand([glass], "monitor", L.MONITOR_SCALE)
+    whole += stand([smoothed(part, 35.0) for part in set_], "monitor")
+    stand([glass], "monitor")
+    shelf = monitor_stand.stand(2 * L.MONITOR["half"], L.MONITOR["tail"][3], L.STAND_HIGH, L.AT["monitor"][:2], mat)
+    whole.append(smoothed(tint(shelf, mat, "shelf"), 35.0))
 
     parts = {name: (smoothed(obj, 35.0), Vector()) for name, obj in moving.items()}
     place = Vector(L.AT["deck"])
-    for name, (obj, at) in piano(mat).items():
+    levers = piano(mat)
+    for name, (obj, at) in levers.items():
         if name in ("PLAY", "STOP", "EJECT"):
             obj.location = place + at
             parts[name.lower()] = (smoothed(obj, 35.0), place + at)
@@ -350,6 +356,9 @@ def main():
     solids = whole + [obj for name, (obj, _) in parts.items()]
     shade(solids + comb, solids, reach=60.0, strength=0.8, ground=0.0)
     shade([glass, tape], [], strength=0.0)
+    # Two pixels from fin to fin in the grid, and less than one from key to key on the Datassette: darker gaps would be dots there.
+    for obj in comb + [obj for obj, _ in levers.values()]:
+        evened(obj, 0.9, lambda c, n: abs(n.x) > 0.5)
     parts["cassette"] = (tape, seat, "lid")                     # it rides in the lid
     finish("plus4", join(whole + comb + [glass], "plus4"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "Commodore Plus/4", shaded=True)
 
