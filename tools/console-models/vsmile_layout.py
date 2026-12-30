@@ -102,6 +102,15 @@ def front_y(x):
     return FRONT - FRONT_WAVE * math.cos(2 * math.pi * x / FRONT_PITCH)
 
 
+def lid_front():
+    """The lid's front edge from its right side to its left, round its corners and in at its notch: (x, y)."""
+    x, y, r = LID["x"], LID["front"], LID["r"]
+    half, deep = LID["notch"]
+    corner = [(x - r * (1 - math.cos(a)), y + r * (1 - math.sin(a))) for a in [math.pi / 2 * k / 6 for k in range(7)]]
+    notch = [(half * (1 - k / 8), y + deep * math.sin(math.pi * k / 16) ** 0.8) for k in range(17)]
+    return corner + notch + [(-u, v) for u, v in reversed(corner)]
+
+
 def fold_y(x):
     """Where the panel ends under the pocket."""
     return min(POCKET["lip"] - 0.8, 25.4 - 5.1 * math.cos(2 * math.pi * x / FRONT_PITCH))
@@ -181,7 +190,7 @@ def outlines(name):
     return [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z") if loop]
 
 
-COLOURS = dict(orange="#EE741A", floor="#E26C16", line="#D66311", well="#5A2A10", blue="#4A59C0", port="#353F92", dark="#15151F", lid="#56204F", ripple="#3A2C96", rim="#3F42A8", restart="#F2562A",
+COLOURS = dict(orange="#EE741A", floor="#E26C16", line="#D66311", well="#5A2A10", blue="#4A59C0", port="#353F92", dark="#15151F", lid="#491D4A", ripple="#612A62", rim="#331535", restart="#F2562A",
                silver="#BDC1C6", metal="#8E939B", glass="#1C2348", glow="#B9E636", sun="#F9DA3A", yellow="#F8CE2C", word="#FBB41E", sky="#62B0E4", white="#F4F4F6", ball="#7772C4", cord="#7A76C8", cart="#8E8ADA",
                red="#9E1B2A", yellowOff="#B9A41C", blueOff="#1C3C98", green="#137A3C", redOn="#FF4A5C", yellowOn="#FFE94A", blueOn="#5AA8FF", greenOn="#5CF27E", violet="#8C7CC8", tag="#1B2C6E")
 

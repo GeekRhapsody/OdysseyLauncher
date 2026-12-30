@@ -5,7 +5,7 @@ One image, laid out as vsmile_layout.REGIONS says, each region in millimetres as
 and its name), RESTART's word, the joystick's plate from above (its buttons, ENTER and the three small ones), the Smartridge's face (a made-up game
 from tools/made-up-games on its label), the lit buttons, and swatches. V.SMILE and vtech are vsmile_lettering.svg, public domain; the small words
 are near fonts, the mascot is drawn here. Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python
-(Pillow, numpy):
+(Pillow, numpy, scipy):
 
     python tools/console-models/vsmile_print.py artifacts/made-up-games <out folder>
 """
@@ -16,6 +16,7 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
+from scipy.ndimage import distance_transform_edt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import screens_print as S  # noqa: E402
@@ -29,6 +30,7 @@ from windows_pc_print import FONTS, Region  # noqa: E402
 C = {name: rgb(hex_) for name, hex_ in L.COLOURS.items()}
 GAME = ("Budling - Sky Garden (Europe)", "n64")   # the friendliest of the made-up games, as a learning game
 SMALL = "trebucbd.ttf"
+GLINT = (150, 118, 176)                           # the light on the lid's ripples
 SPACED = " ".join("TV LEARNING SYSTEM")
 
 
@@ -127,16 +129,24 @@ def front():
 
 
 def lid():
-    """The smoked lid: its moulded ripples, the blue its edge shows, its name."""
+    """The smoked lid: one dark purple, its moulded ripples only a little lighter along their crests, thinner and wider apart the further out they
+    run, a few glints on them, the dark of its thick edge all round it and its notch, and its name."""
     x0, x1, y0, y1 = L.VIEWS["lid"]
     v = View("lid", C["lid"])
     w, h = v.reg.img.size
     x, y = np.meshgrid(np.linspace(x0, x1, w), np.linspace(y1, y0, h))
     r = np.hypot(x, (y - 120.0) * 1.06)
-    wave = (0.5 + 0.5 * np.cos(2 * np.pi * r / 6.2)) ** 1.6 * np.clip(r / 14.0, 0.25, 1.0)
-    edge = np.clip((np.abs(x) - (L.LID["x"] - 3.0)) / 3.0, 0, 1) + np.clip((y - 206.0) / 14.0, 0, 1) + np.clip((L.LID["front"] + 2.4 - y) / 2.4, 0, 1)
-    t = np.clip(0.95 * wave + 0.9 * edge, 0, 1)[..., None]
-    pixels = np.array(C["lid"]) * (1 - t) + (np.array(C["ripple"]) * 0.45 + np.array(C["rim"]) * 0.55) * t
+    turns = np.log1p(r * 0.05 / 6.4) / 0.05                 # the ripples' pitch: 6.4 mm at their middle, a twentieth more for each one out
+    crest = (0.5 + 0.5 * np.cos(2 * np.pi * turns)) ** 3 * np.interp(r, (0.0, 12.0, 45.0, 115.0), (0.3, 1.0, 0.8, 0.35))
+    pixels = np.array(C["lid"]) + (np.array(C["ripple"], float) - C["lid"]) * crest[..., None]
+    angle = np.degrees(np.arctan2(y - 120.0, x))
+    glint = sum(np.exp(-((angle - a) / 5.0) ** 2 - ((r - far) / 9.0) ** 2) * power for a, far, power in ((133.0, 46.0, 0.5), (126.0, 64.0, 0.4), (141.0, 78.0, 0.45), (84.0, 58.0, 0.25)))
+    pixels += (np.array(GLINT, float) - pixels) * (glint * crest)[..., None]
+    outline = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(outline).polygon([v.p(L.LID["x"], y1), *(v.p(*q) for q in L.lid_front()), v.p(-L.LID["x"], y1)], fill=255)
+    inwards = distance_transform_edt(np.asarray(outline)) / v.reg.sx
+    dark = np.clip(2.0 - inwards / 1.5, 0, 1) + np.clip((y - 204.0) / 26.0, 0, 0.5)
+    pixels += (np.array(C["rim"], float) - pixels) * np.clip(dark, 0, 1)[..., None]
     v.reg.img.paste(Image.fromarray(pixels.clip(0, 255).astype("uint8")).convert("RGBA"))
     logo(v, -38.3, 135.9, 1.085)
     v.word(SPACED, 2.1, -9.8, 121.8, C["white"], 0.0, 1.17)

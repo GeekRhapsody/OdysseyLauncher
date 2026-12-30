@@ -43,6 +43,7 @@ ROUGHNESS = dict(case=0.42, lid=0.16, cord=0.5)
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 P = L.PAD
 ON = 0.12                                                  # how far a lit dome stands over the dark one
+LID_LEAST = 0.9                                            # the least of its colour the lid shows: darker, its thin side breaks into dots in the grid
 
 
 def tint(obj, mat, tone):
@@ -257,12 +258,9 @@ def lid(m):
         a = (s - y) / r
         return x, y + (r + h) * math.sin(a), L.TOP - r + (r + h) * math.cos(a)
 
-    half, deep = q["notch"]
-    corner = [(q["x"] - q["r"] * (1 - math.cos(a)), q["front"] + q["r"] * (1 - math.sin(a))) for a in [math.pi / 2 * k / 6 for k in range(7)]]
-    front = [(half * (1 - k / 8), q["front"] + deep * math.sin(math.pi * k / 16) ** 0.8) for k in range(17)]
     side = [(q["x"], q["front"] + q["r"] + (flat(q["x"]) + bent - q["front"] - q["r"]) * k / 12) for k in range(1, 12)]
     end = [(x, flat(x) + bent) for x in [q["x"] * (1 - k / 20) for k in range(41)]]
-    rim = list(reversed(side)) + corner + front + [(-x, y) for x, y in reversed(corner)] + [(-x, y) for x, y in side]
+    rim = list(reversed(side)) + L.lid_front() + [(-x, y) for x, y in side]
     rim += list(reversed(end))
     sheet = Sheet()
     inner = [(x * (1 - 1 / 90.0), y + (150.0 - y) / 60.0) for x, y in rim]
@@ -457,10 +455,10 @@ def lit(objects):
     """Bakes a little of the way each part faces over its shade: what looks up keeps its colour, what looks aside or down loses some, or the
     bright plastic burns out to one flat orange."""
     for obj in objects:
-        layer = obj.data.color_attributes["Shade"]
+        layer, least = obj.data.color_attributes["Shade"], LID_LEAST if obj.name == "lid" else 0.0
         for corner, normal in zip(layer.data, obj.data.corner_normals):
             up = 0.5 + 0.5 * normal.vector.z
-            corner.color = (*(corner.color[0] * (0.74 + 0.26 * up ** 1.3),) * 3, 1.0)
+            corner.color = (*(max(least, corner.color[0] * (0.74 + 0.26 * up ** 1.3)),) * 3, 1.0)
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------------------------
