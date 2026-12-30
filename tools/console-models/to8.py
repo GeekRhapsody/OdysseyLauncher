@@ -6,7 +6,7 @@ whose slope runs unbroken up its front and its left end; the keys are sunk in it
 the back half stands a flat cover with the vents, the blue and black strip and the cartridge lid. The lower shell is a rim that comes down
 round the drive, over a narrower box with the sockets. Each key is a dished cap, or for the wide ones a low step with a cap on it. The vents,
 the lid's gap, the sockets and the line between the shells are printed: cut ones would break up in the grid. to8_devices.py makes the monitor
-and the floppy. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by to8_print.py, with the
+on its stand and the floppy. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by to8_print.py, with the
 glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the theme's
@@ -47,8 +47,8 @@ from relief import shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 from to8_devices import floppy, monitor, printed, tint  # noqa: E402
 
-TILT_YAW = -27.0     # degrees about the vertical: its right end, with the drive, comes towards the viewer
-TILT_PITCH = 38.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -24.0     # degrees about the vertical: its right end, with the drive, comes towards the viewer
+TILT_PITCH = 35.0    # degrees about the horizontal: the top tips up towards the viewer
 SLOPE, LEAN = math.radians(L.TILT), math.radians(L.LEAN)
 DECK = Matrix.Translation((0.0, L.DECK[0], L.DECK[1])) @ Matrix.Rotation(SLOPE, 4, "X")
 PRESSED = ("B", "space", "up", "down", "right")

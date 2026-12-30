@@ -150,7 +150,7 @@ model = "models/systems/moto.glb"              # built by tools/console-models/m
 video = "videos/moto.mp4"                      # the television's screen while the clip plays (moto_video.py)
 
 [systems.to8]
-model = "models/systems/to8.glb"               # built by tools/console-models/to8.py: Thomson's TO8D, the TO8 with a disk drive in its right end, in front of Thomson's MC 9J-936 colour monitor; its focused clip slides a 3.5-inch disk (a made-up game) into the drive, starts it with B from the start screen and flies it with the arrow keys, then lets the disk out and presses INIT
+model = "models/systems/to8.glb"               # built by tools/console-models/to8.py: Thomson's TO8D, the TO8 with a disk drive in its right end, in front of Thomson's MC 9J-936 colour monitor on a plain stand; its focused clip slides a 3.5-inch disk (a made-up game) into the drive, starts it with B from the start screen and flies it with the arrow keys, then lets the disk out and presses INIT
 video = "videos/to8.mp4"                       # the monitor's screen while the clip plays (to8_video.py)
 
 [systems.samcoupe]

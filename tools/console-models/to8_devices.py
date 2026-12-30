@@ -10,6 +10,7 @@ import to8_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured, smoothed
 from mega_drive_cartridge import bevel, boolean, box
+from monitor_stand import stand
 from retro_pc_kit import barrel, grid
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
@@ -67,7 +68,7 @@ def shell(mat):
 
 
 def monitor(mat, video):
-    """The monitor at its place in the set: its parts, and its glass."""
+    """The monitor on its stand: their parts, and its glass."""
     front, hood, low, tall = shell(mat)
     for part in (front, hood, low, tall):
         tint(part, mat, "shellside")
@@ -82,7 +83,7 @@ def monitor(mat, video):
     for part in (front, frame):
         printed(part, mat, "monitor", -half, high, 2 * half, high, lambda co: (co.x, co.z), lambda c, n: n.y < -0.5)
     x0, x1, z0, z1 = M["glass"]
-    inside = lambda c, n: x0 - 13 < c.x < x1 + 13 and z0 - 13 < c.z < z1 + 13 and c.y > 0.2 - f["out"]  # noqa: E731
+    inside = lambda c, n: x0 - 13 < c.x < x1 + 13 and z0 - 13 < c.z < z1 + 13 and c.y > 0.1 - f["out"]  # noqa: E731
     tint(frame, mat, "funnel", inside)
     y0, y1, z = M["ribs"]
     grid(tall, z, "z")                                          # so that the ribs end at the shoulders
@@ -95,8 +96,10 @@ def monitor(mat, video):
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, recess + 1.6, (z0 + z1) / 2))))
     parts = [smoothed(part, 38.0) for part in [front, hood, low, tall, frame] + knobs]
     for part in parts + [glass]:
-        part.data.transform(Matrix.Translation(L.AT) @ Matrix.Scale(L.MONITOR_SCALE, 4))
-    return parts, glass
+        part.data.transform(Matrix.Translation((L.AT[0], L.AT[1], L.AT[2] + L.STAND_HIGH)))
+    front, back = -f["out"], M["middle"]["y"][-1]
+    shelf = stand(2 * half, back - front, L.STAND_HIGH, (L.AT[0], L.AT[1] + front), mat)
+    return parts + [smoothed(tint(shelf, mat, "shelf"), 38.0)], glass
 
 
 CIRCLE = [(x, z) for x, z in rounded(0.0, 0.0, 2.0, 2.0, 0.999, 3)]

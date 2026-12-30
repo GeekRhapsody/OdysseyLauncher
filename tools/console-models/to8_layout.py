@@ -11,14 +11,16 @@ photographs (gamopat-forum.com) and the drawing on its manual's cover (medians 1
 
 Millimetres. The computer: x from its middle (left to right), y back from its front, z up from the table; its deck is a plane at TILT, where a
 place is (x, b, h), b up the slope from the front edge and h off it (place). The drive: u back along it and v up it from its window's lower
-front corner, at LEAN. The monitor: x from its middle, y back from its shell's front, z up from the table. It stands in the set at AT, at
-MONITOR_SCALE of its size.
+front corner, at LEAN. The monitor: x from its middle, y back from its shell's front, z up from the table. It stands in the set at AT, at its
+real size, on monitor_stand.py's plain stand, STAND_HIGH high, which lifts its whole screen over the computer.
 
 The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
 import math
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 HALF, DEPTH = 219.0, 277.0
@@ -131,8 +133,7 @@ MONITOR = dict(half=173.0, high=276.0, r=20.0, swell=3.0, hood=(85.0, 166.0, 12.
                                                                               foot=24.0),
                ribs=(188.0, 306.0, 222.0), frame=dict(inset=7.0, out=11.0, r=15.0), glass=(-135.0, 135.0, 41.0, 244.0), corner=14.0, bow=5.0, bulge=9.0,
                recess=-7.0, plate=(-34.0, 34.0, 16.0, 26.5), knobs=(147.0, 165.0, 185.0, 216.0), knob_x=-142.0, knob_r=5.0)
-MONITOR_SCALE = 0.63
-AT = (-74.0, 316.0, 1.9)
+AT, STAND_HIGH = (0.0, 307.0, 3.0), 69.0        # where it stands on its stand, whose height is the other: its foot bows down by its swell
 
 # ---- The floppy ------------------------------------------------------------------------------------------------------
 DISK = dict(length=94.0, width=90.0, thickness=3.3)                          # its shutter's edge first: length along x, width along y
@@ -143,7 +144,7 @@ COLOURS = dict(case="#C3C4B7", front="#BFC7B3", side="#BFC0B3", seam="#98998C", 
                padside="#7E7F81", padfront="#76807A", yellow="#F2C83C", yellowside="#D8AC26", yellowfront="#CFA91F", ink="#23252A", legend="#239B72",
                blue="#8097E4", band="#1E2126", white="#EDEEE8", bezel="#2B2D30", bezelfront="#222428", hollow="#0D0E10", eject="#36393D", lens="#6E5A58", caps="#6C6A66", green="#86F03C",
                red="#FF3A26", black="#1C1D1F", metal="#A6A8A8", label="#B2B3A9", shell="#C1BFAD", shellside="#B9B7A7", shellfront="#BCC3AA", ribdark="#6F6E66",
-               groovedark="#5E5D55", funnel="#8C9184", knob="#202123", disk="#2A3F6E", shutter="#B9BCC0", paper="#ECEAE0")
+               groovedark="#5E5D55", funnel="#8C9184", knob="#202123", disk="#2A3F6E", shutter="#B9BCC0", paper="#ECEAE0", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048
