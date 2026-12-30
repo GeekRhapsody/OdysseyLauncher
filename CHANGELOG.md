@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's FM-7 has been remade to match the real Fujitsu one: a white case under a cream cover, with the FUJITSU MICRO 7 badge and the Japanese characters on its keys. It's also larger, in front of Fujitsu's own display and cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
 - The Console theme's Arcadia 2001 has been remade to match the real Emerson console, which is lower, with both controllers lying between its raised ends on thick coiled cords. Its cartridge now goes in with its picture facing you, through the slot's flaps.
 - The Console theme's V.Smile has been remade to match the real one, including its wavy orange case, its lettering and its big joystick, whose coloured buttons now light up. It's also larger on screen.
 - The Console theme's Spectravideo has been remade to match the real SV-318, with its red joystick beside the keys and its badge above them. The computer is also larger, in front of the small white television pictured on its box, and the screen now moves smoothly while a made-up game is started from a cartridge and played on the joystick.
