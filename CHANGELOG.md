@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's CreatiVision has been remade to match VTech's real one: a lower case that slopes to the front and the back, black joysticks, and the real lettering on its keys and its case. The controller that comes out to play is now on its coiled cord.
 - The Console theme's Thomson MO/TO Series card has been remade to match the real MO5 of 1984, with its slots, its French and BASIC lettering on every key, and its light pen beside it on a curly lead. The computer is about two thirds larger, in front of a small Thomson television instead of a huge one, and the screen now moves smoothly while a cartridge goes in and its made-up game, a cat running over the roofs of Paris, is played.
 - The Console theme's Thomson TO8 has been remade to match the real TO8D, the one with a disk drive in its right end: a wide, low case with a blue and black strip, and its French keyboard with black and green lettering. It's about a quarter larger, in front of Thomson's own colour monitor, and the screen now moves smoothly while a made-up balloon game is loaded from a disk and played.
 - The Console theme's X1 has been remade to match Sharp's first model in red: the computer with its built-in cassette deck, the keyboard with the Japanese characters on its keys, and Sharp's matching display, which used to be beige. It's a little larger, and the screen now moves smoothly while a made-up game is loaded from a cassette and played.

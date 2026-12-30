@@ -252,7 +252,7 @@ model = "models/systems/arcadia.glb"           # built by tools/console-models/a
 model = "models/systems/astrocade.glb"         # built by tools/console-models/astrocade.py: the Bally Professional Arcade, walnut, black and gold under its see-through smoked cover, a pistol-grip controller in front of it on its cord; its focused clip slides a Videocade (a made-up game) into the well and presses it down, starts it with RESET and the keypad, plays on the knob and the trigger, then presses EJECT and takes it out
 
 [systems.crvision]
-model = "models/systems/crvision.glb"          # built by tools/console-models/crvision.py: VTech's CreatiVision, its two controllers docked as one keyboard; its focused clip slides a cartridge (a made-up game) into its right end, switches on and lifts the right controller out to play, then puts it back
+model = "models/systems/crvision.glb"          # built by tools/console-models/crvision.py: VTech's first CreatiVision, black with wood grain ends, its two controllers in its top as one keyboard; its focused clip slides a cartridge (a made-up game) into its right end, switches on and lifts the right controller out on its cord to play, then puts it back
 
 [systems.scv]
 model = "models/systems/scv.glb"               # built by tools/console-models/scv.py: Epoch's Super Cassette Vision, its controllers stored under its smoked flap; its focused clip drops a cartridge (a made-up game) into the slot, switches on, swings the flap up and lifts the 2P controller out to play, then puts it all back
