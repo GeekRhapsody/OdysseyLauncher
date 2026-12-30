@@ -1,5 +1,5 @@
 """The console theme's Thomson MO/TO Series system model (godot/themes/console/models/systems/moto.glb): the MO5 of 1984 with its light pen, in
-front of one of Thomson's televisions.
+front of one of Thomson's portable televisions on a plain stand.
 
 Built in Blender from the real machine's measurements (moto_layout.py has them, and the photographs they come from). The upper shell is a low
 wedge with a flat back, bevelled along its two sides, its slots cut through to them; the lower one has a nose under its front edge and a bevel
@@ -44,8 +44,8 @@ from pc98 import evened  # noqa: E402
 from relief import shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 
-TILT_YAW = -27.0     # degrees about the vertical: its right end, with the pen, comes towards the viewer
-TILT_PITCH = 38.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -24.0     # degrees about the vertical: its right end, with the pen, comes towards the viewer
+TILT_PITCH = 35.0    # degrees about the horizontal: the top tips up towards the viewer
 SLOPE = math.radians(L.TILT)
 DECK = Matrix.Translation((0.0, *L.TOP[1])) @ Matrix.Rotation(SLOPE, 4, "X")
 PRESSED = ("space", "right")

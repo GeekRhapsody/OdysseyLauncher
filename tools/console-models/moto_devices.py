@@ -1,8 +1,9 @@
 """What stands with the MO5 on its card (moto.py builds the card): its light pen on its curly lead, a Thomson television and a MEMO5 cartridge
 (moto_layout.py has their measurements). Blender's Python.
 
-The television's front is measured from its one photograph; its body behind that is drawn low and shortened. The cartridge is as wide, as long and
-as thick as the memory extension's lower half, whose photographs show it; the games' own are flat in front, going by a scan of one.
+The television's front is measured from its one photograph; its body behind that is drawn low and shortened. monitor_stand.py makes its stand.
+The cartridge is as wide, as long and as thick as the memory extension's lower half, whose photographs show it; the games' own are flat in front,
+going by a scan of one.
 """
 
 import math
@@ -14,6 +15,7 @@ from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured, curve, smoothed
 from colecovision import paced, tube
 from mega_drive_cartridge import bevel, boolean, box
+from monitor_stand import stand
 from retro_pc_kit import barrel
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
@@ -49,7 +51,7 @@ def window(y, grow=0.0):
 
 
 def television(mat, video):
-    """The television at its place in the set: its parts, and its glass."""
+    """The television at its place in the set, on its stand: their parts, and its glass."""
     half, (z0, z1), deep = T["half"], T["frame"], T["deep"]
 
     def ring(y, w, foot, top, r, inset=0.0):
@@ -73,8 +75,9 @@ def television(mat, video):
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, recess + 3.0, (g0 + g1) / 2))))
     parts = [smoothed(part, 38.0) for part in parts]
     for part in parts + [glass]:
-        part.data.transform(Matrix.Translation(L.TV_AT) @ Matrix.Scale(L.TV_SCALE, 4))
-    return parts, glass
+        part.data.transform(Matrix.Translation((*L.TV_AT, L.STAND_HIGH)) @ Matrix.Scale(L.TV_MM, 4))
+    shelf = stand(2 * half * L.TV_MM, y2 * L.TV_MM, L.STAND_HIGH, L.TV_AT, mat)
+    return parts + [smoothed(tint(shelf, mat, "shelf"), 35.0)], glass
 
 
 # ---- The light pen ---------------------------------------------------------------------------------------------------

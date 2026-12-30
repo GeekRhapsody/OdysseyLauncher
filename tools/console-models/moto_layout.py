@@ -2,16 +2,19 @@
 moto_video.py (which draws the card's video), moto_devices.py (the television, the light pen and the cartridge) and moto.py (which builds it).
 Plain Python: Blender's Python imports it too.
 
-The set: Thomson's MO5 of 1984, the first one with its small flat keys, its light pen beside it on its curly lead, and one of Thomson's colour
-televisions of that year behind it, smaller than it is. The computer is measured from the Bibliotheque nationale de France's photographs of one
-(public domain, on Wikimedia Commons): from above, from its right end and at an angle, their cameras solved together (medians 2.1, 0.8 and 4.9
-pixels, at about 16 to the millimetre), scaled by its published width, 291 mm. That makes it 189 mm deep, where 190 is published, and 49 high,
-where 51 is. The cartridge's outline is the memory extension's in the same photographs. The pen is measured from two owners' photographs on
-Commons, the television from its picture in the magazine Micro 7 of November 1984, which has Thomson's advertisement for the MO5 too.
+The set: Thomson's MO5 of 1984, the first one with its small flat keys, its light pen beside it on its curly lead, and one of Thomson's
+portable colour televisions of that year, the C25 TF30, behind it at its real size on monitor_stand.py's plain stand, which lifts its whole
+screen over it. The computer is measured from the Bibliotheque nationale de France's photographs of one (public domain, on Wikimedia
+Commons): from above, from its right end and at an angle, their cameras solved together (medians 2.1, 0.8 and 4.9 pixels, at about 16 to the
+millimetre), scaled by its published width, 291 mm. That makes it 189 mm deep, where 190 is published, and 49 high, where 51 is. The
+cartridge's outline is the memory extension's in the same photographs. The pen is measured from two owners' photographs on Commons, the
+television from its picture in the magazine Micro 7 of November 1984, which has Thomson's advertisement for the MO5 too. No source gives its
+size, so its tube does, 25 cm from corner to corner: its small keys look the same as those of Thomson's 25 cm TF2501, another portable, and
+take as much of its front.
 
 Millimetres. The computer: x from its middle (left to right), y back from its front, z up from the table; its deck is a plane at TILT, where a
 place is (x, b, h), b up the slope from the crease in front and h off it (place). The television: x from its middle, y back from its front, z up
-from its foot. It stands in the set at TV_AT, at TV_SCALE of its size.
+from its foot, in units of TV_MM millimetres. The middle of its front's foot stands in the set at TV_AT, on the stand.
 
 The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
@@ -20,6 +23,8 @@ import math
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -101,15 +106,15 @@ LEAD_R, CURL_R, CURL_PITCH = 1.6, 3.6, 3.4
 TV = dict(half=357.0, frame=(150.0, 645.0), r=24.0, deep=34.0, glass=(-247.0, 247.0, 188.0, 568.0), corner=34.0, bow=3.0, recess=20.0, bulge=15.0,
           name=(-61.0, 61.0, 583.0, 599.0), trim=7.5, base=(338.0, 0.0, 150.0, 12.0), body=(348.0, 28.0, 652.0), tail=(210.0, 120.0, 500.0), steps=(34.0, 236.0, 420.0),
           panel=(16.0, 131.0), left=(-340.0, -248.0), smoked=(-248.0, -34.0), keys=(-34.0, 340.0), knob=(-286.0, 98.0, 15.0, 24.0))
-TV_SCALE = 0.235
-TV_AT = (28.0, 206.0, 0.0)
+TV_MM = 0.42
+TV_AT, STAND_HIGH = (0.0, 208.0), 48.0          # its front's middle in the set, and the height of the stand it's on
 
 COLOURS = dict(case="#3C3A35", front="#393732", side="#43423D", lower="#3A3934", under="#2C2B2B", seam="#232323", slot="#1C1C1C", floor="#292928", flap="#17181A", rim="#2B2B2A",
                key="#8E8574", keyside="#7C7465", keyfront="#756D5E", basic="#3A3634", basicside="#665F54", basicfront="#5A5349", yellow="#E9E46A", yellowside="#7C7465",
                yellowfront="#756D5E", white="#F1F1EC", ink="#3B3734", sign="#EDE76E", badge="#D3D977", accent="#A6A9A9", button="#E9E4CF", buttonside="#CFC9B2",
                black="#1A1A1B", metal="#B9BABB", relief="#383736", cart="#303031", cartside="#29292A", groove="#202021", labelblack="#141416", paper="#BFDCE6", rule="#4C86C6", arrow="#E8D533",
                pen="#C9CACB", pendark="#9FA0A2", tip="#202123", cord="#1B1B1D", tv="#37373A", tvtop="#414144", bezel="#1E1E20", trim="#85837E", panel="#A3A29D",
-               smoked="#232326", tvkey="#1F1F21", funnel="#111113")
+               smoked="#232326", tvkey="#1F1F21", funnel="#111113", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

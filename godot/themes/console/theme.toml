@@ -146,7 +146,7 @@ model = "models/systems/fmtowns.glb"           # built by tools/console-models/f
 video = "videos/fmtowns.mp4"                   # the display's screen while the clip plays (fmtowns_video.py)
 
 [systems.moto]
-model = "models/systems/moto.glb"              # built by tools/console-models/moto.py: Thomson's MO5 of 1984 and its light pen, in front of a Thomson television of that year; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, plays it with the right arrow and the space bar, takes the cartridge out and presses INITIAL PROG.
+model = "models/systems/moto.glb"              # built by tools/console-models/moto.py: Thomson's MO5 of 1984 and its light pen, in front of a portable Thomson television of that year on a plain stand; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, plays it with the right arrow and the space bar, takes the cartridge out and presses INITIAL PROG.
 video = "videos/moto.mp4"                      # the television's screen while the clip plays (moto_video.py)
 
 [systems.to8]
