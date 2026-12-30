@@ -1,127 +1,189 @@
-"""The Coleco ADAM card's measurements (computer.py's card `adam`; computer_layout.py says what a card holds).
+"""The Coleco ADAM card's measurements, shared by adam_print.py (which draws its printing), adam_screens.py (the television's screens),
+adam_video.py (which draws the card's video), adam_devices.py (the controller in its holder, the television and the data pack) and adam.py
+(which builds it). Plain Python: Blender's Python imports it too.
 
-Coleco's ADAM (1983, the stand-alone one), its keyboard with a controller in its holder, its SmartWriter printer and a
-14-inch television (unbranded): the memory console about 476 x 364 x 105 mm, the keyboard 387 x 165 x 57 and the printer
-375 x 343 x 178 (the Computer History Museum's figures); the parts placed from photographs. The beige console: the badge
-strip with ADAM and its rainbow line over the tape section, data drive 1 behind its door and the bay for drive 2, the
-cartridge slot on top of its right section, vents along its back. The keyboard: the top row (ESCAPE/WP, WILD CARD, the
-six slate SmartKeys, UNDO, BACK SPACE, MOVE/COPY, STORE/GET, CLEAR), the cream main keys and the grey named keys, the
-cursor cross with HOME; the controller in its holder at its right end. The printer beside the console: its body, its
-cover with the badge strip, the platen and a sheet of paper.
+The set: Coleco's ADAM of 1983, the stand-alone one: the memory console with one digital data drive and the empty bay for a second, the
+keyboard with a hand controller in the holder at its right end, and a television on the console. The console and the keyboard are measured
+from six photographs whose cameras were solved together (four of the DigiBarn's of a machine that hasn't yellowed, two on Wikimedia
+Commons; medians 1.8 to 2.2 pixels of 1,464 to 3,840), scaled by the keys' 19.05 mm: 460 x 270 x 104 mm and 381 x 166 x 57. A search's
+summary of the Computer History Museum's records has 15 x 11 x 4 1/4 in for a console, whose width is that of the ColecoVision's module
+(about 374 mm in the Commons photograph of one), and 15 1/4 x 6 1/2 x 2 1/4 for the keyboard. The controller is the ColecoVision's
+(colecovision_layout.py), 4% larger: it measures that beside this keyboard's keys. The television is the one behind the ADAM in Coleco's
+advertisement, without a name, its size taken as a 19-inch tube's.
 
-The clip: a Digital Data Pack (a made-up game) slides into drive 1, pushing its door in; the console reads it while the
-SmartWriter screen gives way to the game's title, and the game is played on the cursor keys and the space bar; the pack
-comes out and goes, the door swinging shut.
+Millimetres: x from the console's middle (left to right), y back from its front, z up from the table. On the keyboard: x from its middle,
+u up its slope and h off it (place()).
+
+The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
-NAME = "ADAM"
-YAW, PITCH = -24.0, 22.0
+import math
+import os
+import re
+from collections import namedtuple
 
-COLOURS = dict(case="#D8CFC0", light="#ECE5C7", grey="#A69C90", slate="#4A4752", badge="#3A2E2A", white="#F2F2EE",
-               smoked="#2A2A2E", ink="#1E1E1E", red="#D83A2E", orange="#F08A2A", yellow="#F2D23A", green="#3AA84A",
-               blue="#3A6AD8", tv="#2A2A2C", panel="#3A3A3E", paper="#F8F6F0", platen="#1E1E20", pack="#2C2C30",
-               label="#F2F0E8", key="#C8C8C4", black="#141416", cable="#9A9488")
+# ---- The memory console ----------------------------------------------------------------------------------------------
+HALF, DEPTH = 230.0, 270.0
+LOW, SEAM = 18.0, 44.0                          # the case's foot, and where its two halves meet
+TOP = (100.0, 103.8)                            # its top's height at the front and at the back
+BAND = 23.5                                     # how far back the taupe front reaches
+SKIRT = dict(foot=212.0, head=220.0, y=(6.0, 262.0), vents=(52.0, 205.0, 5.2, 4.2, 15.0), jack=(151.5, 166.5, 3.4, 15.4))
+DOORS = (-206.3, -80.9, 45.4)                   # the drive's door, then the empty bay's
+DOOR_Z = (23.6, 94.3)
+WINDOWS = ((-188.7, -100.0), (-62.3, 27.0))
+WINDOW_Z = (31.6, 85.3)
+FRAME = (2.0, 2.2)                              # the windows' sloping edge: how wide, how deep
+BAY = 26.0                                      # how deep the drive's bay is
+HINGE = (0.6, 24.8)                             # the door's, y and z
+OPEN = 27.0                                     # how far it falls open, in degrees
+CAGE = dict(x=(-196.0, -92.0), deep=17.0, high=84.0)        # what holds the data pack behind it
+EJECT = (-158.4, -129.0, 6.2, 13.0)
+LID = dict(x=(-206.0, 45.4), back=220.0, r=4.0, notch=(46.0, 52.0, 111.0, 131.0))
+VENTS = dict(pitch=6.28, wide=2.95, rows=((-196.4, 38, 228.0, 262.0), (-196.4, 38, 182.0, 215.0), (55.6, 25, 181.0, 262.0)))   # the first one's x, how many, y
+STRIP = (-189.5, 29.5, 32.2, 57.4)              # the badge
+STRIP_BAND = (42.0, 48.8)                       # its band of colours
+SLOT = dict(x=(97.0, 179.4), y=(30.8, 52.0), frame=(95.0, 184.0, 28.4, 56.8), deep=5.0)
+RESETS = (dict(x=(71.6, 89.4), y=(29.6, 56.8)), dict(x=(187.8, 207.2), y=(29.6, 56.8)))                                          # COMPUTER, CARTRIDGE
+SLIDER = dict(y=(38.0, 50.0), deep=4.6, travel=6.0)
+PORT = dict(y=(103.0, 156.0), z=(36.0, 62.0))   # in its right side, where a controller plugs in
+LEFT_PORT = dict(y=(186.0, 232.0), z=(21.0, 37.0))
+PANEL = dict(x=(-92.0, 84.0), z=(45.0, 86.0))   # the back's: x as seen from the front
 
-CW, CD, CH = 476.0, 364.0, 105.0
-DRIVE = dict(x=(-190.0, -80.0), z=(48.0, 66.0))
-DX = (DRIVE["x"][0] + DRIVE["x"][1]) / 2
-
-
-def rainbow(a0, a1, b):
-    colours = ("red", "orange", "yellow", "green", "blue")
-    step = (a1 - a0) / len(colours)
-    return [("rect", a0 + step * k, b, a0 + step * (k + 1), b + 1.4, c) for k, c in enumerate(colours)]
-
-
-BLOCKS = [
-    dict(shape=("box", -CW / 2, CW / 2, 0.0, CD, 0.0, CH), round=5.0, colour="case",
-         cuts=[(DRIVE["x"][0] + 1.0, DRIVE["x"][1] - 1.0, -2.0, 80.0, DRIVE["z"][0] + 1.0, DRIVE["z"][1] - 1.0)],
-         faces=dict(front=[("rect", 40.0, 35.0, 162.0, 63.0, "smoked", 3.0),
-                           ("rect", 176.0, 35.0, 298.0, 63.0, "smoked", 3.0),
-                           ("rect", 180.0, 39.0, 294.0, 59.0, "case", 2.0),
-                           ("text", "DIGITAL DATA DRIVE", "arialbd.ttf", 2.6, 101.0, 30.0, "ink"),
-                           ("circle", 450.0, 80.0, 2.0, "smoked")],
-                    top=[("slots", 20.0, 8.0, 456.0, 50.0, 40, "grey"),
-                         ("rect", 20.0, 330.0, 300.0, 356.0, "badge", 2.0)]
-                    + rainbow(30.0, 200.0, 348.0)
-                    + [("text", "ADAM", "ariblk.ttf", 9.0, 252.0, 342.0, "white"),
-                       ("text", "The ColecoVision Family Computer System", "arialbd.ttf", 2.6, 110.0, 340.0, "white"),
-                       ("rect", 340.0, 150.0, 430.0, 172.0, "black", 2.0), ("circle", 330.0, 161.0, 4.0, "grey"),
-                       ("circle", 440.0, 161.0, 4.0, "grey")])),
-    dict(shape=("box", -640.0, -265.0, 0.0, 343.0, 0.0, 110.0), round=6.0, colour="case"),
-    dict(shape=("profile", -635.0, -270.0, [(10.0, 105.0), (300.0, 105.0), (300.0, 150.0), (40.0, 128.0),
-                                            (10.0, 120.0)]), round=4.0, colour="case",
-         faces=dict(top=[("rect", 20.0, 250.0, 200.0, 270.0, "badge", 2.0)] + rainbow(26.0, 140.0, 264.0)
-                    + [("text", "ADAM", "ariblk.ttf", 7.0, 170.0, 260.0, "white")])),
-    dict(shape=("box", -610.0, -295.0, 300.0, 302.0, 150.0, 255.0), colour="paper",
-         faces=dict(front=[("hslots", 24.0, 14.0, 290.0, 80.0, 9, "#8A8A8A")])),
-    dict(shape=("box", -CW / 2 + 20.0, CW / 2 - 20.0, 380.0, 640.0, 0.0, 30.0), round=6.0, colour="tv"),
-    dict(shape=("profile", -193.5, 193.5, [(-260.0, 0.0), (-95.0, 0.0), (-95.0, 57.0), (-110.0, 57.0),
-                                           (-252.0, 25.0), (-260.0, 20.0)]), round=3.0, colour="case"),
-    dict(shape=("box", 193.5, 278.0, -260.0, -95.0, 0.0, 34.0), round=4.0, colour="case"),
-    dict(shape=("box", 206.0, 266.0, -250.0, -105.0, 30.0, 52.0), round=6.0, colour="case",
-         faces=dict(top=[("dots", 10.0, 70.0, 50.0, 130.0, 3, 4, 4.0, "key"), ("rect", 6.0, 135.0, 54.0, 141.0,
-                                                                             "grey", 2.0)])),
-    dict(shape=("lathe", 236.0, -130.0, 52.0, [(0.0, 0.0), (14.0, 0.0), (13.0, 6.0), (6.0, 9.0), (0.0, 10.0)]),
-         colour="case"),
-]
-
+# ---- The keyboard ----------------------------------------------------------------------------------------------------
 U = 19.05
-X0 = -176.0
-S = [5.0 + 4 * U, 5.0 + 3 * U, 5.0 + 2 * U, 5.0 + U, 5.0]
-TOP = 5.0 + 5 * U + 3.0
+TILT = 13.2                                     # its slope
+KB_HALF, KB_U = 190.4, (-32.5, 134.5)           # its top's edges, over its rounding
+KB_AT = (-48.0, -161.0, 22.9)                   # where its origin stands
+THICK = dict(top=8.0, front=5.6, back=20.0)     # its upper half; its lower half, at its front and at its back
+TRAY = dict(x=177.0, u=(-14.2, 112.0), slope=3.0, deep=1.8)
+KB_STRIP = (-169.5, 55.7, 119.4, 131.9)
+KB_BAND = (122.3, 129.0)
+LAMP = (141.0, -24.0, 1.9)                      # x, u, its radius
+KEYS_X, FIRST = -168.2, 97.6                    # the keys' left edge; the back row's middle up the slope
+RIGHT_X = 112.4                                 # the right-hand block's left edge
+HEIGHTS = (10.8, 10.5, 8.8, 7.8, 8.6, 8.5)      # each row's tops off the slope
+LEANS = (7.0, 5.0, 2.0, 0.0, -3.0, -3.0)        # and how much steeper than it they stand
+KEY = dict(gap=0.45, foot=-2.4, side=2.6, front=3.4, back=1.9)
+Key = namedtuple("Key", "name row x0 x1 colour")
+# The dark gaps round the keys: x0, x1, u0, u1.
+WELLS = [(-169.7, -130.6, 87.0, 107.4), (-118.2, 55.6, 87.0, 107.4), (68.2, 108.2, 87.0, 107.4), (-169.7, 99.4, 68.8, 88.4), (-169.7, 108.2, 11.6, 69.6),
+         (-164.9, -144.8, -8.0, 12.2), (-109.0, 45.6, -8.0, 12.2), (112.0, 169.9, 68.4, 107.4), (111.4, 169.9, 11.6, 31.4), (130.6, 151.0, -8.0, 50.6)]
 
-KEYBOARD = dict(
-    origin=(0.0, -250.0, 25.5), slope=12.7, U=U, gap=1.2, height=9.0, taper=2.2, ink="ink", legend=2.8, ground="case",
-    inks=dict(slate="white"),
-    rows=[
-        dict(s=TOP, x=X0, depth=15.0, keys=[("ESC\nWP", 1, "grey"), ("WILD\nCARD", 1, "grey")]
-             + [(r, 1.5, "slate") for r in ("I", "II", "III", "IV", "V", "VI")]
-             + [("UNDO", 1, "grey"), ("BACK\nSPACE", 1, "grey"), (None, 2.5), ("MOVE\nCOPY", 1, "grey"),
-                ("STORE\nGET", 1, "grey"), ("CLEAR", 1, "grey")]),
-        dict(s=S[0], x=X0, keys=[(c, 1, "light") for c in "\\1234567890-=^"]
-             + [(None, 1.5), ("INS", 1, "grey"), ("PRINT", 1, "grey"), ("DEL", 1, "grey")]),
-        dict(s=S[1], x=X0, keys=[("TAB", 1.5, "grey")] + [(c, 1, "light") for c in "QWERTYUIOP[]"]
-             + [("↵", 1.5, "grey", 2), (None, 0.5), (None, 1), ("↑", 1, "grey")]),
-        dict(s=S[2], x=X0, keys=[("CTRL", 1.75, "grey")] + [(c, 1, "light") for c in "ASDFGHJKL;'"]
-             + [(None, 0.75), (None, 1.5), (None, 0.5), ("←", 1, "grey"), ("HOME", 1, "grey"), ("→", 1, "grey")]),
-        dict(s=S[3], x=X0, keys=[("SHIFT", 2.25, "grey")] + [(c, 1, "light") for c in "ZXCVBNM,./"]
-             + [("SHIFT", 2.25, "grey"), (None, 1.0), (None, 1), ("↓", 1, "grey")]),
-        dict(s=S[4], x=X0, keys=[("LOCK", 1, "grey"), (None, 2.0), (" ", 8.5, "light")]),
-    ])
 
-DISPLAY = dict(at=(0.0, 390.0, 30.0), size=(390.0, 310.0, 50.0), back=(320.0, 250.0, 220.0), radius=14.0, colour="tv",
-               glass=(268.0, 200.0), glass_at=(-45.0, 162.0), recess=18.0, bulge=10.0, frame=13.0, corner=18.0,
-               back_dz=0.0,
-               faces=dict(front=[("rect", 325.0, 24.0, 382.0, 286.0, "panel", 4.0),
-                                 ("hslots", 333.0, 32.0, 374.0, 130.0, 10, "black"),
-                                 ("dots", 336.0, 160.0, 371.0, 242.0, 2, 4, 5.0, "black"),
-                                 ("circle", 333.0, 263.0, 1.4, "#FF3A2C")]))
+def keyboard():
+    """Every key, the rows from the back to the front. RETURN, which spans two, is with the third."""
+    left = [(0, 0.0, [("ESCAPE/WP", 1.0), ("WILD CARD", 1.0), (None, 0.7)] + [(n, 1.5) for n in ("I", "II", "III", "IV", "V", "VI")]
+             + [(None, 0.715), ("UNDO", 1.0), ("BACK- SPACE", 1.0)]),
+            (1, 0.0, [(c, 1.0) for c in "\\1234567890-+^"]),
+            (2, 0.0, [("TAB", 1.5)] + [(c, 1.0) for c in "QWERTYUIOP[]"]),
+            (3, 0.0, [("CONTROL", 1.75)] + [(c, 1.0) for c in "ASDFGHJKL;'"] + [("RETURN", 1.75)]),
+            (4, 0.0, [("SHIFT", 2.25)] + [(c, 1.0) for c in "ZXCVBNM,./"] + [("SHIFT", 2.25)]),
+            (5, 0.2, [("LOCK", 1.0), (None, 1.97), ("space", 8.0)])]
+    right = [(0, 0, "MOVE/COPY"), (0, 1, "STORE/GET"), (0, 2, "CLEAR"), (1, 0, "INSERT"), (1, 1, "PRINT"), (1, 2, "DELETE"),
+             (3, 1, "up"), (4, 0, "left"), (4, 1, "HOME"), (4, 2, "right"), (5, 1, "down")]
+    out = []
+    for row, start, names in left:
+        x = KEYS_X + start * U
+        for name, units in names:
+            if name:
+                slate = name[0] in "IV" and units == 1.5
+                out.append(Key(name, row, x, x + units * U, "slate" if slate else "grey" if len(name) > 1 and name != "space" else "key"))
+            x += units * U
+    return out + [Key(name, row, RIGHT_X + k * U, RIGHT_X + (k + 1) * U, "grey") for row, k, name in right]
 
-MOVERS = [dict(name="door", shape=("box", DRIVE["x"][0] + 2.0, DRIVE["x"][1] - 2.0, -2.5, 0.0, DRIVE["z"][0] + 1.5,
-                                   DRIVE["z"][1] - 0.5),
-               round=0.6, colour="smoked", origin=(DX, -1.2, DRIVE["z"][1] - 1.0),
-               keys=[(0, dict()), (20, dict()), (26, dict(pitch=80.0)), (32, dict(pitch=80.0)), (38, dict()),
-                     (196, dict()), (200, dict(pitch=80.0)), (210, dict(pitch=80.0)), (216, dict())])]
 
-OUT = -100.0
-MEDIA = dict(kind="box", size=(96.0, 64.0, 12.0), seat=(DX, 40.0, (DRIVE["z"][0] + DRIVE["z"][1]) / 2), colour="pack",
-             label=[("rect", 6.0, 4.0, 90.0, 44.0, "label", 1.5), ("cover", 8.0, 6.0, 88.0, 42.0),
-                    ("text", "DIGITAL DATA PACK", "arialbd.ttf", 3.4, 48.0, 54.0, "white")],
-             keys=[(0, dict(y=OUT, scale=0.0)), (8, dict(y=OUT, scale=0.0)), (16, dict(y=OUT)), (36, dict(y=0.0)),
-                   (196, dict(y=0.0)), (210, dict(y=OUT)), (214, dict(y=OUT)), (226, dict(y=OUT, z=30.0, scale=0.0))])
+def place(x, u, h=0.0):
+    """A point of the keyboard: x across it, u up its slope, h off it."""
+    a = math.radians(TILT)
+    return KB_AT[0] + x, KB_AT[1] + u * math.cos(a) - h * math.sin(a), KB_AT[2] + u * math.sin(a) + h * math.cos(a)
 
-CABLES = [dict(points=[(40.0, -95.0, 30.0), (46.0, -70.0, 5.0), (60.0, -30.0, 5.0), (70.0, -1.0, 20.0)], r=2.4,
-               colour="cable"),
-          dict(points=[(-625.0, 300.0, 150.0), (-280.0, 300.0, 150.0)], r=22.0, colour="platen")]
 
-PRESS = {"↑": (110, 150), "←": (122, 170), "→": (134, 180), "↓": (144,), " ": (100, 128, 160, 188)}
+def on_deck(x, y, z):
+    """Where a point stands on the keyboard: x across it, u up its slope."""
+    a = math.radians(TILT)
+    return x - KB_AT[0], (y - KB_AT[1]) * math.cos(a) + (z - KB_AT[2]) * math.sin(a)
 
-SCREEN = dict(px=(256, 192), palette=["#000000", "#21C842", "#5EDC78", "#5455ED", "#7D76FC", "#D4524D", "#42EBF5",
-                                      "#FC5554", "#FF7978", "#D4C154", "#E6CE80", "#21B03B", "#C95BBA", "#CCCCCC",
-                                      "#FFFFFF"],
-              ink="#0A2A6A", paper="#42C8C8", border=("#42C8C8", 0.1), prompt="PRESS SPACE",
-              boot=["", " SMARTWRITER", "", " ELECTRONIC TYPEWRITER", "", " Press ESCAPE/WP", " for word processing"],
-              load=["", " SMARTWRITER", "", " Reading drive 1...", "", " APEX CIRCUIT 64"],
-              game=("Apex Circuit 64 (Europe)", "n64"))
-SHOW = [(40, 74, "load"), (74, 98, "title"), (98, 196, "game")]
+
+def key_top(key):
+    """A key's top: its edges x0, x1, u0, u1, and a height for each u."""
+    u, k = FIRST - U * key.row, KEY
+    x0, x1 = key.x0 + k["gap"] + k["side"], key.x1 - k["gap"] - k["side"]
+    u0, u1 = u - U / 2 + k["gap"] + k["front"], u + U / 2 - k["gap"] - k["back"]
+    slope = math.tan(math.radians(LEANS[key.row]))
+    return x0, x1, u0, u1, lambda v: HEIGHTS[key.row] + (v - u) * slope
+
+
+# ---- The controller in its holder ------------------------------------------------------------------------------------
+HOLDER = dict(x=(193.0, 288.0), trough=(204.6, 277.4), deep=13.0, pocket=(203.0, 279.0))     # on the keyboard's slope, beside it
+POCKET = ((-31.6, -7.0), (-26.0, 12.4), (-24.4, 14.6), (-19.6, 15.2), (-18.4, 14.4), (-18.4, 2.0))   # what holds the controller's foot: u, h
+PAD_SCALE = 1.04
+PAD_AT = (241.0, 19.1, 13.9, 1.2)               # its keys' middle: x, u, h; how much steeper than the keyboard it lies
+PLUG = dict(x=(228.0, 241.5), y=(112.0, 178.0), z=(43.0, 58.0))
+CORD = dict(wire=1.8, coil=3.7, pitch=5.6, sides=5, steps=8, lead=30)
+# The cord's way from the controller to its plug, after the first two points, which are the controller's own.
+CORD_PATH = ((204.0, -14.0, 40.0), (214.0, -9.0, 14.0), (231.0, -4.0, 6.5), (240.0, 22.0, 6.0), (241.0, 70.0, 6.0), (242.0, 130.0, 6.0),
+             (243.0, 176.0, 9.0), (240.0, 204.0, 30.0), (236.0, 198.0, 48.0), (235.0, 176.0, 50.5))
+
+# ---- The television --------------------------------------------------------------------------------------------------
+# In its own millimetres: x from its middle, y back from its front, z up from its foot.
+TV = dict(half=320.0, high=407.0, wood=(14.0, 12.0), mould=12.0, inner=(-292.0, 163.0, 26.0, 381.0), glass=(-246.0, 122.0, 62.0, 345.0), corner=26.0, swell=7.0,
+          recess=26.0, bulge=16.0, panel=(166.0, 294.0, 26.0, 381.0), split=256.0, buttons=(186.0, 229.0, 354.0, 14.0, 12), grille=(168.0, 250.0, 34.0, 176.0),
+          knobs=((275.0, 356.0, "badge"), (275.0, 328.0, "knob"), (275.0, 299.0, "dash"), (275.0, 238.0, "knob"), (275.0, 216.0, "knob")),
+          tail=(210.0, 40.0, 330.0), deep=(230.0, 320.0))
+TV_SCALE, TV_AT = 0.44, (-10.0, 112.0, 102.6)
+
+# ---- The data pack ---------------------------------------------------------------------------------------------------
+PACK = dict(size=(100.4, 12.0, 63.8), seat=(-143.6, 10.8, 26.6))         # its width, thickness and height; the middle of its foot, in the shut drive
+
+COLOURS = dict(case="#CDCCBE", side="#CBC9BE", low="#C1BFB4", band="#A09C8C", front="#929A84", line="#6D6A5F", crease="#A9A89C", vent="#94948B", window="#1B1A1C",
+               inside="#141315", cage="#A7A392", key="#D6D5C7", keyside="#ABAA9B", grey="#979286", greyside="#777264", slate="#33343F", slateside="#24252D",
+               ink="#2A2B36", white="#E6E6E2", well="#26252A", red="#D8262C", strip="#17161B", skirt="#858A77", jack="#2A292B", slot="#8B867E", plug="#857E72",
+               cord="#918B80", core="#857F74", pad="#CCCBBD", padwell="#B8B6A9", padkey="#B2AFA5", fire="#7C7163", knob="#A9A79A", disc="#A6A9A2", black="#101013",
+               wood="#4B332B", mould="#929A8E", mouldline="#63675F", surround="#1F1B1E", panel="#9DA79A", grille="#838B80",
+               pack="#77797C", packdark="#34353A", label="#E2E2DC")
+
+# ---- The atlas -------------------------------------------------------------------------------------------------------
+# The controller's face and the swatches its parts take are where colecovision_layout.py has them, so colecovision.py builds it unchanged.
+ATLAS = 2048
+REGIONS = dict(top=(0, 0, 1426, 837), deck=(0, 846, 1184, 527), front=(1192, 846, 850, 264), vents=(1192, 1118, 518, 50), tv=(1434, 0, 610, 388), back=(1434, 396, 600, 112),
+               right=(1434, 516, 513, 163), left=(1434, 683, 513, 155), pack=(1192, 1176, 330, 210), pad=(12, 1402, 1071, 504))
+SWATCHES = {name: (1116 + 48 * (k % 8), 1640 + 48 * (k // 8)) for k, name in enumerate(COLOURS)}
+PAD_SWATCHES = dict(case="pad", dull="padwell", grey="fire", gloss="knob", silver="disc", dark="black")     # the ColecoVision's names, in this card's colours
+
+# ---- The screens -----------------------------------------------------------------------------------------------------
+PICTURE_PX, FRAME_PX, PICTURE_AT = (256, 192), (272, 210), (8, 9)          # the machine's picture, and what the glass shows of its border
+DOT = 2
+SCREEN_PX = (FRAME_PX[0] * DOT, FRAME_PX[1] * DOT)                          # the video's frames and the glass's still
+
+# ---- The clip: frames at FPS (the video follows them) ----------------------------------------------------------------
+FPS = 30
+LENGTH = 300                                    # 10 s
+EJECTS = (4, 246)                               # EJECT, which lets the door fall open
+DOOR = ((7, 18, 48, 58), (249, 260, 274, 284))  # it opens; it's open; it's pushed; it's shut
+PACK_IN = (10, 20, 30, 46)                      # appears over the open door; shows its label; goes in; home
+PACK_OUT = (258, 268, 274, 280)                 # lifted out; held; going; gone
+RESET = (64, 286)                               # COMPUTER RESET, which starts what's in the drive, or the word processor
+LOADED = 92                                     # the title
+START = 114                                     # the fire button
+GAME = 118
+OVER = 244
+RESTART = 290                                   # the word processor again
+# How the ship is flown: the gates, each (the frame it's reached, how far to the side it stands), and the shots.
+GATES = ((GAME, 0.0), (138, -30.0), (158, 44.0), (178, -52.0), (198, 12.0), (218, 62.0), (238, -24.0), (258, 10.0))
+SHOTS = (126, 146, 166, 188, 206, 228)
+
+
+def steer(f):
+    """How far to the side the ship flies at a frame."""
+    for (f0, x0), (f1, x1) in zip(GATES, GATES[1:]):
+        if f0 <= f < f1:
+            t = min(1.0, (f - f0) / (f1 - f0 - 4))
+            return x0 + (x1 - x0) * t * t * (3 - 2 * t)
+    return 0.0
+
+
+def outlines(name):
+    """A word's outlines from adam_lettering.svg: closed lines of (x, y down) points."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "adam_lettering.svg"), encoding="utf-8") as f:
+        d = re.search(rf'id="{name}" d="([^"]+)"', f.read()).group(1)
+    return [[tuple(float(v) for v in p.split(",")) for p in loop.replace("M", "").split()] for loop in d.split("z") if loop.strip()]

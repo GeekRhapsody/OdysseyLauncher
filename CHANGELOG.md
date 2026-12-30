@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Coleco Adam has been remade to match the real one, with its two tape windows, its dark function keys and a controller in the holder beside the keyboard. It's also much larger, with a television on top, and the screen now moves smoothly while a made-up game is loaded from a data pack and played.
 - The Console theme's SAM Coupé has been remade to match the real one, with its blue rubber feet, its two-tone keys and the disk drive at the left of its front. The computer is also larger, in front of a cream monitor that starts on the SAM's own coloured stripes, and the screen now moves smoothly while a made-up game is loaded from disk and played.
 - The Console theme's MSX turbo R has been remade to match the real Panasonic FS-A1GT, with its gold GT on the black band and the Japanese characters on its keys. It's a little larger and now stands in front of Panasonic's own monitor, where a made-up game is played and then loaded again from a floppy.
 - The Console theme's PC-88 has been remade to match the real NEC PC-8801mkII SR, with its two floppy drives side by side and the lettering on its keys. The computer is larger, and the screen now moves smoothly while a made-up role-playing game is loaded from a floppy and played.
