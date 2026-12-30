@@ -205,8 +205,8 @@ def back():
 # ---- What stands round it --------------------------------------------------------------------------------------------
 
 def tv():
-    """The television's front: black lines round its silver face, round the screen and beside it; its display, badge and keypad on a dark
-    panel, the loudspeaker's slots under them."""
+    """The television's front, but for its panel: black lines round its silver face, round the screen and beside it, and the
+    loudspeaker's slots."""
     t, face, black = L.TV, C["tvface"], C["tvcap"]
     half = t["half"]
     view = View("tv", -half, half, 0.0, t["high"], C["tvside"])
@@ -217,12 +217,20 @@ def tv():
     view.fill(-half + i, half - i, t["foot"] + i, t["face"] - i, face, r=2.0)
     x0, x1, z0, z1 = t["surround"]
     view.fill(x0 - 4.0, x1 + 4.0, z0 - 4.0, z1 + 4.0, black, r=13.0)
+    view.fill(x0, x1, z0, z1, C["slope"], r=9.0)                  # cut away; were it black too, the line would break into dots in the grid
     view.fill(t["split"] - 1.6, t["split"] + 1.6, t["foot"] + 4.5, t["face"] - 4.5, black)
     a, b, low, high = t["grille"]
     for k in range(13):
         z = low + (high - low) * k / 12
         view.fill(a, b, z - 2.0, z + 2.0, tone(0.42, face))
-    a, b, low, high = t["panel"]
+    return view
+
+
+def tv_panel():
+    """The panel on the television's front: its display, badge and keypad, drawn finer than the rest of the front."""
+    face = C["tvface"]
+    a, b, low, high = L.TV["panel"]
+    view = View("tvpanel", *L.TV_PANEL, face)
     view.fill(a - 1.6, b + 1.6, low - 1.6, high + 1.6, tone(1.1, face), r=4.0)
     view.fill(a, b, low, high, C["tvpanel"], r=3.0)
     middle = (a + b) / 2
@@ -295,7 +303,7 @@ def joy():
 
 def print_atlas(out):
     atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
-    for view in (top(), end("right"), end("left"), front(), back(), tv(), pak(), spine(), joy()):
+    for view in (top(), end("right"), end("left"), front(), back(), tv(), tv_panel(), pak(), spine(), joy()):
         view.place(atlas)
     d = ImageDraw.Draw(atlas)
     for name, (x, y) in L.SWATCHES.items():

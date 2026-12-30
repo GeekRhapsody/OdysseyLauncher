@@ -1,13 +1,14 @@
 """The console theme's TRS-80 Color Computer system model (godot/themes/console/models/systems/coco.glb): the first, silver-grey Color
-Computer of 1980 with its Radio Shack television behind it and a joystick in front, Extended Color BASIC's start on the screen.
+Computer of 1980 with its Radio Shack television on a plain stand behind it and a joystick in front, Extended Color BASIC's start on the
+screen.
 
 Built in Blender from the real machine's measurements (coco_layout.py has them, and the photographs they come from). The computer's
 case is one outline drawn across its width, drawn in towards its ends for their round edges; its sides lean in to the top. The black
 panel is let into its slope, the part the keys stand in a little lower, and the Program Pak's slot is cut into its right end. The keys
 are low caps, each from a wider foot. The badge and the RAM plate stand proud; the vents over its top edges, the line between the
-case's halves and the sockets are printed: cut ones would break up in the grid. coco_devices.py makes the television, the joystick and
-the Pak. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by coco_print.py, with the
-glass's still.
+case's halves and the sockets are printed: cut ones would break up in the grid. coco_devices.py makes the television (on
+monitor_stand.py's stand), the joystick and the Pak. relief.shade() bakes how much of the sky each corner sees. The printing is one
+texture drawn by coco_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/coco.mp4, drawn by coco_video.py), starting it again each time the clip loops
@@ -48,7 +49,7 @@ from relief import shade  # noqa: E402
 from retro_pc_kit import grid, tube  # noqa: E402
 
 TILT_YAW = -20.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 38.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_PITCH = 35.0    # degrees about the horizontal: the top tips up towards the viewer
 ON_SLOPE = Matrix.Rotation(math.radians(L.TILT), 4, "X")
 
 

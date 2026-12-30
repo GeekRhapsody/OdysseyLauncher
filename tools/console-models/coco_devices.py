@@ -13,8 +13,10 @@ from mathutils import Matrix, Vector
 
 import coco_layout as L
 from amiga import curved, paint, rounded, solid
+from amstrad_cpc_computer import split
 from card import Atlas, coloured, smoothed
 from mega_drive_cartridge import bevel, boolean, box, prism_x
+from monitor_stand import stand
 from relief import lathe
 from retro_pc_kit import barrel, grid
 
@@ -57,9 +59,9 @@ def tube(y, grow=0.0):
 
 def cabinet(mat):
     """The set's box: its printed front, the surround cut into it, sloping in to the tube."""
-    half, low, high = T["half"], T["foot"], T["face"]
-    body = solid("cabinet", [ring(-half + 1.5, half - 1.5, low + 1.5, high, 4.0, 0.0), ring(-half, half, low, high, 5.0, 2.5),
-                             ring(-half, half, low, high, 5.0, T["cabinet"])], mat)
+    half, foot, face = T["half"], T["foot"], T["face"]
+    body = solid("cabinet", [ring(-half + 1.5, half - 1.5, foot + 1.5, face, 4.0, 0.0), ring(-half, half, foot, face, 5.0, 2.5),
+                             ring(-half, half, foot, face, 5.0, T["cabinet"])], mat)
     x0, x1, z0, z1 = T["surround"]
     # The surround's outline has the tube's points, so that the two make one sloping wall.
     outer = [(x, z) for x, z in barrel((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, T["surround_r"], 0.0)]
@@ -68,13 +70,18 @@ def cabinet(mat):
     grid(body, 46.0, "xz")
     tint(body, mat, "tvside")
     printed(body, mat, "tv", -half, T["high"], 2 * half, T["high"], lambda co: (co.x, co.z), lambda c, n: n.y < -0.9 and c.y < 2.0)
+    a, b, low, high = L.TV_PANEL
+    for at, axis in ((a, 0), (b, 0), (low, 2), (high, 2)):
+        split(body, at, axis)
+    printed(body, mat, "tvpanel", a, high, b - a, high - low, lambda co: (co.x, co.z),
+            lambda c, n: n.y < -0.9 and c.y < 2.0 and a < c.x < b and low < c.z < high)
     inside = lambda c: x0 - 0.5 < c.x < x1 + 0.5 and z0 - 0.5 < c.z < z1 + 0.5 and 0.05 < c.y < deep + 3.5  # noqa: E731
     tint(body, mat, "slope", lambda c, n: inside(c))
     return tint(body, mat, "black", lambda c, n: inside(c) and c.y > deep + 0.1)
 
 
 def television(mat, video):
-    """The set at TV_AT and TV_SCALE of its size: its parts, and its glass."""
+    """The set, its front's middle at TV_AT, on its stand: their parts, and its glass."""
     half, high, face = T["half"], T["high"], T["face"]
     a, z0, z1, end = T["tail"]
     tail = tint(solid("tail", [ring(-half + 4.0, half - 4.0, T["foot"] + 4.0, face, 8.0, T["cabinet"] - 1.0), ring(-a, a, z0, z1, 14.0, end)],
@@ -91,10 +98,10 @@ def television(mat, video):
     x0, x1, z0, z1 = T["glass"]
     glass = curved("glass", x1 - x0 + 14.0, z1 - z0 + 14.0, T["bulge"], lambda u, v: (u, 1 - v), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, T["recess"], (z0 + z1) / 2))))
-    place = Matrix.Translation(Vector((L.TV_AT[0], L.TV_AT[1], 0.0))) @ Matrix.Scale(L.TV_SCALE, 4)
     for obj in parts + [glass]:
-        obj.data.transform(place)
-    return parts, glass
+        obj.data.transform(Matrix.Translation((*L.TV_AT, L.STAND_HIGH)))
+    shelf = stand(2 * half, end, L.STAND_HIGH, L.TV_AT, mat)
+    return parts + [tint(shelf, mat, "shelf")], glass
 
 
 # ---- The joystick ----------------------------------------------------------------------------------------------------

@@ -8,8 +8,9 @@ from seven photographs whose cameras were solved together (Wikimedia Commons' th
 Home Computer Museum's, The Henry Ford's and Retro Tech Restoration's two; medians 0.5 to 2.9 pixels, about 0.3 mm), scaled by the
 keys' 19.05 mm: 376 mm wide, 348 deep, 84 high; the catalogue's 14 3/4 x 13 3/4 x 3 1/2 inches is 375 x 349 x 89. Its panel, badge and
 plate are read off the Home Computer Museum's and The Henry Ford's photographs, which agree to 2 mm. The television is measured from the
-catalogue's two pictures, scaled by its 18 inches across; the joystick and the Program Pak from The Henry Ford's photograph of the whole
-set, on the table beside the solved computer.
+catalogue's two pictures, scaled by its 18 inches across, and it's drawn at that size, on monitor_stand.py's plain stand, which
+lifts its whole screen over the computer; the joystick and the Program Pak from The Henry Ford's photograph of the whole set, on the
+table beside the solved computer.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table. The keys' legends and the badge's
 small words are strokes (LETTERS), drawn after the photographs; "Radio Shack" and "TRS-80" are trs80_lettering.svg's.
@@ -19,6 +20,8 @@ The focused clip's timing (frames at FPS) is shared with the video, which follow
 
 import math
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 HALF, DEPTH, HEIGHT = 188.0, 348.0, 83.6
@@ -103,18 +106,19 @@ JOY_AT = (-104.0, -52.0)
 TV = dict(half=228.5, foot=26.0, face=317.0, high=330.0, stand=(196.0, 16.0, 190.0), line=4.5, surround=(-215.0, 119.0, 50.4, 310.0),
           surround_r=9.0, glass=(-191.0, 99.0, 67.5, 294.0), corner=20.0, swell=6.0, recess=24.0, bulge=8.0, cabinet=170.0,
           tail=(170.0, 60.0, 285.0, 250.0), split=125.0, panel=(140.5, 218.5, 129.5, 300.5), grille=(126.5, 224.0, 36.0, 122.0))
-TV_SCALE, TV_AT = 0.5, (-12.0, 399.0)
+TV_PANEL = (137.5, 221.5, 126.5, 303.5)         # what `tvpanel` prints of its front: its panel, and 3 mm round it
+TV_AT, STAND_HIGH = (0.0, 390.0), 66.0          # the middle of its front in the set, and the height of the stand it's on
 
 COLOURS = dict(case="#9A9A8F", front="#97A198", side="#93938A", seam="#5E5F5C", vent="#2B2B2A", panel="#2A2A2B",
                panelwall="#36363A", inner="#242426", key="#B4B1A6", keyside="#A09D92", cream="#EFE8D6", creamside="#D8CFB9", red="#CB2A2C",
                redside="#A81F22", ink="#232323", white="#F2F0E8", chrome="#C6C8C2", black="#121213", dark="#0D0D0E", chipred="#D93A3E",
                chipgreen="#3DA24C", chipblue="#2F5CC4", foot="#1B1B1C", pak="#1E1E21", paktop="#242428", joy="#232326", joyside="#2A2A2E",
                joyline="#151517", metal="#8F918E", button="#D2302F", cable="#6E675C", tvface="#B6CBAE", tvside="#85867F", tvcap="#26272B",
-               slope="#A0A69C", tvstand="#1C1D20", tvpanel="#1E2230", gold="#B49A5C")
+               slope="#A0A69C", tvstand="#1C1D20", tvpanel="#1E2230", gold="#B49A5C", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048
-REGIONS = dict(top=(0, 0, 1480, 1342), tv=(1488, 0, 552, 368), pak=(1488, 376, 552, 398), spine=(1488, 782, 552, 110),
+REGIONS = dict(top=(0, 0, 1480, 1342), tv=(1488, 0, 552, 368), tvpanel=(1796, 900, 208, 438), pak=(1488, 376, 552, 398), spine=(1488, 782, 552, 110),
                joy=(1488, 900, 300, 318), right=(0, 1350, 1000, 246), left=(1008, 1350, 1000, 246), front=(0, 1604, 1100, 123),
                back=(0, 1735, 1100, 246))
 SWATCHES = {name: (1140 + 56 * (k % 16), 1640 + 56 * (k // 16)) for k, name in enumerate(COLOURS)}

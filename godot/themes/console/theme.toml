@@ -166,7 +166,7 @@ model = "models/systems/adam.glb"              # built by tools/console-models/a
 video = "videos/adam.mp4"                      # drawn by tools/console-models/adam_video.py: the screen through the clip (the SmartWRITER word processor, the pack loading, the game's title and its play, the word processor again), played on the glass's video material
 
 [systems.coco]
-model = "models/systems/coco.glb"              # built by tools/console-models/coco.py: the first, silver-grey TRS-80 Color Computer of 1980 with its TRS-80 Color Video television behind it and a joystick in front, Extended Color BASIC's start on the screen; its focused clip switches it off, slides a Program Pak (a made-up game) into its right side, switches it on and plays the game on the joystick, then takes the Pak out
+model = "models/systems/coco.glb"              # built by tools/console-models/coco.py: the first, silver-grey TRS-80 Color Computer of 1980 with its TRS-80 Color Video television on a plain stand behind it and a joystick in front, Extended Color BASIC's start on the screen; its focused clip switches it off, slides a Program Pak (a made-up game) into its right side, switches it on and plays the game on the joystick, then takes the Pak out
 video = "videos/coco.mp4"                      # drawn by tools/console-models/coco_video.py: the screen through the clip (BASIC's start, dark while the Pak goes in, the game's title and its play, dark again, BASIC's start), played on the glass's video material
 
 [systems.trs-80]
