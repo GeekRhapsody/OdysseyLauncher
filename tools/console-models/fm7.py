@@ -1,5 +1,5 @@
 """The console theme's Fujitsu FM-7 system model (godot/themes/console/models/systems/fm7.glb): the computer in front, and behind it the colour
-display and the data recorder that Fujitsu show with it.
+display, on a plain stand, and the data recorder that Fujitsu show with it.
 
 Built in Blender from the real machine's measurements (fm7_layout.py has them, and the photographs they come from). The white upper shell is
 in two, with a groove between: the keys' deck, which rises to the back, and the part under the cream cover of the expansion slots, whose round
@@ -40,14 +40,14 @@ from amiga import held, rounded, solid, tap  # noqa: E402
 from card import finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from commodore_64 import dished  # noqa: E402
-from fm7_devices import cassette, display, lid, printed, recorder, recorder_keys, tint  # noqa: E402
+from fm7_devices import behind_keys, cassette, display, lid, printed, recorder, recorder_keys, tint  # noqa: E402
 from mega_drive_cartridge import boolean, join, prism_x  # noqa: E402
 from pc98 import evened  # noqa: E402
 from relief import lathe, shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 
-TILT_YAW = -13.0     # degrees about the vertical: its right end comes towards the viewer, so that the recorder fits behind it
-TILT_PITCH = 43.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer, so that the recorder fits behind its left
+TILT_PITCH = 40.0    # degrees about the horizontal: the top tips up towards the viewer
 SLOPE = math.radians(L.TILT)
 DECK = Matrix.Translation((0.0, 0.0, L.DECK_Z)) @ Matrix.Rotation(SLOPE, 4, "X")
 PRESSED = {("L", False), ("O", False), ("A", False), ("D", False), ("R", False), ("U", False), ("N", False), ("space", False), ("8", True),
@@ -307,10 +307,12 @@ def main():
     set_, glass = display(mat, m["video"])
     shells, tops = lower(mat), upper(mat)
     rim, overhang = shells[0], shells[-1]
-    whole = tops + shells + [hood] + still + deck_lights(mat) + set_ + recorder(mat)
+    deck_ = recorder(mat)
+    whole = tops + shells + [hood] + still + deck_lights(mat) + set_ + deck_
     switch, light = power(mat, level)
     parts = {name: (obj, Vector()) for name, obj in moving.items()}
-    for n, (key, at) in enumerate(recorder_keys(mat)):
+    levers = recorder_keys(mat)
+    for n, (key, at) in enumerate(levers):
         if n in (1, L.RECORDER["keys"]["count"] - 1):
             parts["play" if n == 1 else "stop"] = (key, at)
         else:
@@ -331,6 +333,9 @@ def main():
     evened(tops[1], 0.9, lambda c, n: n.y < -0.3)
     evened(tops[2], 0.88, lambda c, n: True)
     evened(parts["lid"][0], 0.8, lambda c, n: n.y < -0.3)
+    for key, _ in levers:                                       # the gaps between and behind the recorder's keys, narrower still
+        evened(key, 0.85, lambda c, n: abs(n.x) > 0.5)
+    evened(deck_[1], 1.0, lambda c, n: behind_keys(c - Vector(L.AT["recorder"]), n))
     parts.update(cassette=tape, light=light)
     finish("fm7", join(whole + [glass], "fm7"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "FM-7", shaded=True)
 

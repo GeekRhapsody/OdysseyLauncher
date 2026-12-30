@@ -1,7 +1,8 @@
 """What Fujitsu show with the FM-7 on its card (fm7.py builds the card): the 12-inch colour display, the data recorder with its keys and lid,
 and a cassette (fm7_layout.py has their measurements). Blender's Python.
 
-The display is cut short behind its hood, and the recorder's lid, well and hubs are a plain portable's: no photograph found shows them.
+The display is cut short behind its hood and stands on monitor_stand.py's plain stand, and the recorder's lid, well and hubs are a plain
+portable's: no photograph found shows them.
 """
 
 from mathutils import Matrix, Vector
@@ -10,6 +11,7 @@ import fm7_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured, smoothed
 from mega_drive_cartridge import bevel, boolean, box, prism_x
+from monitor_stand import stand
 from relief import lathe
 from retro_pc_kit import barrel, cylinder, grid
 
@@ -46,7 +48,7 @@ def tube_outline(y, grow=0.0):
 
 
 def display(mat, video):
-    """The display at its place in the set: its parts, and its glass."""
+    """The display at its place in the set, on its stand: their parts, and its glass."""
     half, foot, high = D["half"], D["foot"], D["high"]
 
     def ring(y, w, top, inset=0.0, low=foot):
@@ -66,17 +68,17 @@ def display(mat, video):
     printed(shell, mat, "display", -half, high, w, h, lambda co: (co.x, co.z), lambda c, n: n.y < -0.5 and c.y < sunk + 0.1)
     inside = lambda c, n: x0 - 0.1 < c.x < x1 + 0.1 and z0 - 0.1 < c.z < z1 + 0.1 and 0.05 < c.y < recess + 4.5  # noqa: E731
     tint(shell, mat, "bevel", lambda c, n: inside(c, n) and not (n.y < -0.5 and c.y < sunk + 0.1))
-    parts = [shell, tint(box("stand", -140.0, 140.0, 16.0, 150.0, 0.0, foot + 1.0, mat), mat, "tail")]
+    parts = [shell]
     for x, z in D["knobs"]:
         parts.append(tint(cylinder("knob", x, z, D["knob_r"], -8.0, sunk + 1.0, mat, 18, D["knob_r"] - 1.2), mat, "knob"))
         parts.append(tint(box("mark", x - 0.6, x + 0.6, -8.3, -7.0, z + 1.5, z + D["knob_r"] - 1.6, mat), mat, "word"))
     gx0, gx1, gz0, gz1 = D["glass"]
     glass = curved("glass", gx1 - gx0 + 6.0, gz1 - gz0 + 6.0, D["bulge"], lambda u, v: (u, 1 - v), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((gx0 + gx1) / 2, recess, (gz0 + gz1) / 2))))
-    parts = [smoothed(part, 35.0) for part in parts]
     for part in parts + [glass]:
-        part.data.transform(Matrix.Translation(L.AT["display"]) @ Matrix.Scale(L.DISPLAY_SCALE, 4))
-    return parts, glass
+        part.data.transform(Matrix.Translation(L.AT["display"]))
+    parts.append(tint(stand(2 * half, y1 + 30.0, L.STAND_HIGH, L.AT["display"][:2], mat), mat, "shelf"))
+    return [smoothed(part, 35.0) for part in parts], glass
 
 
 # ---- The recorder ----------------------------------------------------------------------------------------------------
@@ -91,6 +93,11 @@ def top(y):
 
 def on_top(obj, mat, keep):
     return printed(obj, mat, "recorder", -R["half"], R["depth"], 2 * R["half"], R["depth"], lambda co: (co.x, co.y), keep)
+
+
+def behind_keys(c, n):
+    """The back of the keys' gap, in the recorder's frame: the sliver that shows over the keys is far under a pixel in the grid."""
+    return n.y < -0.9 and 0.0 < c.y - R["keys"]["y"][1] < 1.5
 
 
 def recorder(mat):
@@ -116,6 +123,7 @@ def recorder(mat):
     front = lambda c_, n: x0 - 0.2 < c_.x < x1 + 0.2 and c_.y < k["y"][1] + 1.4 and (abs(n.x) > 0.9 or n.y < -0.9 and c_.y > 4.0)  # noqa: E731
     for part in (under, shell):
         tint(part, mat, "floor", lambda c_, n: sunk(c_, n) or front(c_, n) or (n.z > 0.9 and c_.z < base - 5.0 and c_.y < 60.0))
+    tint(shell, mat, "reckey", behind_keys)
     parts = [under, shell]
     h0, h1, y = R["hubs"]
     for x in (h0, h1):

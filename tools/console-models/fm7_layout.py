@@ -13,13 +13,16 @@ small parts are not known.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table. The deck and its keys have their own
 frame: x, b up the slope, h off it (place()). The display and the recorder have theirs (x from the middle, y back from the front, z up) and
-stand in the set at AT, the display at DISPLAY_SCALE of its size.
+stand in the set at AT, at their real sizes: the display on monitor_stand.py's plain stand, which lifts its whole front over the computer,
+the recorder beside the stand.
 
 The focused clip's timing (frames at FPS) is shared with the video, which follows it frame for frame.
 """
 
 import math
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 HALF, DEPTH = 216.0, 285.0
@@ -118,12 +121,12 @@ def place(x, b, h=0.0):
 
 
 # ---- The display -----------------------------------------------------------------------------------------------------
-# From three of Fujitsu's pictures; behind the top's back edge and under the panel nothing shows it, and
-# here the computer hides what's under it.
+# From three of Fujitsu's pictures, z from the table it stands on there: its case ends at foot. The computer hides what's under that in
+# all of them, so here the case stands on the shelf itself. Nothing shows it behind its top's back edge.
 DISPLAY = dict(half=172.5, foot=66.0, high=350.0, r=7.0, hood=115.0, back_half=160.0, tail=(128.0, 168.0, 262.0),
                panel=(-159.0, 158.0, 107.0, 325.0), panel_r=6.0, sunk=2.4, strip=119.5, glass=(-137.0, 103.0, 132.0, 306.0), corner=13.0,
                swell=3.0, recess=15.0, bulge=8.0, knobs=((137.0, 284.0), (137.0, 239.0)), knob_r=7.4, light=(137.0, 305.0))
-DISPLAY_SCALE = 0.64
+STAND_HIGH = 86.0                               # the stand it's on
 
 # ---- The recorder ----------------------------------------------------------------------------------------------------
 RECORDER = dict(half=71.5, depth=250.0, base=24.0, front=28.0, back=43.0, keys=dict(x0=-59.4, pitch=19.8, w=19.2, y=(3.0, 43.0), down=5.0, count=6),
@@ -131,7 +134,7 @@ RECORDER = dict(half=71.5, depth=250.0, base=24.0, front=28.0, back=43.0, keys=d
                 well=(-53.0, 54.0, 78.0, 148.0), sunk=15.5, hubs=(-20.75, 21.75, 118.0), counter=(-34.0, -14.0, 161.5, 168.5), plate=(-54.0, -26.0, 78.0, 86.0))
 CASSETTE = dict(size=(100.4, 63.8, 12.0), above=74.0)
 
-AT = dict(display=(-114.0, 318.0, 0.0), recorder=(72.0, 326.0, 0.0))
+AT = dict(display=(0.0, 304.0, STAND_HIGH - DISPLAY["foot"]), recorder=(-292.0, 290.0, 0.0))
 
 # Fronts are printed greener than tops (front, creamfront, keyfront, darkfront, bezel, strip), as the launcher's light reddens them, and the whites a little yellow,
 # as it turns tops blue.
@@ -139,8 +142,8 @@ COLOURS = dict(case="#C7C8BD", front="#CADCC3", side="#C4C5C1", crease="#8F908C"
                slot="#A09B78", low="#C6C3A4", rib="#C0BD9E", belly="#8E8B70", under="#7D7B66", key="#C2C2BA", keyside="#BCBCB4", keyfront="#B4C2AE", dark="#7E7F7A", darkside="#666764", darkfront="#5C665A",
                well="#2B2B2A", ink="#15181E", badge="#4A5058", plate="#3E4045", platemark="#55575C", rocker="#17181A", dot="#D8D8D2", lens="#4A1416", red="#FF2A1E",
                socket="#1A1B1D", silver="#A9ABAD", disp="#C7C8BD", dispside="#C0C1BD", bezel="#40483D", strip="#454D42", bevel="#30332D", knob="#1B1B1A", word="#C9CAC4",
-               bar="#B9C6D6", tail="#8B8C89", rec="#CBC8BE", recside="#B9B6AD", recbase="#4B474C", reckey="#3F3D42", lid="#707178", window="#24252A", floor="#1B1B1E",
-               cassette="#2A2A2E", paper="#E6E2D2", black="#0B0C10", hub="#C9C9C4")
+               bar="#B9C6D6", rec="#CBC8BE", recside="#B9B6AD", recbase="#4B474C", reckey="#3F3D42", lid="#707178", window="#24252A", floor="#1B1B1E",
+               cassette="#2A2A2E", paper="#E6E2D2", black="#0B0C10", hub="#C9C9C4", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

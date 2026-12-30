@@ -138,7 +138,7 @@ model = "models/systems/x68000.glb"            # built by tools/console-models/x
 video = "videos/x68000.mp4"                    # the display's screen while the clip plays (x68000_video.py)
 
 [systems.fm7]
-model = "models/systems/fm7.glb"               # built by tools/console-models/fm7.py: Fujitsu's FM-7 of 1982, its colour display and its data recorder behind it; its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, types LOAD and RUN and plays on the keypad and the space bar, then switches off and on and takes the cassette out
+model = "models/systems/fm7.glb"               # built by tools/console-models/fm7.py: Fujitsu's FM-7 of 1982, its colour display on a plain stand and its data recorder behind it; its focused clip drops a cassette (a made-up game) into the recorder, presses PLAY, types LOAD and RUN and plays on the keypad and the space bar, then switches off and on and takes the cassette out
 video = "videos/fm7.mp4"                       # the display's screen while the clip plays (fm7_video.py)
 
 [systems.fmtowns]
