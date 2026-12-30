@@ -71,7 +71,7 @@ def shell(mat):
     tint(case, mat, "black", cut)
     tint(case, mat, "lid", lambda c, n: cut(c, n) and n.y < -0.9)
     tint(case, mat, "ledge", lambda c, n: abs(c.x) < 199.5 and 0.3 < c.y < D["lid"][3] and c.z < z0 + 15.0 and n.z > 0.3)
-    return from_front(case, mat, lambda c, n: n.y < -0.6)
+    return from_front(case, mat, lambda c, n: n.y < -0.6 and c.y < r)
 
 
 def insert(mat):
@@ -106,7 +106,7 @@ def display(mat, video):
     front, z = D["sunk"], D["knob_z"]
     half, high = D["plinth"]
     cover = solid("cover", [[(x * w, y, h) for x, h in ((-1, low), (1, low), (1, top), (-1, top))]
-                            for y, w, low, top in ((205.0, 172.0, 14.0, 276.0), (258.0, 160.0, 14.0, 262.0), (298.0, 118.0, 34.0, 214.0))], mat)
+                            for y, w, low, top in ((205.0, 172.0, 14.0, 276.0), (258.0, 160.0, 14.0, 262.0), (D["depth"], 118.0, 34.0, 214.0))], mat)
     bevel(cover, 8.0, segments=2, angle=30)
     parts = [shell(mat)] + insert(mat) + [tint(cover, mat, "dispside")]
     parts.append(tint(box("plinth", -half, half, 24.0, 240.0, -high, 1.0, mat), mat, "dispside"))
@@ -171,7 +171,8 @@ def recorder(mat):
     x, z, up = R["handle"]
     bar = box("handle", -x, x, -5.0, 1.0, z, up, mat)
     bevel(bar, 1.2, segments=2)
-    return parts + [tint(bar, mat, "steel")]
+    tint(bar, mat, "steel")
+    return parts + [tint(bar, mat, "steelfront", lambda c_, n: n.y < -0.5)]
 
 
 def piano(mat):

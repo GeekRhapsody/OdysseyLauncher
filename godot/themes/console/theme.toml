@@ -170,7 +170,7 @@ model = "models/systems/coco.glb"              # built by tools/console-models/c
 video = "videos/coco.mp4"                      # drawn by tools/console-models/coco_video.py: the screen through the clip (BASIC's start, dark while the Pak goes in, the game's title and its play, dark again, BASIC's start), played on the glass's video material
 
 [systems.trs-80]
-model = "models/systems/trs-80.glb"            # built by tools/console-models/trs80.py: a TRS-80 Model I with the numeric keypad, its first Video Display and a CTR-80 cassette recorder behind it, Level II BASIC's start on the screen; its focused clip puts a cassette in the recorder, presses PLAY, types CLOAD and RUN, plays the game on the arrow keys, then switches it off and on and takes the cassette out
+model = "models/systems/trs-80.glb"            # built by tools/console-models/trs80.py: a TRS-80 Model I with the numeric keypad, its first Video Display behind it on a plain stand and a CTR-80 cassette recorder beside it, Level II BASIC's start on the screen; its focused clip puts a cassette in the recorder, presses PLAY, types CLOAD and RUN, plays the game on the arrow keys, then switches it off and on and takes the cassette out
 video = "videos/trs-80.mp4"                    # drawn by tools/console-models/trs80_video.py: the screen through the clip (BASIC's start, the asterisks while the tape loads, the game's title and its play, BASIC's start again), played on the glass's video material
 
 [systems.dos]

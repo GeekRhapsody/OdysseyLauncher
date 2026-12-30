@@ -1,12 +1,12 @@
 """The console theme's TRS-80 system model (godot/themes/console/models/systems/trs-80.glb): a TRS-80 Model I in front of its Video Display
-and a cassette recorder, BASIC's start on the glass.
+on a plain stand, a cassette recorder beside it, BASIC's start on the glass.
 
 Built in Blender from the real machine's measurements (trs80_layout.py has them, and the photographs they come from). The computer's
 case is one outline drawn across its width (its round front, its slope, the step down to the shelf at its back), with a panel standing
-proud at each end. The black rim is let into the slope and the panel the keys stand in is raised in it; the keys, each a skirt leaning in
-to a dished top, stand in openings cut to their rows' outline. The badge, the ventilation slots, the line between the case's halves and
-the sockets are printed. trs80_devices.py makes the display and the recorder. relief.shade() bakes how much of the sky each corner sees.
-The printing is one texture drawn by trs80_print.py, with the glass's still.
+proud at each end. The black rim is let into the slope and the panel the keys stand in is raised in it; the keys, each a skirt leaning
+in to a dished top, stand in openings cut to their rows' outline. The badge, the ventilation slots, the line between the case's halves
+and the sockets are printed. trs80_devices.py makes the display and the recorder, monitor_stand.py the stand. relief.shade() bakes how
+much of the sky each corner sees. The printing is one texture drawn by trs80_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/trs-80.mp4, drawn by trs80_video.py), starting it again each time the clip loops
@@ -37,18 +37,20 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import monitor_stand  # noqa: E402
 import trs80_layout as L  # noqa: E402
 from amiga import rounded, solid  # noqa: E402
 from card import curve, finish, materials, smoothed  # noqa: E402
 from clip import HIDDEN, Pose, back_out, ease_in, phase, smooth  # noqa: E402
 from commodore_64 import dished, tap  # noqa: E402
 from mega_drive_cartridge import arc, bevel, boolean, box, join, prism_x  # noqa: E402
+from pc98 import evened  # noqa: E402
 from relief import lathe, shade  # noqa: E402
 from retro_pc_kit import grid, tube  # noqa: E402
 from trs80_devices import cassette, display, lid, piano, printed, recorder, tint  # noqa: E402
 
-TILT_YAW = 13.0      # degrees about the vertical: its left end comes towards the viewer, so that the recorder fits behind it
-TILT_PITCH = 40.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -12.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 37.0    # degrees about the horizontal: the top tips up towards the viewer
 
 PRESSED = {key for key, _ in L.COMMAND + L.RUN} | {"enter", "space", "left", "down", "up", "right"}
 SLOPE = math.radians(L.TILT)
@@ -210,27 +212,29 @@ def timeline(f):
 
 # ---- Main ------------------------------------------------------------------------------------------------------------
 
-def stand(parts, name, scale=1.0):
+def stand(parts, name):
     """Parts of one of the machines moved to its place in the set."""
     for part in parts:
-        part.data.transform(Matrix.Translation(L.AT[name]) @ Matrix.Scale(scale, 4))
+        part.data.transform(Matrix.Translation(L.AT[name]))
     return parts
 
 
 def leads(mat):
     """The display's lead, from the V socket on its front to VIDEO on the computer's back, and the recorder's, from TAPE to its left side."""
-    k, scale = L.DISPLAY, L.DISPLAY_SCALE
-    dx, dy, _ = L.AT["display"]
+    k = L.DISPLAY
+    dx, dy, high = L.AT["display"]
     rx, ry, _ = L.AT["recorder"]
-    x, z = dx + scale * k["socket"][0], scale * (k["plinth"][1] + k["knob_z"])
+    x, z = dx + k["socket"][0], high + k["plinth"][1] + k["knob_z"]
     _, video, tape = L.SOCKETS["din"]
     port, back = L.SOCKETS["din_z"], L.DEPTH
     left = rx - L.RECORDER["half"]
-    paths = [[(x, dy + 1.0, z), (x, dy - 6.0, z), (x + 3.0, dy - 9.0, z - 8.0), (x + 14.0, dy - 9.0, 5.0), (video - 14.0, back + 9.0, 4.0),
-              (video - 2.0, back + 12.0, 16.0), (video, back + 10.0, port), (video, back - 1.0, port)],
-             [(tape, back - 1.0, port), (tape, back + 10.0, port), (tape - 4.0, back + 12.0, 14.0), (tape - 24.0, back + 13.0, 2.6),
-              (left + 4.0, ry - 5.0, 2.4), (left - 4.0, ry + 14.0, 2.4), (left - 4.5, ry + 90.0, 2.4), (left - 5.0, ry + 108.0, 12.0),
-              (left - 4.0, ry + 112.0, 22.0), (left + 1.0, ry + 112.0, 22.0)]]
+    # The first hangs in front of the stand's shelf; the second runs in front of its leg, then between the computer and the recorder.
+    hang, end = dy - 18.0, L.CHEEK + 8.5
+    paths = [[(x, dy + 1.0, z), (x, dy - 9.0, z), (x - 0.5, dy - 16.0, z - 7.0), (x - 1.0, hang, z - 24.0), (x - 1.0, hang, 14.0), (x - 4.0, hang, 7.0),
+              (video + 0.5, hang, 14.0), (video, back + 12.0, port - 4.0), (video, back + 9.0, port), (video, back - 1.0, port)],
+             [(tape, back - 1.0, port), (tape, back + 10.0, port), (tape + 3.0, back + 11.0, 14.0), (tape + 16.0, back + 6.0, 2.6),
+              (video + 22.0, back + 5.0, 2.4), (end - 11.0, back + 5.0, 2.4), (end, back - 4.0, 2.4), (end, ry + 152.0, 2.4), (end + 1.0, ry + 124.0, 9.0),
+              (left - 4.0, ry + 112.0, 21.0), (left + 1.0, ry + 112.0, 22.0)]]
     parts = [tint(tube("lead", [Vector(p) for p in curve([Vector(q) for q in path], 5)], 1.7, mat, 6), mat, "lead") for path in paths]
     parts += [tint(tube("plug", [Vector((at, back - 1.0, port)), Vector((at, back + 9.0, port))], 6.4, mat, 10), mat, "dark") for at in (video, tape)]
     return parts + [tint(tube("plug", [Vector((x, dy + 1.0, z)), Vector((x, dy - 5.0, z))], 3.4, mat, 10), mat, "dark")]
@@ -267,11 +271,14 @@ def main():
     whole += [smoothed(part, 35.0) for part in case(mat) + leads(mat)]
     whole += stand([smoothed(part, 35.0) for part in recorder(mat)], "recorder")
     set_, glass = display(mat, m["video"])
-    whole += stand([smoothed(part, 35.0) for part in set_], "display", L.DISPLAY_SCALE)
-    stand([glass], "display", L.DISPLAY_SCALE)
+    whole += stand([smoothed(part, 35.0) for part in set_], "display")
+    stand([glass], "display")
+    shelf = monitor_stand.stand(2 * L.DISPLAY["half"], L.DISPLAY["depth"], L.STAND_HIGH, L.AT["display"][:2], mat)
+    whole.append(smoothed(tint(shelf, mat, "shelf"), 35.0))
 
     at = Vector(L.AT["recorder"])
-    for name, (obj, middle) in piano(mat).items():
+    levers = piano(mat)
+    for name, (obj, middle) in levers.items():
         smoothed(obj, 35.0)
         if name in ("PLAY", "STOP", "EJECT"):
             obj.location = at + middle
@@ -292,6 +299,11 @@ def main():
     # The lid lies on the case and would blacken it, and the well shows through its window.
     shade(solids, [part for part in solids if part is not flap], reach=60.0, strength=0.8, ground=0.0)
     shade([glass, tape, lamp], [], strength=0.0)
+    # Edges and gaps under a pixel wide in the grid would come out as rows of dots: the lip behind the display's lid, and between the recorder's keys.
+    back = L.AT["display"][1] + L.DISPLAY["lid"][3]
+    evened(set_[0], 1.0, lambda c, n: n.y < -0.9 and abs(c.y - back) < 0.1)
+    for obj, _ in levers.values():
+        evened(obj, 0.9, lambda c, n: abs(n.x) > 0.5)
     parts["cassette"] = (tape, seat)
     parts["light"] = (lamp, spot)
     finish("trs-80", join(whole + [glass], "trs-80"), parts, timeline, L.LENGTH, TILT_YAW, TILT_PITCH, out, "TRS-80", shaded=True)

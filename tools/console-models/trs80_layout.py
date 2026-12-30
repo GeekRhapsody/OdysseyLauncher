@@ -9,9 +9,10 @@ solved together (Rama's three, two of a machine on a blue cloth and one from abo
 is 419 x 203 x 89. The display is measured from five photographs solved together (medians 1.2 to 2.8 pixels), scaled by the
 catalogue's 16 1/2 inches across; the recorder from photographs of all its sides, scaled by Radiomuseum's 140 x 248 x 64.
 
-Millimetres. The computer stands on the table: x from its middle (left to right), y back from its front, z up. Its deck has a frame of
-its own: s up the slope, h off it; place() stands that on the table. The display and the recorder have their own frames (DISPLAY,
-RECORDER) and stand in the set at AT, the display at DISPLAY_SCALE of its size.
+Millimetres. The computer stands on the table: x from its middle (left to right), y back from its front, z up. Its deck has a frame
+of its own: s up the slope, h off it; place() stands that on the table. The display and the recorder have their own frames
+(DISPLAY, RECORDER) and stand in the set at AT, at their real sizes: the display on monitor_stand.py's plain stand, which lifts its
+whole front over the computer, the recorder beside the computer.
 
 The keys' legends and the badges are trs80_lettering.svg (`outlines`). Everything printed is one texture (ATLAS square, REGIONS);
 `screen` is the glass with the start-up screen, the video's first frame.
@@ -23,6 +24,8 @@ import math
 import os
 import re
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The computer's case ---------------------------------------------------------------------------------------------
 DEPTH = 206.0
@@ -95,13 +98,13 @@ DOOR = (-195.5, -105.5)
 # ---- The display -----------------------------------------------------------------------------------------------------
 # x from its middle, y back from its front, z up from its silver case's foot, which stands on a plinth.
 DISPLAY = dict(
-    half=209.5, back_half=186.6, front_h=284.0, back_h=302.0, top_y=209.0, plinth=(150.0, 12.0), corner=11.0,
+    half=209.5, depth=298.0, back_half=186.6, front_h=284.0, back_h=302.0, top_y=209.0, plinth=(150.0, 12.0), corner=11.0,
     lid=(-187.5, 187.5, 14.0, 92.0), opening=(-198.6, 197.0, 39.5, 296.0), opening_r=14.0, sunk=5.0,
     mask=(-182.0, 93.0, 56.4, 269.5), mask_r=5.0, tube=(-172.5, 85.8, 60.0, 267.0), tube_r=32.0, swell=9.0, recess=20.0, bulge=13.0,
     panel=(102.6, 179.0, 54.4, 229.8), panel_r=4.0, badge=(111.4, 170.2, 142.0, 220.9), power=(140.6, 246.4, 7.8, 4.4),
     word=(140.4, 265.0), knobs=((113.0, "C"), (140.0, "B")), socket=(166.2, "V"), knob_z=21.0, knob_r=6.4, letter_z=31.6,
     grille=(-144.6, 6.35, 33, 3.4, 1.5, 33.3))   # its first slot's middle, their pitch, number and width, their foot and head
-DISPLAY_SCALE = 0.64
+STAND_HIGH = 44.0                                # the stand it's on
 
 # ---- The recorder ----------------------------------------------------------------------------------------------------
 # x from its middle, y back from its front, z up from the table.
@@ -114,17 +117,17 @@ RECORDER = dict(
     handle=(62.0, 14.0, 26.0))
 CASSETTE = dict(size=(100.4, 63.8, 10.2), above=78.0)
 
-AT = dict(recorder=(168.0, 226.0, 0.0), display=(-44.0, 234.0, 0.0))
+AT = dict(recorder=(296.0, 4.0, 0.0), display=(0.0, 237.0, STAND_HIGH))
 
 COLOURS = dict(case="#999A91", front="#96A5A2", side="#8B8D8B", groove="#8F918F", seam="#6C7977", cheek="#939593", slot="#2F3131", rim="#363433",
                rimwall="#8C8E8C", panel="#393736", panelside="#403E3D", well="#0D0D0D", key="#3A3836", keyside="#1B1B1A", keyfront="#1C2626", cream="#E9DBBD", creamside="#B4B08C",
                ink="#F4F1E4", creamink="#3A3632", badge="#D6D7D0", plate="#CCDFDD", badgeblack="#2D2C2B", dark="#101010", led="#6E1F1D", lit="#FF3A2C", metal="#B9BABA",
                display="#999A91", dispfront="#8A9997", dispside="#8B8D8B", ledge="#6E7771", lid="#7E7265", black="#29292A", blackfront="#212C2E",
                mask="#171E1F", masklow="#343736", button="#B9482C",
-               recorder="#2B2C2E", recside="#1F2424", rectop="#303133", grille="#131415", window="#26282B", steel="#C4C5C3", red="#D23A2C",
-               reckey="#222727", floor="#17181A", orange="#C46A34", cassette="#1D1D20", lead="#4A4B4C")
+               recorder="#2B2C2E", recside="#1F2424", rectop="#303133", grille="#131415", window="#26282B", steel="#C4C5C3", steelfront="#A2B4A6", red="#D23A2C",
+               reckey="#222727", floor="#17181A", orange="#C46A34", cassette="#1D1D20", lead="#4A4B4C", shelf=monitor_stand.COLOUR)
 
-# Fronts are printed greener than tops (front, keyfront, dispfront, blackfront, recside), as the launcher's light reddens them. The sides
+# Fronts are printed greener than tops (front, keyfront, dispfront, blackfront, recside, steelfront), as the launcher's light reddens them. The sides
 # too narrow to draw in the grid have a tone near what's beside them (groove, rimwall, panelside, ledge), or they'd break up into dots.
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
