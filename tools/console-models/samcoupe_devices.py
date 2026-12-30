@@ -2,7 +2,7 @@
 and DISK have their measurements). Blender's Python.
 
 The monitor is a cream box on a narrower foot: a deep frame round the screen, whose surround slopes in to the tube, and a housing that
-narrows behind it. It is cut short behind: from in front that's hardly seen.
+narrows behind it. It is cut short behind: from in front that's hardly seen. It stands on monitor_stand.py's plain stand.
 """
 
 from mathutils import Matrix, Vector
@@ -11,6 +11,7 @@ import samcoupe_layout as L
 from amiga import curved, paint, rounded, solid
 from card import Atlas, coloured
 from mega_drive_cartridge import bevel, boolean, box
+from monitor_stand import stand
 from retro_pc_kit import barrel, grid
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
@@ -68,7 +69,7 @@ def frame(mat):
 
 
 def monitor(mat, video):
-    """The monitor at TV_AT and TV_SCALE of its size: its parts, and its glass."""
+    """The monitor on its stand: their parts, and its glass."""
     half, high, low, deep = T["half"], T["high"], T["foot"], T["frame"]
     a, z0, z1, end = T["tail"]
     tail = solid("tail", [ring(-half + 5.0, half - 5.0, low + 5.0, high - 5.0, 10.0, deep - 1.0),
@@ -82,10 +83,10 @@ def monitor(mat, video):
     x0, x1, z0, z1 = T["glass"]
     glass = curved("glass", x1 - x0 + 12.0, z1 - z0 + 12.0, T["bulge"], lambda u, v: (u, 1 - v), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector(((x0 + x1) / 2, T["recess"] + 1.0, (z0 + z1) / 2))))
-    place = Matrix.Translation(Vector((L.TV_AT[0], L.TV_AT[1], 0.0))) @ Matrix.Scale(L.TV_SCALE, 4)
     for obj in parts + [glass]:
-        obj.data.transform(place)
-    return parts, glass
+        obj.data.transform(Matrix.Translation((*L.TV_AT, L.STAND_HIGH)))
+    shelf = stand(2 * half, end, L.STAND_HIGH, L.TV_AT, mat)
+    return parts + [tint(shelf, mat, "shelf")], glass
 
 
 def disk(mat):

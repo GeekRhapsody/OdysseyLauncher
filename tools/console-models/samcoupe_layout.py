@@ -10,7 +10,8 @@ gives a case 418 x 250 mm; with the feet's 10 mm at each side and the expansion 
 World of SAM's 438 x 260 x 81. The logos are drawn over the maker's own, printed in its leaflet, and the photographs of the badges.
 
 The monitor's shape and its place are the price list picture's; its make can't be read there, so it has no name here, and its size is a
-14-inch tube's. Nothing says what colour the SAM Drive's light is when lit, so it stays dark.
+14-inch tube's, at which it's drawn, on monitor_stand.py's plain stand, which lifts its whole screen over the computer.
+Nothing says what colour the SAM Drive's light is when lit, so it stays dark.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from the table.
 
@@ -19,6 +20,8 @@ The focused clip's timing (frames at FPS) is shared with the video, which follow
 
 import math
 from collections import namedtuple
+
+import monitor_stand
 
 # ---- The case --------------------------------------------------------------------------------------------------------
 HALF, DEPTH = 209.0, 249.0
@@ -93,7 +96,7 @@ def key_top(key):
 TV = dict(half=171.0, foot=17.0, high=296.0, r=9.0, frame=62.0, surround=(-147.0, 147.0, 57.0, 271.0), glass=(-134.0, 134.0, 66.0, 262.0),
           corner=15.0, swell=5.0, recess=17.0, bulge=8.0, tail=(128.0, 40.0, 262.0, 236.0), stand=(118.0, 30.0, 190.0),
           plate=(8.0, 62.0, 29.0, 43.0), knob=(69.0, 79.0, 32.0, 40.0))
-TV_SCALE, TV_AT = 0.65, (0.0, 268.0)
+TV_AT, STAND_HIGH = (0.0, 278.0), 47.0          # the middle of its front in the set, and the height of the stand it's on
 
 # ---- The disk --------------------------------------------------------------------------------------------------------
 DISK = dict(size=(90.0, 94.0, 3.3), seat=(-129.9, 12.0, 23.6))                # its width, length and thickness; its front edge when it's in
@@ -102,7 +105,8 @@ COLOURS = dict(case="#C6C4B1", front="#CADCBE", side="#C6C8BF", back="#C2C3BC", 
                grey="#838270", greyside="#6F7260", ink="#26262A", well="#3A3A36", blue="#25409A", red="#D8353A", rubber="#2A3E88",
                drive="#1F62B4", drivedark="#123A70", ramp="#CDD3C2", lens="#8D9296", black="#17181A", panel="#1D1E20", white="#ECECE6",
                reset="#D8322E", socket="#2C2D30", metal="#8C8E8B", pins="#C9C9C0", tv="#B9BF9C", tvside="#BDB8A0", slope="#A9A58D",
-               plate="#2C2A2C", stand="#5C594E", disk="#25324E", shutter="#A6A9AA", label="#E6E4DA", slot="#0F1012")
+               plate="#2C2A2C", stand="#5C594E", disk="#25324E", shutter="#A6A9AA", label="#E6E4DA", slot="#0F1012",
+               shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

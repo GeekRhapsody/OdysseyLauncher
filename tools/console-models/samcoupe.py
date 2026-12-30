@@ -5,7 +5,7 @@ Built in Blender from the real machine's measurements (samcoupe_layout.py has th
 flat slab with its edges eased and the keyboard's wedge standing on it, its walls leaning in; the keyboard's opening has the real one's
 bevel, and the drive's mouth its two sloping lips and the deeper middle, the blue shutter behind them. Each row of keys has its own height
 and lean, as moulded for a typist's fingers. The feet are domed posts half let into the end walls. The lines between the front's covers
-and the vents along the back are printed: cut ones would break up in the grid. samcoupe_devices.py makes the monitor and the disk.
+and the vents along the back are printed: cut ones would break up in the grid. samcoupe_devices.py makes the monitor on its stand and the disk.
 relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by samcoupe_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
@@ -44,8 +44,8 @@ from relief import lathe, shade  # noqa: E402
 from retro_pc_kit import cylinder, grid  # noqa: E402
 from samcoupe_devices import disk, monitor, printed, tint  # noqa: E402
 
-TILT_YAW = -23.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 37.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_YAW = -20.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_PITCH = 34.0    # degrees about the horizontal: the top tips up towards the viewer
 SLOPE = math.radians(L.TILT)
 
 

@@ -154,7 +154,7 @@ model = "models/systems/to8.glb"               # built by tools/console-models/t
 video = "videos/to8.mp4"                       # the monitor's screen while the clip plays (to8_video.py)
 
 [systems.samcoupe]
-model = "models/systems/samcoupe.glb"          # built by tools/console-models/samcoupe.py: a SAM Coupé on its blue feet with one SAM Drive in its left bay, a cream monitor (unbranded) behind it showing its start-up stripes; its focused clip slides a disk (a made-up game) into the drive, loads it with F9 and plays it on the cursor keys, then lets the disk out
+model = "models/systems/samcoupe.glb"          # built by tools/console-models/samcoupe.py: a SAM Coupé on its blue feet with one SAM Drive in its left bay, a cream monitor (unbranded) on a plain stand behind it showing its start-up stripes; its focused clip slides a disk (a made-up game) into the drive, loads it with F9 and plays it on the cursor keys, then lets the disk out
 video = "videos/samcoupe.mp4"                  # drawn by tools/console-models/samcoupe_video.py: the screen through the clip (the start-up stripes, the disk loading, the game's title and its play, the stripes again), played on the glass's video material
 
 [systems.spectravideo]
