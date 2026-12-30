@@ -158,7 +158,8 @@ model = "models/systems/spectravideo.glb"      # built by tools/console-models/c
 model = "models/systems/adam.glb"              # built by tools/console-models/computer.py (adam_layout.py): Coleco's ADAM, its keyboard with a controller in its holder, its SmartWriter printer and a 14-inch television (unbranded); its focused clip slides a Digital Data Pack (a made-up game) into drive 1, reads it and plays the game, then takes the pack out
 
 [systems.coco]
-model = "models/systems/coco.glb"              # built by tools/console-models/computer.py (coco_layout.py): Tandy's TRS-80 Color Computer, the grey one, and a 14-inch television (unbranded) behind it; its focused clip slides a Program Pak (a made-up game) into its right side and plays it from the green screen, then takes the Pak out
+model = "models/systems/coco.glb"              # built by tools/console-models/coco.py: the first, silver-grey TRS-80 Color Computer of 1980 with its TRS-80 Color Video television behind it and a joystick in front, Extended Color BASIC's start on the screen; its focused clip switches it off, slides a Program Pak (a made-up game) into its right side, switches it on and plays the game on the joystick, then takes the Pak out
+video = "videos/coco.mp4"                      # drawn by tools/console-models/coco_video.py: the screen through the clip (BASIC's start, dark while the Pak goes in, the game's title and its play, dark again, BASIC's start), played on the glass's video material
 
 [systems.trs-80]
 model = "models/systems/trs-80.glb"            # built by tools/console-models/trs80.py: a TRS-80 Model I with the numeric keypad, its first Video Display and a CTR-80 cassette recorder behind it, Level II BASIC's start on the screen; its focused clip puts a cassette in the recorder, presses PLAY, types CLOAD and RUN, plays the game on the arrow keys, then switches it off and on and takes the cassette out

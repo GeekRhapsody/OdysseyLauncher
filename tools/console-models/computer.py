@@ -1,5 +1,5 @@
 """The console theme's computer cards (godot/themes/console/models/systems/<id>.glb): the PC-88, X1,
-FM-7, MO5, TO8, SAM Coupé, Spectravideo, ADAM and TRS-80 Color Computer, each from its own
+FM-7, MO5, TO8, SAM Coupé, Spectravideo and ADAM, each from its own
 `<card>_layout.py` (computer_layout.py says what one holds), measured from the real machine.
 
 Built in Blender: the blocks (boxes, side outlines across their width, upright plan outlines), their edges rounded, cut

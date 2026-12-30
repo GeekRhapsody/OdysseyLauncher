@@ -1,7 +1,7 @@
 """The computer cards' shared measurements and layout logic, read by computer_print.py (which draws a card's printing and
 screens) and computer.py (which builds it). Plain Python: Blender's Python imports it too.
 
-A computer card (pc88, x1, fm7, moto, to8, samcoupe, spectravideo, adam, coco) is described
+A computer card (pc88, x1, fm7, moto, to8, samcoupe, spectravideo, adam) is described
 by its own module, `<card>_layout.py`, in millimetres (x from the set's middle, left to right; y back from its front;
 z up from the table):
 
