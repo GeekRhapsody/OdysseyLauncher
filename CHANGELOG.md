@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Thomson TO8 has been remade to match the real TO8D, the one with a disk drive in its right end: a wide, low case with a blue and black strip, and its French keyboard with black and green lettering. It's about a quarter larger, in front of Thomson's own colour monitor, and the screen now moves smoothly while a made-up balloon game is loaded from a disk and played.
 - The Console theme's X1 has been remade to match Sharp's first model in red: the computer with its built-in cassette deck, the keyboard with the Japanese characters on its keys, and Sharp's matching display, which used to be beige. It's a little larger, and the screen now moves smoothly while a made-up game is loaded from a cassette and played.
 - The Console theme's FM-7 has been remade to match the real Fujitsu one: a white case under a cream cover, with the FUJITSU MICRO 7 badge and the Japanese characters on its keys. It's also larger, in front of Fujitsu's own display and cassette recorder, and the screen now moves smoothly while a made-up game is loaded from tape and played.
 - The Console theme's Arcadia 2001 has been remade to match the real Emerson console, which is lower, with both controllers lying between its raised ends on thick coiled cords. Its cartridge now goes in with its picture facing you, through the slot's flaps.

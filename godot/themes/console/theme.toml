@@ -149,7 +149,8 @@ video = "videos/fmtowns.mp4"                   # the display's screen while the 
 model = "models/systems/moto.glb"              # built by tools/console-models/computer.py (moto_layout.py): Thomson's MO5, its light pen and a 14-inch television (unbranded) behind it; its focused clip drops a MEMO5 cartridge (a made-up game) into the slot at its back, starts it from BASIC and plays it, then takes the cartridge out
 
 [systems.to8]
-model = "models/systems/to8.glb"               # built by tools/console-models/computer.py (to8_layout.py): Thomson's TO8D and a colour monitor behind it; its focused clip slides a 3.5-inch disk (a made-up game) into the drive in its right side, calls it from the start-up menu and plays it, then ejects the disk
+model = "models/systems/to8.glb"               # built by tools/console-models/to8.py: Thomson's TO8D, the TO8 with a disk drive in its right end, in front of Thomson's MC 9J-936 colour monitor; its focused clip slides a 3.5-inch disk (a made-up game) into the drive, starts it with B from the start screen and flies it with the arrow keys, then lets the disk out and presses INIT
+video = "videos/to8.mp4"                       # the monitor's screen while the clip plays (to8_video.py)
 
 [systems.samcoupe]
 model = "models/systems/samcoupe.glb"          # built by tools/console-models/samcoupe.py: a SAM Coupé on its blue feet with one SAM Drive in its left bay, a cream monitor (unbranded) behind it showing its start-up stripes; its focused clip slides a disk (a made-up game) into the drive, loads it with F9 and plays it on the cursor keys, then lets the disk out
