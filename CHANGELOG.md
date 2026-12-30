@@ -20,6 +20,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Changed
 
+- The Console theme's Mega Duck has been remade to match the real one, including its hand-drawn name and the four raised fingers of its D-pad. The screen now moves smoothly while a made-up pinball game is played, and the battery light no longer glows.
 - The Console theme's Super Cassette Vision has been remade to match Epoch's real one: a deeper light grey case, the real lettering on its black panel, and a controller in front of it on its cord. The smoked cover over the controllers' bay is now see-through when it opens.
 - The Console theme's CreatiVision has been remade to match VTech's real one: a lower case that slopes to the front and the back, black joysticks, and the real lettering on its keys and its case. The controller that comes out to play is now on its coiled cord.
 - The Console theme's Thomson MO/TO Series card has been remade to match the real MO5 of 1984, with its slots, its French and BASIC lettering on every key, and its light pen beside it on a curly lead. The computer is about two thirds larger, in front of a small Thomson television instead of a huge one, and the screen now moves smoothly while a cartridge goes in and its made-up game, a cat running over the roofs of Paris, is played.

@@ -273,7 +273,8 @@ model = "models/systems/vsmile.glb"            # built by tools/console-models/v
 model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the red Uzebox V1.2 kit board with an SNES-style pad in SNES P1; its focused clip slides the SD card in, presses POWER (LED1 lights), plays on the pad, presses RESET and POWER, then the SD card springs out
 
 [systems.megaduck]
-model = "models/systems/megaduck.glb"          # built by tools/console-models/megaduck.py: Welback's Mega Duck, white with its turquoise buttons, standing; its focused clip drops a cartridge (a made-up game) into the bay in its back, slides the power knob on, shows the start-up screen and the game's title and plays it in the LCD's four blues, then switches off and takes the cartridge out
+model = "models/systems/megaduck.glb"          # built by tools/console-models/megaduck.py: Welback's Mega Duck WG-108, white, measured from photographs, standing; its focused clip drops a cartridge (a made-up game) into the bay in its back, slides the power knob on, shows the Mega Duck name and the game's title and plays it on B, A and the D-pad, then switches off and takes the cartridge out
+video = "videos/megaduck.mp4"                  # drawn by tools/console-models/megaduck_video.py: the display through the clip (the Mega Duck name, Flipside Pinball), played on its video material
 
 [systems.gamate]
 model = "models/systems/gamate.glb"            # built by tools/console-models/gamate.py: Bit Corporation's Gamate, dark grey with its yellow buttons, standing; its focused clip slides a card (a made-up game) down into its back, switches on, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
