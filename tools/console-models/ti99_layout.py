@@ -7,8 +7,8 @@ joysticks (the Wired Remote Controllers) at its right. The computer is measured 
 Wikimedia Commons (one from above, one from in front, five on a turntable), their cameras solved together (medians 0.2 to
 0.6 mm) and scaled by the keys' 19.05 mm pitch: 378 by 260 mm, where TI has 381 by 259. Heights come from sweeping planes
 through pairs of the photographs. The joystick is from two other photographs of it beside a computer, their cameras solved
-on that computer's keys; the monitor from one photograph, its glass taken as 10 inches corner to corner. All of these are
-only measured.
+on that computer's keys; the monitor's shape from one photograph, and its size from the Computer History Museum's record and
+TI's own advertisement (MONITOR). All of these are only measured.
 
 Millimetres: x from the computer's middle (left to right), y back from its front, z up from its case's foot, which FOOT
 lifts off the table. The aluminium is level behind CREASE and slopes down to the front before it: deck(y) is its height. The
@@ -93,12 +93,14 @@ JOYSTICK = dict(foot=(114.0, 51.0), top=(110.0, 48.5), height=20.0, r=5.0, shaft
                 bar=(39.0, 12.5, 36.5, 2.6), at=(227.0, 60.0, 82.0), tilt=15.0)
 
 # ---- The monitor -----------------------------------------------------------------------------------------------------
-# x from its middle, y back from its face, z up from its case's foot; at: the middle of its face in the set.
-MONITOR = dict(at=(0.0, 312.0), half=141.0, height=246.0, r=5.0, face=28.0, opening=(133.0, 45.0, 235.0),
+# Its shape, x from its middle, y back from its face, z up from its case's foot, drawn 282 wide; at: the middle of its face in the
+# set. The real one is 295 mm wide by the Computer History Museum's record of a PHA 4100A (11 5/8 inches), and 294 in TI's
+# advertisement, measured from the computer in front of it. So it stands at `scale`.
+MONITOR = dict(at=(0.0, 312.0), scale=1.04, half=141.0, height=246.0, r=5.0, face=28.0, opening=(133.0, 45.0, 235.0),
                glass=(103.0, 57.0, 211.0), recess=20.0, bulge=7.0, foot=4.0,
                case=(138.0, 8.0, 243.0, 110.0), tail=(120.0, 20.0, 222.0, 190.0), knob=(117.5, 20.0, 6.0), toggle=(86.0, 17.0),
                lamp=(100.0, 17.0))
-STAND_HIGH = 57.0                               # the stand it's on
+STAND_HIGH = 58.0                               # the stand it's on
 
 COLOURS = dict(alu="#9D998B", edge="#C0BFAC", black="#232326", surround="#29292C", wall_in="#3D3D41", key="#2C2C2F", well="#0C0C0D", dark="#0A0A0A",
                side="#34342D", front="#18211F", ink="#EDEDE8", grey="#8B8E96", mark="#2B2B2D", card="#D9D6CB", red="#C8402F", blue="#8E9BB4",

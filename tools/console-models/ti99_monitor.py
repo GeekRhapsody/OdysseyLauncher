@@ -51,7 +51,8 @@ def face(mat):
 
 def beside_glass(c, n):
     """The walls' last few millimetres, which show past the glass's edge: so narrow that any darker they'd be a row of dots in the grid."""
-    return M["recess"] - 0.5 < c.y - M["at"][1] < M["recess"] + 4.5 and abs(c.x - M["at"][0]) < M["glass"][0] + 3.0
+    x, y = (c.x - M["at"][0]) / M["scale"], (c.y - M["at"][1]) / M["scale"]
+    return M["recess"] - 0.5 < y < M["recess"] + 4.5 and abs(x) < M["glass"][0] + 3.0
 
 
 def monitor(mat, video):
@@ -73,7 +74,8 @@ def monitor(mat, video):
     gx, g0, g1 = M["glass"]
     glass = curved("glass", 2 * gx + 5.0, g1 - g0 + 5.0, M["bulge"], lambda a, b: (a, 1 - b), video, 14, 11)
     glass.data.transform(Matrix.Translation(Vector((0.0, M["recess"] + 2.0, (g0 + g1) / 2))))
+    place = Matrix.Translation((*M["at"], L.STAND_HIGH)) @ Matrix.Scale(M["scale"], 4) @ Matrix.Translation((0.0, 0.0, M["foot"]))
     for obj in parts + [glass]:
-        obj.data.transform(Matrix.Translation((*M["at"], L.STAND_HIGH + M["foot"])))
-    shelf = stand(2 * M["half"], end, L.STAND_HIGH, M["at"], mat)
+        obj.data.transform(place)
+    shelf = stand(2 * M["half"] * M["scale"], end * M["scale"], L.STAND_HIGH, M["at"], mat)
     return parts + [tint(shelf, mat, "shelf")], glass

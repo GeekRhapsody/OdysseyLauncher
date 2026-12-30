@@ -51,7 +51,7 @@ from retro_pc_kit import grid, tube  # noqa: E402
 from ti99_monitor import ATLAS, beside_glass, monitor, tint  # noqa: E402
 
 TILT_YAW = -19.0     # degrees about the vertical: its right end comes towards the viewer
-TILT_PITCH = 30.0    # degrees about the horizontal: the top tips up towards the viewer
+TILT_PITCH = 29.0    # degrees about the horizontal: the top tips up towards the viewer
 
 SIDE = 60.0                                                 # the height its ends' and its back's regions are drawn to
 PRESSED = ("2", " ")
