@@ -13,13 +13,15 @@ under it. Six grooves carry the keyboard's rows across the top, and the four in 
 end curls over. The keys are gloss blocks, each with a matt pad on it: a stadium cut flat at its back, standing up at its front.
 
 The panel is a real one's shape, a black 5:4 IBM ThinkVision in Hackaday's article on the Next, without its name: its front from that
-photograph (its picture taken as 17 inches), its back and foot, which the photograph hides, made plain. It is drawn at PANEL_SCALE of
-its size, so that the computer leads.
+photograph (its picture taken as 17 inches: it comes out 405 wide, where IBM's manual for its 17-inch L170p has 399.8), its back and
+foot, which the photograph hides, made plain. It stands at its real size on monitor_stand.py's plain stand, behind the computer.
 
 One `print` texture (ATLAS square; REGIONS, (x, y, width, height) in pixels, and SWATCHES), and the glass's still.
 """
 
 import math
+
+import monitor_stand
 
 # ---- The computer ----------------------------------------------------------------------------------------------------
 LEFT, RIGHT, DEPTH = -166.0, 166.05, 147.2
@@ -154,17 +156,18 @@ WORDS = dict(zip(("break", "edit", "delete", "true", "inv", "caps", "graph", "sh
     "SYMBOL|SHIFT")))
 
 # ---- The panel -------------------------------------------------------------------------------------------------------
-# In its own millimetres: x from its middle, y back from its front, z up from the table.
+# x from its middle, y back from its front, z up from what it stands on; its foot's size, and how far back its middle is.
 PANEL = dict(half=202.5, low=78.0, high=419.5, r=6.0, thick=24.0, picture=(337.9, 270.3), middle=249.5, rim=6.0, recess=5.0,
-             swell=(150.0, 118.0, 30.0), neck=(58.5, 28.0), foot=(120.0, 200.0, 12.0))
-PANEL_SCALE, PANEL_AT = 0.52, (-14.0, 163.0)
+             swell=(150.0, 118.0, 30.0), neck=(58.5, 28.0), foot=(120.0, 200.0, 12.0), foot_y=20.0)
+STAND_HIGH = 44.0                               # the stand it's on
+PANEL_AT = (0.0, 247.0, STAND_HIGH)             # the middle of its front, in the computer's (x, y, z)
 
 # ---- Colours ---------------------------------------------------------------------------------------------------------
 COLOURS = dict(case="#34363A", edge="#3C3E43", wall="#292A2E", groove="#1A1B1E", gap="#0C0C0E", block="#1D1E22", pad="#37393F", rise="#3E4147",
                legend="#E9EAEC", name="#E4452B", red="#D8142A", yellow="#EBD63C", green="#76BE44", blue="#3CBEF0", light="#FF4A24",
                glint="#5E6168", lip="#1C1D20",
                reset="#D42A3C", drive="#8CC35C", nmi="#EFDB55", dark="#0B0B0C", metal="#A9ABAE", frame="#3D4340", rim="#131314",
-               panelback="#333638", stand="#1E1E20", mark="#8D8E92")
+               panelback="#333638", stand="#1E1E20", mark="#8D8E92", shelf=monitor_stand.COLOUR)
 
 # ---- The atlas -------------------------------------------------------------------------------------------------------
 ATLAS = 2048

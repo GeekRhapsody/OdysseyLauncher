@@ -213,6 +213,11 @@ def top():
         for y in L.GROOVES:
             view.fill(x0, x1, y - 0.42, y + 0.42, C["groove"])
             view.fill(x0, x1, y - 0.72, y - 0.42, C["edge"])
+    # Under each coloured bar, its colour: half a pixel deep in the grid, the bar has gaps there, which would show as dots.
+    b = L.BAR
+    ends = [L.unrolled(x, L.TOP - drop) for x, drop in ((b["x"], L.curl(b["x"])), (L.curl(b["drop"], "drop"), b["drop"]))]
+    for name, y in zip(L.BARS, L.GROOVES[1:5]):
+        view.fill(*ends, y - b["width"] / 2, y + b["width"] / 2, C[name], r=b["width"] / 2)
     keyboard(view)
     logo(view)
     vents(view)

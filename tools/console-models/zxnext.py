@@ -1,12 +1,12 @@
 """The console theme's ZX Spectrum Next system model (godot/themes/console/models/systems/zxnext.glb): the ZX Spectrum Next, its
-coloured bars round its right end, with a flat panel behind it, its start-up menu on the screen.
+coloured bars round its right end, with a flat panel on a plain stand behind it, its start-up menu on the screen.
 
 Built in Blender from the real machine's measurements (zxnext_layout.py has them, and the photographs they come from). The top is one
 skin carried across the case and down round its right end, its front lip and corners eased, with the lower part set in under it. The four
 bars lie on the curl, a hair proud. Each key is a gloss block with a matt pad on it that rises towards its front. The buttons stand out
 of the left end, the socket's cover out of the back edge. The grooves, the vents, the sockets, the card slot and the seam are printed:
-cut ones would break up in the grid. relief.shade() bakes how much of the sky each corner sees. The printing is one texture drawn by
-zxnext_print.py, with the glass's still.
+cut ones would break up in the grid. monitor_stand.py makes the panel's stand. relief.shade() bakes how much of the sky each corner
+sees. The printing is one texture drawn by zxnext_print.py, with the glass's still.
 
 The glass's material is `video`: while the card is focused (in the systems grid and on the system's details), the launcher plays the
 theme's video for it there (godot/themes/console/videos/zxnext.mp4, drawn by zxnext_video.py), starting it again each time the clip
@@ -39,10 +39,11 @@ from amiga import curved, paint, rounded, solid  # noqa: E402
 from card import Atlas, coloured, finish, materials, smoothed  # noqa: E402
 from clip import Pose, phase, smooth  # noqa: E402
 from mega_drive_cartridge import bevel, boolean, box, join  # noqa: E402
+from monitor_stand import stand  # noqa: E402
 from relief import lathe, shade  # noqa: E402
 from retro_pc_kit import grid  # noqa: E402
 
-TILT_YAW = -20.0     # degrees about the vertical: its right end comes towards the viewer
+TILT_YAW = -15.0     # degrees about the vertical: its right end comes towards the viewer
 TILT_PITCH = 37.0    # degrees about the horizontal: the top tips up towards the viewer
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
 P = L.PANEL
@@ -264,7 +265,7 @@ def keyboard(mat):
 # ---- The panel -------------------------------------------------------------------------------------------------------
 
 def panel(mat, video):
-    """The flat panel: its frame with the picture sunk in it, the swell behind, its neck and foot; and its glass."""
+    """The flat panel on its stand: its frame with the picture sunk in it, the swell behind, its neck and foot, the stand; and its glass."""
     half, low, high, thick = P["half"], P["low"], P["high"], P["thick"]
     middle, (w, h) = P["middle"], P["picture"]
     ring = lambda y, i: [(x, y, z) for x, z in rounded(0.0, (low + high) / 2, 2 * (half - i), high - low - 2 * i, P["r"] - i, 3)]  # noqa: E731
@@ -281,15 +282,16 @@ def panel(mat, video):
     nx, nd = P["neck"]
     neck = box("neck", -nx, nx, thick + 4.0, thick + 4.0 + nd, 6.0, middle - 60.0, mat)
     fx, fd, fh = P["foot"]
-    foot = solid("foot", [[(x, y + 20.0, z) for x, y in rounded(0.0, 0.0, 2 * (fx - i), fd - 2 * i, 24.0 - i, 4)]
+    foot = solid("foot", [[(x, y + P["foot_y"], z) for x, y in rounded(0.0, 0.0, 2 * (fx - i), fd - 2 * i, 24.0 - i, 4)]
                           for z, i in ((0.0, 0.0), (fh - 3.0, 0.0), (fh, 3.0))], mat)
     parts = [frame, tint(swell, mat, "panelback"), tint(neck, mat, "stand"), tint(foot, mat, "stand")]
     glass = curved("glass", w, h, 0.0, lambda u, v: (u, 1.0 - v), video, 1, 1)
     glass.data.transform(Matrix.Translation((0.0, P["recess"] - 0.4, middle)))
-    place = Matrix.Translation((*L.PANEL_AT, 0.0)) @ Matrix.Scale(L.PANEL_SCALE, 4)
     for part in parts + [glass]:
-        part.data.transform(place)
-    return parts, glass
+        part.data.transform(Matrix.Translation(L.PANEL_AT))
+    x, y, _ = L.PANEL_AT
+    shelf = stand(2 * half, fd, L.STAND_HIGH, (x, y + P["foot_y"] - fd / 2), mat)
+    return parts + [tint(shelf, mat, "shelf")], glass
 
 
 # ---- The focused clip ------------------------------------------------------------------------------------------------
