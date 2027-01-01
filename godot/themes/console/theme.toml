@@ -264,7 +264,7 @@ model = "models/systems/pv1000.glb"            # built by tools/console-models/p
 model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, cream on navy, its maroon keys and built-in joystick; its focused clip drops an SG-1000 cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
 
 [systems.supracan]
-model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, charcoal, its controller plugged in; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
+model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, dark grey, measured from photographs and scans, its controller plugged in in front of it; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
 
 [systems.vsmile]
 model = "models/systems/vsmile.glb"            # built by tools/console-models/vsmile.py: VTech's first V.Smile, its wavy orange case under its smoked lid, its big joystick plugged in, in front of it; its focused clip drops a Smartridge (a made-up game) into the pocket, presses ON, which lights green, plays on ENTER, the stick and the coloured buttons, which light in turn, then presses OFF and takes the Smartridge out
