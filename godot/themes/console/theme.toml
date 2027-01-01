@@ -270,7 +270,7 @@ model = "models/systems/supracan.glb"          # built by tools/console-models/s
 model = "models/systems/vsmile.glb"            # built by tools/console-models/vsmile.py: VTech's first V.Smile, its wavy orange case under its smoked lid, its big joystick plugged in, in front of it; its focused clip drops a Smartridge (a made-up game) into the pocket, presses ON, which lights green, plays on ENTER, the stick and the coloured buttons, which light in turn, then presses OFF and takes the Smartridge out
 
 [systems.uzebox]
-model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the red Uzebox V1.2 kit board with an SNES-style pad in SNES P1; its focused clip slides the SD card in, presses POWER (LED1 lights), plays on the pad, presses RESET and POWER, then the SD card springs out
+model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the Uzebox V1.2 kit's red board, measured from photographs, the kit's own controller in SNES P1; its focused clip slides the SD card out and back in, presses POWER (LED1 lights), plays on the controller, then presses RESET and POWER
 
 [systems.megaduck]
 model = "models/systems/megaduck.glb"          # built by tools/console-models/megaduck.py: Welback's Mega Duck WG-108, white, measured from photographs, standing; its focused clip drops a cartridge (a made-up game) into the bay in its back, slides the power knob on, shows the Mega Duck name and the game's title and plays it on B, A and the D-pad, then switches off and takes the cartridge out
