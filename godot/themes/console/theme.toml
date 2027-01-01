@@ -261,7 +261,7 @@ model = "models/systems/scv.glb"               # built by tools/console-models/s
 model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy blue, measured from photographs, its TJ-1 joystick plugged in in front of it; its focused clip drops a game pack (a made-up game) through the slot's flap, rocks the power switch on, presses START and plays on the stick, its red button and the white bar, then switches off and takes the game pack out
 
 [systems.multivision]
-model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, cream on navy, its maroon keys and built-in joystick; its focused clip drops an SG-1000 cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
+model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, measured from photographs, cream on navy, its maroon keys and its stick built in; its focused clip drops a cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
 
 [systems.supracan]
 model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, dark grey, measured from photographs and scans, its controller plugged in in front of it; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
