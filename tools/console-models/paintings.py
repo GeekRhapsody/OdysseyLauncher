@@ -1,6 +1,6 @@
 """Commissions the console theme's paintings from Codex (its built-in image tool), from the prompts below, into
 artifacts/console-paintings/<name>.png, each with its prompt beside it (<name>.prompt.txt). Only missing paintings are
-made, so delete one to have it painted again. The cards' print scripts read them (arcade_print.py, ...).
+made, so delete one to have it painted again. The cards' print scripts read them (made_up_game.painting, ...).
 
     python tools/console-models/paintings.py [--only=<name>,...] [--jobs=4] [--model=gpt-6.1-sol] [--dry-run]
 

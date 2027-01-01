@@ -573,7 +573,7 @@ def multicolour(img, background=BLACK):
 
 def picture(made_up):
     """The game's loading picture: its key art round the submarine and the anglerfish, its logo over the top."""
-    from arcade_print import Game
+    from made_up_game import Game
     stem, system, _ = L.MADE_UP
     game = Game(stem, made_up, system)
     art = game.keyart.convert("RGB")

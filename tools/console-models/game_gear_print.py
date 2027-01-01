@@ -35,7 +35,7 @@ from scipy.ndimage import gaussian_filter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import game_gear_layout as L  # noqa: E402
 import game_gear_shape as S  # noqa: E402
-from arcade_print import Game  # noqa: E402
+from made_up_game import Game  # noqa: E402
 from dreamcast_print import mask  # noqa: E402
 
 FONTS = "C:/Windows/Fonts/"

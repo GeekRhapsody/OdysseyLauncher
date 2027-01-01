@@ -26,7 +26,7 @@ from PIL import Image, ImageDraw, ImageOps
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lynx_layout as L  # noqa: E402
 import lynx_print as P  # noqa: E402
-from arcade_print import Game  # noqa: E402
+from made_up_game import Game  # noqa: E402
 from card_video import encode  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))

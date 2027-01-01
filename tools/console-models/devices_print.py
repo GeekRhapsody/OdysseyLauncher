@@ -1,7 +1,7 @@
 """The device cards' screens and printing (devices.py builds the cards): one image a card, `<card>_media.png` (or
 `.jpg`, for a card of pictures), its regions as devices_layout.py has them; and OpenBOR's drum (props.py). The games
 on the screens are tools/made-up-games's (made up: no real game's art): their screenshots, a second frame rendered from
-their paintings (arcade_print.Game), their covers, logos and key art, reduced to each fantasy console's own palette
+their paintings (made_up_game.Game), their covers, logos and key art, reduced to each fantasy console's own palette
 and resolution (TIC-80's Sweetie 16 at 240 x 136, WASM-4's four greens at 160 x 160, LowRes NX's 160 x 128). The
 pinball machine's playfield and backglass, and the drum, are paintings (paintings.py); everything else is drawn here.
 Make the made-up games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow,
@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import devices_layout as L  # noqa: E402
-from arcade_print import Game, font, lettered, painting  # noqa: E402
+from made_up_game import Game, font, lettered, painting  # noqa: E402
 from retro_pc_print import mix, rgb  # noqa: E402
 
 
