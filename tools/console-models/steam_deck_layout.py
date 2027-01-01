@@ -158,14 +158,15 @@ SWATCHES = {name: (16 + 32 * k, 972) for k, name in enumerate(COLOURS)}
 # The video follows these frame for frame, and the game answers the sticks, the trackpad and the trigger through stick()
 # and the presses below.
 LIFT = (6, 22, 326, 344)           # picked up over these frames, put down over these
-WAKE = 26                          # STEAM pressed
+WAKE = 26                          # POWER pressed
+POWER_PRESS = 0.25                 # how far it goes in: it stands only 0.3 proud
 BOOT = (30, 74)                    # SteamOS starting
 HOME = (74, 124)                   # its home: Recent Games
 BROWSE = 90                        # the left stick flicked right: the next game is chosen
 CHOOSE = 116                       # A: the game's page
-PAGE = (116, 150)
-LAUNCH = 142                       # A on its PLAY button
-LAUNCHING = (150, 172)
+PAGE = (116, 142)
+LAUNCH = 136                       # A on its Play button
+LAUNCHING = (142, 172)             # the launch screen
 PLAY = (172, 318)                  # the game
 SLEEP = (318, 326)                 # the picture fades, and the display goes dark
 

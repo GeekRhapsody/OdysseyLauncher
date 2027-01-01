@@ -449,8 +449,8 @@ model = "models/systems/zmachine.glb"          # a 1980s terminal and a brass la
 
 # Built by tools/console-models/steam_deck.py: Steam has no hardware of its own, so the first Steam Deck.
 [systems.steam]
-model = "models/systems/steam.glb"             # the Steam Deck standing up, its grips and triggers measured from Valve's drawings; its focused clip picks it up, wakes it with STEAM, picks a made-up game with the left stick and A and plays it on the sticks, a trackpad and a trigger, then puts it down
-video = "videos/steam.mp4"                     # drawn by tools/console-models/steam_deck_video.py: the screen through the clip (SteamOS starting, its home, Titan Frame's page, then the game), played on the display's video material
+model = "models/systems/steam.glb"             # the Steam Deck standing up, its grips and triggers measured from Valve's drawings; its focused clip picks it up, wakes it with POWER, picks a made-up game with the left stick and A and plays it on the sticks, a trackpad and a trigger, then puts it down
+video = "videos/steam.mp4"                     # drawn by tools/console-models/steam_deck_video.py: the screen through the clip (SteamOS starting, its home, Titan Frame's page and its launch, then the game), played on the display's video material
 
 # Built by tools/console-models/emblems.py: the emblem made solid.
 [systems.doom]

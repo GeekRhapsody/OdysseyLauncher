@@ -1,11 +1,12 @@
 """What the Steam Deck card's screen shows, frame for frame through the card's clip (its timing is steam_deck_layout.py's), for
 steam_deck_video.py.
 
-STEAM wakes it: SteamOS starts (the Steam Deck logo, its orb and its half ring drawn from the shapes of Wikimedia Commons' Steam Deck
+POWER wakes it: SteamOS starts (the Steam Deck logo, its orb and its half ring drawn from the shapes of Wikimedia Commons' Steam Deck
 colored logo.svg, public domain, a glow running round it), then its home in Gaming Mode, laid out as screenshots and photographs of it
 show: the search, notifications, network, battery and clock along the top, Recent Games with the chosen game enlarged in a pale frame
 and named under it, the first one wide, What's New under them, and STEAM, OPTIONS, A and B along the foot. The left stick moves on to
-Titan Frame, A opens its page and A again presses PLAY; its logo over a turning ring, then the game (steam_deck_game.py). The games and
+Titan Frame, A opens its page and A again presses Play, green as it is while it's chosen; then the launch screen (the game's picture, darkened,
+its logo, a drawing of the Deck's controls, the shaders being processed, SKIP), and the game (steam_deck_game.py). The games and
 their pictures are made up (tools/made-up-games).
 """
 
@@ -24,8 +25,8 @@ from steam_deck_print import still  # noqa: E402
 
 W, H = L.VIDEO_PX
 WHITE, GREY, FOOT = (255, 255, 255), (168, 178, 190), (8, 10, 14)
-GREEN, BLUE = (92, 190, 60), (26, 159, 255)
-BOLD = "segoeuib.ttf"
+GREEN, BLUE = (89, 191, 64), (26, 159, 255)
+BOLD, PLAIN = "segoeuib.ttf", "segoeui.ttf"
 BAR, NEWS, TALL = 550, 486, 226                            # the foot's bar, the news, and how tall a game in the row is
 WIDE, NARROW, GAP, ROW, EDGE = 484, 152, 12, 112, 32       # the first game's width, the others', between them, their top, the left margin
 SCROLLED = 190                                             # how far the row has moved when the second game is chosen
@@ -89,6 +90,7 @@ class SteamOS:
         self.face = ImageOps.fit(self.art.hero(4, (960, 540)).crop((330, 90, 630, 390)), (36, 36), Image.LANCZOS)
         self.over = self.home_over()
         self.page = self.page_with()
+        self.launch = self.launch_page()
 
     def ground(self, k):
         """Behind everything: the chosen game's picture, blurred, going down into dark blue."""
@@ -197,7 +199,7 @@ class SteamOS:
     # ---- The game's page ---------------------------------------------------------------------------------------------------
 
     def page_with(self):
-        """Titan Frame's page: its picture and logo, PLAY, how long it's been played, and the tabs."""
+        """Titan Frame's page: its picture and logo, Play, how long it's been played, and the tabs."""
         img = Image.new("RGB", (W, H), (27, 33, 42))
         img.paste(self.art.hero(1, (W, 540), (0.5, 0.3)).crop((0, 0, W, 318)), (0, 0))
         shade = Image.linear_gradient("L").resize((W, 90)).point(lambda a: round(a * 0.9))
@@ -221,37 +223,84 @@ class SteamOS:
         self.foot(img, (("A", "SELECT"), ("B", "BACK")))
         return img
 
-    def details(self, pressed, launching):
-        """The page, its PLAY button lit, pressed in and turned to LAUNCHING."""
+    def details(self, pressed):
+        """The page, its Play button chosen, and pressed in."""
         img = self.page.copy()
         d = ImageDraw.Draw(img)
         x0, y0, x1, y1 = 28 + 4 * pressed, 340 + 3 * pressed, 300 - 4 * pressed, 396 - 3 * pressed
-        d.rectangle([x0, y0, x1, y1], fill=BLUE if launching else GREEN)
-        if launching:
-            words(d, (164, 367), "LAUNCHING", 25, WHITE, "mm")
-        else:
-            d.polygon([(92, 354), (92, 382), (116, 368)], fill=WHITE)
-            words(d, (132, 367), "PLAY", 28)
+        d.rectangle([x0, y0, x1, y1], fill=GREEN)
+        d.polygon([(54, 355), (54, 381), (77, 368)], fill=WHITE)
+        words(d, (94, 366), "Play", 27)
         return img
 
-    def launching(self, t, turn):
-        """The game's logo over its picture, dark, and a ring turning under it."""
-        img = ImageEnhance.Brightness(self.art.hero(1, (W, H)).filter(ImageFilter.GaussianBlur(6))).enhance(0.28 * t)
-        logo = self.art.logo(1, 460, 250)
-        img.paste(logo, ((W - logo.width) // 2, 130), logo.getchannel("A").point(lambda a: round(a * t)))
-        ring(img, (W / 2, 470), 30, 7, turn, WHITE, t)
+    def launch_page(self):
+        """The launch screen, but for what changes on it."""
+        img = ImageEnhance.Brightness(self.art.hero(1, (W, H))).enhance(0.42)
+        logo = self.art.logo(1, 300, 132)
+        img.paste(logo, ((W - logo.width) // 2, 64), logo)
+        controls(img, (W / 2, 276), 330)
+        d = ImageDraw.Draw(img)
+        text, name = "This game will use the ", "Official Layout"
+        x = (W - font(PLAIN, 21).getlength(text) - font(BOLD, 21).getlength(name)) / 2
+        words(d, (x, 374), text, 21, name=PLAIN)
+        words(d, (x + font(PLAIN, 21).getlength(text), 374), name, 21)
+        d.rectangle([392, 474, 568, 520], fill=BLUE)
+        words(d, (W / 2, 496), "SKIP", 20, WHITE, "mm")
+        self.status(img)
+        self.foot(img, (("A", "SELECT"), ("B", "BACK")))
+        return img
+
+    def launching(self, done, turn):
+        """The launch screen: so much of the shaders processed (0 to 1), and the spinner turned so many degrees."""
+        img = self.launch.copy()
+        text = f"Processing Vulkan shaders ({round(100 * done)}%)"
+        words(ImageDraw.Draw(img), (332, 436), text, 21)
+        spokes(img, (306, 437), 15, turn)
         return img
 
 
-def ring(img, at, r, wide, turn, colour, alpha):
-    """A ring with a tail that thins out behind it, turned so many degrees, drawn twice as large."""
-    size = 2 * (r + wide)
-    mask = Image.new("L", (2 * size, 2 * size))
+def controls(img, at, wide):
+    """A line drawing of the Deck's front, as wide, from the card's own measurements (steam_deck_layout.py); drawn twice as large."""
+    k = 2 * wide / L.WIDTH
+    size = (round(L.WIDTH * k) + 12, round(L.HEIGHT * k) + 12)
+    mask = Image.new("L", size)
     d = ImageDraw.Draw(mask)
-    for k in range(60):
-        d.arc([2 * wide, 2 * wide, 2 * (size - wide), 2 * (size - wide)], turn - 5 * k - 6, turn - 5 * k, fill=round(255 * alpha * (1 - k / 60)),
-              width=2 * wide)
-    img.paste(colour, (round(at[0] - size / 2), round(at[1] - size / 2)), mask.resize((size, size), Image.LANCZOS))
+
+    def box(x, z, w, h, r, line=6):
+        cx, cy = size[0] / 2 + x * k, size[1] / 2 - (z - L.HEIGHT / 2) * k
+        d.rounded_rectangle([cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2], r * k, outline=255, width=line)
+
+    box(0, L.HEIGHT / 2, L.WIDTH, L.HEIGHT, 24)
+    box(L.SCREEN["x"], L.SCREEN["z"], L.SCREEN["width"], L.SCREEN["height"], 1)
+    for side in ("left", "right"):
+        box(*L.PADS[side], L.PADS["size"], L.PADS["size"], L.PADS["r"])
+        box(*L.STICKS[side], 2 * L.STICK["top"], 2 * L.STICK["top"], L.STICK["top"])
+    for x, z, length, width in L.PILLS.values():
+        box(x, z, length, width, width / 2, 5)
+    for _, degrees in L.FACE_BUTTONS:
+        a, r = math.radians(degrees), L.ABXY["r"]
+        box(L.ABXY["x"] + L.ABXY["reach"] * math.cos(a), L.ABXY["z"] + L.ABXY["reach"] * math.sin(a), 2 * r, 2 * r, r, 5)
+    half, arm = L.DPAD["span"] / 2, L.DPAD["arm"] / 2
+    cx, cy = size[0] / 2 + L.DPAD["x"] * k, size[1] / 2 - (L.DPAD["z"] - L.HEIGHT / 2) * k
+    cross = [(arm, half), (arm, arm), (half, arm), (half, -arm), (arm, -arm), (arm, -half)]
+    cross += [(-x, -y) for x, y in cross]
+    d.line([(cx + x * k, cy + y * k) for x, y in cross + cross[:2]], fill=255, width=5, joint="curve")
+    small = mask.resize((size[0] // 2, size[1] // 2), Image.LANCZOS)
+    img.paste(WHITE, (round(at[0] - small.width / 2), round(at[1] - small.height / 2)), small)
+
+
+def spokes(img, at, r, turn):
+    """The spinner: eight spokes, fading round it, drawn four times as large."""
+    size = 8 * (r + 3)
+    mask = Image.new("L", (size, size))
+    d, c = ImageDraw.Draw(mask), size / 2
+    for n in range(8):
+        a = math.radians(45 * n)
+        bright = 1 - ((turn / 360 - n / 8) % 1.0)
+        ends = [(c + 4 * s * math.cos(a), c + 4 * s * math.sin(a)) for s in (0.5 * r, r)]
+        d.line(ends, fill=round(40 + 215 * bright), width=14)
+    small = mask.resize((size // 4, size // 4), Image.LANCZOS)
+    img.paste(WHITE, (round(at[0] - small.width / 2), round(at[1] - small.height / 2)), small)
 
 
 def boot(t):
@@ -300,7 +349,7 @@ class Screens:
         if f < L.PAGE[0] + 8:
             return self.home(f)
         if f < L.LAUNCHING[0]:
-            return self.os.details(self.tap(f, L.LAUNCH), f >= L.LAUNCH + 3)
+            return self.os.details(self.tap(f, L.LAUNCH))
         if f < L.PLAY[0]:
             return self.starting(f)
         img = self.game.frame(f)
@@ -319,9 +368,12 @@ class Screens:
         if f < L.HOME[0] + 8:
             img = faded(img, L.ease((f - L.HOME[0] + 1) / 8))
         opened = L.ease((f - L.CHOOSE - 1) / 7)
-        return Image.blend(img, self.os.details(0, False), opened) if opened else img
+        return Image.blend(img, self.os.details(0), opened) if opened else img
 
     def starting(self, f):
-        t = (f - L.LAUNCHING[0]) / (L.LAUNCHING[1] - L.LAUNCHING[0])
-        img = self.os.launching(L.ease(t / 0.35) * (1 - L.ease((t - 0.82) / 0.18)), 14 * (f - L.LAUNCHING[0]))
-        return Image.blend(self.os.details(0, True), img, L.ease(t / 0.25)) if t < 0.25 else img
+        """The launch screen comes up over the page, its shaders are processed, and it goes dark for the game."""
+        f0, f1 = L.LAUNCHING
+        img = self.os.launching(0.12 + 0.88 * L.ease((f - f0) / (f1 - f0 - 6)), 15 * (f - f0))
+        if f < f0 + 6:
+            return Image.blend(self.os.details(0), img, L.ease((f - f0 + 1) / 6))
+        return faded(img, 1 - L.ease((f - f1 + 5) / 5))

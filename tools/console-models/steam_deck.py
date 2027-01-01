@@ -21,10 +21,10 @@ Card videos); otherwise, and where there's no decoder, it shows its own texture,
 A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
 face tipped up a little; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the deck,
 which is picked up about its middle; the deck holding the sticks (each about its pivot behind the face), the right
-trackpad, STEAM, A and the right trigger (about its pivot).
+trackpad, POWER, A and the right trigger (about its pivot).
 
 The `focused` clip (12 s, looping; its timing is steam_deck_layout.py's, which the video follows) picks the Deck up,
-wakes it with STEAM, moves along SteamOS's recent games with the left stick, opens a made-up game's page with A and
+wakes it with POWER, moves along SteamOS's recent games with the left stick, opens a made-up game's page with A and
 starts it with A again, plays it on the sticks, the right trackpad and the right trigger, rumbling as the last enemy
 blows up, then lets it sleep and puts it down.
 
@@ -358,10 +358,7 @@ def controls(m):
         part = domed("pill_" + name, lambda dd, px=px, pz=pz, length=length, width=width:
                      stadium(px, pz, length - 2 * dd, width - 2 * dd, n=8), L.PILL_HEIGHT - 0.5, (0.7, 0.5),
                      m["buttons"])
-        if name == "steam":
-            moving["steam"] = at_origin(part, (px, 0.0, pz))
-        else:
-            still.append(part)
+        still.append(part)
     p = L.PADS
     for side in ("left", "right"):
         px, pz = p[side]
@@ -384,7 +381,7 @@ def controls(m):
 
 
 def top_buttons(m):
-    """POWER and VOL - and +: short buttons standing on the top edge, their tops the top edge's printing."""
+    """POWER (its place first), then VOL - and +: short buttons standing on the top edge, their tops the top edge's printing."""
     t = L.TOP
     parts = []
     for x in (t["power"],) + t["volume"]:
@@ -395,7 +392,7 @@ def top_buttons(m):
         paint(part, m["buttons"], ATLAS.swatch("button"), lambda c, n, kind: True)
         paint(part, m["buttons"], TOP, lambda c, n, kind: n.z > 0.5)
         parts.append(shade(part, 50.0))
-    return parts
+    return at_origin(parts[0], (t["power"], t["y"], L.HEIGHT)), parts[1:]
 
 
 def glass(m):
@@ -410,13 +407,15 @@ def glass(m):
 
 
 def display(m):
-    """The display: one flat face in front of the glass, the video's whole frame across it."""
-    s = L.SCREEN
+    """The display: one flat face in front of the glass, the video's frame across it but for its outermost pixels: the
+    launcher repeats textures, so at the very edge the frame's other side would show as a row of dots."""
+    s, (wide, tall) = L.SCREEN, L.VIDEO_PX
     x0, z0 = s["x"] - s["width"] / 2, s["z"] - s["height"] / 2
     bm = bmesh.new()
     bm.faces.new([bm.verts.new((x0 + a * s["width"], DISPLAY_Y, z0 + b * s["height"])) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
     obj = new_object("display", bm, m["video"])
-    paint(obj, m["video"], lambda co: ((co.x - x0) / s["width"], (co.z - z0) / s["height"]), lambda c, n, kind: True)
+    paint(obj, m["video"], lambda co: ((1 + (co.x - x0) / s["width"] * (wide - 2)) / wide,
+                                       (1 + (co.z - z0) / s["height"] * (tall - 2)) / tall), lambda c, n, kind: True)
     return obj
 
 
@@ -429,7 +428,7 @@ def timeline(f):
     r0, r1 = L.RUMBLE
     shake = 1.6 * math.sin(f * 2.7) if r0 <= f < r1 else 0.0
     poses["deck"] = Pose(z=20.0 * up, pitch=-12.0 * up, roll=shake)
-    poses["steam"] = Pose(y=PRESS * tap(f, L.WAKE))
+    poses["power"] = Pose(z=-L.POWER_PRESS * tap(f, L.WAKE))
     poses["a"] = Pose(y=PRESS * taps(f, (L.CHOOSE, L.LAUNCH)))
     poses["pad_right"] = Pose(y=0.35 * taps(f, L.PAD_TAPS))
     poses["trigger_right"] = Pose(pitch=-L.TRIGGER_PULL * taps(f, L.TRIGGER_PULLS, hold=5))
@@ -487,8 +486,9 @@ def main():
 
     still, moving = controls(m)
     shoulders = [bumper(side, m) for side in (1, -1)] + [trigger(-1, m)]
-    whole = join([shell(m), glass(m), display(m)] + still + top_buttons(m) + shoulders, "deck")
-    parts = dict(moving)
+    power, volume = top_buttons(m)
+    whole = join([shell(m), glass(m), display(m)] + still + volume + shoulders, "deck")
+    parts = dict(moving, power=power)
     y, z = L.TRIGGER_PIVOT
     parts["trigger_right"] = at_origin(trigger(1, m), (132.0, y, z))
     finish(whole, parts, out)
