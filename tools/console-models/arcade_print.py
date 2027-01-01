@@ -395,7 +395,7 @@ def bezel(card, cab, game):
 
 
 def panel(card, cab):
-    """The control panel's top: its overlay (speckled laminate, diamond plate, a band, a sunset, stripes, a wave), the
+    """The control panel's top: its overlay (speckled laminate, diamond plate, a band, stripes, a wave), the
     instruction cards, pads under the buttons, the sticks' and buttons' rings, 1P and 2P, START's legends."""
     art = card["panel_art"]
     p = cab["panel"]
@@ -429,11 +429,6 @@ def panel(card, cab):
             for i in range(int(w / 14) + 2):
                 x, y = i * 14.0 + (7.0 if j % 2 else 0.0), j * 14.0
                 reg.poly([(x - 5, y), (x, y - 2), (x + 5, y), (x, y + 2)], shade(ground, 0.22))
-    if "sunset" in art:                                    # a sunset graded across the panel, back to front
-        for k in range(int(d) + 1):
-            reg.rect_(0.0, k, w, k + 1.0, graded(art["sunset"], k / d))
-        for k in range(14):                                # its sun, low over the horizon
-            reg.circle(w * 0.5, d * 0.52, 70.0 - k * 4.0, mix(rgb(art["sunset"][2]), (255, 240, 200), k / 14))
     if "stripes" in art:
         for k, colour in enumerate(art["stripes"]):
             reg.poly([(0.0, d * (0.62 + 0.1 * k)), (w, d * (0.38 + 0.1 * k)), (w, d * (0.44 + 0.1 * k)),

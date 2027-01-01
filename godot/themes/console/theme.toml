@@ -569,6 +569,10 @@ video = "videos/naomi2.mp4"                   # made by tools/console-models/nao
 model = "models/systems/naomigd.glb"          # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI GD-ROM SYSTEM's mark in its right corner as on Ikaruga's; its video loads the game from the disc first
 video = "videos/naomigd.mp4"                  # made by tools/console-models/naomi_video.py
 
+[systems.model3]
+model = "models/systems/model3.glb"           # built by tools/console-models/model3.py: Model 3 is an arcade board, so Sega's Blast City, the cabinet made for it, running it; its focused clip drops a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
+video = "videos/model3.mp4"                   # made by tools/console-models/model3_video.py
+
 # The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
 # the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
 # coin in, presses START and plays, then shows the board's start-up again.
@@ -586,9 +590,6 @@ model = "models/systems/cps3.glb"              # Capcom's Impress: white, speake
 
 [systems.model2]
 model = "models/systems/model2.glb"            # a sit-down driving cabinet: the wheel, the shifter, the seat with its race number; its clip steers round the bends
-
-[systems.model3]
-model = "models/systems/model3.glb"            # Sega's Blast City: white, the swoosh along its sides, MODEL 3 under its hood
 
 [systems.stv]
 model = "models/systems/stv.glb"               # Sega's Versus City: two cabinets back to back under a roof with WINNER on it

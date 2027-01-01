@@ -183,22 +183,6 @@ CABINETS = {
               dict(x=(150.0, 365.0), y=(500.0, 700.0), z=(1452.0, 1640.0), face="speakers", colour="black", r=10.0),
               dict(x=(-125.0, 125.0), y=(585.0, 605.0), z=(1458.0, 1720.0), face="pop", colour="white", r=4.0)],
     ),
-    # Sega's Blast City: white, its back leaning in to a narrow top, the marquee under a hood leaning out over the
-    # screen, the swoosh along each side; the coin door on the lower front.
-    "blastcity": dict(
-        kind="candy", width=730.0, height=1650.0, depth=870.0, round=12.0,
-        body=[(210.0, 0.0), (870.0, 0.0), (870.0, 1130.0), (600.0, 1650.0), (468.0, 1650.0), (500.0, 1395.0),
-              (300.0, 830.0), (210.0, 790.0)],
-        marquee=((468.0, 1650.0), (500.0, 1395.0)),
-        bezel=((300.0, 830.0), (500.0, 1395.0)),
-        screen=dict(glass=(560.0, 420.0), middle=300.0, margin=14.0, depth=60.0, bulge=13.0),
-        lower=((210.0, 0.0), (210.0, 700.0)),
-        panel=dict(top=((0.0, 790.0), (310.0, 822.0)), front=690.0, width=730.0, round=30.0, back=300.0),
-        coin=dict(kind="door", x=(170.0, 300.0), z=(330.0, 590.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-250.0, 125.0), p2=(110.0, 125.0), shaft=(5.0, 46.0), ball=17.0),
-        start=[(-30.0, 215.0), (30.0, 215.0)], button=dict(r=12.0, height=8.0),
-    ),
     # Sega's Versus City: two players face each other through it, so it is two cabinets back to back under one
     # roof, the roof orange-red with WINNER on it; each side's control panel is one player's.
     "versuscity": dict(
@@ -452,19 +436,6 @@ CARDS = {
                  side=[("fill", "#F0EEF0"),
                        ("line", [(250.0, 760.0), (870.0, 1390.0)], "#7A4CC0", 14.0),
                        ("line", [(250.0, 720.0), (870.0, 1350.0)], "#E85A9A", 6.0)]),
-    "model3": dict(cabinet="blastcity", game="stllotus", screen="4:3", marquee="MODEL 3", maker="SEGA",
-                   colours=dict(case="#F2F2EE", side="#F2F2EE", lower="#F2F2EE", panel_edge="#ECECE6",
-                                bezel="#F2F2EE", metal="#2A2A2E", kick="#B8B8B2", marquee="#1A0C24",
-                                marquee_glow="#FF6A3A", marquee_text="#FFFFFF", marquee_edge="#C02060"),
-                   buttons=("#3A9AE8", "#3A9AE8", "#3A9AE8"), balls=("#E83A30", "#3A9AE8"), n_buttons=3,
-                   panel_art=dict(sunset=("#3A1A6A", "#E8406A", "#F8A030", "#3A1A6A"), rings=True),
-                   bezel_art=dict(surround="#121216", fins=True, lines=(), logo=False),
-                   front_art=dict(doors="#DADAD4"),
-                   side=[("fill", "#F2F2EE"),
-                         ("swoosh", [(330.0, 560.0), (520.0, 1160.0), (760.0, 1430.0)], 150.0,
-                          ("#3A1A6A", "#E8406A", "#F8A030")),
-                         ("swoosh", [(470.0, 520.0), (610.0, 930.0), (800.0, 1160.0)], 46.0,
-                          ("#3A6AD8", "#9A5AE8"))]),
     "stv": dict(cabinet="versuscity", game="bubbarr", screen="4:3", marquee="ST-V", maker="SEGA",
                 colours=dict(case="#E8E6E2", side="#E8E6E2", lower="#E8E6E2", panel_edge="#E2E0DC",
                              bezel="#E8E6E2", speakers="#E8642A", metal="#9A9CA0", kick="#B8B6B2", top="#E8642A",

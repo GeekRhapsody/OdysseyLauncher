@@ -1,4 +1,4 @@
-"""What the arcade cabinets' cards share (naomi.py and the cabinets after it), in three files, as Blender's Python has no Pillow and the system's
+"""What the arcade cabinets' cards share (naomi.py, model3.py and the cabinets after them), in three files, as Blender's Python has no Pillow and the system's
 has no bpy: this one, plain Python, the clip's timing and the print's swatches; arcade_kit_build.py, for Blender, the parts and the 3D play; and
 arcade_kit_print.py, for Pillow, the printing and the screens.
 

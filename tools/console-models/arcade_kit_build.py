@@ -1,6 +1,6 @@
 """The arcade cabinets' building kit, for Blender (arcade_kit.py says what the kit is and what it reads from a card's layout): painting a part with
 a region of the print drawn in its face's own millimetres, the controls, the picture tube and the coin, lit panels, and the pieces of a screen's 3D
-play (naomi_game.py), which are flat-shaded meshes of few triangles, as the boards of the time drew them.
+play (naomi_game.py, model3_game.py), which are flat-shaded meshes of few triangles, as the boards of the time drew them.
 """
 
 import math
