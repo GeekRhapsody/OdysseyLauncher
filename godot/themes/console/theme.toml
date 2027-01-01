@@ -608,7 +608,8 @@ video = "videos/atomiswave.mp4"               # made by tools/console-models/ato
 model = "models/systems/triforce.glb"          # a sit-down kart racer: speaker rings beside the screen, a bucket seat on a checkered base
 
 [systems.daphne]
-model = "models/systems/daphne.glb"            # a laserdisc game's black cabinet: its LED scores, a dragon up its side, a made-up animated game on its screen
+model = "models/systems/daphne.glb"            # built by tools/console-models/daphne.py: the cabinet everyone knows laserdisc games by, Cinematronics's black Dragon's Lair upright of 1983, with a made-up cartoon game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/daphne.mp4"                    # made by tools/console-models/daphne_video.py
 
 [systems.arcade]
 model = "models/systems/arcade.glb"            # built by tools/console-models/arcade_midway.py: the cabinet people picture first, Midway's yellow Pac-Man upright of 1980, with a made-up game in it; its focused clip puts a coin in, presses START and plays
@@ -619,7 +620,8 @@ model = "models/systems/mame.glb"              # built by tools/console-models/m
 video = "videos/mame.mp4"                      # made by tools/console-models/mame_video.py
 
 [systems.fbneo]
-model = "models/systems/fbneo.glb"             # a red four-game cabinet, its marquee the four games' own
+model = "models/systems/fbneo.glb"             # built by tools/console-models/fbneo.py: SNK's red Neo Geo MVS upright with four games, the "Big Red", a made-up one on its screen; its focused clip puts a coin in, presses START and plays
+video = "videos/fbneo.mp4"                     # made by tools/console-models/fbneo_video.py
 
 [systems.consolearcade]
 model = "models/systems/consolearcade.glb"     # a twin-monitor cabinet: the game menu and the time left over a made-up Mega Drive game

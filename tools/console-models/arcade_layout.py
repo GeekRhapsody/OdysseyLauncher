@@ -80,13 +80,10 @@ def recess(cab, card):
 
 
 # Each player's buttons beside their stick, (dx, dv) from it, by how many the game has: two rows of three for a
-# fighter, Neo Geo's arc of four, a row of three, two, one. The first two are the ones the clip presses.
+# fighter, or a row of three. The first two are the ones the clip presses.
 BUTTON_SPOTS = {
     6: [(60.0, -20.0), (100.0, -24.0), (140.0, -20.0), (60.0, 22.0), (100.0, 18.0), (140.0, 22.0)],
-    4: [(56.0, 12.0), (92.0, -6.0), (130.0, -12.0), (168.0, -10.0)],
     3: [(62.0, -4.0), (102.0, -10.0), (142.0, -6.0)],
-    2: [(64.0, -4.0), (106.0, -4.0)],
-    1: [(72.0, 0.0)],
 }
 
 
@@ -102,45 +99,6 @@ def buttons(cab, card):
 # ---- Cabinets --------------------------------------------------------------------------------------------------------
 
 CABINETS = {
-    # A four-slot multi-game cabinet of the 1990s, its marquee a lightbox on its top showing the four games inside;
-    # red sides, the control panel with each player's four buttons in an arc.
-    "bigred": dict(
-        kind="upright", width=640.0, side=19.0, height=1960.0, depth=880.0,
-        outline=[(370.0, 0.0), (880.0, 0.0), (880.0, 1640.0), (520.0, 1640.0), (520.0, 1450.0), (340.0, 920.0),
-                 (150.0, 890.0), (150.0, 770.0), (220.0, 720.0), (360.0, 700.0), (370.0, 640.0)],
-        body=[(385.0, 0.0), (875.0, 0.0), (875.0, 1625.0), (535.0, 1625.0), (535.0, 1455.0), (365.0, 925.0),
-              (330.0, 880.0), (330.0, 720.0), (385.0, 650.0)],
-        speakers=((535.0, 1625.0), (535.0, 1455.0)),
-        bezel=((365.0, 925.0), (535.0, 1455.0)),
-        screen=dict(glass=(480.0, 360.0), middle=278.0, margin=16.0, depth=60.0, bulge=12.0),
-        lower=((385.0, 0.0), (385.0, 650.0)),
-        panel=dict(top=((0.0, 895.0), (340.0, 930.0)), front=790.0, width=860.0, corner=120.0, back=360.0),
-        coin=dict(kind="door", x=(-110.0, 110.0), z=(170.0, 560.0)),
-        kick=(0.0, 70.0),
-        sticks=dict(p1=(-260.0, 130.0), p2=(130.0, 130.0), shaft=(5.0, 50.0), ball=17.0),
-        start=[(-40.0, 215.0), (40.0, 215.0)], button=dict(r=13.0, height=9.0),
-        tops=[dict(x=(-301.0, 301.0), y=(560.0, 760.0), z=(1625.0, 1960.0), face="marquee", colour="black", r=5.0)],
-    ),
-    # A laserdisc game's cabinet of 1983: tall, narrow and black, the marquee leaning out at the top, the score panel's
-    # LED readouts under it, the monitor deep in its bezel, a painted control panel with one stick and a button
-    # either side of it.
-    "laser": dict(
-        kind="upright", width=635.0, side=19.0, height=1838.0, depth=762.0,
-        outline=[(70.0, 0.0), (762.0, 0.0), (762.0, 1838.0), (230.0, 1838.0), (200.0, 1660.0), (270.0, 1600.0),
-                 (160.0, 1000.0), (20.0, 960.0), (0.0, 930.0), (0.0, 790.0), (60.0, 760.0), (70.0, 700.0)],
-        body=[(85.0, 0.0), (757.0, 0.0), (757.0, 1823.0), (240.0, 1823.0), (215.0, 1665.0), (300.0, 1615.0),
-              (185.0, 1010.0), (150.0, 960.0), (150.0, 770.0), (85.0, 700.0)],
-        marquee=((240.0, 1823.0), (215.0, 1665.0)), speakers=((215.0, 1665.0), (300.0, 1615.0)),
-        bezel=((185.0, 1010.0), (300.0, 1615.0)),
-        screen=dict(glass=(390.0, 292.0), middle=300.0, margin=18.0, depth=60.0, bulge=10.0),
-        lower=((85.0, 0.0), (85.0, 700.0)),
-        panel=dict(top=((0.0, 930.0), (150.0, 975.0)), front=790.0, width=597.0, corner=30.0, back=160.0),
-        coin=dict(kind="door", x=(-110.0, 110.0), z=(250.0, 560.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(0.0, 85.0), shaft=(5.0, 50.0), ball=18.0),
-        more_buttons=[(-72.0, 85.0)],
-        start=[(-200.0, 70.0), (-160.0, 70.0)], button=dict(r=14.0, height=9.0),
-    ),
     # A twin-monitor cabinet of a console arcade system: the game menu and the time left on a small monitor over the
     # main one, both in their own bezels; tall, black and plain, two players' sticks.
     "twin": dict(
@@ -227,35 +185,6 @@ CABINETS = {
 # ---- Cards -----------------------------------------------------------------------------------------------------------
 
 CARDS = {
-    "fbneo": dict(cabinet="bigred", game="sandlanc", screen="4:3", marquee="FINALBURN NEO", maker="",
-                  colours=dict(case="#141416", side="#C41A1A", lower="#C41A1A", moulding="#141416",
-                               panel_edge="#141416", bezel="#0E0E10", speakers="#C41A1A", metal="#1A1A1E",
-                               kick="#1A1A1E", marquee="#101014", marquee_glow="#FF4040", marquee_text="#FFFFFF",
-                               marquee_edge="#C41A1A"),
-                  buttons=("#E8302A", "#F6D23A", "#30B050", "#3A78E8"), balls=("#E8302A", "#E8302A"), n_buttons=4,
-                  marquee_art=dict(kind="slots", games=("sandlanc", "crimkuna", "nebswarm", "dustygul")),
-                  boot=dict(big="FINALBURN NEO", small="4 GAMES IN ONE"),
-                  panel_art=dict(ground="#1E1E22", rings=True),
-                  bezel_art=dict(lines=("#C41A1A",), logo=False),
-                  side=[("fill", "#C41A1A"),
-                        ("poly", [(380.0, 0.0), (880.0, 0.0), (880.0, 300.0), (380.0, 560.0)], "#101014"),
-                        ("line", [(380.0, 600.0), (880.0, 340.0)], "#F6D23A", 12.0),
-                        ("text", "FINALBURN NEO", "ariblk.ttf", 54.0, (700.0, 1230.0), 64.0, "#FFFFFF",
-                         ("#101014", 5.0))]),
-    "daphne": dict(cabinet="laser", screen="4:3", marquee="LASERDISC", maker="",
-                   laserdisc=dict(title="CINDERSPIRE", year="1983", publisher="ARCWAVE", attract="daphne_attract",
-                                  frames=("daphne_frame1", "daphne_frame2")),
-                   colours=dict(case="#0E0E10", side="#0A0A0A", lower="#0E0E10", moulding="#0E0E10",
-                                panel_edge="#0E0E10", bezel="#0A0A0C", speakers="#0A0A0C", metal="#1A1A1E",
-                                kick="#141416", marquee="#1A0E20", marquee_glow="#FF8A20", marquee_text="#FFD040",
-                                marquee_edge="#7A1A0A"),
-                   buttons=("#E02A20", "#E02A20", "#E02A20"), balls=("#E02A20", "#E02A20"), n_buttons=1,
-                   start="#F2F2EE",
-                   marquee_art=dict(kind="painting", painting="daphne_attract", font="ALGER.TTF"),
-                   score_art=True,
-                   panel_art=dict(painting="daphne_frame1", rings=False),
-                   bezel_art=dict(lines=("#C8A040",), logo=True),
-                   side=[("fill", "#0A0A0A"), ("art", "daphne_side", (150.0, 300.0, 750.0, 1680.0), 0.0, "contain")]),
     "consolearcade": dict(cabinet="twin", screen="4:3", twin=True, marquee="CONSOLE ARCADE", maker="",
                           console=dict(system="megadrive", stem="Springheel Sam (Europe)",
                                        menu=("Springheel Sam", "Stormfist", "Crimson Kunai", "Puck Rush",

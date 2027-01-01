@@ -293,8 +293,6 @@ def controls(m, cab, card):
             parts.append(button(player, x, v, colours[k], m, cab, frame))
     for x, v in cab["start"][1:]:
         parts.append(button("start2", x, v, "start", m, cab, frame))
-    for x, v in cab.get("more_buttons", ()):                # a second fire button, the other side of the stick
-        parts.append(button("more", x, v, colours[0], m, cab, frame))
     for k, (x, v) in enumerate(cab.get("views", ())):       # a driving cabinet's view buttons
         parts.append(button("view", x, v, ("b1", "b2", "b3", "b4")[k % 4], m, cab, frame))
     if "p2" in cab.get("sticks", {}):

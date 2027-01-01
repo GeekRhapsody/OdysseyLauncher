@@ -3,7 +3,7 @@
 Draws a card's three images, laid out as arcade_layout.py says, into a folder: `<card>_print.png` (the marquee, lit,
 its board's name over its glow; the speaker panel's grilles; the control panel's overlay; the lower front and its doors; the bezel's art round the screen; a POP sign of the game's key
 art; the control panel's front strip; and the swatches the small parts take their colour from), `<card>_side.png` (the
-side art, from the card's shapes: fills, bands, swooshes, lettering, the game's key art) and
+side art, from the card's shapes: fills, bands, swooshes and lettering) and
 `<card>_media.png` (the screens: the board starting up, the game's title with PRESS START and CREDIT 1, and two frames
 of play; the side art and the screens JPEG, as pictures, the print PNG, for its lettering and swatches). The game is
 one of tools/made-up-games's arcade games (made up: no real game's art): its logo, key art and
@@ -41,6 +41,7 @@ def font(name, size):
 # ---- The made-up game ------------------------------------------------------------------------------------------------
 
 def painting(name):
+    """One of paintings.py's, for other cards' print scripts."""
     return Image.open(PAINTINGS / f"{name}.png")
 
 
@@ -84,22 +85,6 @@ class Game:
                                        self.system, self.look)
 
 
-class LaserdiscGame:
-    """A made-up laserdisc game (Daphne's card): its title lettered over the attract scene, two frames of its
-    animation, all paintings (paintings.py)."""
-
-    def __init__(self, spec):
-        self.title, self.year, self.publisher = spec["title"], spec["year"], spec["publisher"]
-        self.attract = painting(spec["attract"]).convert("RGB")
-        self.frames = [painting(name).convert("RGB") for name in spec["frames"]]
-        self.keyart = self.attract
-        self.shot = self.frames[0]
-        self.logo = lettered(self.title, "ALGER.TTF", 120, "#F6C840", "#5A1206")
-
-    def frame(self, pan):
-        return self.frames[1]
-
-
 def lettered(text, name, size, fill, edge):
     """A title lettered in a font, filled and outlined, on a clear ground, cropped to it."""
     f = font(name, size)
@@ -123,10 +108,7 @@ def on_screen(img, size):
 
 def title_screen(game, size):
     w, h = size
-    if isinstance(game, LaserdiscGame):                    # the attract scene, dimmed, behind the title
-        img = ImageEnhance.Brightness(on_screen(game.attract, size)).enhance(0.55)
-    else:
-        img = ImageEnhance.Brightness(on_screen(game.shot, size).filter(ImageFilter.GaussianBlur(6))).enhance(0.35)
+    img = ImageEnhance.Brightness(on_screen(game.shot, size).filter(ImageFilter.GaussianBlur(6))).enhance(0.35)
     img = img.convert("RGBA")
     k = min(w * 0.86 / game.logo.width, h * 0.36 / game.logo.height)
     logo = game.logo.resize((round(game.logo.width * k), round(game.logo.height * k)), Image.LANCZOS)
@@ -141,20 +123,11 @@ def title_screen(game, size):
 
 
 def boot_screen(card, game, size):
-    """The board at rest, before a coin: its maker's name over the board's as it starts up; a PC's start-up text; a
-    laserdisc game's attract scene."""
+    """The board at rest, before a coin: its maker's name over the board's as it starts up; a PC's start-up text."""
     w, h = size
     u = min(w, h) / 480
     boot = card.get("boot", {})
-    kind = boot.get("kind", "laserdisc" if isinstance(game, LaserdiscGame) else "logo")
-    if kind == "laserdisc":
-        img = on_screen(game.attract, size).convert("RGBA")
-        k = min(w * 0.8 / game.logo.width, h * 0.26 / game.logo.height)
-        logo = game.logo.resize((round(game.logo.width * k), round(game.logo.height * k)), Image.LANCZOS)
-        img.alpha_composite(logo, ((w - logo.width) // 2, round(h * 0.22 - logo.height / 2)))
-        ImageDraw.Draw(img).text((w / 2, h * 0.88), "INSERT COIN", font=font("arialbd.ttf", 26 * u),
-                                 fill=(255, 255, 255), anchor="mm", stroke_width=round(2 * u), stroke_fill=(0, 0, 0))
-        return img.convert("RGB")
+    kind = boot.get("kind", "logo")
     img = Image.new("RGB", size, (0, 0, 0))
     d = ImageDraw.Draw(img)
     if kind == "bios":                                     # a PC's start-up, in grey on black
@@ -248,19 +221,11 @@ def paste_image(reg, img, x, y, w, h, fit="cover"):
                                     round(y * reg.sy + (bh - layer.height) / 2)))
 
 
-def marquee(card, cab, made_up):
+def marquee(card, cab):
     """The marquee, lit from behind: a glow of the card's colours, the board's name over it with an outline, the maker
-    under it; or a painting under the name; or the four games of a multi-game cabinet under it."""
+    under it."""
     c = card["colours"]
     reg, w, h = region(cab, "marquee", c["marquee"])
-    art = card.get("marquee_art", {})
-    if art.get("kind") == "slots":
-        return slots(card, reg, w, h, art, made_up)
-    if art.get("kind") == "painting":
-        paste_image(reg, painting(art["painting"]).convert("RGB"), 0.0, 0.0, w, h)
-        title = lettered(card["marquee"], art["font"], 160, c["marquee_text"], c["marquee_edge"])
-        paste_image(reg, title, w * 0.08, h * 0.12, w * 0.84, h * 0.76, fit="contain")
-        return reg
     glow = reg.layer()
     gd = ImageDraw.Draw(glow)
     for k in range(16):                                     # the tube's light behind the plexi
@@ -273,57 +238,6 @@ def marquee(card, cab, made_up):
                   stroke_fill=rgb(c["marquee_edge"]))
     if card["maker"]:
         reg.text(card["maker"], "arialbd.ttf", min(h * 0.13, size * 0.4), w / 2, h * 0.85, rgb(c["marquee_text"]))
-    return reg
-
-
-def slots(card, reg, w, h, art, made_up):
-    """A multi-game cabinet's marquee: its four games' own marquees, two over two, the board's name between them."""
-    c = card["colours"]
-    band = h * 0.2
-    cell_w, cell_h = (w - 30.0) / 2, (h - band - 30.0) / 2
-    logos = Path(made_up) / "library" / "media" / "arcade" / "logos"
-    hues = ((40, 20, 90), (90, 16, 16), (10, 50, 90), (70, 50, 10))
-    for k, stem in enumerate(art["games"]):
-        x = 10.0 + (k % 2) * (cell_w + 10.0)
-        y = 10.0 + (k // 2) * (cell_h + band + 10.0)
-        for i in range(24):                                # each a glow of its own colour
-            reg.rect_(x + i * cell_w / 48, y + i * cell_h / 48, x + cell_w - i * cell_w / 48,
-                      y + cell_h - i * cell_h / 48, shade(hues[k], i / 40), r=4.0)
-        paste_image(reg, Image.open(logos / f"{stem}.png").convert("RGBA"), x + cell_w * 0.06, y + cell_h * 0.1,
-                    cell_w * 0.88, cell_h * 0.8, fit="contain")
-    y = 10.0 + cell_h + 5.0
-    reg.rect_(0.0, y, w, y + band, rgb(c["marquee"]))
-    size = min(band * 0.7, w * 1.5 / len(card["marquee"]))
-    reg.draw.text(reg.p(w / 2, y + band / 2), card["marquee"], font=font("ariblk.ttf", size * reg.sy),
-                  fill=rgb(c["marquee_text"]), anchor="mm", stroke_width=round(size * 0.08 * reg.sy),
-                  stroke_fill=rgb(c["marquee_edge"]))
-    return reg
-
-
-def seven(reg, x, y, height, digit, on, off):
-    """A seven-segment digit, its top left at (x, y)."""
-    segments = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc",
-                "7": "abc", "8": "abcdefg", "9": "abcdfg", " ": ""}[digit]
-    w, t = height * 0.55, height * 0.12
-    bars = dict(a=(x + t, y, x + w - t, y + t), g=(x + t, y + height / 2 - t / 2, x + w - t, y + height / 2 + t / 2),
-                d=(x + t, y + height - t, x + w - t, y + height), f=(x, y + t, x + t, y + height / 2 - t / 2),
-                b=(x + w - t, y + t, x + w, y + height / 2 - t / 2),
-                e=(x, y + height / 2 + t / 2, x + t, y + height - t),
-                c=(x + w - t, y + height / 2 + t / 2, x + w, y + height - t))
-    for name, box in bars.items():
-        reg.rect_(*box, on if name in segments else off)
-
-
-def scores(card, cab):
-    """A laserdisc cabinet's score panel: each player's score, the lives and the credits in red LEDs."""
-    reg, w, h = region(cab, "speakers", card["colours"]["speakers"])
-    on, off = (255, 40, 30), (40, 8, 8)
-    dh = h * 0.42
-    for label, x, digits in (("PLAYER 1", w * 0.06, "  2350"), ("CREDITS", w * 0.43, " 1"),
-                             ("PLAYER 2", w * 0.62, "     0")):
-        reg.text(label, "arialbd.ttf", h * 0.13, x + len(digits) * dh * 0.36, h * 0.16, (200, 200, 200))
-        for k, digit in enumerate(digits):
-            seven(reg, x + k * dh * 0.72, h * 0.32, dh, digit, on, off)
     return reg
 
 
@@ -381,8 +295,6 @@ def panel(card, cab):
     def at(x, v):
         return x + w / 2, d - v
     rng = random.Random(7)
-    if "painting" in art:                                  # a painted overlay
-        paste_image(reg, ImageEnhance.Brightness(painting(art["painting"]).convert("RGB")).enhance(0.8), 0.0, 0.0, w, d)
     if "lines" in art:                                     # stripes across the front, a strip of colours behind
         for k in range(int(d * 0.7 / 8)):
             reg.rect_(0.0, d - k * 8.0 - 3.0, w, d - k * 8.0, rgb(art["lines"]))
@@ -403,10 +315,6 @@ def panel(card, cab):
         for k, colour in enumerate(art["stripes"]):
             reg.poly([(0.0, d * (0.62 + 0.1 * k)), (w, d * (0.38 + 0.1 * k)), (w, d * (0.44 + 0.1 * k)),
                       (0.0, d * (0.68 + 0.1 * k))], rgb(colour))
-    if "frame" in art:                                     # a frame round the stick, as the early panels had
-        sx, sv = cab["sticks"]["p1"]
-        reg.rect_(*at(sx - 62.0, sv + 62.0), *at(sx + 62.0, sv - 62.0), None, r=8.0, outline=rgb(art["frame"]),
-                  width=5.0)
     if "legends" in art:                                   # a driving cabinet's dash: its buttons' legends
         ink = (236, 236, 236)
         xs = [x for x, _ in cab.get("views", ())]
@@ -469,14 +377,14 @@ def strip(card, cab):
     return reg
 
 
-def print_atlas(card, cab, game, made_up, out):
+def print_atlas(card, cab, game, out):
     c = card["colours"]
     image = Image.new("RGB", (L.PRINT_ATLAS, L.PRINT_ATLAS), rgb(c["case"]))
     regions = [bezel(card, cab, game), panel(card, cab), front(card, cab)]
     if "marquee" in cab or L.top_with(cab, "marquee"):
-        regions.append(marquee(card, cab, made_up))
+        regions.append(marquee(card, cab))
     if "speakers" in cab:
-        regions.append(scores(card, cab) if card.get("score_art") else speakers(card, cab))
+        regions.append(speakers(card, cab))
     if L.top_with(cab, "pop") or "seat" in cab:
         regions.append(pop(card, cab, game))
     if cab["panel"].get("strip"):
@@ -484,7 +392,7 @@ def print_atlas(card, cab, game, made_up, out):
     for reg in regions:
         reg.paste(image)
     d = ImageDraw.Draw(image)
-    b1, b2, b3, b4 = (tuple(card["buttons"]) * 2)[:4]       # three colours, or a fourth for Neo Geo's arc
+    b1, b2, b3, b4 = (tuple(card["buttons"]) * 2)[:4]
     ball1, ball2 = card["balls"]
     colours = dict(case=c["case"], side=c["side"], moulding=c.get("moulding", c["case"]), black="#141416",
                    metal=c["metal"], dark="#0A0A0C", coin="#D2C8A0", white="#F4F4F2", red="#C8201E", red_lit="#FF5A40",
@@ -501,10 +409,10 @@ def print_atlas(card, cab, game, made_up, out):
 
 # ---- The side art ----------------------------------------------------------------------------------------------------
 
-def side_art(card, cab, game, out):
+def side_art(card, cab, out):
     """The side art, drawn at a millimetre a pixel over the side outline's bounds (y across from the front, z up),
     then fitted to SIDE_PX: fills, polygons, lines, bands graded along their length, tapering swooshes,
-    lettering and the game's key art."""
+    and lettering."""
     lo, hi, top = L.side_bounds(cab)
     img = Image.new("RGBA", (round(hi - lo), round(top)), (0, 0, 0, 0))
 
@@ -526,10 +434,6 @@ def side_art(card, cab, game, out):
         elif kind == "text":
             _, s, name, size, (y, z), angle, fill, edge = shape
             lettering(img, s, name, size, p(y, z), angle, fill, edge)
-        elif kind == "art":
-            _, source, (y0, z0, y1, z1), fade, fit = shape
-            art(img, game.keyart if source == "keyart" else painting(source).convert("RGB"), p(y0, z1), p(y1, z0),
-                fade, fit)
         elif kind == "rrect":
             _, (y0, z0, y1, z1), r, colour = shape
             d.rounded_rectangle([*p(y0, z1), *p(y1, z0)], radius=r, fill=rgb(colour))
@@ -606,25 +510,6 @@ def lettering(img, s, name, size, at, angle, fill, edge):
     img.alpha_composite(layer, (round(at[0] - layer.width / 2), round(at[1] - layer.height / 2)))
 
 
-def art(img, picture, a, b, fade, fit="cover"):
-    """A picture over a box (its top left and bottom right): cropped to fill it, or fitted inside it (on a picture's
-    own plain ground); faded out at its edges."""
-    (x0, y0), (x1, y1) = a, b
-    w, h = round(x1 - x0), round(y1 - y0)
-    if fit == "contain":
-        k = min(w / picture.width, h / picture.height)
-        piece = picture.resize((round(picture.width * k), round(picture.height * k)), Image.LANCZOS).convert("RGBA")
-        x0, y0 = x0 + (w - piece.width) / 2, y0 + (h - piece.height) / 2
-        w, h = piece.size
-    else:
-        piece = ImageOps.fit(picture, (w, h), Image.LANCZOS).convert("RGBA")
-    if fade:
-        mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([fade, fade, w - fade, h - fade], radius=fade, fill=255)
-        piece.putalpha(mask.filter(ImageFilter.GaussianBlur(fade / 2)))
-    img.alpha_composite(piece, (round(x0), round(y0)))
-
-
 def stripes(img, a, b, n, colour, seed):
     """Brush strokes across a box (its top left and bottom right): n of them, each of its own length, ragged at its
     ends."""
@@ -644,14 +529,12 @@ def main(card_id, made_up, out):
     os.makedirs(out, exist_ok=True)
     card = dict(L.CARDS[card_id], id=card_id)
     cab = L.CABINETS[card["cabinet"]]
-    if "laserdisc" in card:
-        game = LaserdiscGame(card["laserdisc"])
-    elif "console" in card:
+    if "console" in card:
         game = Game(card["console"]["stem"], made_up, card["console"]["system"])
     else:
         game = Game(card["game"], made_up)
-    print_atlas(card, cab, game, made_up, out)
-    side_art(card, cab, game, out)
+    print_atlas(card, cab, game, out)
+    side_art(card, cab, out)
     media(card, game, out)
 
 

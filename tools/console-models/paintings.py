@@ -90,6 +90,16 @@ FRAMES_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole
                "exactly the same scale with the feet at the same height in their panels. ")
 ON_MAGENTA = (" Everything behind and above it is plain flat pure magenta (#FF00FF), with no sky, glow or shadow, so that it can be cut out; nothing in it "
               "is pink or purple.")
+HOOP_GAME = "fictional 1995 2D street basketball game for arcade machines, with very big sprites"
+HOOP_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, all at exactly the same scale with the "
+             "feet at the same height in their panels but for the leaps. No ball anywhere: it is added later. ")
+SPIRE_CEL = ("Drawn and painted exactly like the cels of a lavish early-1980s animated fantasy film: clean, lively, hand-inked brown-black outlines, flat cel "
+             "colours with one hard-edged shadow tone, rubbery expressive cartoon acting. ")
+WICK = ("The character, the same in every panel: a gangly young lamplighter with a big nose, a mop of ginger hair, a very long mustard-yellow scarf flying "
+        "behind him, a short dark blue tailcoat with brass buttons, purple and white striped trousers, big brown boots and a slim silver sword in his belt; "
+        "nothing on him is green. ")
+ON_MAGENTA_ALL = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or lines between the panels, so the "
+                  "drawings can be cut out; nothing in them is pink or purple.")
 POSES_LAID = (", in a 3x3 grid of nine equal square panels, each pose whole from head to feet with a margin round it, all at the same scale with "
               "the feet at the same height in their panels. ")
 PAINTINGS = {
@@ -135,22 +145,10 @@ PAINTINGS = {
     "whole with a margin round it, seen from the front at eye level, no lettering. Top left: a tall palm tree. Top "
     "right: a dark green cypress tree. Bottom left: a stack of black tyres, a crash barrier. Bottom right: a small "
     "white-and-blue spectators' grandstand with a canopy." + ON_GREEN,
-    # Daphne's card: its screen plays the laserdisc's frames.
-    "daphne_frame1": LASERDISC + "a brave, slightly clumsy young knight in bright silver armour with a red plume leaps "
-    "across a crumbling stone bridge in a cavernous castle dungeon, glowing orange lava far below, the arch behind him "
-    "collapsing; warm torchlight, rich painted backgrounds, clean ink outlines on the character, cel shading. "
-    "Landscape 4:3.",
-    "daphne_frame2": LASERDISC + "the same kind of young knight in silver armour with a red plume backs away in alarm "
-    "as a huge green dragon with amber eyes rears up over a heap of gold coins in a vast treasure cave, smoke curling "
-    "from its nostrils; warm golden light on the gold, deep shadows, rich painted background, clean ink outlines on "
-    "the characters, cel shading. Landscape 4:3.",
+    # The Daphne card's laserdisc game, Cinderspire: its title picture (daphne_screens.py); the rest of it is with the daphne_spire_* ones below.
     "daphne_attract": LASERDISC + "the title scene: a towering dark castle on a crag at dusk, lightning behind its "
     "spires, a winding road up to its gate, painted clouds lit purple and orange; dramatic and inviting, nothing "
     "written anywhere. Landscape 4:3.",
-    "daphne_side": "Side art for the side panel of a fictional 1983 laserdisc arcade game's cabinet, hand-painted in "
-    "the style of the fantasy animation of the time, in glowing yellows, oranges and greens on a plain black "
-    "background: a crooked stone tower rising through smoke, a long red dragon coiled round it with its wings "
-    "spread, a small knight at its foot holding up a lantern and a sword." + PORTRAIT,
     # The MAME card's cabinet carries its made-up game's side art (tools/made-up-games's Museum Mayhem).
     "side_musemyhm": SIDE_ART + "deep red background: a cheeky cartoon cat burglar in a striped jumper and a black "
     "eye mask tiptoes along with a bulging sack over his shoulder, a towering dinosaur skeleton and a golden "
@@ -564,6 +562,73 @@ PAINTINGS = {
     "whole with a margin round it. Top left: the skull of a tyrannosaurus, ivory, seen from the side, looking to the right, its jaws open. Top right: a "
     "mummy's head and shoulders wrapped in pale bandages, two round surprised eyes looking out. Bottom left: a whole tyrannosaurus skeleton, ivory, "
     "walking to the right on its base. Bottom right: a big sparkling blue diamond." + CARTOON_1981 + ON_GREEN,
+    # The FinalBurn Neo card's game, Hoop Heroes (fbneo_screens.py): its court, its basket, its dunker, his rival and the title's picture.
+    "fbneo_hoop_court": "The empty stage of a " + HOOP_GAME + ", seen side-on as the game's camera sees it, from a little above: an indoor street-ball arena at "
+    "night. The bottom two fifths of the picture are a polished golden wooden floor in perspective with a painted white sideline, a red key and a big blue "
+    "circle; behind it a low wall of blank coloured boards, then a dense, lively crowd in bright clothes, then dark steel rafters with rows of white and amber "
+    "spotlights. No players, no ball, no basket and no hoop anywhere. Nothing written on the boards or the floor. Wide landscape, 3:2." + SPRITES_32,
+    "fbneo_hoop_props": "Four drawings for a " + HOOP_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin round it. Top left: a basketball "
+    "stand seen exactly side-on, the court to its left: a padded blue pole on the right, a steel arm reaching left, the edge of a clear backboard, and at its left "
+    "a level orange-red rim with a white rope net hanging still. Top right: exactly the same stand at the same scale and place, the rim bent down a little and the net "
+    "flying upwards as a ball drops through it. Bottom left: an orange basketball. Bottom right: the same basketball wrapped in roaring yellow and "
+    "orange flames that trail off to the left." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_ace": POSES_16 + HOOP_GAME + HOOP_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a very tall, muscular Black "
+    "player with a high flat-top haircut and a big grin, an orange sleeveless vest and long orange shorts with white stripes, a white headband, one long white "
+    "sock and huge white and orange trainers; nothing on him is green. Top row: four consecutive frames of him running to the right as he dribbles, one hand "
+    "pushing down at his side. Second row: standing low and ready, one hand out to dribble; spinning round with his back to us; pulling up, both hands at his "
+    "chest; taking off from one foot, one arm swinging up. Third row: in the air, legs tucked, one arm stretched high above his head with an open hand; in the "
+    "air, legs split wide, the arm cocked far back behind his head; in the air, slamming the arm down in front of him; hanging by one hand from something "
+    "above, knees up, shouting. Bottom row: landing in a deep crouch; a jump shot, both arms up, the wrist bent; punching the air with a roar; standing with "
+    "his arms folded, grinning at us." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_rival": POSES_9 + HOOP_GAME + POSES_LAID + "No ball anywhere. The character, the same in every panel, facing left and seen exactly side-on: a broad, "
+    "heavy-set white player with a blond crew cut and a moustache, a royal blue sleeveless vest and long blue shorts with yellow stripes, black knee pads "
+    "and black trainers; nothing on him is green. Top row: crouched in defence, arms spread wide; the same a moment later, shuffled sideways; lunging forward to "
+    "the left, one arm stretched out to steal the ball. Middle row: leaping to block, both arms straight up; stumbling backwards off balance, arms windmilling; "
+    "sitting on the floor, dazed. Bottom row: running to the left; running to the left, the other leg forward; standing with both hands on his head in "
+    "despair." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_keyart": "The title picture of a " + HOOP_GAME + ": seen from under the basket, a very tall, muscular Black player with a high flat-top haircut, a white "
+    "headband and an orange vest and shorts flies straight at us, one arm swinging a burning basketball down with a trail of yellow and orange fire, roaring "
+    "with joy; behind him an arena full of spotlights and crowd in deep blue and purple, and a broad blond rival in blue knocked aside below. Keep the lower "
+    "third simpler and dark: a title will be printed there later. Landscape, 4:3." + SPRITES_32,
+    # The Daphne card's laserdisc game, Cinderspire, as its cabinet has it: three painted scenes, its hero's frames, the thing in the spire, and the side art.
+    "daphne_spire_hall": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: a tall hall inside a burnt-out tower, a stone walkway running "
+    "level across the lower third from the left edge, broken off in the middle over a deep glowing orange pit, and going on again on the right up to a small "
+    "arched doorway; thick dark roots and thorns creeping over the walls, cold blue moonlight from high windows, warm firelight from below. Rich painted "
+    "background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_well": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: a round chamber of purple-blue stone with a wide, level, cracked "
+    "floor across the lower quarter, a huge jagged hole in the wall on the right with darkness and glowing embers behind it, broken lamps on chains, a tall "
+    "stained glass window on the left letting in moonlight. Rich painted background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_door": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: the foot of a spiral stair in a crumbling tower, a level floor of "
+    "flagstones across the lower quarter, on the left a low round-topped wooden door standing open with warm golden light beyond it, on the right the stair "
+    "falling to pieces in smoke and fire. Rich painted background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_wick1": POSES_16 + "fictional 1983 laserdisc arcade game, all seen exactly side-on and facing right" + FRAMES_LAID + SPIRE_CEL + WICK + "The first two rows: "
+    "eight consecutive frames of one complete running cycle to the right, knees high, arms pumping, scarf and coat tails streaming to the left. Third row: skidding "
+    "to a stop, leaning far back, arms windmilling; peering down over an edge in alarm; crouching low, about to leap; leaping through the air in a great "
+    "stride, arms and legs stretched out. Bottom row: landing on one knee; looking up, mouth wide open in fright, hair on end; pulling the sword out of his belt; "
+    "holding the sword up high over his shoulder in both hands, teeth gritted." + ON_GREEN,
+    "daphne_spire_wick2": POSES_9 + "fictional 1983 laserdisc arcade game, all seen exactly side-on" + POSES_LAID + SPIRE_CEL + WICK + "Top row, facing right: starting a great swing of the "
+    "sword, blade behind his head; the blade level in front of him at full stretch; the swing finished, twisted right round, one foot off the floor. Middle row: "
+    "facing right, leaning back and panting, the sword hanging down; running flat out to the left, looking back over his shoulder; diving headlong to the left through "
+    "the air, arms stretched out in front. Bottom row: sitting on the floor against nothing, legs out, scarf over one eye; standing and wiping his brow with a "
+    "shy smile; bowing low to us with one arm spread wide." + ON_GREEN,
+    "daphne_spire_vine": "Four drawings of one original creature from a fictional 1983 laserdisc arcade game, in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, all at the same scale, facing left and seen exactly side-on. " + SPIRE_CEL + "The creature: the head of an enormous carnivorous plant, a fat emerald-green pod "
+    "like a long muzzle with two halves, rows of crooked ivory thorns along their edges like teeth, a glowing orange and yellow furnace inside, a ragged collar of "
+    "lime-green leaves behind it and a short, thick, thorny green stem cut off flat at the right. It has no eyes. Top left: shut, thorns interlocked, a little smoke "
+    "curling out. Top right: half open, fire glowing inside. Bottom left: gaping as wide as it can, roaring fire inside. Bottom right: struck, thrown back and "
+    "upwards, crumpled, its leaves flying, sparks bursting out." + ON_MAGENTA_ALL,
+    "daphne_spire_side": "Side art for the side of a fictional 1983 laserdisc arcade game's cabinet, one cut-out sticker on a plain flat pure black background. " + SPIRE_CEL + "A "
+    "colossal thorny vine climbs the whole height of the picture on the right in one great S, emerald green with lime-green leaves and ivory thorns, and at the top "
+    "bends over to the left, where its eyeless flower head, a pod like a muzzle full of crooked thorn teeth, breathes a jet of fire down into the middle. The whole "
+    "middle of the picture, from side to side, is one big ragged burst of flame, flat golden orange with a lemon-yellow edge and nothing on it at all: a title "
+    "will be printed there later. Below it, at the bottom right among the vine's coils, stands a gangly young lamplighter with ginger hair, a long mustard-yellow "
+    "scarf, a dark blue tailcoat and purple and white striped trousers, a slim silver sword held high in both hands; under his feet a low heap of glowing "
+    "orange cinders. Tall portrait, two thirds as wide as it is tall, everything inside a plain black margin.",
+    "daphne_spire_marquee": "A very wide banner painting for the lit sign of a fictional 1983 laserdisc arcade game. " + SPIRE_CEL + "A burning red and orange sunset sky fills "
+    "the middle with nothing on it at all, where a title will be printed later; at the far left the dark blue ruins of a castle and the small figure of a gangly young "
+    "lamplighter with ginger hair, a long yellow scarf and a dark blue tailcoat running to the right with a slim silver sword; at the far right a tangle of emerald-green "
+    "thorny vines with an eyeless, fire-breathing pod full of thorn teeth reaching in to the left over deep blue rocks. All the figures in the middle third of the "
+    "height. Wide landscape, 3:2.",
 }
 
 
