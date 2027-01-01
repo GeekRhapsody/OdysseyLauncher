@@ -102,41 +102,6 @@ def buttons(cab, card):
 # ---- Cabinets --------------------------------------------------------------------------------------------------------
 
 CABINETS = {
-    # Sega's Versus City: two players face each other through it, so it is two cabinets back to back under one
-    # roof, the roof orange-red with WINNER on it; each side's control panel is one player's.
-    "versuscity": dict(
-        kind="candy", width=870.0, height=1530.0, depth=1500.0, round=10.0,
-        body=[(200.0, 0.0), (1300.0, 0.0), (1300.0, 740.0), (1200.0, 800.0), (980.0, 1255.0), (960.0, 1355.0),
-              (750.0, 1530.0), (540.0, 1355.0), (520.0, 1255.0), (300.0, 800.0), (200.0, 740.0)],
-        marquee=((540.0, 1355.0), (520.0, 1255.0)),
-        speakers=((750.0, 1530.0), (540.0, 1355.0)),
-        bezel=((300.0, 800.0), (520.0, 1255.0)),
-        spans=[(((750.0, 1530.0), (960.0, 1355.0)), "top"), (((960.0, 1355.0), (980.0, 1255.0)), "black"),
-               (((980.0, 1255.0), (1200.0, 800.0)), "black")],
-        screen=dict(glass=(560.0, 420.0), middle=252.0, margin=14.0, depth=55.0, bulge=13.0),
-        lower=((200.0, 0.0), (200.0, 690.0)),
-        panel=dict(top=((0.0, 760.0), (310.0, 790.0)), front=660.0, width=870.0, round=40.0, back=300.0),
-        coin=dict(kind="plate", at=(-345.0, 200.0), plate=(44.0, 60.0), slot=(4.0, 26.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-90.0, 125.0), shaft=(5.0, 46.0), ball=17.0),
-        start=[(240.0, 160.0)], button=dict(r=12.0, height=8.0),
-    ),
-    # Sammy's Atomiswave cabinet: white, the hood over the screen bulging out to its lit marquee, the band down each
-    # side green to black, flames at its foot; the control panel's ends rounded.
-    "aw_sd": dict(
-        kind="candy", width=760.0, height=1710.0, depth=940.0, round=14.0,
-        body=[(220.0, 0.0), (940.0, 0.0), (940.0, 1560.0), (880.0, 1660.0), (760.0, 1710.0), (560.0, 1710.0),
-              (450.0, 1672.0), (400.0, 1592.0), (400.0, 1470.0), (470.0, 1330.0), (300.0, 820.0), (220.0, 780.0)],
-        marquee=((400.0, 1592.0), (400.0, 1470.0)),
-        bezel=((300.0, 820.0), (470.0, 1330.0)),
-        screen=dict(glass=(560.0, 420.0), middle=262.0, margin=14.0, depth=55.0, bulge=13.0),
-        lower=((220.0, 0.0), (220.0, 700.0)),
-        panel=dict(top=((0.0, 795.0), (315.0, 825.0)), front=690.0, width=780.0, round=110.0, back=300.0),
-        coin=dict(kind="plate", at=(300.0, 238.0), plate=(44.0, 54.0), slot=(4.0, 24.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-250.0, 120.0), p2=(100.0, 120.0), shaft=(5.0, 46.0), ball=17.0),
-        start=[(-40.0, 200.0), (40.0, 200.0)], button=dict(r=12.0, height=8.0),
-    ),
     # A classic upright of the early 1980s, a dedicated game's cabinet: tall and narrow, the side panels' front edge
     # coming forward round the control panel and in under it, the marquee upright under the top, the monitor deep in
     # its bezel; one stick, for players taking turns. Traced from a side photograph of one.
@@ -281,34 +246,6 @@ CABINETS = {
 # ---- Cards -----------------------------------------------------------------------------------------------------------
 
 CARDS = {
-    "stv": dict(cabinet="versuscity", game="bubbarr", screen="4:3", marquee="ST-V", maker="SEGA",
-                colours=dict(case="#E8E6E2", side="#E8E6E2", lower="#E8E6E2", panel_edge="#E2E0DC",
-                             bezel="#E8E6E2", speakers="#E8642A", metal="#9A9CA0", kick="#B8B6B2", top="#E8642A",
-                             marquee="#2A1450", marquee_glow="#C040E0", marquee_text="#FFE040",
-                             marquee_edge="#B02070"),
-                buttons=("#40C060", "#E84A8A", "#3A9AE8"), balls=("#30B050", "#30B050"),
-                panel_art=dict(ground="#4A1C78", stripes=("#E82A6A", "#F8C030"), rings=True),
-                bezel_art=dict(surround="#121216", lines=(), logo=False),
-                roof_art=dict(text="WINNER", fill="#C81E1E"),
-                front_art=dict(doors="#D8D6D2"),
-                side=[("fill", "#E8E6E2"),
-                      ("flame", (450.0, 140.0), (610.0, 1250.0), 150.0, ("#3A1A8A", "#B03ADA", "#F06A9A", "#F8D040")),
-                      ("flame", (1050.0, 140.0), (890.0, 1250.0), 150.0, ("#3A1A8A", "#B03ADA", "#F06A9A",
-                                                                         "#F8D040"))]),
-    "atomiswave": dict(cabinet="aw_sd", game="hoophero", screen="4:3", marquee="ATOMISWAVE", maker="SAMMY",
-                       colours=dict(case="#F2F2F0", side="#F2F2F0", lower="#F2F2F0", panel_edge="#EAEAE8",
-                                    bezel="#F2F2F0", metal="#9A9CA0", kick="#C0C0BC", marquee="#0E3A12",
-                                    marquee_glow="#9AF040", marquee_text="#FFFFFF", marquee_edge="#1A8A2A"),
-                       buttons=("#30C040", "#2A2A2E", "#30C040"), balls=("#30C040", "#E8402A"),
-                       panel_art=dict(ground="#F2F2F0", wave=("#1A9A2A", "#B8E030", "#F0A020"), rings=True),
-                       bezel_art=dict(surround="#121216", lines=(), logo=False),
-                       front_art=dict(doors="#DCDCDA"),
-                       side=[("fill", "#F2F2F0"),
-                             ("band", [(780.0, 1560.0), (560.0, 900.0), (560.0, 0.0)], 150.0,
-                              ("#B8E030", "#1A9A2A", "#101010", "#101010")),
-                             ("flames", (485.0, 0.0), (635.0, 420.0)),
-                             ("text", "ATOMISWAVE", "ariblk.ttf", 76.0, (670.0, 1180.0), 71.6, "#FFFFFF",
-                              ("#101010", 4.0))]),
     # The generic systems: a dedicated cabinet each, its made-up game's side art (artifacts/console-paintings).
     "arcade": dict(cabinet="classic", game="musemyhm", screen="4:3", marquee="ARCADE", maker="",
                    colours=dict(case="#141416", side="#B81E1A", lower="#141416", moulding="#141416",

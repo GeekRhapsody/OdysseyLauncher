@@ -593,15 +593,17 @@ video = "videos/cps.mp4"                      # made by tools/console-models/cps
 model = "models/systems/cps3.glb"             # built by tools/console-models/cps3.py: the CP System III is an arcade board, so Capcom's Impress of 1996, whose flyer shows the board's first game on its screen, running it; its focused clip does as CPS-1's, its game a duel of swords
 video = "videos/cps3.mp4"                     # made by tools/console-models/cps3_video.py
 
+[systems.stv]
+model = "models/systems/stv.glb"               # built by tools/console-models/stv.py: the ST-V is an arcade board, so Sega's Astro City of 1993, the best known of Sega's cabinets that take it, running it; its focused clip does as CPS-1's, its game a puzzle of falling jewels
+video = "videos/stv.mp4"                      # made by tools/console-models/stv_video.py
+
+[systems.atomiswave]
+model = "models/systems/atomiswave.glb"        # built by tools/console-models/atomiswave.py: the Atomiswave is an arcade board, so Sammy's own Atomiswave SD cabinet of 2003, running it; its focused clip does as CPS-1's, its game a run and gun
+video = "videos/atomiswave.mp4"               # made by tools/console-models/atomiswave_video.py
+
 # The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
 # the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
 # coin in, presses START and plays, then shows the board's start-up again.
-[systems.stv]
-model = "models/systems/stv.glb"               # Sega's Versus City: two cabinets back to back under a roof with WINNER on it
-
-[systems.atomiswave]
-model = "models/systems/atomiswave.glb"        # Sammy's Atomiswave cabinet: its hood out to the lit marquee, the green band down its sides
-
 [systems.triforce]
 model = "models/systems/triforce.glb"          # a sit-down kart racer: speaker rings beside the screen, a bucket seat on a checkered base
 

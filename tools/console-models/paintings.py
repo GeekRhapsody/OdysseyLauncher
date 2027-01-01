@@ -77,6 +77,9 @@ KUNAI_GAME = "fictional 1990 2D side-scrolling ninja action game for arcade mach
 PETAL_GAME = "fictional 1997 2D one-on-one sword fighting game for arcade machines"
 SPRITES_32 = (" Painted like the finest hand-drawn 2D arcade sprite art of the late 1990s: fluid, confident line, rich clear colours, four or five flat "
               "tones to a colour, strong dark outlines, no blur and no soft gradients.")
+SCRAP_GAME = "fictional 2005 2D side-scrolling run-and-gun game for arcade machines"
+SPRITES_640 = (" Painted like the finest high-resolution 2D arcade sprite art of the mid-2000s: crisp, chunky, full of small mechanical detail, strong dark "
+               "outlines, rich saturated colours lit by a warm low sun from the left, no blur and no soft gradients.")
 POSES_9 = "Nine poses of one original character from a "
 POSES_16 = "Sixteen animation frames of one original character from a "
 FRAMES_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, sword and clothes included, all at "
@@ -491,6 +494,50 @@ PAINTINGS = {
     "swaying; stepping forward to the left. Middle row: the sword raised high behind his head; the sword halfway down, swinging forward; the blow "
     "finished, the blade struck into the ground in front of him to the left. Bottom row: struck, his upper body thrown back; down on one knee, leaning on "
     "his sword; fallen forward on his hands, his head hanging, his mask broken." + SPRITES_32 + ON_GREEN,
+    # The Atomiswave card's game, Scrapheap Commandos (atomiswave_screens.py): its sky, two stretches of its junkyard, its commando, his foes, the walking
+    # crane and the title's picture.
+    "atomiswave_scrap_far": "The far background of a " + SCRAP_GAME + ", seen exactly side-on: a bright late afternoon, a clear turquoise sky turning "
+    "golden at the horizon with a few big cream-coloured clouds, a low yellow sun; below, hazy in the distance, mountains of stacked crushed cars, two "
+    "huge harbour cranes with hooks, factory chimneys and a far-off city of towers, all in pale blue-violet and gold haze. Nothing near. Nobody in it. Wide "
+    "landscape, 3:2." + SPRITES_640,
+    "atomiswave_scrap_near1": "A stretch of the scrolling foreground of a " + SCRAP_GAME + ", seen exactly side-on and flat, with no perspective: a level "
+    "road of packed sand and rusty steel plates, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the "
+    "way down, with buried gears, pipes and tyres in the earth filling everything under it; standing on the road along its far side, a wall of stacked "
+    "crushed cars in faded red, blue and cream reaching a third of the picture's height, a leaning road sign with no words on it, a heap of tyres, oil "
+    "drums. Nobody in it. Wide landscape, 3:2." + SPRITES_640 + ON_MAGENTA,
+    "atomiswave_scrap_near2": "A stretch of the scrolling foreground of a " + SCRAP_GAME + ", seen exactly side-on and flat, with no perspective: a level "
+    "road of packed sand and rusty steel plates, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the "
+    "way down, with buried gears, pipes and tyres in the earth filling everything under it; standing on the road along its far side, a scrapyard's "
+    "broken corrugated iron fence, an old yellow school bus half crushed on its side, a stack of washing machines and a low workshop with a tin "
+    "roof. Nobody in it. Wide landscape, 3:2." + SPRITES_640 + ON_MAGENTA,
+    "atomiswave_scrap_hero": POSES_16 + SCRAP_GAME + ", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round "
+    "it, gun included, all at exactly the same scale with the feet at the same height in their panels. The character, the same in every panel, facing right "
+    "and seen exactly side-on: a stocky commando whose face is hidden behind a dark welding mask, in bulky home-made armour of red oil-drum plates, "
+    "hubcap shoulder pads and a yellow diamond road sign with no words on his back, blue work trousers, heavy brown boots, and a big home-made gun "
+    "built from chromed exhaust pipes, held in both hands. Realistic proportions, no bandana, no military uniform. Top row: standing ready with the "
+    "gun level; the same a moment later, his shoulders risen; standing and firing level, no flash drawn; the same with the gun kicked back. Second "
+    "row: four consecutive frames of a run to the right with the gun held level: left foot landing; legs passing; right foot pushing off in a long "
+    "stride; legs passing the other way. Third row: two more frames of the same run; crouching low on one knee and firing level; standing and aiming "
+    "the gun up and forward at forty-five degrees. Bottom row: leaping up with both knees bent, the gun level; falling with his legs apart, the gun "
+    "aimed down and forward; throwing something overarm with one hand, the gun in the other; standing with the gun raised over his head in one "
+    "fist, cheering." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_foes": POSES_9 + SCRAP_GAME + ", in a 3x3 grid of nine equal square panels, each whole with a margin round it, its feet at the same "
+    "height in its panel. Facing left and seen exactly side-on. The top two rows are one clanking robot made of a white washing machine with a round glass "
+    "door for its face, thin steel legs, and claw arms, one of them a drainpipe gun: three consecutive frames of it walking to the left; firing its "
+    "drainpipe to the left, no flash drawn; struck, bent backwards to the right with its door cracked; flying apart, its panels, springs and legs coming "
+    "off. The bottom row is one small flying robot made of a toaster hanging under a desk fan, with one red eye: hovering; tilted forward to the left, "
+    "diving; broken in two." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_crane": "Four poses of one original machine from a " + SCRAP_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it, all at the same scale with its feet at the same height in their panels: an enormous walking tank made of an old yellow dockside crane: two "
+    "huge jointed steel legs with flat feet, a rusty yellow cab with black warning stripes and two round headlamps for eyes, a cannon made of a "
+    "boiler, and a short crane arm over its head with a wrecking ball hanging on a chain. Facing left and seen exactly side-on. First: standing. "
+    "Second: stepping forward to the left, one foot raised. Third: leaning back with its arm drawn up, the wrecking ball swung high behind it. "
+    "Fourth: broken, leaning over, its plates burst open with fire inside and one headlamp out." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_keyart": "The title picture of a " + SCRAP_GAME + ": two stocky commandos whose faces are hidden behind dark welding masks, one in red "
+    "oil-drum armour and one in blue, hubcap shoulder pads, back to back on a heap of crushed cars, firing big home-made guns built from chromed "
+    "exhaust pipes to the left and right; behind them, towering, a walking tank made of a yellow dockside crane with round headlamp eyes and a wrecking "
+    "ball; robots made of washing machines climbing up; sparks, flying bolts, a bright turquoise and gold evening sky. Keep the top third simpler, mostly "
+    "sky and smoke: a title will be printed there later. Landscape, 4:3." + SPRITES_640,
 }
 
 

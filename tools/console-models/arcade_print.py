@@ -1,10 +1,9 @@
 """The arcade cards' printing, side art and screens, for the console theme's arcade cards (arcade.py).
 
 Draws a card's three images, laid out as arcade_layout.py says, into a folder: `<card>_print.png` (the marquee, lit,
-its board's name over its glow; the speaker panel's grilles, or a roof's sign; the
-control panel's overlay; the lower front and its doors; the bezel's art round the screen; a POP sign of the game's key
+its board's name over its glow; the speaker panel's grilles; the control panel's overlay; the lower front and its doors; the bezel's art round the screen; a POP sign of the game's key
 art; the control panel's front strip; and the swatches the small parts take their colour from), `<card>_side.png` (the
-side art, from the card's shapes: fills, bands, swooshes, flames, lettering, the game's key art) and
+side art, from the card's shapes: fills, bands, swooshes, lettering, the game's key art) and
 `<card>_media.png` (the screens: the board starting up, the game's title with PRESS START and CREDIT 1, and two frames
 of play; the side art and the screens JPEG, as pictures, the print PNG, for its lettering and swatches). The game is
 one of tools/made-up-games's arcade games (made up: no real game's art): its logo, key art and
@@ -329,13 +328,9 @@ def scores(card, cab):
 
 
 def speakers(card, cab):
-    """The speaker panel's two grilles; or a roof's sign."""
+    """The speaker panel's two grilles."""
     c = card["colours"]
     reg, w, h = region(cab, "speakers", c["speakers"])
-    if "roof_art" in card:
-        r = card["roof_art"]
-        reg.text(r["text"], "ariblk.ttf", h * 0.32, w / 2, h * 0.62, rgb(r["fill"]))
-        return reg
     for cx in (w * 0.22, w * 0.78):
         reg.rect_(cx - 70.0, h * 0.14, cx + 70.0, h * 0.86, (12, 12, 14), r=10.0)
         for i in range(11):
@@ -375,7 +370,7 @@ def bezel(card, cab, game):
 
 
 def panel(card, cab):
-    """The control panel's top: its overlay (speckled laminate, stripes, a wave), the sticks' and buttons' rings, 1P and
+    """The control panel's top: its overlay (speckled laminate, stripes), the sticks' and buttons' rings, 1P and
     2P, START's legends."""
     art = card["panel_art"]
     p = cab["panel"]
@@ -408,10 +403,6 @@ def panel(card, cab):
         for k, colour in enumerate(art["stripes"]):
             reg.poly([(0.0, d * (0.62 + 0.1 * k)), (w, d * (0.38 + 0.1 * k)), (w, d * (0.44 + 0.1 * k)),
                       (0.0, d * (0.68 + 0.1 * k))], rgb(colour))
-    if "wave" in art:                                      # a wave graded across the front
-        for k in range(int(w) + 1):
-            top = d * (0.35 + 0.12 * math.sin(k / w * math.pi * 2))
-            reg.rect_(k, top, k + 1.0, d, graded(art["wave"], k / w))
     if "frame" in art:                                     # a frame round the stick, as the early panels had
         sx, sv = cab["sticks"]["p1"]
         reg.rect_(*at(sx - 62.0, sv + 62.0), *at(sx + 62.0, sv - 62.0), None, r=8.0, outline=rgb(art["frame"]),
@@ -512,7 +503,7 @@ def print_atlas(card, cab, game, made_up, out):
 
 def side_art(card, cab, game, out):
     """The side art, drawn at a millimetre a pixel over the side outline's bounds (y across from the front, z up),
-    then fitted to SIDE_PX: fills, polygons, lines, bands graded along their length, tapering swooshes, flames,
+    then fitted to SIDE_PX: fills, polygons, lines, bands graded along their length, tapering swooshes,
     lettering and the game's key art."""
     lo, hi, top = L.side_bounds(cab)
     img = Image.new("RGBA", (round(hi - lo), round(top)), (0, 0, 0, 0))
@@ -532,11 +523,6 @@ def side_art(card, cab, game, out):
             band(img, [p(*q) for q in shape[1]], shape[2], shape[3])
         elif kind == "swoosh":
             swoosh(img, [p(*q) for q in shape[1]], shape[2], shape[3])
-        elif kind == "flame":
-            flame(img, p(*shape[1]), p(*shape[2]), shape[3], shape[4])
-        elif kind == "flames":
-            (y0, z0), (y1, z1) = shape[1], shape[2]
-            flames(img, p(y0, z1), p(y1, z0))
         elif kind == "text":
             _, s, name, size, (y, z), angle, fill, edge = shape
             lettering(img, s, name, size, p(y, z), angle, fill, edge)
@@ -606,45 +592,6 @@ def swoosh(img, points, width, stops):
         t = i / (len(path) - 1)
         r = width / 2 * math.sin(math.pi * t) ** 0.8
         d.ellipse([x - r, y - r, x + r, y + r], fill=graded(stops, t))
-
-
-def flame(img, base, tip, width, stops):
-    """A flame: tongues licking from a broad base to a tip, graded from the base's colour to the tip's."""
-    d = ImageDraw.Draw(img)
-    rng = random.Random(3)
-    (bx, by), (tx, ty) = base, tip
-    length = math.dist(base, tip)
-    ux, uy = (tx - bx) / length, (ty - by) / length
-    for tongue in range(5):
-        spread = (tongue - 2) * width * 0.16
-        reach = length * (1.0 - abs(tongue - 2) * 0.14) * rng.uniform(0.9, 1.0)
-        for i in range(220):
-            t = i / 220
-            wob = math.sin(t * 9.0 + tongue) * width * 0.06 * t
-            cx = bx + ux * reach * t - uy * (spread * (1 - t) + wob)
-            cy = by + uy * reach * t + ux * (spread * (1 - t) + wob)
-            r = width * 0.22 * (1 - t) ** 0.9 + 1.0
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=graded(stops, t))
-
-
-def flames(img, a, b):
-    """Flames filling a box (its top left and bottom right), red and yellow licking up over black."""
-    (x0, y0), (x1, y1) = a, b
-    rng = random.Random(5)
-    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    d.rectangle([x0, y0, x1, y1], fill=(16, 16, 16))
-    for _ in range(60):
-        x = rng.uniform(x0, x1)
-        h = rng.uniform(0.3, 1.0) * (y1 - y0)
-        w = rng.uniform(10, 30)
-        for i in range(30):
-            t = i / 30
-            r = w * (1 - t) * 0.5 + 1
-            cy = y1 - h * t
-            d.ellipse([x - r, cy - r, x + r, cy + r], fill=graded(("#F8E040", "#F89020", "#C02810"), t) + (200,))
-    layer = layer.crop((round(x0), round(y0), round(x1), round(y1)))
-    img.alpha_composite(layer, (round(x0), round(y0)))
 
 
 def lettering(img, s, name, size, at, angle, fill, edge):
