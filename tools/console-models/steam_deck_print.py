@@ -1,5 +1,5 @@
-"""The Steam Deck card's printing and screens (steam_deck_print.png, steam_deck_screens.jpg), for the console theme's
-Steam model (steam_deck.py).
+"""The Steam Deck card's printing (steam_deck_print.png) and its screen asleep (steam_deck_screen.png), for the console
+theme's Steam model (steam_deck.py).
 
 `steam_deck_print.png`, laid out as steam_deck_layout.REGIONS says, each region in millimetres as the model's UVs map
 it: the face (the black glass round the display, the seams round the grips, the trackpads' surfaces in their gaps, the
@@ -8,29 +8,27 @@ lettered, View's and Menu's marks, STEAM, the quick access button's dots), the b
 triggers' outlines, the grip buttons' gaps and names, the fan's intake grilles, VALVE on its plate, the screws, the
 regulatory print as faint lines), the top edge (the fan's exhaust, USB-C, the status light, POWER's and the volume
 buttons' marks, the headphone jack, the seam along it), the bottom edge (the microSD slot) and the swatches.
-`steam_deck_screens.jpg`, the display's four states at 960 x 600: waking (a spinner), the library (made-up covers, the
-first game chosen) and two moments of a made-up game (tools/made-up-games: no real game's art). Make the made-up
-games' library first (tools/made-up-games/README.md), then run it with the system Python (Pillow, numpy, scipy):
+`steam_deck_screen.png`, what the display shows while the card isn't focused (steam_deck_video.py draws the rest). Run it
+with the system Python (Pillow, numpy):
 
-    python tools/console-models/steam_deck_print.py artifacts/made-up-games <out folder>
+    python tools/console-models/steam_deck_print.py <out folder>
 """
 
 import math
 import os
 import sys
-from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import steam_deck_layout as L  # noqa: E402
-from arcade_print import Game, font  # noqa: E402
 from retro_pc_print import mix, rgb, shade  # noqa: E402
 from windows_pc_print import Region  # noqa: E402
 
 C = {name: rgb(hex_) for name, hex_ in L.COLOURS.items()}
 SANS, BOLD, DIN = "segoeui.ttf", "segoeuib.ttf", "bahnschrift.ttf"
 SEAM = 0.35                       # a seam's width, mm
+ASLEEP = ((44, 47, 56), (24, 26, 32))   # the LCD asleep, from its top to its foot: paler than the glass round it
 
 
 def region(name):
@@ -255,52 +253,26 @@ def swatches(atlas):
         d.rectangle([x - 14, y - 14, x + 14, y + 14], fill=C[name])
 
 
-# ---- The screens -----------------------------------------------------------------------------------------------------
+# ---- The screen ------------------------------------------------------------------------------------------------------
 
-def screens(made_up):
-    """The display's four states, each drawn at 960 x 600 and put in its place."""
-    atlas = Image.new("RGB", (L.SCREEN_SIZE, L.SCREEN_SIZE), (0, 0, 0))
-    w, h = 960, 600
-    covers = [Image.open(Path(made_up) / "library" / "media" / "megadrive" / "covers" / f"{g} (Europe).jpg")
-              .convert("RGB") for g in L.MADE_UP]
-    library = Image.new("RGB", (w, h))
-    d = ImageDraw.Draw(library)
-    for y in range(h):
-        d.line([(0, y), (w, y)], fill=mix((30, 36, 52), (12, 14, 20), y / h))
-    d.text((40, 40), "Library", font=font(BOLD, 40), fill=(240, 240, 240), anchor="lm")
-    d.text((920, 40), "10:41", font=font("arialbd.ttf", 30), fill=(220, 220, 220), anchor="rm")
-    for k, cover in enumerate(covers[:5]):
-        cw, ch = (230, 320) if k == 0 else (160, 224)
-        x = 40 if k == 0 else 300 + (k - 1) * 170
-        y = 110 if k == 0 else 150
-        library.paste(ImageOps.fit(cover, (cw, ch), Image.LANCZOS), (x, y))
-        if k == 0:
-            d.rectangle([x - 5, y - 5, x + cw + 4, y + ch + 4], outline=(255, 255, 255), width=5)
-    d.text((40, 470), L.MADE_UP[0], font=font("arialbd.ttf", 34), fill=(250, 250, 250), anchor="lm")
-    d.rounded_rectangle([40, 510, 250, 566], radius=8, fill=rgb("#4C8CF0"))
-    d.text((145, 538), "PLAY", font=font("arialbd.ttf", 28), fill=(255, 255, 255), anchor="mm")
-    boot = Image.new("RGB", (w, h), (8, 8, 10))
-    d = ImageDraw.Draw(boot)
-    for k in range(12):                                        # a spinner while it wakes
-        a = 2 * math.pi * k / 12
-        d.ellipse([w / 2 + 50 * math.cos(a) - 7, h / 2 + 50 * math.sin(a) - 7, w / 2 + 50 * math.cos(a) + 7,
-                   h / 2 + 50 * math.sin(a) + 7], fill=shade((230, 230, 240), -k / 14))
-    game = Game("voltcrwn", made_up)
-    frames = dict(boot=boot, library=library, game1=game.shot, game2=game.frame(0.4))
-    for name, (x, y, rw, rh) in L.SCREENS.items():
-        atlas.paste(ImageOps.fit(frames[name].convert("RGB"), (rw, rh), Image.LANCZOS), (x, y))
-    return atlas
+def still():
+    """The display asleep: dark glass, a little paler towards its head."""
+    wide, tall = L.VIDEO_PX
+    strip = Image.new("RGB", (1, tall))
+    for y in range(tall):
+        strip.putpixel((0, y), mix(ASLEEP[0], ASLEEP[1], y / (tall - 1)))
+    return strip.resize((wide, tall))
 
 
-def main(made_up, out):
+def main(out):
     os.makedirs(out, exist_ok=True)
     atlas = Image.new("RGB", (L.ATLAS, L.ATLAS), C["case"])
     for draw in (face, rear, top, bottom, swatches):
         draw(atlas)
     atlas.save(os.path.join(out, "steam_deck_print.png"), optimize=True)
-    screens(made_up).save(os.path.join(out, "steam_deck_screens.jpg"), quality=90, optimize=True)
+    still().save(os.path.join(out, "steam_deck_screen.png"), optimize=True)
     print(os.path.join(out, "steam_deck_print.png"))
 
 
 if __name__ == "__main__":
-    main(os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]))
+    main(os.path.abspath(sys.argv[1]))

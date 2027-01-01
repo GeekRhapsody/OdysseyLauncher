@@ -65,6 +65,8 @@ POCKET_2011 = ("fictional 2011 snowboarding game for a pocket console, in the br
                "time, sunny and clean")
 CANOPY_GAME = ("fictional 2010s high-definition side-scrolling platform game set high in a rainforest, hand-painted like a modern "
                "animated film: clean shapes, lush emerald greens, warm golden sunlight")
+TITAN_GAME = ("fictional 2020s high-definition third-person giant robot action game set on Mars, as detailed and glossy as modern 3D "
+              "games: hard-edged machinery, warm low sunlight, rust-red rock, a salmon sky")
 ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
               "lines between the panels, so they can be cut out.")
 PAINTINGS = {
@@ -336,6 +338,28 @@ PAINTINGS = {
     "loop of vine. Bottom left: a small rusty flying machine facing left, with a propeller on top, one round lamp for an eye and a "
     "round saw blade in front. Bottom right: one giant round green leaf like a springy trampoline, seen side-on, on a short curled "
     "stalk." + ON_MAGENTA,
+    # The Steam Deck card's game, Titan Frame remade in HD (steam_deck_screens.py): the canyon behind, its ground and its sprites.
+    "steam_titan_canyon": "The far background of a " + TITAN_GAME + ", as one very wide panorama seen straight on from the height of a "
+    "giant robot's head: rust-red mesas and canyon walls hazy in the distance, a glass-domed colony with slim towers and pipework right "
+    "of the middle, two small pale moons high up, thin dust clouds. The land stands on a perfectly straight horizontal line along the "
+    "bottom edge of the picture and fills the lower third; the rest is a smooth salmon and peach sky, brighter near the horizon. No "
+    "ground, no robots, no vehicles, no characters. Wide landscape, 3:2.",
+    "steam_titan_ground": "A ground texture from a " + TITAN_GAME + ", seen exactly from straight above, filling the whole picture evenly "
+    "to every edge: rust-red dusty Martian soil with low flat slabs of cracked darker rock, a few scattered stones and faint broad tyre "
+    "tracks. Flat, soft, even light with no long shadows, no horizon, no objects, nothing that stands out. Square.",
+    "steam_titan_frame": "Four sprites from a " + TITAN_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it. All are the same original giant walking war machine, battered plates painted grey and bright orange, a square missile pod "
+    "on each shoulder, a long heavy cannon for a right arm and a three-fingered left hand, seen exactly from behind and slightly above, "
+    "as the player sees it, facing away into the picture. Top left: standing upright, whole from head to feet, both arms raised level "
+    "and pointing straight ahead, away from the viewer. Top right: the same pose and size, striding, its left foot forward. Bottom left: "
+    "the same pose and size, striding, its right foot forward. Bottom right: the same pose and size, standing, the lids of both "
+    "shoulder pods open." + ON_MAGENTA,
+    "steam_titan_foes": "Four sprites from a " + TITAN_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it. Top left: an enemy battle tank in dark olive green with one glowing red lamp, seen exactly from the front, its gun "
+    "pointing at the viewer a little to one side. Top right: the same tank from the front, wrecked, blackened and broken, its gun "
+    "drooping, no flames. Bottom left: a huge enemy walking machine like a crab, dark olive green and gunmetal, six thick jointed legs "
+    "spread wide, one big glowing red eye in the middle of its body and two gun barrels under it, seen exactly from the front. Bottom "
+    "right: one big round explosion, a bright yellow-white heart in billowing orange fire with a dark smoky rim and flying sparks." + ON_MAGENTA,
 }
 
 
