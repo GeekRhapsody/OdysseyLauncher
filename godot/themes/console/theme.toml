@@ -258,7 +258,7 @@ model = "models/systems/crvision.glb"          # built by tools/console-models/c
 model = "models/systems/scv.glb"               # built by tools/console-models/scv.py: Epoch's grey Super Cassette Vision, its 1P controller in front of it on its cord, the 2P one in its bay under the see-through smoked flap; its focused clip drops a cartridge (a made-up game) into the slot, switches on, swings the flap up and lifts the 2P controller out to play, then puts it all back
 
 [systems.pv1000]
-model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy, its raised deck and ribbed back, its TJ-1 joystick plugged in; its focused clip drops a game pack (a made-up game) into the slot, rocks the power switch on, presses START and plays on the stick and its red button, then switches off and takes the game pack out
+model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy blue, measured from photographs, its TJ-1 joystick plugged in in front of it; its focused clip drops a game pack (a made-up game) through the slot's flap, rocks the power switch on, presses START and plays on the stick, its red button and the white bar, then switches off and takes the game pack out
 
 [systems.multivision]
 model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, cream on navy, its maroon keys and built-in joystick; its focused clip drops an SG-1000 cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
