@@ -80,6 +80,10 @@ SPRITES_32 = (" Painted like the finest hand-drawn 2D arcade sprite art of the l
 SCRAP_GAME = "fictional 2005 2D side-scrolling run-and-gun game for arcade machines"
 SPRITES_640 = (" Painted like the finest high-resolution 2D arcade sprite art of the mid-2000s: crisp, chunky, full of small mechanical detail, strong dark "
                "outlines, rich saturated colours lit by a warm low sun from the left, no blur and no soft gradients.")
+STENCILLED = ("exactly like the stencilled cabinet art of 1980: only flat, unshaded areas of ink with thick, even black outlines, no gradients, no halftone "
+              "dots, no highlights and no texture. ")
+CARTOON_1981 = (" Drawn exactly like the printed cartoon stickers on a 1981 arcade cabinet: flat, unshaded, cheerful colours with clean, even black outlines, "
+                "no gradients, no halftone dots and no texture.")
 POSES_9 = "Nine poses of one original character from a "
 POSES_16 = "Sixteen animation frames of one original character from a "
 FRAMES_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, sword and clothes included, all at "
@@ -147,12 +151,10 @@ PAINTINGS = {
     "the style of the fantasy animation of the time, in glowing yellows, oranges and greens on a plain black "
     "background: a crooked stone tower rising through smoke, a long red dragon coiled round it with its wings "
     "spread, a small knight at its foot holding up a lantern and a sword." + PORTRAIT,
-    # The arcade and MAME cards' cabinets carry their made-up game's side art (tools/made-up-games's games).
+    # The MAME card's cabinet carries its made-up game's side art (tools/made-up-games's Museum Mayhem).
     "side_musemyhm": SIDE_ART + "deep red background: a cheeky cartoon cat burglar in a striped jumper and a black "
     "eye mask tiptoes along with a bulging sack over his shoulder, a towering dinosaur skeleton and a golden "
     "sarcophagus looming behind him in a museum at night, a guard's torch beam sweeping past." + PORTRAIT,
-    "side_hivehstl": SIDE_ART + "black background: a chubby cartoon honeybee with huge eyes and a wide grin zooms "
-    "through a maze of golden honeycomb, two grumpy wasps giving chase, drops of honey flying." + PORTRAIT,
     # OpenBOR's card: its oil drum, as beat 'em ups have them, its dragon spray-painted on.
     "openbor_drum": "The unrolled side of a battered steel oil drum, seen flat and front-on with no perspective, to "
     "wrap round a 3D model: slate-blue paint worn through to bare metal and rust along streaks, scratches and dents, two "
@@ -538,6 +540,30 @@ PAINTINGS = {
     "exhaust pipes to the left and right; behind them, towering, a walking tank made of a yellow dockside crane with round headlamp eyes and a wrecking "
     "ball; robots made of washing machines climbing up; sparks, flying bolts, a bright turquoise and gold evening sky. Keep the top third simpler, mostly "
     "sky and smoke: a title will be printed there later. Landscape, 4:3." + SPRITES_640,
+    # The Arcade card's game, Hive Hustle, and the MAME card's, Museum Mayhem: their cabinets' artwork (arcade_midway_print.py, mame_print.py).
+    "arcade_hive_side": "Side art for a fictional 1980 arcade cabinet, " + STENCILLED + "Exactly five colours: a plain flat bright yellow background (#F8D80C), black, "
+    "sky blue (#1E9AD6), tomato red (#E8443C) and white only in the eyes. In the middle, one above the other and overlapping: an enormous, startled "
+    "sky-blue hornet with a pointed stinger, short blue wings, crossed feelers and a wide open red mouth, rearing up and looking down; below it a small, "
+    "plump, calm honeybee in the same bright yellow as the background with two black stripes, black outlines and round red eyes, striding away on its "
+    "little legs with a sly smile. Behind them, joining the two, a broad black sweep like a trail of speed, streaked with thin sky-blue lines, curving "
+    "down from the top left to the bottom right, where it ends in ragged brush strokes; to the left and right of the bee stand chunky black pieces of a "
+    "honeycomb maze, each edged with a sky-blue line and with a dark red bar inside it. The top quarter and a margin all round are plain yellow. "
+    "Portrait, two thirds as wide as it is tall.",
+    "arcade_hive_cast": "Four drawings of the two original characters of a fictional 1980 maze game, in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, " + STENCILLED + "The hero is a small, plump, bright yellow honeybee with two black stripes, round red eyes, little white wings "
+    "and a sly smile; the chaser is a big sky-blue hornet with a pointed stinger, short pale blue wings and a wide open red mouth. Top left: the hero "
+    "striding to the left, seen from the side. Top right: the chaser flying to the left, seen from the side, its mouth open. Bottom left: the hero's "
+    "head and shoulders, looking to the left. Bottom right: the chaser's head and shoulders, looking to the right, startled." + ON_GREEN,
+    "mame_museum_cast": "Four drawings of the original characters of a fictional 1981 platform game set in a museum at night, in a 2x2 grid of four equal square "
+    "panels, each whole with a margin round it. The hero is an old night watchman: round and short, a bushy white walrus beard, a dark blue uniform with "
+    "brass buttons, a peaked cap and a big yellow torch. The thief is a black and white cat in a black eye mask, a knitted cap and a black and white "
+    "striped jumper, with a sack. Top left: the watchman running to the right with his torch held out, whole from head to feet. Top right: the thief "
+    "running to the left with the full sack over its shoulder, whole from head to feet. Bottom left: the watchman's head and shoulders, smiling at the "
+    "viewer. Bottom right: the thief's head and shoulders, grinning at the viewer." + CARTOON_1981 + ON_GREEN,
+    "mame_museum_guards": "Four drawings of the exhibits of a fictional 1981 platform game set in a museum at night, in a 2x2 grid of four equal square panels, each "
+    "whole with a margin round it. Top left: the skull of a tyrannosaurus, ivory, seen from the side, looking to the right, its jaws open. Top right: a "
+    "mummy's head and shoulders wrapped in pale bandages, two round surprised eyes looking out. Bottom left: a whole tyrannosaurus skeleton, ivory, "
+    "walking to the right on its base. Bottom right: a big sparkling blue diamond." + CARTOON_1981 + ON_GREEN,
 }
 
 

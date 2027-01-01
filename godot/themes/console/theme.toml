@@ -611,10 +611,12 @@ model = "models/systems/triforce.glb"          # a sit-down kart racer: speaker 
 model = "models/systems/daphne.glb"            # a laserdisc game's black cabinet: its LED scores, a dragon up its side, a made-up animated game on its screen
 
 [systems.arcade]
-model = "models/systems/arcade.glb"            # a classic upright of the early 1980s, its made-up game's side art: a cat burglar in a museum
+model = "models/systems/arcade.glb"            # built by tools/console-models/arcade_midway.py: the cabinet people picture first, Midway's yellow Pac-Man upright of 1980, with a made-up game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/arcade.mp4"                    # made by tools/console-models/arcade_midway_video.py
 
 [systems.mame]
-model = "models/systems/mame.glb"              # the classic upright again, black with yellow trim, its made-up game's bees up its side
+model = "models/systems/mame.glb"              # built by tools/console-models/mame.py: MAME plays every arcade game, so another famous cabinet, Nintendo's sky blue Donkey Kong upright of 1981, with a made-up game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/mame.mp4"                      # made by tools/console-models/mame_video.py
 
 [systems.fbneo]
 model = "models/systems/fbneo.glb"             # a red four-game cabinet, its marquee the four games' own

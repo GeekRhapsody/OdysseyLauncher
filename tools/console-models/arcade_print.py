@@ -514,7 +514,7 @@ def side_art(card, cab, game, out):
         kind = shape[0]
         d = ImageDraw.Draw(img)
         if kind == "fill":
-            d.rectangle([0, 0, img.width, img.height], fill=ground(shape[1]))
+            d.rectangle([0, 0, img.width, img.height], fill=rgb(shape[1]))
         elif kind == "poly":
             d.polygon([p(*q) for q in shape[1]], fill=rgb(shape[2]))
         elif kind == "line":
@@ -623,15 +623,6 @@ def art(img, picture, a, b, fade, fit="cover"):
         ImageDraw.Draw(mask).rounded_rectangle([fade, fade, w - fade, h - fade], radius=fade, fill=255)
         piece.putalpha(mask.filter(ImageFilter.GaussianBlur(fade / 2)))
     img.alpha_composite(piece, (round(x0), round(y0)))
-
-
-def ground(colour):
-    """A fill: a colour, or a painting's plain ground (its corners' colour)."""
-    if colour.startswith("painting:"):
-        picture = painting(colour.split(":", 1)[1]).convert("RGB")
-        corners = [picture.getpixel((x, y)) for x in (4, picture.width - 5) for y in (4, picture.height - 5)]
-        return tuple(round(sum(c[i] for c in corners) / 4) for i in range(3))
-    return rgb(colour)
 
 
 def stripes(img, a, b, n, colour, seed):

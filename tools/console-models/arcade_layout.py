@@ -102,25 +102,6 @@ def buttons(cab, card):
 # ---- Cabinets --------------------------------------------------------------------------------------------------------
 
 CABINETS = {
-    # A classic upright of the early 1980s, a dedicated game's cabinet: tall and narrow, the side panels' front edge
-    # coming forward round the control panel and in under it, the marquee upright under the top, the monitor deep in
-    # its bezel; one stick, for players taking turns. Traced from a side photograph of one.
-    "classic": dict(
-        kind="upright", width=620.0, side=19.0, height=1750.0, depth=790.0,
-        outline=[(48.0, 0.0), (790.0, 0.0), (790.0, 1725.0), (209.0, 1751.0), (157.0, 1564.0), (133.0, 1014.0),
-                 (29.0, 907.0), (0.0, 880.0), (0.0, 720.0), (48.0, 693.0), (57.0, 425.0)],
-        body=[(62.0, 0.0), (785.0, 0.0), (785.0, 1720.0), (232.0, 1738.0), (232.0, 1575.0), (330.0, 1525.0),
-              (178.0, 1010.0), (150.0, 960.0), (150.0, 700.0), (62.0, 690.0)],
-        marquee=((232.0, 1738.0), (232.0, 1575.0)), speakers=((232.0, 1575.0), (330.0, 1525.0)),
-        bezel=((178.0, 1010.0), (330.0, 1525.0)),
-        screen=dict(glass=(390.0, 292.0), middle=268.0, margin=18.0, depth=50.0, bulge=10.0),
-        lower=((62.0, 0.0), (62.0, 690.0)),
-        panel=dict(top=((0.0, 880.0), (190.0, 915.0)), front=720.0, width=582.0, corner=2.0, back=200.0),
-        coin=dict(kind="door", x=(-110.0, 110.0), z=(250.0, 560.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-130.0, 95.0), shaft=(5.0, 50.0), ball=17.0),
-        start=[(160.0, 70.0), (220.0, 70.0)], button=dict(r=13.0, height=9.0),
-    ),
     # A four-slot multi-game cabinet of the 1990s, its marquee a lightbox on its top showing the four games inside;
     # red sides, the control panel with each player's four buttons in an arc.
     "bigred": dict(
@@ -246,29 +227,6 @@ CABINETS = {
 # ---- Cards -----------------------------------------------------------------------------------------------------------
 
 CARDS = {
-    # The generic systems: a dedicated cabinet each, its made-up game's side art (artifacts/console-paintings).
-    "arcade": dict(cabinet="classic", game="musemyhm", screen="4:3", marquee="ARCADE", maker="",
-                   colours=dict(case="#141416", side="#B81E1A", lower="#141416", moulding="#141416",
-                                panel_edge="#141416", bezel="#0E0E10", speakers="#141416", metal="#2A2A2E",
-                                kick="#1A1A1E", marquee="#1A1030", marquee_glow="#FFB040", marquee_text="#FFD040",
-                                marquee_edge="#B81E1A"),
-                   buttons=("#E83A30", "#E83A30", "#E83A30"), balls=("#E83A30", "#E83A30"), n_buttons=1,
-                   boot=dict(big="ARCWAVE", small="©1982 ARCWAVE"),
-                   panel_art=dict(ground="#1C1C22", frame="#FFD040", rings=True),
-                   bezel_art=dict(lines=("#FFD040", "#B81E1A"), logo=True),
-                   side=[("fill", "painting:side_musemyhm"),
-                         ("art", "side_musemyhm", (130.0, 400.0, 775.0, 1580.0), 0.0, "contain")]),
-    "mame": dict(cabinet="classic", game="hivehstl", screen="3:4", marquee="MAME", maker="",
-                 colours=dict(case="#141416", side="#0A0A0A", lower="#141416", moulding="#F2C230",
-                              panel_edge="#141416", bezel="#0E0E10", speakers="#141416", metal="#2A2A2E",
-                              kick="#1A1A1E", marquee="#2A1A04", marquee_glow="#FFC020", marquee_text="#FFD040",
-                              marquee_edge="#6A3A00"),
-                 buttons=("#F2C230", "#F2C230", "#F2C230"), balls=("#F2C230", "#F2C230"), n_buttons=1,
-                 boot=dict(big="MAME", small="MULTIPLE ARCADE MACHINE EMULATOR"),
-                 panel_art=dict(ground="#141416", frame="#F2C230", rings=True),
-                 bezel_art=dict(lines=("#F2C230",), logo=False),
-                 side=[("fill", "painting:side_hivehstl"),
-                       ("art", "side_hivehstl", (130.0, 400.0, 775.0, 1580.0), 0.0, "contain")]),
     "fbneo": dict(cabinet="bigred", game="sandlanc", screen="4:3", marquee="FINALBURN NEO", maker="",
                   colours=dict(case="#141416", side="#C41A1A", lower="#C41A1A", moulding="#141416",
                                panel_edge="#141416", bezel="#0E0E10", speakers="#C41A1A", metal="#1A1A1E",
