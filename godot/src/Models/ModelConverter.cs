@@ -119,8 +119,9 @@ public sealed class ConvertedModel
 /// (linear, times any vertex colour), roughness, the base colour texture and a see-through material's opacity are kept;
 /// anything else is ignored. Per vertex: COLOR = (base colour's square root, roughness); UV2 = (face code, face aspect, or a
 /// see-through material's opacity), where the face code is (slot + 1) × 8 + (authored texture + 1), with 0 for none in
-/// either part, plus <see cref="ClearCode"/> for a see-through material and <see cref="PartCode"/> times its moving part's
-/// number (item.gdshaderinc). Textures are decoded from
+/// either part (a card's <c>video</c> material has <see cref="ItemTemplate.CardVideoIndex"/> for its texture), plus
+/// <see cref="ClearCode"/> for a see-through material and <see cref="PartCode"/> times its moving part's number
+/// (item.gdshaderinc). Textures are decoded from
 /// the file here, with mipmaps (Godot's runtime glTF import makes none), so Godot's parser is told to discard its own.
 /// </summary>
 public static class ModelConverter
@@ -559,13 +560,14 @@ public static class ModelConverter
                 : (Colors.White, 0.5f);
 
             var tex = AuthoredIndex(TextureOf(material), material?.ResourceName);
-            if (MediaSlots.IsVideoMaterial(material?.ResourceName) && model.VideoTexture < 0)
+            if (MediaSlots.IsVideoMaterial(material?.ResourceName))
             {
-                if (tex >= 0)
+                if (tex >= 0 && (model.VideoTexture < 0 || model.VideoTexture == tex))
                 {
                     model.VideoTexture = tex;
+                    tex = ItemTemplate.CardVideoIndex;
                 }
-                else if (!model.Warnings.Contains(NoVideoTexture))
+                else if (model.VideoTexture < 0 && !model.Warnings.Contains(NoVideoTexture))
                 {
                     model.Warnings.Add(NoVideoTexture);
                 }

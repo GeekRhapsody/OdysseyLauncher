@@ -99,6 +99,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 
 ### Fixed
 
+- The screens on the Console theme's cards no longer have dotted edges. Some showed stray dots from the opposite side of the picture, and the WonderSwan, WonderSwan Color, Nintendo DS and Adobe Flash had dark dashes round theirs.
 - Changes on a game's Options tab, such as its emulator, shader or model, now show at once when your RomM server is online. With a big RomM library they took a second or more to appear, so it looked as if nothing had changed.
 - A game's page now shows its new title, cover, details, screenshot and description as soon as you scrape, reset or edit it. Before, you had to close the page and open it again.
 

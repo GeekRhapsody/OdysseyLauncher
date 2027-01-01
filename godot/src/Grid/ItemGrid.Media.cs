@@ -63,7 +63,7 @@ public sealed partial class ItemGrid
         _video.Tick(position);
         if (_videoMaterial is null && _video.Texture is { } texture && MaterialOf(cell, model) is { } material)
         {
-            material.SetShaderParameter(ShaderParams.Authored[model.VideoTexture], texture);
+            material.SetShaderParameter(ShaderParams.CardVideo, texture);
             _videoMaterial = material;
         }
     }
@@ -79,7 +79,7 @@ public sealed partial class ItemGrid
         {
             // One the model has no picture for is unset again, as its material was made.
             var picture = _videoModel.Authored[_videoModel.VideoTexture];
-            _videoMaterial.SetShaderParameter(ShaderParams.Authored[_videoModel.VideoTexture], picture is null ? default(Variant) : picture);
+            _videoMaterial.SetShaderParameter(ShaderParams.CardVideo, picture is null ? default(Variant) : picture);
         }
 
         // Not waited for: as the app quits, Main waits for its thread with the rest of the work calling into Godot (GodotWork).

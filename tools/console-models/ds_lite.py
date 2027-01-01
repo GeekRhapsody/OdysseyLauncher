@@ -58,6 +58,16 @@ def part_tint(obj, mat, tone):
     return coloured(obj, mat, PARTS, tone)
 
 
+def light_ledges(objects):
+    """Takes the baked shade off the screens' edges: less than a pixel wide in the grid, they broke into dark dots."""
+    u, v = PRINT.swatch("ledge")(None)
+    for obj in objects:
+        uvs, shades = obj.data.uv_layers.active.data, obj.data.color_attributes["Shade"].data
+        for i, loop in enumerate(uvs):
+            if abs(loop.uv.x - u) < 1e-4 and abs(loop.uv.y - v) < 1e-4:
+                shades[i].color = (1.0, 1.0, 1.0, 1.0)
+
+
 def arc(cx, cy, r, a0, steps):
     return [(cx + r * math.cos(math.radians(a0 + 90 * k / steps)), cy + r * math.sin(math.radians(a0 + 90 * k / steps))) for k in range(steps + 1)]
 
@@ -427,6 +437,7 @@ def main():
     shade(fixed + [p for p in moving if p.name != "stylus"], fixed + moving, reach=16.0, strength=0.6, rays=56, ground=L.BOTTOM)
     shade([parts["stylus"][0], glow], [], strength=0.0)
     lit(fixed + [p for p in moving if p.name != "stylus"], L.plastic, TILT)
+    light_ledges(fixed + moving)
     lit([parts["stylus"][0]], L.plastic, TILT @ Pose(**HELD).rotation().to_matrix(), 1.2)                 # as it is held, where it's seen
     finish("nds", join(fixed, "nds"), parts, timeline, L.LENGTH, L.YAW, L.PITCH, out, "Nintendo DS", shaded=True)
 

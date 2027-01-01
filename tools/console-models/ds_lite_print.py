@@ -28,7 +28,7 @@ FRAME = (220, 220, 214)                                     # the frames round t
 LINE, SOFT = (138, 139, 141), (204, 204, 200)               # a groove; a join that hardly shows
 INK, HOLE = (150, 151, 154), (52, 54, 60)
 BOLD = "segoeuib.ttf"
-TONES = dict(face=MATT, well=(150, 152, 160), deep=(84, 86, 94), ledge=(150, 153, 162), key=MATT, seam=LINE)
+TONES = dict(face=MATT, well=(150, 152, 160), deep=(84, 86, 94), ledge=(200, 203, 211), key=MATT, seam=LINE)
 PART_TONES = dict(gloss=GLOSS, matt=(243, 241, 231), seam=(140, 143, 152), dark=(48, 50, 56), bar=(64, 68, 66), green=(92, 240, 62), tip=(212, 212, 208), knob=(230, 229, 221), pen=(250, 240, 212))                          # the stylus, warmer still: held up, it faces the bluest light
 
 
