@@ -112,7 +112,7 @@ def frames(made_up_dir):
 
 def main():
     made_up_dir, out = sys.argv[1], sys.argv[2]
-    encode(out, L.VIDEO_PX, L.FPS, frames(made_up_dir), "Switch 2")
+    encode(out, L.VIDEO_PX, L.FPS, frames(made_up_dir), "Switch 2", crf=24)
 
 
 if __name__ == "__main__":

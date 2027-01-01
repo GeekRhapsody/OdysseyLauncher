@@ -247,7 +247,7 @@ def main():
                 os.makedirs(folder, exist_ok=True)
                 img.save(os.path.join(folder, f"f{f:03d}.png"))
             yield img
-    encode(out, L.SCREEN_PX, L.FPS, frames(), "Atari Lynx")
+    encode(out, L.SCREEN_PX, L.FPS, frames(), "Atari Lynx", crf=24)
 
 
 if __name__ == "__main__":

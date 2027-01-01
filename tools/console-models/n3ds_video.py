@@ -19,4 +19,4 @@ from n3ds_screens import Screens  # noqa: E402
 
 if __name__ == "__main__":
     screens = Screens(sys.argv[1])
-    encode(sys.argv[2], L.VIDEO[0], L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Nintendo 3DS")
+    encode(sys.argv[2], L.VIDEO[0], L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Nintendo 3DS", crf=24)

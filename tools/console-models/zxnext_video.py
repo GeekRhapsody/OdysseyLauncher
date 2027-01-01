@@ -16,4 +16,4 @@ from zxnext_screens import Game, screen  # noqa: E402
 
 if __name__ == "__main__":
     GAME = Game(sys.argv[1])
-    encode(sys.argv[2], L.SCREEN_PX, L.FPS, (screen(GAME, f) for f in range(L.LENGTH)), "ZX Spectrum Next")
+    encode(sys.argv[2], L.SCREEN_PX, L.FPS, (screen(GAME, f) for f in range(L.LENGTH)), "ZX Spectrum Next", crf=24)

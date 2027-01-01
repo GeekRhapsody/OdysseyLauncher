@@ -16,4 +16,4 @@ from triforce_screens import Screens  # noqa: E402
 if __name__ == "__main__":
     paintings, play, out = sys.argv[1:4]
     screens = Screens(paintings, play)
-    encode(out, L.VIDEO_PX, L.FPS, (screens.video(f) for f in range(L.LENGTH)), "Triforce")
+    encode(out, L.VIDEO_PX, L.FPS, (screens.video(f) for f in range(L.LENGTH)), "Triforce", crf=26)

@@ -16,4 +16,4 @@ from stv_screens import GLASS, Screens  # noqa: E402
 if __name__ == "__main__":
     made_up, out = sys.argv[1:3]
     screens = Screens(made_up)
-    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "ST-V")
+    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "ST-V", crf=26)

@@ -168,7 +168,7 @@ def pictures(folder):
 def main():
     folder, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
     size = (WIDE * L.VIDEO_SCALE, TALL * L.VIDEO_SCALE)
-    encode(out, size, L.FPS, (P.frame(picture, level(f)) for f, picture in enumerate(pictures(folder))), "N-Gage")
+    encode(out, size, L.FPS, (P.frame(picture, level(f)) for f, picture in enumerate(pictures(folder))), "N-Gage", crf=24)
 
 
 if __name__ == "__main__":

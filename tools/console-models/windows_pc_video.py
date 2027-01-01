@@ -105,7 +105,7 @@ def frames(made_up):
 
 def main():
     made_up, out = os.path.abspath(sys.argv[1]), sys.argv[2]
-    encode(out, L.VIDEO_PX, L.FPS, frames(made_up), "Windows")
+    encode(out, L.VIDEO_PX, L.FPS, frames(made_up), "Windows", crf=24)
 
 
 if __name__ == "__main__":
