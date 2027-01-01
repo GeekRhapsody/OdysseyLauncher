@@ -627,10 +627,12 @@ video = "videos/fbneo.mp4"                     # made by tools/console-models/fb
 model = "models/systems/consolearcade.glb"     # a twin-monitor cabinet: the game menu and the time left over a made-up Mega Drive game
 
 [systems.pcarcade]
-model = "models/systems/pcarcade.glb"          # Taito's Vewlix: black, a white slash down its sides, a widescreen LCD under the red header
+model = "models/systems/pcarcade.glb"          # built by tools/console-models/pcarcade.py: every arcade board made from a PC, so Sega's Lindbergh Universal cabinet of 2006, a widescreen monitor in an aluminium frame under a lit board; its focused clip puts a coin in, presses START and plays a music game
+video = "videos/pcarcade.mp4"                  # made by tools/console-models/pcarcade_video.py
 
 [systems.type-x]
-model = "models/systems/type-x.glb"            # built by tools/console-models/arcade.py (card typex, its file renamed): Taito's Egret II, white, its hood's magenta marquee and side stripes, a POP sign on the hood, a made-up vertical shooter on its turned monitor
+model = "models/systems/type-x.glb"            # built by tools/console-models/typex.py: the Type X is an arcade board, so Taito's red Vewlix F of 2007, the widescreen cabinet its fights are remembered in, running it; its focused clip puts a coin in, presses START and plays
+video = "videos/type-x.mp4"                    # made by tools/console-models/typex_video.py
 
 [systems.n64]
 model = "models/systems/n64.glb"               # built by tools/console-models/n64.py: the console and its controller; its focused clip drops a cartridge in through the dust flaps, slides POWER on, swings the stick and presses the buttons, and later takes the cartridge out

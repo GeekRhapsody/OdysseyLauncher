@@ -102,6 +102,18 @@ ON_MAGENTA_ALL = (" Every panel's background is the same plain flat pure magenta
                   "drawings can be cut out; nothing in them is pink or purple.")
 POSES_LAID = (", in a 3x3 grid of nine equal square panels, each pose whole from head to feet with a margin round it, all at the same scale with "
               "the feet at the same height in their panels. ")
+VOLT_GAME = "fictional 2009 high-definition one-on-one fighting game for widescreen arcade machines"
+VOLT_LOOK = (" Like the finest high-definition arcade fighting games of 2009: fluid, powerful, anatomically sound poses, cel-shaded 3D look with crisp ink lines at the "
+             "edges, two hard-edged shadow tones, rich saturated colours and a thin rim of warm orange light down one side; no blur.")
+JUNO = ("The character, the same in every panel, facing right and seen exactly side-on: a lanky, athletic young man with a shaved head, glowing bright cyan circuit "
+        "tattoos down his bare forearms, a cropped black jacket with cyan piping, a white vest, baggy black cargo trousers with cyan straps and white high-topped "
+        "boots; nothing on him is green. ")
+COURIER_GAME = "fictional 2010 high-definition music game for widescreen arcade machines"
+COURIER_LOOK = (" Cel-shaded pop art: bold, even black outlines, completely flat colours with one hard-edged shadow tone, hot pink, cyan, lemon yellow and white, bouncy "
+                "cartoon energy; no gradients, no halftone dots and no blur.")
+PIP = ("The character, the same in every panel: a cheerful teenage courier girl with short, wild hot-pink hair, a yellow baseball cap worn backwards, big cyan "
+       "headphones, a white sleeveless top, a pink messenger bag on a strap across her, cyan shorts, white knee socks and chunky pink roller skates with yellow "
+       "wheels; nothing on her is green. ")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -629,6 +641,55 @@ PAINTINGS = {
     "lamplighter with ginger hair, a long yellow scarf and a dark blue tailcoat running to the right with a slim silver sword; at the far right a tangle of emerald-green "
     "thorny vines with an eyeless, fire-breathing pod full of thorn teeth reaching in to the left over deep blue rocks. All the figures in the middle third of the "
     "height. Wide landscape, 3:2.",
+    # The Type X card's game, Voltcrown (typex_screens.py): its stage, its two fighters and the title's picture.
+    "typex_volt_stage": "The empty stage of a " + VOLT_GAME + ", seen exactly side-on as the game's camera sees it: the flat roof of a skyscraper at sunset, its pale "
+    "stone floor with a big inlaid bronze ring a level band across the bottom quarter of the picture, seen from a little above; behind it a low glass wall with a "
+    "cheering crowd of small figures leaning over it, tall steel floodlight masts and humming electric coils with blue sparks at either side; beyond, a huge city of "
+    "glass towers glowing gold and rose, their signs plain coloured shapes, and over the middle of them a colossal floating ring of light in the shape of a simple "
+    "crown; a blazing orange, magenta and violet sky with long thin clouds. No fighters and nobody on the floor. Wide landscape, 3:2." + VOLT_LOOK,
+    "typex_volt_juno1": POSES_9 + VOLT_GAME + POSES_LAID + JUNO + "Top row: his fighting stance, fists up, knees bent, weight on his back foot; the same a moment later, "
+    "lower and his fists drawn in; dashing forward to the right, leaning low. Middle row: a fast straight punch with his front arm at full stretch; a heavy punch with "
+    "his back arm at full stretch, his whole body turned into it; drawing that arm back after the blow. Bottom row: guarding, both forearms crossed before his face, "
+    "pushed back on his heels; struck, his head and shoulders thrown back; victory, standing tall with one fist raised to the sky, cyan lightning round the fist."
+    + VOLT_LOOK + ON_GREEN,
+    "typex_volt_juno2": POSES_9 + VOLT_GAME + POSES_LAID + JUNO + "Top row: lifting his front knee for a kick; a high roundhouse kick, his leg straight out to the right "
+    "at head height; spinning round after it, his back to us, one leg still swinging. Middle row: leaping up, both knees tucked; a flying kick in mid-air, one leg "
+    "straight out to the right; landing in a deep crouch, one hand on the ground. Bottom row: crouching with his right fist drawn back low, cyan lightning gathering "
+    "round it; a rising uppercut, both feet off the ground, his fist straight up over his head, cyan lightning trailing down his arm; his finisher, both open palms "
+    "thrust straight out to the right, cyan lightning crackling round his hands." + VOLT_LOOK + ON_GREEN,
+    "typex_volt_sable": POSES_9 + VOLT_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a tall, strong woman in sleek white "
+    "and gold armour plating over a dark red suit, a glowing red visor across her eyes, a long black ponytail and a short red energy blade on each forearm; nothing on "
+    "her is green. Top row: her fighting stance, blades crossed low before her; the same a moment later, lower, her ponytail swaying; striding forward to the left. "
+    "Middle row: one blade drawn far back over her shoulder; that blade slashed out to the left at full stretch; guarding, both blades upright before her face. Bottom "
+    "row: struck, her head thrown back to the right; doubled over by a blow to the body; knocked off her feet, flying backwards to the right, face up, limbs trailing."
+    + VOLT_LOOK + ON_GREEN,
+    "typex_volt_keyart": "The title picture of a " + VOLT_GAME + ": two fighters lunging at each other from either side, seen from the waist up and huge, their blows meeting "
+    "in the middle in a burst of white light: on the left a lanky young man with a shaved head, glowing bright cyan circuit tattoos down his bare forearms and a cropped "
+    "black jacket, blue lightning round his fist; on the right a tall woman in sleek white and gold armour with a glowing red visor, a long black ponytail and a red "
+    "energy blade on her forearm; behind them a city of glass towers at sunset under a blazing orange and violet sky. Keep the middle of the lower half simple: a title "
+    "will be printed there later. Wide landscape, 3:2." + VOLT_LOOK,
+    # The PC Arcade Systems card's game, Groove Courier (pcarcade_screens.py): its street, its skater, the people dancing along and the billboard's picture.
+    "pcarcade_groove_street": "The empty background of a " + COURIER_GAME + ": a wide cartoon city street seen straight down its middle, perfectly symmetrical about the "
+    "centre, the road running away to a low horizon at the middle of the picture; leaning, bouncy pastel buildings with round balconies and striped awnings on both "
+    "sides, giant round loudspeakers stacked on the pavements, strings of coloured bunting across the street, a big yellow sun with simple rays behind a clock tower at "
+    "the far end, and a cyan sky. The road itself is plain and dark violet. No people, no vehicles. Wide landscape, 3:2." + COURIER_LOOK,
+    "pcarcade_groove_pip1": POSES_9 + COURIER_GAME + POSES_LAID + PIP + "She is dancing on her skates, facing us. Top row: grooving, knees bent, leaning on her left leg, "
+    "elbows out; the same leaning on her right leg; both arms straight up, clapping over her head. Middle row: skating towards the left, one leg out behind her, arms "
+    "spread; skating towards the right, one leg out behind her, arms spread; crouching low on both skates, hands on her knees, ready to leap. Bottom row: leaping high, "
+    "arms and legs flung out like a star; spinning, seen from behind, her bag flying out; the last pose, one knee bent, pointing straight up at the sky and winking."
+    + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_pip2": POSES_9 + COURIER_GAME + POSES_LAID + PIP + "She is dancing on her skates, facing us. Top row: one hand on a headphone, the other punching up to the "
+    "left; one hand on a headphone, the other punching up to the right; hips swung far to the left, arms swung to the right. Middle row: hips swung far to the right, "
+    "arms swung to the left; balancing on one skate, the other leg kicked out forwards, arms wide; the same on the other skate. Bottom row: holding a brown paper parcel "
+    "up over her head in both hands; throwing the parcel away to the right with one arm; throwing the parcel away to the left with one arm." + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_crowd": "Nine different people of a cartoon city, each dancing on the spot, from a " + COURIER_GAME + POSES_LAID + "All face us, arms in the air or swinging: "
+    "a baker in a tall white hat; an old lady with a handbag; a postman with a moustache; a girl in a raincoat; a tall thin man in a bowler hat; a boy with a scarf; a "
+    "nurse; a builder in a yellow hard hat; a big man in a striped apron. Nothing on them is green." + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_keyart": "The title picture of a " + COURIER_GAME + ": on the right, leaping towards us on roller skates with one arm flung out and one knee up, a cheerful "
+    "teenage courier girl with short, wild hot-pink hair, a yellow baseball cap worn backwards, big cyan headphones, a white sleeveless top, a pink messenger bag "
+    "bursting with brown paper parcels, cyan shorts, white knee socks and chunky pink roller skates with yellow wheels; on the left and behind her a leaning cartoon city "
+    "with giant loudspeakers, a swirling road of pink and yellow stripes and big floating musical notes under a cyan sky with a yellow sunburst. Her whole figure is "
+    "within the middle two thirds of the picture's height. Keep the left half simple: a title will be printed there later. Wide landscape, 3:2." + COURIER_LOOK,
 }
 
 
