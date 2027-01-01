@@ -302,7 +302,7 @@ def timeline(f):
     across, up = (sum(p[0] * p[axis] for p in pressed) for axis in (1, 2))
     on = smooth(phase(f, L.SLIDES, L.ON - 1)) * (1 - smooth(phase(f, L.CUT, L.OFF)))
     poses = {"button_" + name: Pose(y=1.1 * max(tap(f, f0) for f0 in presses)) for name, presses in L.SHOTS.items()}
-    return dict(poses, dpad=Pose(roll=4.5 * across, pitch=-4.5 * up), start=Pose(y=1.0 * tap(f, L.START)), knob=Pose(x=L.SWITCH["travel"] * on), card=card_pose(f))
+    return dict(poses, dpad=Pose(spin=4.5 * across, pitch=-4.5 * up), start=Pose(y=1.0 * tap(f, L.START)), knob=Pose(x=L.SWITCH["travel"] * on), card=card_pose(f))
 
 
 # ---- Main ------------------------------------------------------------------------------------------------------------------------
