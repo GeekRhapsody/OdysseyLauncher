@@ -395,8 +395,8 @@ def bezel(card, cab, game):
 
 
 def panel(card, cab):
-    """The control panel's top: its overlay (speckled laminate, diamond plate, a band, stripes, a wave), the
-    instruction cards, pads under the buttons, the sticks' and buttons' rings, 1P and 2P, START's legends."""
+    """The control panel's top: its overlay (speckled laminate, a band, stripes, a wave), pads under the buttons, the
+    sticks' and buttons' rings, 1P and 2P, START's legends."""
     art = card["panel_art"]
     p = cab["panel"]
     w, d = p["width"], p["back"]
@@ -424,11 +424,6 @@ def panel(card, cab):
         for _ in range(int(w * d / 40)):
             reg.circle(rng.uniform(0, w), rng.uniform(0, d), rng.uniform(0.6, 1.6),
                        shade(ground, rng.uniform(-0.35, 0.3)))
-    if art.get("diamond"):                                 # diamond plate: rows of raised diamonds
-        for j in range(int(d / 14) + 2):
-            for i in range(int(w / 14) + 2):
-                x, y = i * 14.0 + (7.0 if j % 2 else 0.0), j * 14.0
-                reg.poly([(x - 5, y), (x, y - 2), (x + 5, y), (x, y + 2)], shade(ground, 0.22))
     if "stripes" in art:
         for k, colour in enumerate(art["stripes"]):
             reg.poly([(0.0, d * (0.62 + 0.1 * k)), (w, d * (0.38 + 0.1 * k)), (w, d * (0.44 + 0.1 * k)),
@@ -447,13 +442,6 @@ def panel(card, cab):
             sx, sv = cab["sticks"][player]
             xs = [x for x, _ in spots] + [sx]
             reg.rect_(*at(min(xs) - 50.0, sv + 70.0), *at(max(xs) + 30.0, sv - 70.0), rgb(art["pads"]), r=16.0)
-    if art.get("cards"):                                   # the instruction cards
-        for side in (-1, 1):
-            cx = side * (w / 2 - 150.0)
-            reg.rect_(*at(cx - 70.0, d - 40.0), *at(cx + 70.0, d - 110.0), (246, 214, 60), r=3.0)
-            for k in range(4):
-                reg.rect_(*at(cx - 58.0, d - 52.0 - k * 13.0), *at(cx + 40.0 - 12.0 * (k % 2), d - 56.0 - k * 13.0),
-                          (60, 50, 20))
     if "frame" in art:                                     # a frame round the stick, as the early panels had
         sx, sv = cab["sticks"]["p1"]
         reg.rect_(*at(sx - 62.0, sv + 62.0), *at(sx + 62.0, sv - 62.0), None, r=8.0, outline=rgb(art["frame"]),
@@ -512,14 +500,10 @@ def pop(card, cab, game):
 
 
 def strip(card, cab):
-    """The control panel's front: the board's name, or the maker's badge."""
+    """The control panel's front: the board's name."""
     art = card["strip_art"]
     reg, w, h = region(cab, "strip", art["ground"])
-    if "badge" in art:
-        size = h * 0.62
-        reg.draw.text(reg.p(w / 2, h / 2), art["badge"], font=font("ariblk.ttf", size * reg.sy), fill=rgb(art["fill"]),
-                      anchor="mm", stroke_width=round(size * 0.1 * reg.sy), stroke_fill=rgb(art["edge"]))
-    elif art["text"]:
+    if art["text"]:
         reg.text(art["text"], "ariblk.ttf", h * 0.5, w / 2, h / 2, rgb(art["fill"]))
     return reg
 

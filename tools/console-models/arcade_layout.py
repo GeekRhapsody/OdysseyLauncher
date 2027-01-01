@@ -102,46 +102,6 @@ def buttons(cab, card):
 # ---- Cabinets --------------------------------------------------------------------------------------------------------
 
 CABINETS = {
-    # Capcom's American dedicated cabinet of the early 1990s, the first "Big Blue" (Street Fighter II Champion Edition):
-    # blue laminate sides with a white T-moulding, the top leaning forward over the screen like a hood, the wide
-    # control panel with cut corners standing out in front, the waist under it. Traced from a side photograph.
-    "bigblue": dict(
-        kind="upright", width=660.0, side=19.0, height=1830.0, depth=960.0,
-        outline=[(380.0, 0.0), (960.0, 0.0), (960.0, 1480.0), (470.0, 1830.0), (595.0, 1390.0), (345.0, 905.0),
-                 (150.0, 868.0), (160.0, 760.0), (230.0, 690.0), (330.0, 660.0), (360.0, 600.0)],
-        body=[(395.0, 0.0), (955.0, 0.0), (955.0, 1470.0), (512.0, 1800.0), (512.0, 1640.0), (612.0, 1395.0),
-              (370.0, 905.0), (330.0, 860.0), (330.0, 700.0), (390.0, 640.0)],
-        marquee=((512.0, 1800.0), (512.0, 1640.0)), speakers=((512.0, 1640.0), (612.0, 1395.0)),
-        bezel=((370.0, 905.0), (612.0, 1395.0)),
-        screen=dict(glass=(480.0, 360.0), middle=268.0, margin=15.0, depth=40.0, bulge=12.0),
-        lower=((395.0, 0.0), (390.0, 640.0)),
-        panel=dict(top=((0.0, 905.0), (345.0, 945.0)), front=820.0, width=900.0, corner=110.0, back=380.0),
-        coin=dict(kind="door", x=(-110.0, 110.0), z=(170.0, 560.0)),
-        kick=(0.0, 70.0),
-        sticks=dict(p1=(-250.0, 130.0), p2=(170.0, 130.0), shaft=(5.0, 50.0), ball=17.0),
-        start=[(-40.0, 200.0), (40.0, 200.0)], button=dict(r=13.0, height=9.0),
-    ),
-    # Its successor, the Q-Sound "Big Blue" (Super Street Fighter II): the top square, the marquee a lightbox standing
-    # on it, the speaker panel upright under it, the screen set back in its black surround, the control panel's front
-    # carrying the maker's badge, a tall coin door.
-    "bigblue_q": dict(
-        kind="upright", width=660.0, side=19.0, height=1890.0, depth=960.0,
-        outline=[(380.0, 0.0), (960.0, 0.0), (960.0, 1660.0), (530.0, 1660.0), (530.0, 1420.0), (345.0, 905.0),
-                 (150.0, 868.0), (160.0, 760.0), (230.0, 690.0), (330.0, 660.0), (360.0, 600.0)],
-        body=[(395.0, 0.0), (955.0, 0.0), (955.0, 1645.0), (545.0, 1645.0), (545.0, 1430.0), (375.0, 905.0),
-              (330.0, 860.0), (330.0, 700.0), (390.0, 640.0)],
-        speakers=((545.0, 1645.0), (545.0, 1430.0)),
-        bezel=((375.0, 905.0), (545.0, 1430.0)),
-        screen=dict(glass=(480.0, 360.0), middle=282.0, margin=16.0, depth=70.0, bulge=12.0),
-        lower=((395.0, 0.0), (390.0, 640.0)),
-        panel=dict(top=((0.0, 905.0), (345.0, 945.0)), front=800.0, width=900.0, corner=120.0, back=380.0,
-                   strip=True),
-        coin=dict(kind="door", x=(-90.0, 90.0), z=(130.0, 600.0)),
-        kick=(0.0, 70.0),
-        sticks=dict(p1=(-250.0, 130.0), p2=(170.0, 130.0), shaft=(5.0, 50.0), ball=17.0),
-        start=[(-40.0, 205.0), (40.0, 205.0)], button=dict(r=13.0, height=9.0),
-        tops=[dict(x=(-311.0, 311.0), y=(570.0, 720.0), z=(1640.0, 1890.0), face="marquee", colour="black", r=5.0)],
-    ),
     # Capcom's Japanese 25-inch cabinet, the BGS-25 ("Q25"): white, blue under the control panel, a broad blue band
     # rising across each side with CAPCOM along the screen's slope, two Q-Sound speakers on top with a POP sign
     # between them, the control panel's front carrying the maker's strip.
@@ -365,25 +325,6 @@ BLUE = "#1F4FB0"
 YELLOW = "#F6D23A"
 
 CARDS = {
-    "cps1": dict(cabinet="bigblue", game="stormfst", screen="4:3", marquee="CP SYSTEM", maker="CAPCOM",
-                 colours=dict(case="#141418", side="#2E5EB4", lower="#2E5EB4", moulding="#E8E8E4",
-                              panel_edge="#141416", bezel="#121318", speakers="#141418", metal="#2C2D31",
-                              kick="#1C1D22", marquee="#1A2E8C", marquee_glow="#80B8FF", marquee_text=YELLOW,
-                              marquee_edge="#C0241C"),
-                 buttons=("#F2D23A", "#E83A30", "#3A78E8"), balls=("#E83A30", "#E83A30"),
-                 panel_art=dict(ground="#9EA0A6", speckle=True, cards=True, rings=True),
-                 bezel_art=dict(lines=("#F2D23A", "#E83A30", "#3A78E8"), logo=True),
-                 side=[("fill", "#2E5EB4")]),
-    "cps2": dict(cabinet="bigblue_q", game="conknuck", screen="4:3", marquee="CP SYSTEM II", maker="CAPCOM",
-                 colours=dict(case="#141418", side="#2D50A8", lower="#2D50A8", moulding="#16161A",
-                              panel_edge="#16161A", bezel="#0E0E11", speakers="#2D50A8", metal="#1A1A1E",
-                              kick="#1C1D22", marquee="#141C52", marquee_glow="#5AC8FF", marquee_text="#FFFFFF",
-                              marquee_edge="#2D50A8", strip="#2D50A8"),
-                 buttons=("#F2F2EE", "#F2F2EE", "#F2F2EE"), balls=("#16161A", "#16161A"),
-                 panel_art=dict(ground="#3A3B40", diamond=True, rings=True),
-                 bezel_art=dict(lines=(), logo=False),
-                 strip_art=dict(badge="CAPCOM", fill=YELLOW, edge="#16161A", ground="#2D50A8"),
-                 side=[("fill", "#2D50A8")]),
     "cps": dict(cabinet="bgs25", game="crimkuna", screen="4:3", marquee="CP SYSTEM", maker="CAPCOM",
                 colours=dict(case="#EEEEE8", side="#EEEEE8", lower=BLUE, panel_edge="#E4E4DC", bezel="#EEEEE8",
                              speakers="#18181B", metal="#B4B6BA", kick="#D8D8D0", top="#18181B", strip="#E8DFC0"),

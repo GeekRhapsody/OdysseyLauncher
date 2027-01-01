@@ -69,6 +69,13 @@ TITAN_GAME = ("fictional 2020s high-definition third-person giant robot action g
               "games: hard-edged machinery, warm low sunlight, rust-red rock, a salmon sky")
 ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
               "lines between the panels, so they can be cut out.")
+STORM_GAME = "fictional 1992 2D one-on-one fighting game for arcade machines"
+KNUCKLES_GAME = "fictional 1994 2D side-scrolling street brawling game for arcade machines"
+SPRITES_16 = (" Painted like the best hand-drawn 2D arcade sprite art of the early 1990s: bold clean shapes, strong dark outlines, a limited bright "
+              "palette, three or four flat tones to a colour, no blur and no soft gradients.")
+POSES_9 = "Nine poses of one original character from a "
+POSES_LAID = (", in a 3x3 grid of nine equal square panels, each pose whole from head to feet with a margin round it, all at the same scale with "
+              "the feet at the same height in their panels. ")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -360,6 +367,60 @@ PAINTINGS = {
     "drooping, no flames. Bottom left: a huge enemy walking machine like a crab, dark olive green and gunmetal, six thick jointed legs "
     "spread wide, one big glowing red eye in the middle of its body and two gun barrels under it, seen exactly from the front. Bottom "
     "right: one big round explosion, a bright yellow-white heart in billowing orange fire with a dark smoky rim and flying sparks." + ON_MAGENTA,
+    # The CPS-1 card's game, Stormfist (cps1_screens.py): its stage, its two fighters' poses, and the fighters' faces round the screen's glass.
+    "cps1_storm_stage": "The empty stage of a " + STORM_GAME + ", seen exactly side-on as the game's camera sees it: a stone temple courtyard "
+    "on a stormy island at night, its wet flagged floor a level band across the bottom quarter of the picture, seen from a little above; "
+    "behind it a low stone balustrade, two carved pillars with lit orange lanterns, a big bronze gong on a red wooden frame, and a few "
+    "small bald monks sitting cross-legged far back; beyond, dark sea stacks with a pagoda and the sea under blue-violet storm clouds "
+    "with one distant fork of lightning. No fighters and nobody standing. Wide landscape, 3:2." + SPRITES_16,
+    "cps1_storm_kira": POSES_9 + STORM_GAME + POSES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "woman with short silver hair, a short white jacket trimmed with gold, a black top, black shorts, bare legs, white boots with gold "
+    "edges and bright blue gloves. Top row: in her fighting stance, fists up, knees bent; the same stance a moment later, a little lower, "
+    "her fists moved; stepping forward to the right in her guard. Middle row: a straight punch, her front arm stretched out level; a high "
+    "kick, her leg stretched out level at head height; a leaping uppercut, off the ground, one fist straight up over her head. Bottom "
+    "row: lunging low with both palms thrust forward together; guarding, her forearms crossed in front of her face, leaning back; "
+    "standing tall in triumph, one fist raised to the sky." + SPRITES_16 + ON_GREEN,
+    "cps1_storm_osho": POSES_9 + STORM_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a stocky "
+    "old bald monk with a long white beard, saffron orange robes with a dark red sash, big wooden prayer beads round his neck, bound "
+    "shins and sandals. Top row: in his fighting stance, one palm forward, knees bent; the same stance a moment later, a little lower, "
+    "his palms moved; stepping forward to the left with his palms up. Middle row: a palm strike, his front arm stretched out level to the "
+    "left; guarding, both forearms up in front of his face; struck in the face, his head thrown back, bending backwards to the right. "
+    "Bottom row: doubled over, struck in the stomach; flying backwards through the air to the right, his feet off the ground; lying flat "
+    "on his back on the ground." + SPRITES_16 + ON_GREEN,
+    "cps1_storm_faces": "Twelve small portraits in a 4x3 grid of twelve equal square panels, edge to edge with a thin black line between "
+    "them: the heads and shoulders of twelve different original fighters from a " + STORM_GAME + ", men and women of every build, age and "
+    "country, each with a strong expression, drawn as early-1990s comic book art with bold ink lines and flat bright colours, on a flat "
+    "turquoise background. The first is a young woman with short silver hair and a white jacket, the second a bald old monk with a long "
+    "white beard and orange robes.",
+    # The CPS-2 card's game, Concrete Knuckles (cps2_screens.py): two stretches of its street, its heroine, and the gang's two kinds.
+    "cps2_conk_street1": "A stretch of the scrolling background of a " + KNUCKLES_GAME + ", seen exactly side-on and flat, as a long frontage with "
+    "no perspective: a rain-slick city street at night, shop fronts with steel shutters and glowing neon shapes in pink and cyan, a red "
+    "telephone box, a lit doorway with steps, an iron fire escape above, dustbins; in front of them a kerb and a wide band of wet tarmac "
+    "filling the bottom third, reflecting the neon. Nobody in it. No lettering on any sign. Wide landscape, 3:2." + SPRITES_16,
+    "cps2_conk_street2": "A stretch of the scrolling background of a " + KNUCKLES_GAME + ", seen exactly side-on and flat, as a long frontage with "
+    "no perspective: a rain-slick city street at night, the green iron railings and round lamps of a subway entrance, a high chain-link "
+    "fence with a purple night skyline of lit towers behind it, a parked battered yellow van, a brick wall with a big painted mural of "
+    "abstract shapes; in front of them a kerb and a wide band of wet tarmac filling the bottom third, reflecting the lights. Nobody in "
+    "it. No lettering on any sign. Wide landscape, 3:2." + SPRITES_16,
+    "cps2_conk_cass": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: an "
+    "athletic young woman with long brown hair in a ponytail, a short red leather jacket over a white vest, dark blue jeans, red boots "
+    "and fingerless black gloves. Top row: in her fighting stance, fists up; walking to the right, her left leg forward; walking to the "
+    "right, her legs passing each other. Middle row: walking to the right, her right leg forward; a straight punch, her front arm stretched "
+    "out level; a swinging hook with her other fist, her body turned into it. Bottom row: a high side kick, her leg stretched out level at "
+    "chest height; a flying kick in the air to the right, one leg stretched out, the other tucked under; a leaping uppercut, one fist "
+    "straight up over her head." + SPRITES_16 + ON_GREEN,
+    "cps2_conk_thug": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a street "
+    "thug with a purple bandana and dark glasses, a sleeveless purple leather waistcoat, bare tattooed arms, purple trousers and black "
+    "boots. Top row: standing with his fists up; walking to the left, one leg forward; walking to the left, his legs passing each other. "
+    "Middle row: a swinging punch to the left; raising a lead pipe over his head in both hands; struck in the face, his head thrown back. "
+    "Bottom row: doubled over, struck in the stomach; flying backwards through the air to the right, his feet off the ground; lying flat "
+    "on his back on the ground." + SPRITES_16 + ON_GREEN,
+    "cps2_conk_brute": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a huge, "
+    "fat, enormously strong gang boss, twice as broad as other men, a tall orange mohican, a spiked shoulder pad, a torn green vest, "
+    "striped trousers and heavy boots. Top row: standing with his big fists up; walking to the left, one leg forward; walking to the left, "
+    "his legs passing each other. Middle row: both fists raised together high over his head; slamming both fists down in front of him; "
+    "struck in the face, his head thrown back. Bottom row: doubled over, struck in the stomach; flying backwards through the air to the "
+    "right, his feet off the ground; lying flat on his back on the ground." + SPRITES_16 + ON_GREEN,
 }
 
 

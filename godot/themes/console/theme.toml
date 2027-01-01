@@ -577,17 +577,19 @@ video = "videos/model2.mp4"                   # made by tools/console-models/mod
 model = "models/systems/model3.glb"           # built by tools/console-models/model3.py: Model 3 is an arcade board, so Sega's Blast City, the cabinet made for it, running it; its focused clip drops a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
 video = "videos/model3.mp4"                   # made by tools/console-models/model3_video.py
 
+[systems.cps1]
+model = "models/systems/cps1.glb"             # built by tools/console-models/cps1.py: the CP System is an arcade board, so Capcom USA's first "Big Blue", the cabinet it sold Street Fighter II: Champion Edition in, running it; its focused clip puts a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
+video = "videos/cps1.mp4"                     # made by tools/console-models/cps1_video.py
+
+[systems.cps2]
+model = "models/systems/cps2.glb"             # built by tools/console-models/cps2.py: the CP System II is an arcade board, so Capcom USA's Q-Sound "Big Blue", its sign in a box of its own on a post, as on Super Street Fighter II's flyer, running it; its focused clip does as CPS-1's, its game a side-scrolling brawler
+video = "videos/cps2.mp4"                     # made by tools/console-models/cps2_video.py
+
 # The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
 # the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
 # coin in, presses START and plays, then shows the board's start-up again.
 [systems.cps]
 model = "models/systems/cps.glb"               # Capcom's Japanese BGS-25: white and blue, CAPCOM along its sides, Q-Sound speakers and a POP sign on its top
-
-[systems.cps1]
-model = "models/systems/cps1.glb"              # Capcom's first "Big Blue": blue sides, the hood over the screen, CP SYSTEM on its marquee
-
-[systems.cps2]
-model = "models/systems/cps2.glb"              # the Q-Sound "Big Blue": its marquee a lightbox on its top, the diamond-plate panel, the CAPCOM badge
 
 [systems.cps3]
 model = "models/systems/cps3.glb"              # Capcom's Impress: white, speakers and a POP sign on its top, the panel blue edged with pink
