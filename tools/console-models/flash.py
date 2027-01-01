@@ -82,7 +82,7 @@ def monitor(m):
     bevel(bezel, 2.0, segments=2)
     gw, gh = L.GLASS
     boolean(bezel, box("recess", -gw / 2 - 1.0, gw / 2 + 1.0, -5.0, 3.0, GLASS_Z - gh / 2 - 1.0, GLASS_Z + gh / 2 + 1.0,
-                       m["black"]))
+                       m["silver"]))
     housing = solid("housing", [[(x, y, z) for x, z in rounded(0.0, b + h * 0.55, wd, hd, 18.0, 4)] for y, wd, hd in
                                 ((20.0, w - 30.0, h - 40.0), (p["depth"], w * 0.62, h * 0.55))], m["silver"])
     bevel(housing, 3.0, segments=2, angle=50)

@@ -407,8 +407,7 @@ def glass(m):
 
 
 def display(m):
-    """The display: one flat face in front of the glass, the video's frame across it but for its outermost pixels: the
-    launcher repeats textures, so at the very edge the frame's other side would show as a row of dots."""
+    """The display: one flat face in front of the glass, the video's frame across it but for its outermost pixels."""
     s, (wide, tall) = L.SCREEN, L.VIDEO_PX
     x0, z0 = s["x"] - s["width"] / 2, s["z"] - s["height"] / 2
     bm = bmesh.new()

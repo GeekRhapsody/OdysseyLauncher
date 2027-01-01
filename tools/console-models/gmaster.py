@@ -262,7 +262,7 @@ def band(m):
     well = [([(a, y, b), (c, y, d), (c, y + down, d), (a, y + down, b)], ((x0 + x1) / 2 - (a + c) / 2, 0, (z0 + z1) / 2 - (b + d) / 2)) for (a, b), (c, d) in zip(window, window[1:] + window[:1])]
     sides = tint(quads("well", well, m["gloss"]), m["gloss"], "well")
     pane = quads("pane", [([(x0, y + down, z0), (x1, y + down, z0), (x1, y + down, z1), (x0, y + down, z1)], (0, -1, 0))], m["video"])
-    half = [0.5 / size for size in L.VIDEO]                                       # half a pixel inside, so that no edge wraps round
+    half = [0.5 / size for size in L.VIDEO]                                       # half a pixel inside the edge
     paint(pane, m["video"], lambda co: (half[0] + (1 - 2 * half[0]) * (co.x - x0) / (x1 - x0), half[1] + (1 - 2 * half[1]) * (co.z - z0) / (z1 - z0)), every)
     return parts + [sides, pane]
 

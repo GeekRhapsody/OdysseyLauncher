@@ -255,8 +255,6 @@ def surround(m, mat, video):
     bx0, bx1, bz0, bz1 = L.SURROUND_BOX
     uv = ATLAS.uv("surround", bx1 - bx0, bz1 - bz0)
     paint(part, mat, lambda co: uv(co.x - bx0, bz1 - co.z), lambda c, n, kind: n.y < -0.5)
-    paint(part, mat, ATLAS.swatch("black"), lambda c, n, kind: c.y > 0.0 and x0 - 0.1 < c.x < x1 + 0.1
-          and z0 - 0.1 < c.z < z1 + 0.1)
     glass = plate("glass", hole, 0.9, 2.0, mat)
     keep_front(glass)
     paint(glass, video, lambda co: ((co.x - x0) / (x1 - x0), (co.z - z0) / (z1 - z0)), everywhere)
