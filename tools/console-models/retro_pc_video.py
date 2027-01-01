@@ -31,7 +31,7 @@ def frames(name, made_up):
 def main():
     name, made_up, out = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
     spec = importlib.import_module(name + "_layout")
-    encode(out, K.GLASS_PX, spec.FPS, frames(name, made_up), spec.NAME)
+    encode(out, K.GLASS_PX, spec.FPS, frames(name, made_up), spec.NAME, crf=24)
 
 
 if __name__ == "__main__":

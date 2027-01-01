@@ -16,4 +16,4 @@ from daphne_screens import GLASS, Screens  # noqa: E402
 if __name__ == "__main__":
     paintings, out = sys.argv[1:3]
     screens = Screens(paintings)
-    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "Daphne")
+    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "Daphne", crf=26)

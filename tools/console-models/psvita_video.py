@@ -200,7 +200,7 @@ def frames(game):
 def main():
     made_up_dir, out = sys.argv[1], sys.argv[2]
     game = P.made_up(made_up_dir)
-    encode(out, L.VIDEO_PX, L.FPS, frames(game), "PS Vita")
+    encode(out, L.VIDEO_PX, L.FPS, frames(game), "PS Vita", crf=24)
 
 
 if __name__ == "__main__":

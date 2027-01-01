@@ -17,4 +17,4 @@ from cps2_screens import GLASS, Screens  # noqa: E402
 if __name__ == "__main__":
     made_up, paintings, out = sys.argv[1:4]
     screens = Screens(made_up, paintings)
-    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "CPS-2")
+    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), "CPS-2", crf=26)

@@ -17,4 +17,4 @@ from typex_screens import Screens  # noqa: E402
 if __name__ == "__main__":
     made_up, paintings, out = sys.argv[1:4]
     screens = Screens(made_up, paintings)
-    encode(out, L.SCREEN_PX, L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Type X")
+    encode(out, L.SCREEN_PX, L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Type X", crf=26)

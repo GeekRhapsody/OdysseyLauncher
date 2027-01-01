@@ -19,7 +19,7 @@ from card_video import encode  # noqa: E402
 
 def main():
     made_up, out = sys.argv[1], sys.argv[2]
-    encode(out, L.SCREEN_PX, L.FPS, (S.frame(f, made_up) for f in range(L.LENGTH)), "PC-88")
+    encode(out, L.SCREEN_PX, L.FPS, (S.frame(f, made_up) for f in range(L.LENGTH)), "PC-88", crf=24)
 
 
 if __name__ == "__main__":

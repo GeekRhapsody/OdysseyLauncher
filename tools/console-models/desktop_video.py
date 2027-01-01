@@ -34,7 +34,7 @@ def drawn(f):
 
 def main():
     with ProcessPoolExecutor(8) as pool:
-        encode(sys.argv[1], L.VIDEO_PX, L.FPS, pool.map(drawn, range(L.LENGTH), chunksize=8), "Desktop Apps")
+        encode(sys.argv[1], L.VIDEO_PX, L.FPS, pool.map(drawn, range(L.LENGTH), chunksize=8), "Desktop Apps", crf=24)
 
 
 if __name__ == "__main__":

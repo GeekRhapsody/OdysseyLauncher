@@ -17,4 +17,4 @@ from model2_screens import Screens  # noqa: E402
 if __name__ == "__main__":
     made_up, play, out = sys.argv[1:4]
     screens = Screens(made_up, play)
-    encode(out, (2 * L.TUBE_PX[0], L.TUBE_PX[1]), L.FPS, (screens.both(f) for f in range(L.LENGTH)), "Model 2")
+    encode(out, (2 * L.TUBE_PX[0], L.TUBE_PX[1]), L.FPS, (screens.both(f) for f in range(L.LENGTH)), "Model 2", crf=26)

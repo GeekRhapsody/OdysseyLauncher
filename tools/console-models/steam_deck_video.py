@@ -16,4 +16,4 @@ from steam_deck_screens import Screens  # noqa: E402
 
 if __name__ == "__main__":
     screens = Screens(sys.argv[1])
-    encode(sys.argv[2], L.VIDEO_PX, L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Steam Deck")
+    encode(sys.argv[2], L.VIDEO_PX, L.FPS, (screens.frame(f) for f in range(L.LENGTH)), "Steam Deck", crf=24)
