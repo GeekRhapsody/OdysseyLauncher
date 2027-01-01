@@ -1,5 +1,5 @@
-"""The Steam Deck's measurements, shared by steam_deck_print.py (which draws its printing and its screens) and
-steam_deck.py (which builds it). Plain Python: Blender's Python imports it too.
+"""The Steam Deck's measurements, shared by steam_deck_print.py (which draws its printing), steam_deck_screens.py (which
+draws its screen through the clip) and steam_deck.py (which builds it). Plain Python: Blender's Python imports it too.
 
 The first Steam Deck (the LCD model, 2022), 298 x 117 x 49 mm (Valve's figures, the 49 with its thumbsticks), standing
 up in handheld.py's frame: x from the middle (left to right, as the face is seen), z up from the bottom edge, y back
@@ -26,17 +26,21 @@ Checked against the drawings by the overlap of the model's silhouettes with thei
 from above and from behind (each about 0.99), and with the photograph of the end (about 0.89, the photograph's
 perspective and the shadow under the grips taking the rest).
 
+The display is the first Deck's LCD, 7 inches at 16:10, in the middle of its glass: a photograph of an LCD Deck switched
+off (Wikimedia Commons, Steam Deck (front).png), flattened by its glass, puts it within a millimetre of there.
+
 Two textures. `steam_deck_print.png` (ATLAS square, REGIONS): `front` (the face seen square on, the buttons' and the
 sticks' tops where they stand), `rear` (the back seen from behind, its x the face's negated), `top` (the top edge seen
 from above, the face towards the region's bottom), `bottom` (the bottom edge seen from below, the face towards the
-region's top), and the swatches the other faces take their colour from. `steam_deck_screens.jpg` (SCREENS): the
-display's four states at 960 x 600 (16:10). A region is (x, y, width, height) in pixels, and the box of millimetres it
+region's top), and the swatches the other faces take their colour from. `steam_deck_screen.png` (VIDEO_PX, 16:10): the
+display asleep, which is also the video's first and last frame. A region is (x, y, width, height) in pixels, and the box of millimetres it
 covers, (x0, x1, z0, z1) or, for the edges, (x0, x1, y0, y1).
 """
 
 ATLAS = 1024
+VIDEO_PX = (960, 600)               # the video's frames: three quarters of the LCD's 1280 x 800
 FPS = 30
-LENGTH = 180                        # the clip: 6 s
+LENGTH = 360                        # the clip: 12 s
 
 # ---- The shell -------------------------------------------------------------------------------------------------------
 WIDTH, HEIGHT = 298.8, 116.4        # the face's outline (Valve's 117 is to the bumpers' tops)
@@ -149,16 +153,42 @@ REGIONS = dict(front=(0, 0, 1024, 400), rear=(0, 404, 1024, 400), top=(0, 808, 1
 SPANS = dict(front=(-HALF, HALF, 0.0, HEIGHT), rear=(-HALF, HALF, 0.0, HEIGHT), top=(-HALF, HALF, 0.0, 19.8),
              bottom=(-HALF, HALF, 0.0, 19.8))
 SWATCHES = {name: (16 + 32 * k, 972) for k, name in enumerate(COLOURS)}
-SCREENS = dict(boot=(0, 0, 480, 300), library=(512, 0, 480, 300), game1=(0, 320, 480, 300), game2=(512, 320, 480, 300))
-SCREEN_SIZE = 1024
-MADE_UP = ["Springheel Sam", "Stormfist", "Kaleidrop", "Deep Fathom", "Ghoulish Gus", "Redline Riviera"]
 
 # ---- The clip (frames at FPS) ----------------------------------------------------------------------------------------
-LIFT = (6, 22, 154, 170)           # picked up over these frames, put down over these
-WAKE = 26                          # STEAM pressed: the boot screen, then the library
-SHOWING = [(30, 40, "boot"), (40, 76, "library")]
-LAUNCH = 70                        # A on the game
-PLAY = (76, 150)                   # the game, its two frames swapped every 8
-PAD_TAPS = (100, 116)
-TRIGGER_PULLS = (92, 104, 132)
-RUMBLE = (120, 130)
+# The video follows these frame for frame, and the game answers the sticks, the trackpad and the trigger through stick()
+# and the presses below.
+LIFT = (6, 22, 326, 344)           # picked up over these frames, put down over these
+WAKE = 26                          # POWER pressed
+POWER_PRESS = 0.25                 # how far it goes in: it stands only 0.3 proud
+BOOT = (30, 74)                    # SteamOS starting
+HOME = (74, 124)                   # its home: Recent Games
+BROWSE = 90                        # the left stick flicked right: the next game is chosen
+CHOOSE = 116                       # A: the game's page
+PAGE = (116, 142)
+LAUNCH = 136                       # A on its Play button
+LAUNCHING = (142, 172)             # the launch screen
+PLAY = (172, 318)                  # the game
+SLEEP = (318, 326)                 # the picture fades, and the display goes dark
+
+# The sticks: (first frame, last frame, across, up), each from -1 to 1, pushed and let go over EASE frames.
+EASE = 5
+LEFT_STICK = [(BROWSE - 4, BROWSE + 6, 1.0, 0.0), (174, 206, 0.15, 1.0), (204, 230, -0.9, 0.3), (238, 258, 1.0, 0.1),
+              (286, 318, 0.0, 0.9)]
+RIGHT_STICK = [(178, 194, 0.9, 0.0), (206, 224, -1.0, 0.0), (236, 254, 0.5, 0.9)]
+TRIGGER_PULLS = (198, 228, 276)    # the cannon fires
+PAD_TAPS = (258, 268)              # the walker locked on to, and the missiles let go
+RUMBLE = (284, 300)                # the walker blows up
+
+
+def ease(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def stick(f, pushes):
+    """How far a stick is pushed at frame f: (across, up), each from -1 to 1."""
+    across = up = 0.0
+    for f0, f1, x, y in pushes:
+        k = ease((f - f0) / EASE) * (1 - ease((f - f1 + EASE) / EASE))
+        across, up = across + k * x, up + k * y
+    return across, up

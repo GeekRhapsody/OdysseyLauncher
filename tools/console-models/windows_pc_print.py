@@ -141,7 +141,7 @@ def phase(f, f0, f1):
 
 
 def painting(name):
-    from arcade_print import painting as load                 # the paintings (artifacts/console-paintings)
+    from made_up_game import painting as load                 # the paintings (artifacts/console-paintings)
     return load(name)
 
 

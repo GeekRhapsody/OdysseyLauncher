@@ -1,6 +1,6 @@
 """Commissions the console theme's paintings from Codex (its built-in image tool), from the prompts below, into
 artifacts/console-paintings/<name>.png, each with its prompt beside it (<name>.prompt.txt). Only missing paintings are
-made, so delete one to have it painted again. The cards' print scripts read them (arcade_print.py, ...).
+made, so delete one to have it painted again. The cards' print scripts read them (made_up_game.painting, ...).
 
     python tools/console-models/paintings.py [--only=<name>,...] [--jobs=4] [--model=gpt-6.1-sol] [--dry-run]
 
@@ -65,8 +65,55 @@ POCKET_2011 = ("fictional 2011 snowboarding game for a pocket console, in the br
                "time, sunny and clean")
 CANOPY_GAME = ("fictional 2010s high-definition side-scrolling platform game set high in a rainforest, hand-painted like a modern "
                "animated film: clean shapes, lush emerald greens, warm golden sunlight")
+TITAN_GAME = ("fictional 2020s high-definition third-person giant robot action game set on Mars, as detailed and glossy as modern 3D "
+              "games: hard-edged machinery, warm low sunlight, rust-red rock, a salmon sky")
 ON_MAGENTA = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or "
               "lines between the panels, so they can be cut out.")
+STORM_GAME = "fictional 1992 2D one-on-one fighting game for arcade machines"
+KNUCKLES_GAME = "fictional 1994 2D side-scrolling street brawling game for arcade machines"
+SPRITES_16 = (" Painted like the best hand-drawn 2D arcade sprite art of the early 1990s: bold clean shapes, strong dark outlines, a limited bright "
+              "palette, three or four flat tones to a colour, no blur and no soft gradients.")
+KUNAI_GAME = "fictional 1990 2D side-scrolling ninja action game for arcade machines"
+PETAL_GAME = "fictional 1997 2D one-on-one sword fighting game for arcade machines"
+SPRITES_32 = (" Painted like the finest hand-drawn 2D arcade sprite art of the late 1990s: fluid, confident line, rich clear colours, four or five flat "
+              "tones to a colour, strong dark outlines, no blur and no soft gradients.")
+SCRAP_GAME = "fictional 2005 2D side-scrolling run-and-gun game for arcade machines"
+SPRITES_640 = (" Painted like the finest high-resolution 2D arcade sprite art of the mid-2000s: crisp, chunky, full of small mechanical detail, strong dark "
+               "outlines, rich saturated colours lit by a warm low sun from the left, no blur and no soft gradients.")
+STENCILLED = ("exactly like the stencilled cabinet art of 1980: only flat, unshaded areas of ink with thick, even black outlines, no gradients, no halftone "
+              "dots, no highlights and no texture. ")
+CARTOON_1981 = (" Drawn exactly like the printed cartoon stickers on a 1981 arcade cabinet: flat, unshaded, cheerful colours with clean, even black outlines, "
+                "no gradients, no halftone dots and no texture.")
+POSES_9 = "Nine poses of one original character from a "
+POSES_16 = "Sixteen animation frames of one original character from a "
+FRAMES_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, sword and clothes included, all at "
+               "exactly the same scale with the feet at the same height in their panels. ")
+ON_MAGENTA = (" Everything behind and above it is plain flat pure magenta (#FF00FF), with no sky, glow or shadow, so that it can be cut out; nothing in it "
+              "is pink or purple.")
+HOOP_GAME = "fictional 1995 2D street basketball game for arcade machines, with very big sprites"
+HOOP_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, all at exactly the same scale with the "
+             "feet at the same height in their panels but for the leaps. No ball anywhere: it is added later. ")
+SPIRE_CEL = ("Drawn and painted exactly like the cels of a lavish early-1980s animated fantasy film: clean, lively, hand-inked brown-black outlines, flat cel "
+             "colours with one hard-edged shadow tone, rubbery expressive cartoon acting. ")
+WICK = ("The character, the same in every panel: a gangly young lamplighter with a big nose, a mop of ginger hair, a very long mustard-yellow scarf flying "
+        "behind him, a short dark blue tailcoat with brass buttons, purple and white striped trousers, big brown boots and a slim silver sword in his belt; "
+        "nothing on him is green. ")
+ON_MAGENTA_ALL = (" Every panel's background is the same plain flat pure magenta (#FF00FF), with no floor, shadow, scenery or lines between the panels, so the "
+                  "drawings can be cut out; nothing in them is pink or purple.")
+POSES_LAID = (", in a 3x3 grid of nine equal square panels, each pose whole from head to feet with a margin round it, all at the same scale with "
+              "the feet at the same height in their panels. ")
+VOLT_GAME = "fictional 2009 high-definition one-on-one fighting game for widescreen arcade machines"
+VOLT_LOOK = (" Like the finest high-definition arcade fighting games of 2009: fluid, powerful, anatomically sound poses, cel-shaded 3D look with crisp ink lines at the "
+             "edges, two hard-edged shadow tones, rich saturated colours and a thin rim of warm orange light down one side; no blur.")
+JUNO = ("The character, the same in every panel, facing right and seen exactly side-on: a lanky, athletic young man with a shaved head, glowing bright cyan circuit "
+        "tattoos down his bare forearms, a cropped black jacket with cyan piping, a white vest, baggy black cargo trousers with cyan straps and white high-topped "
+        "boots; nothing on him is green. ")
+COURIER_GAME = "fictional 2010 high-definition music game for widescreen arcade machines"
+COURIER_LOOK = (" Cel-shaded pop art: bold, even black outlines, completely flat colours with one hard-edged shadow tone, hot pink, cyan, lemon yellow and white, bouncy "
+                "cartoon energy; no gradients, no halftone dots and no blur.")
+PIP = ("The character, the same in every panel: a cheerful teenage courier girl with short, wild hot-pink hair, a yellow baseball cap worn backwards, big cyan "
+       "headphones, a white sleeveless top, a pink messenger bag on a strap across her, cyan shorts, white knee socks and chunky pink roller skates with yellow "
+       "wheels; nothing on her is green. ")
 PAINTINGS = {
     # The DOS card's game, Rotorstorm: its layers and sprites (dos_screens.py).
     "dos_rotor_sky": VGA_GAME + "the far background layer: a stormy dusk sky over a jungle river valley, dark purple "
@@ -110,28 +157,14 @@ PAINTINGS = {
     "whole with a margin round it, seen from the front at eye level, no lettering. Top left: a tall palm tree. Top "
     "right: a dark green cypress tree. Bottom left: a stack of black tyres, a crash barrier. Bottom right: a small "
     "white-and-blue spectators' grandstand with a canopy." + ON_GREEN,
-    # Daphne's card: its screen plays the laserdisc's frames.
-    "daphne_frame1": LASERDISC + "a brave, slightly clumsy young knight in bright silver armour with a red plume leaps "
-    "across a crumbling stone bridge in a cavernous castle dungeon, glowing orange lava far below, the arch behind him "
-    "collapsing; warm torchlight, rich painted backgrounds, clean ink outlines on the character, cel shading. "
-    "Landscape 4:3.",
-    "daphne_frame2": LASERDISC + "the same kind of young knight in silver armour with a red plume backs away in alarm "
-    "as a huge green dragon with amber eyes rears up over a heap of gold coins in a vast treasure cave, smoke curling "
-    "from its nostrils; warm golden light on the gold, deep shadows, rich painted background, clean ink outlines on "
-    "the characters, cel shading. Landscape 4:3.",
+    # The Daphne card's laserdisc game, Cinderspire: its title picture (daphne_screens.py); the rest of it is with the daphne_spire_* ones below.
     "daphne_attract": LASERDISC + "the title scene: a towering dark castle on a crag at dusk, lightning behind its "
     "spires, a winding road up to its gate, painted clouds lit purple and orange; dramatic and inviting, nothing "
     "written anywhere. Landscape 4:3.",
-    "daphne_side": "Side art for the side panel of a fictional 1983 laserdisc arcade game's cabinet, hand-painted in "
-    "the style of the fantasy animation of the time, in glowing yellows, oranges and greens on a plain black "
-    "background: a crooked stone tower rising through smoke, a long red dragon coiled round it with its wings "
-    "spread, a small knight at its foot holding up a lantern and a sword." + PORTRAIT,
-    # The arcade and MAME cards' cabinets carry their made-up game's side art (tools/made-up-games's games).
+    # The MAME card's cabinet carries its made-up game's side art (tools/made-up-games's Museum Mayhem).
     "side_musemyhm": SIDE_ART + "deep red background: a cheeky cartoon cat burglar in a striped jumper and a black "
     "eye mask tiptoes along with a bulging sack over his shoulder, a towering dinosaur skeleton and a golden "
     "sarcophagus looming behind him in a museum at night, a guard's torch beam sweeping past." + PORTRAIT,
-    "side_hivehstl": SIDE_ART + "black background: a chubby cartoon honeybee with huge eyes and a wide grin zooms "
-    "through a maze of golden honeycomb, two grumpy wasps giving chase, drops of honey flying." + PORTRAIT,
     # OpenBOR's card: its oil drum, as beat 'em ups have them, its dragon spray-painted on.
     "openbor_drum": "The unrolled side of a battered steel oil drum, seen flat and front-on with no perspective, to "
     "wrap round a 3D model: slate-blue paint worn through to bare metal and rust along streaks, scratches and dents, two "
@@ -336,6 +369,344 @@ PAINTINGS = {
     "loop of vine. Bottom left: a small rusty flying machine facing left, with a propeller on top, one round lamp for an eye and a "
     "round saw blade in front. Bottom right: one giant round green leaf like a springy trampoline, seen side-on, on a short curled "
     "stalk." + ON_MAGENTA,
+    # The Steam Deck card's game, Titan Frame remade in HD (steam_deck_screens.py): the canyon behind, its ground and its sprites.
+    "steam_titan_canyon": "The far background of a " + TITAN_GAME + ", as one very wide panorama seen straight on from the height of a "
+    "giant robot's head: rust-red mesas and canyon walls hazy in the distance, a glass-domed colony with slim towers and pipework right "
+    "of the middle, two small pale moons high up, thin dust clouds. The land stands on a perfectly straight horizontal line along the "
+    "bottom edge of the picture and fills the lower third; the rest is a smooth salmon and peach sky, brighter near the horizon. No "
+    "ground, no robots, no vehicles, no characters. Wide landscape, 3:2.",
+    "steam_titan_ground": "A ground texture from a " + TITAN_GAME + ", seen exactly from straight above, filling the whole picture evenly "
+    "to every edge: rust-red dusty Martian soil with low flat slabs of cracked darker rock, a few scattered stones and faint broad tyre "
+    "tracks. Flat, soft, even light with no long shadows, no horizon, no objects, nothing that stands out. Square.",
+    "steam_titan_frame": "Four sprites from a " + TITAN_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it. All are the same original giant walking war machine, battered plates painted grey and bright orange, a square missile pod "
+    "on each shoulder, a long heavy cannon for a right arm and a three-fingered left hand, seen exactly from behind and slightly above, "
+    "as the player sees it, facing away into the picture. Top left: standing upright, whole from head to feet, both arms raised level "
+    "and pointing straight ahead, away from the viewer. Top right: the same pose and size, striding, its left foot forward. Bottom left: "
+    "the same pose and size, striding, its right foot forward. Bottom right: the same pose and size, standing, the lids of both "
+    "shoulder pods open." + ON_MAGENTA,
+    "steam_titan_foes": "Four sprites from a " + TITAN_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it. Top left: an enemy battle tank in dark olive green with one glowing red lamp, seen exactly from the front, its gun "
+    "pointing at the viewer a little to one side. Top right: the same tank from the front, wrecked, blackened and broken, its gun "
+    "drooping, no flames. Bottom left: a huge enemy walking machine like a crab, dark olive green and gunmetal, six thick jointed legs "
+    "spread wide, one big glowing red eye in the middle of its body and two gun barrels under it, seen exactly from the front. Bottom "
+    "right: one big round explosion, a bright yellow-white heart in billowing orange fire with a dark smoky rim and flying sparks." + ON_MAGENTA,
+    # The CPS-1 card's game, Stormfist (cps1_screens.py): its stage, its two fighters' poses, and the fighters' faces round the screen's glass.
+    "cps1_storm_stage": "The empty stage of a " + STORM_GAME + ", seen exactly side-on as the game's camera sees it: a stone temple courtyard "
+    "on a stormy island at night, its wet flagged floor a level band across the bottom quarter of the picture, seen from a little above; "
+    "behind it a low stone balustrade, two carved pillars with lit orange lanterns, a big bronze gong on a red wooden frame, and a few "
+    "small bald monks sitting cross-legged far back; beyond, dark sea stacks with a pagoda and the sea under blue-violet storm clouds "
+    "with one distant fork of lightning. No fighters and nobody standing. Wide landscape, 3:2." + SPRITES_16,
+    "cps1_storm_kira": POSES_9 + STORM_GAME + POSES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "woman with short silver hair, a short white jacket trimmed with gold, a black top, black shorts, bare legs, white boots with gold "
+    "edges and bright blue gloves. Top row: in her fighting stance, fists up, knees bent; the same stance a moment later, a little lower, "
+    "her fists moved; stepping forward to the right in her guard. Middle row: a straight punch, her front arm stretched out level; a high "
+    "kick, her leg stretched out level at head height; a leaping uppercut, off the ground, one fist straight up over her head. Bottom "
+    "row: lunging low with both palms thrust forward together; guarding, her forearms crossed in front of her face, leaning back; "
+    "standing tall in triumph, one fist raised to the sky." + SPRITES_16 + ON_GREEN,
+    "cps1_storm_osho": POSES_9 + STORM_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a stocky "
+    "old bald monk with a long white beard, saffron orange robes with a dark red sash, big wooden prayer beads round his neck, bound "
+    "shins and sandals. Top row: in his fighting stance, one palm forward, knees bent; the same stance a moment later, a little lower, "
+    "his palms moved; stepping forward to the left with his palms up. Middle row: a palm strike, his front arm stretched out level to the "
+    "left; guarding, both forearms up in front of his face; struck in the face, his head thrown back, bending backwards to the right. "
+    "Bottom row: doubled over, struck in the stomach; flying backwards through the air to the right, his feet off the ground; lying flat "
+    "on his back on the ground." + SPRITES_16 + ON_GREEN,
+    "cps1_storm_faces": "Twelve small portraits in a 4x3 grid of twelve equal square panels, edge to edge with a thin black line between "
+    "them: the heads and shoulders of twelve different original fighters from a " + STORM_GAME + ", men and women of every build, age and "
+    "country, each with a strong expression, drawn as early-1990s comic book art with bold ink lines and flat bright colours, on a flat "
+    "turquoise background. The first is a young woman with short silver hair and a white jacket, the second a bald old monk with a long "
+    "white beard and orange robes.",
+    # The CPS-2 card's game, Concrete Knuckles (cps2_screens.py): two stretches of its street, its heroine, and the gang's two kinds.
+    "cps2_conk_street1": "A stretch of the scrolling background of a " + KNUCKLES_GAME + ", seen exactly side-on and flat, as a long frontage with "
+    "no perspective: a rain-slick city street at night, shop fronts with steel shutters and glowing neon shapes in pink and cyan, a red "
+    "telephone box, a lit doorway with steps, an iron fire escape above, dustbins; in front of them a kerb and a wide band of wet tarmac "
+    "filling the bottom third, reflecting the neon. Nobody in it. No lettering on any sign. Wide landscape, 3:2." + SPRITES_16,
+    "cps2_conk_street2": "A stretch of the scrolling background of a " + KNUCKLES_GAME + ", seen exactly side-on and flat, as a long frontage with "
+    "no perspective: a rain-slick city street at night, the green iron railings and round lamps of a subway entrance, a high chain-link "
+    "fence with a purple night skyline of lit towers behind it, a parked battered yellow van, a brick wall with a big painted mural of "
+    "abstract shapes; in front of them a kerb and a wide band of wet tarmac filling the bottom third, reflecting the lights. Nobody in "
+    "it. No lettering on any sign. Wide landscape, 3:2." + SPRITES_16,
+    "cps2_conk_cass": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: an "
+    "athletic young woman with long brown hair in a ponytail, a short red leather jacket over a white vest, dark blue jeans, red boots "
+    "and fingerless black gloves. Top row: in her fighting stance, fists up; walking to the right, her left leg forward; walking to the "
+    "right, her legs passing each other. Middle row: walking to the right, her right leg forward; a straight punch, her front arm stretched "
+    "out level; a swinging hook with her other fist, her body turned into it. Bottom row: a high side kick, her leg stretched out level at "
+    "chest height; a flying kick in the air to the right, one leg stretched out, the other tucked under; a leaping uppercut, one fist "
+    "straight up over her head." + SPRITES_16 + ON_GREEN,
+    "cps2_conk_thug": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a street "
+    "thug with a purple bandana and dark glasses, a sleeveless purple leather waistcoat, bare tattooed arms, purple trousers and black "
+    "boots. Top row: standing with his fists up; walking to the left, one leg forward; walking to the left, his legs passing each other. "
+    "Middle row: a swinging punch to the left; raising a lead pipe over his head in both hands; struck in the face, his head thrown back. "
+    "Bottom row: doubled over, struck in the stomach; flying backwards through the air to the right, his feet off the ground; lying flat "
+    "on his back on the ground." + SPRITES_16 + ON_GREEN,
+    "cps2_conk_brute": POSES_9 + KNUCKLES_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a huge, "
+    "fat, enormously strong gang boss, twice as broad as other men, a tall orange mohican, a spiked shoulder pad, a torn green vest, "
+    "striped trousers and heavy boots. Top row: standing with his big fists up; walking to the left, one leg forward; walking to the left, "
+    "his legs passing each other. Middle row: both fists raised together high over his head; slamming both fists down in front of him; "
+    "struck in the face, his head thrown back. Bottom row: doubled over, struck in the stomach; flying backwards through the air to the "
+    "right, his feet off the ground; lying flat on his back on the ground." + SPRITES_16 + ON_GREEN,
+    # The CPS card's game, Crimson Kunai (cps_screens.py): its sky, two stretches of its path, its ninja, his foes and the iron spider.
+    "cps_kunai_far": "The far background of a " + KUNAI_GAME + ", seen exactly side-on: a deep blue night sky with an enormous red full moon a little "
+    "right of the middle, thin dark clouds crossing it, a tall black castle on a crag against the moon with a few lit windows, and below, layers "
+    "of blue misty pine ridges down to the foot of the picture. Nobody in it. Wide landscape, 3:2." + SPRITES_16,
+    "cps_kunai_near1": "A stretch of the scrolling foreground of a " + KUNAI_GAME + ", seen exactly side-on and flat, with no perspective: a level path "
+    "along the top of a mossy rock face, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the way "
+    "down, the rock face filling everything under it; on the path, growing up out of the top of the picture, a few thick bamboo stems on the left and "
+    "right, a stone lantern with an orange light, ferns, and a low wooden fence. Nobody in it. Wide landscape, 3:2." + SPRITES_16 + ON_MAGENTA,
+    "cps_kunai_near2": "A stretch of the scrolling foreground of a " + KUNAI_GAME + ", seen exactly side-on and flat, with no perspective: the long tiled "
+    "roof of a Japanese castle wall, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the way down, "
+    "with white plaster and dark beams filling everything under it; standing on the roof, two golden fish ornaments, a wooden watchtower's legs on the "
+    "right going up out of the picture, and a tattered red banner on a pole. Nobody in it. Wide landscape, 3:2." + SPRITES_16 + ON_MAGENTA,
+    "cps_kunai_ninja": POSES_16 + KUNAI_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a lean ninja "
+    "in black with a hood and mask, black armoured forearms and shins, a red sash and a very long crimson scarf streaming behind him to the left, a "
+    "straight sword on his back. Top row: four consecutive frames of a fast run to the right, leaning forward: left foot landing; legs passing; right "
+    "foot pushing off in a long stride; legs passing the other way. Second row: two more frames of the same run, a long stride and both feet off the "
+    "ground; standing ready with his knees bent; crouching low on landing. Third row: his front arm drawn back with a throwing knife; that arm flung "
+    "out level, the knife just gone; his sword drawn back over his shoulder; his sword swung right round in front of him at full stretch. Bottom row: "
+    "leaping up with one knee raised; curled tight in a somersault; falling with his sword held over his head in both hands; clinging to an unseen wall "
+    "on his right with both hands and feet." + SPRITES_16 + ON_GREEN,
+    "cps_kunai_foe": POSES_9 + KUNAI_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: an enemy ninja in "
+    "pale grey with a steel mask, a dark blue sash and two short curved swords. Top row: three consecutive frames of a run to the left. Middle row: "
+    "standing with both swords up; slashing to the left with one sword at full stretch; throwing a steel star to the left. Bottom row: struck in the "
+    "chest, arched backwards to the right; flying backwards through the air to the right, his feet off the ground; down on his knees, falling." +
+    SPRITES_16 + ON_GREEN,
+    "cps_kunai_spider": "Four poses of one original machine from a " + KUNAI_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it, all at the same scale with its feet at the same height in their panels: a giant mechanical spider of black iron plates, brass rivets and "
+    "red lacquered wood, as big as a cart, a demon mask with glowing yellow eyes on its front, eight jointed iron legs with blade tips, facing left and "
+    "seen exactly side-on. First: standing. Second: walking, its legs the other way. Third: rearing up, its two front legs raised high to strike. "
+    "Fourth: broken, leaning over, its plates split open with fire inside." + SPRITES_16 + ON_GREEN,
+    # The CPS-3 card's game, Ironpetal (cps3_screens.py): its stage, its swordswoman at rest and at her strokes, and the giant she fights.
+    "cps3_petal_stage": "The empty stage of a " + PETAL_GAME + ", seen exactly side-on as the game's camera sees it: a castle town's square on a bright "
+    "spring day, its pale paved ground a level band across the bottom quarter of the picture, seen from a little above; behind it a low wooden fence "
+    "with a small crowd of townspeople in kimonos looking over it, wooden houses with blue tiled roofs, two great cherry trees in full pink blossom at "
+    "either side reaching over the top, a white castle on a green hill far off in the middle, and a clear blue sky with a few white clouds. No "
+    "fighters and nobody on the paving. Wide landscape, 3:2." + SPRITES_32,
+    "cps3_petal_keyart": "The title picture of a " + PETAL_GAME + ": on the right half, close up from the waist, a young swordswoman with long black hair tied "
+    "high with a white ribbon and a pink kimono with white flowers, a slender silver sword held level before her eyes, calm and fierce; behind her on the "
+    "left, huge and dark, the head and shoulders of a giant samurai in black, red and gold armour with a white horned demon mask and a great mane of white "
+    "hair; cherry petals streaming across everything on the wind, a deep red sun behind them both. Keep the bottom third simple and dark: a title will be "
+    "printed there later. Wide landscape, 3:2." + SPRITES_32,
+    "cps3_petal_sayo1": POSES_16 + PETAL_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "swordswoman with long black hair tied high with a white ribbon, a short pink kimono with white flowers and long hanging sleeves, a dark red sash, "
+    "bare legs, white socks and sandals, and a slender silver sword. Top row: four consecutive frames of her standing ready, the sword held forward in "
+    "both hands, breathing, her hair and sleeves swaying. Second row: four consecutive frames of her walking forward to the right in the same guard. "
+    "Third row: blocking, her sword held upright across her body; springing straight up, knees bent; diving down through the air with the sword raised "
+    "over her head; landing in a deep crouch. Bottom row: struck, bent backwards; sliding back on her heels, leaning forward; putting her sword back in "
+    "its sheath; standing calm with her eyes closed, the sword sheathed at her side." + SPRITES_32 + ON_GREEN,
+    "cps3_petal_sayo2": POSES_16 + PETAL_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "swordswoman with long black hair tied high with a white ribbon, a short pink kimono with white flowers and long hanging sleeves, a dark red sash, "
+    "bare legs, white socks and sandals, and a slender silver sword. Each row is one sword stroke in four consecutive frames, with no trail or light "
+    "drawn after the blade. Top row: a level slash to the right: drawing back; stepping in; the blade level at full stretch; following through. Second "
+    "row: a rising slash: crouching with the blade low behind her; coming up; the blade straight out and up; the blade high over her head. Third row: a "
+    "spinning slash: turning her back; her back to us, hair flying; the blade sweeping round level; the end of the turn, low. Bottom row: a downward "
+    "slash from the air: both hands over her head; the blade coming down; the blade down in front; kneeling with the blade on the ground." + SPRITES_32 + ON_GREEN,
+    "cps3_petal_ogre": POSES_9 + PETAL_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a giant of a "
+    "samurai, as broad as a door, in heavy blackened armour laced in red and gold, a white horned demon mask, a huge mane of white hair and a very long "
+    "curved sword held in both hands. Top row: standing ready, the sword upright before him; the same a moment later, his shoulders risen and his mane "
+    "swaying; stepping forward to the left. Middle row: the sword raised high behind his head; the sword halfway down, swinging forward; the blow "
+    "finished, the blade struck into the ground in front of him to the left. Bottom row: struck, his upper body thrown back; down on one knee, leaning on "
+    "his sword; fallen forward on his hands, his head hanging, his mask broken." + SPRITES_32 + ON_GREEN,
+    # The Atomiswave card's game, Scrapheap Commandos (atomiswave_screens.py): its sky, two stretches of its junkyard, its commando, his foes, the walking
+    # crane and the title's picture.
+    "atomiswave_scrap_far": "The far background of a " + SCRAP_GAME + ", seen exactly side-on: a bright late afternoon, a clear turquoise sky turning "
+    "golden at the horizon with a few big cream-coloured clouds, a low yellow sun; below, hazy in the distance, mountains of stacked crushed cars, two "
+    "huge harbour cranes with hooks, factory chimneys and a far-off city of towers, all in pale blue-violet and gold haze. Nothing near. Nobody in it. Wide "
+    "landscape, 3:2." + SPRITES_640,
+    "atomiswave_scrap_near1": "A stretch of the scrolling foreground of a " + SCRAP_GAME + ", seen exactly side-on and flat, with no perspective: a level "
+    "road of packed sand and rusty steel plates, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the "
+    "way down, with buried gears, pipes and tyres in the earth filling everything under it; standing on the road along its far side, a wall of stacked "
+    "crushed cars in faded red, blue and cream reaching a third of the picture's height, a leaning road sign with no words on it, a heap of tyres, oil "
+    "drums. Nobody in it. Wide landscape, 3:2." + SPRITES_640 + ON_MAGENTA,
+    "atomiswave_scrap_near2": "A stretch of the scrolling foreground of a " + SCRAP_GAME + ", seen exactly side-on and flat, with no perspective: a level "
+    "road of packed sand and rusty steel plates, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the "
+    "way down, with buried gears, pipes and tyres in the earth filling everything under it; standing on the road along its far side, a scrapyard's "
+    "broken corrugated iron fence, an old yellow school bus half crushed on its side, a stack of washing machines and a low workshop with a tin "
+    "roof. Nobody in it. Wide landscape, 3:2." + SPRITES_640 + ON_MAGENTA,
+    "atomiswave_scrap_hero": POSES_16 + SCRAP_GAME + ", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round "
+    "it, gun included, all at exactly the same scale with the feet at the same height in their panels. The character, the same in every panel, facing right "
+    "and seen exactly side-on: a stocky commando whose face is hidden behind a dark welding mask, in bulky home-made armour of red oil-drum plates, "
+    "hubcap shoulder pads and a yellow diamond road sign with no words on his back, blue work trousers, heavy brown boots, and a big home-made gun "
+    "built from chromed exhaust pipes, held in both hands. Realistic proportions, no bandana, no military uniform. Top row: standing ready with the "
+    "gun level; the same a moment later, his shoulders risen; standing and firing level, no flash drawn; the same with the gun kicked back. Second "
+    "row: four consecutive frames of a run to the right with the gun held level: left foot landing; legs passing; right foot pushing off in a long "
+    "stride; legs passing the other way. Third row: two more frames of the same run; crouching low on one knee and firing level; standing and aiming "
+    "the gun up and forward at forty-five degrees. Bottom row: leaping up with both knees bent, the gun level; falling with his legs apart, the gun "
+    "aimed down and forward; throwing something overarm with one hand, the gun in the other; standing with the gun raised over his head in one "
+    "fist, cheering." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_foes": POSES_9 + SCRAP_GAME + ", in a 3x3 grid of nine equal square panels, each whole with a margin round it, its feet at the same "
+    "height in its panel. Facing left and seen exactly side-on. The top two rows are one clanking robot made of a white washing machine with a round glass "
+    "door for its face, thin steel legs, and claw arms, one of them a drainpipe gun: three consecutive frames of it walking to the left; firing its "
+    "drainpipe to the left, no flash drawn; struck, bent backwards to the right with its door cracked; flying apart, its panels, springs and legs coming "
+    "off. The bottom row is one small flying robot made of a toaster hanging under a desk fan, with one red eye: hovering; tilted forward to the left, "
+    "diving; broken in two." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_crane": "Four poses of one original machine from a " + SCRAP_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it, all at the same scale with its feet at the same height in their panels: an enormous walking tank made of an old yellow dockside crane: two "
+    "huge jointed steel legs with flat feet, a rusty yellow cab with black warning stripes and two round headlamps for eyes, a cannon made of a "
+    "boiler, and a short crane arm over its head with a wrecking ball hanging on a chain. Facing left and seen exactly side-on. First: standing. "
+    "Second: stepping forward to the left, one foot raised. Third: leaning back with its arm drawn up, the wrecking ball swung high behind it. "
+    "Fourth: broken, leaning over, its plates burst open with fire inside and one headlamp out." + SPRITES_640 + ON_GREEN,
+    "atomiswave_scrap_keyart": "The title picture of a " + SCRAP_GAME + ": two stocky commandos whose faces are hidden behind dark welding masks, one in red "
+    "oil-drum armour and one in blue, hubcap shoulder pads, back to back on a heap of crushed cars, firing big home-made guns built from chromed "
+    "exhaust pipes to the left and right; behind them, towering, a walking tank made of a yellow dockside crane with round headlamp eyes and a wrecking "
+    "ball; robots made of washing machines climbing up; sparks, flying bolts, a bright turquoise and gold evening sky. Keep the top third simpler, mostly "
+    "sky and smoke: a title will be printed there later. Landscape, 4:3." + SPRITES_640,
+    # The Arcade card's game, Hive Hustle, and the MAME card's, Museum Mayhem: their cabinets' artwork (arcade_midway_print.py, mame_print.py).
+    "arcade_hive_side": "Side art for a fictional 1980 arcade cabinet, " + STENCILLED + "Exactly five colours: a plain flat bright yellow background (#F8D80C), black, "
+    "sky blue (#1E9AD6), tomato red (#E8443C) and white only in the eyes. In the middle, one above the other and overlapping: an enormous, startled "
+    "sky-blue hornet with a pointed stinger, short blue wings, crossed feelers and a wide open red mouth, rearing up and looking down; below it a small, "
+    "plump, calm honeybee in the same bright yellow as the background with two black stripes, black outlines and round red eyes, striding away on its "
+    "little legs with a sly smile. Behind them, joining the two, a broad black sweep like a trail of speed, streaked with thin sky-blue lines, curving "
+    "down from the top left to the bottom right, where it ends in ragged brush strokes; to the left and right of the bee stand chunky black pieces of a "
+    "honeycomb maze, each edged with a sky-blue line and with a dark red bar inside it. The top quarter and a margin all round are plain yellow. "
+    "Portrait, two thirds as wide as it is tall.",
+    "arcade_hive_cast": "Four drawings of the two original characters of a fictional 1980 maze game, in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, " + STENCILLED + "The hero is a small, plump, bright yellow honeybee with two black stripes, round red eyes, little white wings "
+    "and a sly smile; the chaser is a big sky-blue hornet with a pointed stinger, short pale blue wings and a wide open red mouth. Top left: the hero "
+    "striding to the left, seen from the side. Top right: the chaser flying to the left, seen from the side, its mouth open. Bottom left: the hero's "
+    "head and shoulders, looking to the left. Bottom right: the chaser's head and shoulders, looking to the right, startled." + ON_GREEN,
+    "mame_museum_cast": "Four drawings of the original characters of a fictional 1981 platform game set in a museum at night, in a 2x2 grid of four equal square "
+    "panels, each whole with a margin round it. The hero is an old night watchman: round and short, a bushy white walrus beard, a dark blue uniform with "
+    "brass buttons, a peaked cap and a big yellow torch. The thief is a black and white cat in a black eye mask, a knitted cap and a black and white "
+    "striped jumper, with a sack. Top left: the watchman running to the right with his torch held out, whole from head to feet. Top right: the thief "
+    "running to the left with the full sack over its shoulder, whole from head to feet. Bottom left: the watchman's head and shoulders, smiling at the "
+    "viewer. Bottom right: the thief's head and shoulders, grinning at the viewer." + CARTOON_1981 + ON_GREEN,
+    "mame_museum_guards": "Four drawings of the exhibits of a fictional 1981 platform game set in a museum at night, in a 2x2 grid of four equal square panels, each "
+    "whole with a margin round it. Top left: the skull of a tyrannosaurus, ivory, seen from the side, looking to the right, its jaws open. Top right: a "
+    "mummy's head and shoulders wrapped in pale bandages, two round surprised eyes looking out. Bottom left: a whole tyrannosaurus skeleton, ivory, "
+    "walking to the right on its base. Bottom right: a big sparkling blue diamond." + CARTOON_1981 + ON_GREEN,
+    # The FinalBurn Neo card's game, Hoop Heroes (fbneo_screens.py): its court, its basket, its dunker, his rival and the title's picture.
+    "fbneo_hoop_court": "The empty stage of a " + HOOP_GAME + ", seen side-on as the game's camera sees it, from a little above: an indoor street-ball arena at "
+    "night. The bottom two fifths of the picture are a polished golden wooden floor in perspective with a painted white sideline, a red key and a big blue "
+    "circle; behind it a low wall of blank coloured boards, then a dense, lively crowd in bright clothes, then dark steel rafters with rows of white and amber "
+    "spotlights. No players, no ball, no basket and no hoop anywhere. Nothing written on the boards or the floor. Wide landscape, 3:2." + SPRITES_32,
+    "fbneo_hoop_props": "Four drawings for a " + HOOP_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin round it. Top left: a basketball "
+    "stand seen exactly side-on, the court to its left: a padded blue pole on the right, a steel arm reaching left, the edge of a clear backboard, and at its left "
+    "a level orange-red rim with a white rope net hanging still. Top right: exactly the same stand at the same scale and place, the rim bent down a little and the net "
+    "flying upwards as a ball drops through it. Bottom left: an orange basketball. Bottom right: the same basketball wrapped in roaring yellow and "
+    "orange flames that trail off to the left." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_ace": POSES_16 + HOOP_GAME + HOOP_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a very tall, muscular Black "
+    "player with a high flat-top haircut and a big grin, an orange sleeveless vest and long orange shorts with white stripes, a white headband, one long white "
+    "sock and huge white and orange trainers; nothing on him is green. Top row: four consecutive frames of him running to the right as he dribbles, one hand "
+    "pushing down at his side. Second row: standing low and ready, one hand out to dribble; spinning round with his back to us; pulling up, both hands at his "
+    "chest; taking off from one foot, one arm swinging up. Third row: in the air, legs tucked, one arm stretched high above his head with an open hand; in the "
+    "air, legs split wide, the arm cocked far back behind his head; in the air, slamming the arm down in front of him; hanging by one hand from something "
+    "above, knees up, shouting. Bottom row: landing in a deep crouch; a jump shot, both arms up, the wrist bent; punching the air with a roar; standing with "
+    "his arms folded, grinning at us." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_rival": POSES_9 + HOOP_GAME + POSES_LAID + "No ball anywhere. The character, the same in every panel, facing left and seen exactly side-on: a broad, "
+    "heavy-set white player with a blond crew cut and a moustache, a royal blue sleeveless vest and long blue shorts with yellow stripes, black knee pads "
+    "and black trainers; nothing on him is green. Top row: crouched in defence, arms spread wide; the same a moment later, shuffled sideways; lunging forward to "
+    "the left, one arm stretched out to steal the ball. Middle row: leaping to block, both arms straight up; stumbling backwards off balance, arms windmilling; "
+    "sitting on the floor, dazed. Bottom row: running to the left; running to the left, the other leg forward; standing with both hands on his head in "
+    "despair." + SPRITES_32 + ON_GREEN,
+    "fbneo_hoop_keyart": "The title picture of a " + HOOP_GAME + ": seen from under the basket, a very tall, muscular Black player with a high flat-top haircut, a white "
+    "headband and an orange vest and shorts flies straight at us, one arm swinging a burning basketball down with a trail of yellow and orange fire, roaring "
+    "with joy; behind him an arena full of spotlights and crowd in deep blue and purple, and a broad blond rival in blue knocked aside below. Keep the lower "
+    "third simpler and dark: a title will be printed there later. Landscape, 4:3." + SPRITES_32,
+    # The Daphne card's laserdisc game, Cinderspire, as its cabinet has it: three painted scenes, its hero's frames, the thing in the spire, and the side art.
+    "daphne_spire_hall": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: a tall hall inside a burnt-out tower, a stone walkway running "
+    "level across the lower third from the left edge, broken off in the middle over a deep glowing orange pit, and going on again on the right up to a small "
+    "arched doorway; thick dark roots and thorns creeping over the walls, cold blue moonlight from high windows, warm firelight from below. Rich painted "
+    "background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_well": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: a round chamber of purple-blue stone with a wide, level, cracked "
+    "floor across the lower quarter, a huge jagged hole in the wall on the right with darkness and glowing embers behind it, broken lamps on chains, a tall "
+    "stained glass window on the left letting in moonlight. Rich painted background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_door": LASERDISC + "an empty scene with nobody in it, seen side-on like a stage: the foot of a spiral stair in a crumbling tower, a level floor of "
+    "flagstones across the lower quarter, on the left a low round-topped wooden door standing open with warm golden light beyond it, on the right the stair "
+    "falling to pieces in smoke and fire. Rich painted background, no characters and no creatures. Landscape 4:3.",
+    "daphne_spire_wick1": POSES_16 + "fictional 1983 laserdisc arcade game, all seen exactly side-on and facing right" + FRAMES_LAID + SPIRE_CEL + WICK + "The first two rows: "
+    "eight consecutive frames of one complete running cycle to the right, knees high, arms pumping, scarf and coat tails streaming to the left. Third row: skidding "
+    "to a stop, leaning far back, arms windmilling; peering down over an edge in alarm; crouching low, about to leap; leaping through the air in a great "
+    "stride, arms and legs stretched out. Bottom row: landing on one knee; looking up, mouth wide open in fright, hair on end; pulling the sword out of his belt; "
+    "holding the sword up high over his shoulder in both hands, teeth gritted." + ON_GREEN,
+    "daphne_spire_wick2": POSES_9 + "fictional 1983 laserdisc arcade game, all seen exactly side-on" + POSES_LAID + SPIRE_CEL + WICK + "Top row, facing right: starting a great swing of the "
+    "sword, blade behind his head; the blade level in front of him at full stretch; the swing finished, twisted right round, one foot off the floor. Middle row: "
+    "facing right, leaning back and panting, the sword hanging down; running flat out to the left, looking back over his shoulder; diving headlong to the left through "
+    "the air, arms stretched out in front. Bottom row: sitting on the floor against nothing, legs out, scarf over one eye; standing and wiping his brow with a "
+    "shy smile; bowing low to us with one arm spread wide." + ON_GREEN,
+    "daphne_spire_vine": "Four drawings of one original creature from a fictional 1983 laserdisc arcade game, in a 2x2 grid of four equal square panels, each whole with a "
+    "margin round it, all at the same scale, facing left and seen exactly side-on. " + SPIRE_CEL + "The creature: the head of an enormous carnivorous plant, a fat emerald-green pod "
+    "like a long muzzle with two halves, rows of crooked ivory thorns along their edges like teeth, a glowing orange and yellow furnace inside, a ragged collar of "
+    "lime-green leaves behind it and a short, thick, thorny green stem cut off flat at the right. It has no eyes. Top left: shut, thorns interlocked, a little smoke "
+    "curling out. Top right: half open, fire glowing inside. Bottom left: gaping as wide as it can, roaring fire inside. Bottom right: struck, thrown back and "
+    "upwards, crumpled, its leaves flying, sparks bursting out." + ON_MAGENTA_ALL,
+    "daphne_spire_side": "Side art for the side of a fictional 1983 laserdisc arcade game's cabinet, one cut-out sticker on a plain flat pure black background. " + SPIRE_CEL + "A "
+    "colossal thorny vine climbs the whole height of the picture on the right in one great S, emerald green with lime-green leaves and ivory thorns, and at the top "
+    "bends over to the left, where its eyeless flower head, a pod like a muzzle full of crooked thorn teeth, breathes a jet of fire down into the middle. The whole "
+    "middle of the picture, from side to side, is one big ragged burst of flame, flat golden orange with a lemon-yellow edge and nothing on it at all: a title "
+    "will be printed there later. Below it, at the bottom right among the vine's coils, stands a gangly young lamplighter with ginger hair, a long mustard-yellow "
+    "scarf, a dark blue tailcoat and purple and white striped trousers, a slim silver sword held high in both hands; under his feet a low heap of glowing "
+    "orange cinders. Tall portrait, two thirds as wide as it is tall, everything inside a plain black margin.",
+    "daphne_spire_marquee": "A very wide banner painting for the lit sign of a fictional 1983 laserdisc arcade game. " + SPIRE_CEL + "A burning red and orange sunset sky fills "
+    "the middle with nothing on it at all, where a title will be printed later; at the far left the dark blue ruins of a castle and the small figure of a gangly young "
+    "lamplighter with ginger hair, a long yellow scarf and a dark blue tailcoat running to the right with a slim silver sword; at the far right a tangle of emerald-green "
+    "thorny vines with an eyeless, fire-breathing pod full of thorn teeth reaching in to the left over deep blue rocks. All the figures in the middle third of the "
+    "height. Wide landscape, 3:2.",
+    # The Type X card's game, Voltcrown (typex_screens.py): its stage, its two fighters and the title's picture.
+    "typex_volt_stage": "The empty stage of a " + VOLT_GAME + ", seen exactly side-on as the game's camera sees it: the flat roof of a skyscraper at sunset, its pale "
+    "stone floor with a big inlaid bronze ring a level band across the bottom quarter of the picture, seen from a little above; behind it a low glass wall with a "
+    "cheering crowd of small figures leaning over it, tall steel floodlight masts and humming electric coils with blue sparks at either side; beyond, a huge city of "
+    "glass towers glowing gold and rose, their signs plain coloured shapes, and over the middle of them a colossal floating ring of light in the shape of a simple "
+    "crown; a blazing orange, magenta and violet sky with long thin clouds. No fighters and nobody on the floor. Wide landscape, 3:2." + VOLT_LOOK,
+    "typex_volt_juno1": POSES_9 + VOLT_GAME + POSES_LAID + JUNO + "Top row: his fighting stance, fists up, knees bent, weight on his back foot; the same a moment later, "
+    "lower and his fists drawn in; dashing forward to the right, leaning low. Middle row: a fast straight punch with his front arm at full stretch; a heavy punch with "
+    "his back arm at full stretch, his whole body turned into it; drawing that arm back after the blow. Bottom row: guarding, both forearms crossed before his face, "
+    "pushed back on his heels; struck, his head and shoulders thrown back; victory, standing tall with one fist raised to the sky, cyan lightning round the fist."
+    + VOLT_LOOK + ON_GREEN,
+    "typex_volt_juno2": POSES_9 + VOLT_GAME + POSES_LAID + JUNO + "Top row: lifting his front knee for a kick; a high roundhouse kick, his leg straight out to the right "
+    "at head height; spinning round after it, his back to us, one leg still swinging. Middle row: leaping up, both knees tucked; a flying kick in mid-air, one leg "
+    "straight out to the right; landing in a deep crouch, one hand on the ground. Bottom row: crouching with his right fist drawn back low, cyan lightning gathering "
+    "round it; a rising uppercut, both feet off the ground, his fist straight up over his head, cyan lightning trailing down his arm; his finisher, both open palms "
+    "thrust straight out to the right, cyan lightning crackling round his hands." + VOLT_LOOK + ON_GREEN,
+    "typex_volt_sable": POSES_9 + VOLT_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a tall, strong woman in sleek white "
+    "and gold armour plating over a dark red suit, a glowing red visor across her eyes, a long black ponytail and a short red energy blade on each forearm; nothing on "
+    "her is green. Top row: her fighting stance, blades crossed low before her; the same a moment later, lower, her ponytail swaying; striding forward to the left. "
+    "Middle row: one blade drawn far back over her shoulder; that blade slashed out to the left at full stretch; guarding, both blades upright before her face. Bottom "
+    "row: struck, her head thrown back to the right; doubled over by a blow to the body; knocked off her feet, flying backwards to the right, face up, limbs trailing."
+    + VOLT_LOOK + ON_GREEN,
+    "typex_volt_keyart": "The title picture of a " + VOLT_GAME + ": two fighters lunging at each other from either side, seen from the waist up and huge, their blows meeting "
+    "in the middle in a burst of white light: on the left a lanky young man with a shaved head, glowing bright cyan circuit tattoos down his bare forearms and a cropped "
+    "black jacket, blue lightning round his fist; on the right a tall woman in sleek white and gold armour with a glowing red visor, a long black ponytail and a red "
+    "energy blade on her forearm; behind them a city of glass towers at sunset under a blazing orange and violet sky. Keep the middle of the lower half simple: a title "
+    "will be printed there later. Wide landscape, 3:2." + VOLT_LOOK,
+    # The PC Arcade Systems card's game, Groove Courier (pcarcade_screens.py): its street, its skater, the people dancing along and the billboard's picture.
+    "pcarcade_groove_street": "The empty background of a " + COURIER_GAME + ": a wide cartoon city street seen straight down its middle, perfectly symmetrical about the "
+    "centre, the road running away to a low horizon at the middle of the picture; leaning, bouncy pastel buildings with round balconies and striped awnings on both "
+    "sides, giant round loudspeakers stacked on the pavements, strings of coloured bunting across the street, a big yellow sun with simple rays behind a clock tower at "
+    "the far end, and a cyan sky. The road itself is plain and dark violet. No people, no vehicles. Wide landscape, 3:2." + COURIER_LOOK,
+    "pcarcade_groove_pip1": POSES_9 + COURIER_GAME + POSES_LAID + PIP + "She is dancing on her skates, facing us. Top row: grooving, knees bent, leaning on her left leg, "
+    "elbows out; the same leaning on her right leg; both arms straight up, clapping over her head. Middle row: skating towards the left, one leg out behind her, arms "
+    "spread; skating towards the right, one leg out behind her, arms spread; crouching low on both skates, hands on her knees, ready to leap. Bottom row: leaping high, "
+    "arms and legs flung out like a star; spinning, seen from behind, her bag flying out; the last pose, one knee bent, pointing straight up at the sky and winking."
+    + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_pip2": POSES_9 + COURIER_GAME + POSES_LAID + PIP + "She is dancing on her skates, facing us. Top row: one hand on a headphone, the other punching up to the "
+    "left; one hand on a headphone, the other punching up to the right; hips swung far to the left, arms swung to the right. Middle row: hips swung far to the right, "
+    "arms swung to the left; balancing on one skate, the other leg kicked out forwards, arms wide; the same on the other skate. Bottom row: holding a brown paper parcel "
+    "up over her head in both hands; throwing the parcel away to the right with one arm; throwing the parcel away to the left with one arm." + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_crowd": "Nine different people of a cartoon city, each dancing on the spot, from a " + COURIER_GAME + POSES_LAID + "All face us, arms in the air or swinging: "
+    "a baker in a tall white hat; an old lady with a handbag; a postman with a moustache; a girl in a raincoat; a tall thin man in a bowler hat; a boy with a scarf; a "
+    "nurse; a builder in a yellow hard hat; a big man in a striped apron. Nothing on them is green." + COURIER_LOOK + ON_GREEN,
+    "pcarcade_groove_keyart": "The title picture of a " + COURIER_GAME + ": on the right, leaping towards us on roller skates with one arm flung out and one knee up, a cheerful "
+    "teenage courier girl with short, wild hot-pink hair, a yellow baseball cap worn backwards, big cyan headphones, a white sleeveless top, a pink messenger bag "
+    "bursting with brown paper parcels, cyan shorts, white knee socks and chunky pink roller skates with yellow wheels; on the left and behind her a leaning cartoon city "
+    "with giant loudspeakers, a swirling road of pink and yellow stripes and big floating musical notes under a cyan sky with a yellow sunburst. Her whole figure is "
+    "within the middle two thirds of the picture's height. Keep the left half simple: a title will be printed there later. Wide landscape, 3:2." + COURIER_LOOK,
+    # Triforce's Novalane, a race of hovering machines (triforce_screens.py, triforce_game.py)
+    "triforce_nova_keyart": "Title picture for an original futuristic racing game of 2003, painted like a glossy computer-rendered game intro of that year. A sleek cobalt-blue hovering "
+    "racing machine with orange stripes, two long wing pods and blazing white-blue engine flames races towards the viewer's left along a dark glassy track with glowing magenta edges, "
+    "high above a sea of sunlit clouds; behind it two rival machines, one crimson and one yellow, and slender white and teal towers of a city in the sky. Bright cyan sky, strong light, "
+    "motion blur at the sides. The machine fills the lower right half of the picture; the upper third is open sky and far towers, kept simple: a title will be printed there later. "
+    "No people. Landscape, 4:3.",
+    "triforce_nova_horizon": "A wide, distant panorama for the sky of an original futuristic racing game of 2003, like a computer-rendered skybox: a level, dead straight horizon two thirds of the way down the "
+    "picture; below it a sea of soft white clouds lit by the sun, reaching the bottom edge; above it a clear sky going from pale warm cream at the horizon through bright cyan to deep blue at the "
+    "top; far away on the horizon small slender white and teal towers and two thin suspended roads between them, and a few thin high clouds. Nothing near the viewer, no vehicles, no people, "
+    "nothing touching the left and right edges but sky and cloud. Wide landscape, 3:2.",
+    # Console Arcade Systems' Springheel Sam, in the console's own few colours once it's shrunk (consolearcade_screens.py)
+    "consolearcade_sam_poses": "A sprite sheet for an original 8-bit platform game of 1987: exactly six figures on a perfectly flat, pure magenta background (#FF00FF), three across and two down, each in the "
+    "middle of its own equal cell, none touching another or a cell's edge, no shadows, no ground. Chunky pixel-art look: flat areas of a few strong colours, thick dark outlines, no gradients, simple shapes "
+    "that stay clear when shrunk to 40 pixels high. All seen exactly side-on, facing right. Top row, the same small freckled boy each time, cheerful, with a mop of bright orange hair sticking out of a red cap worn back to front, a T-shirt in broad yellow and "
+    "white stripes, short brown trousers, bare knees and big white trainers (no dungarees, no moustache), on a teal pogo stick with a steel spring: first stretched tall, the spring long, legs nearly straight, grinning; second crouched low, knees bent, the spring squashed flat; third tall again but leaning well forward, one arm thrown up in "
+    "joy. Bottom row, a clockwork tin soldier, tall black bearskin hat, red coat, white trousers, a big golden wind-up key on its back: first in mid stride, its legs wide apart; second standing straight, its legs "
+    "together; third squashed flat and wide like an accordion, dizzy.",
 }
 
 

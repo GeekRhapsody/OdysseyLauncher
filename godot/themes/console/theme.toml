@@ -258,29 +258,31 @@ model = "models/systems/crvision.glb"          # built by tools/console-models/c
 model = "models/systems/scv.glb"               # built by tools/console-models/scv.py: Epoch's grey Super Cassette Vision, its 1P controller in front of it on its cord, the 2P one in its bay under the see-through smoked flap; its focused clip drops a cartridge (a made-up game) into the slot, switches on, swings the flap up and lifts the 2P controller out to play, then puts it all back
 
 [systems.pv1000]
-model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy, its raised deck and ribbed back, its TJ-1 joystick plugged in; its focused clip drops a game pack (a made-up game) into the slot, rocks the power switch on, presses START and plays on the stick and its red button, then switches off and takes the game pack out
+model = "models/systems/pv1000.glb"            # built by tools/console-models/pv1000.py: Casio's PV-1000, navy blue, measured from photographs, its TJ-1 joystick plugged in in front of it; its focused clip drops a game pack (a made-up game) through the slot's flap, rocks the power switch on, presses START and plays on the stick, its red button and the white bar, then switches off and takes the game pack out
 
 [systems.multivision]
-model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, cream on navy, its maroon keys and built-in joystick; its focused clip drops an SG-1000 cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
+model = "models/systems/multivision.glb"       # built by tools/console-models/multivision.py: Tsukuda Original's Othello Multivision FG-1000, measured from photographs, cream on navy, its maroon keys and its stick built in; its focused clip drops a cartridge (a made-up game) through the smoked flap, plays on the stick, S-1 and S-2, presses PAUSE, then takes the cartridge out
 
 [systems.supracan]
-model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, charcoal, its controller plugged in; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
+model = "models/systems/supracan.glb"          # built by tools/console-models/supracan.py: Funtech's Super A'Can, dark grey, measured from photographs and scans, its controller plugged in in front of it; its focused clip drops a cartridge (a made-up game) through the flap, slides POWER on, plays on the D-pad and the four buttons, presses RESET, then EJECT and the cartridge comes out
 
 [systems.vsmile]
 model = "models/systems/vsmile.glb"            # built by tools/console-models/vsmile.py: VTech's first V.Smile, its wavy orange case under its smoked lid, its big joystick plugged in, in front of it; its focused clip drops a Smartridge (a made-up game) into the pocket, presses ON, which lights green, plays on ENTER, the stick and the coloured buttons, which light in turn, then presses OFF and takes the Smartridge out
 
 [systems.uzebox]
-model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the red Uzebox V1.2 kit board with an SNES-style pad in SNES P1; its focused clip slides the SD card in, presses POWER (LED1 lights), plays on the pad, presses RESET and POWER, then the SD card springs out
+model = "models/systems/uzebox.glb"            # built by tools/console-models/uzebox.py: the Uzebox has no case of its own, so the Uzebox V1.2 kit's red board, measured from photographs, the kit's own controller in SNES P1; its focused clip slides the SD card out and back in, presses POWER (LED1 lights), plays on the controller, then presses RESET and POWER
 
 [systems.megaduck]
 model = "models/systems/megaduck.glb"          # built by tools/console-models/megaduck.py: Welback's Mega Duck WG-108, white, measured from photographs, standing; its focused clip drops a cartridge (a made-up game) into the bay in its back, slides the power knob on, shows the Mega Duck name and the game's title and plays it on B, A and the D-pad, then switches off and takes the cartridge out
 video = "videos/megaduck.mp4"                  # drawn by tools/console-models/megaduck_video.py: the display through the clip (the Mega Duck name, Flipside Pinball), played on its video material
 
 [systems.gamate]
-model = "models/systems/gamate.glb"            # built by tools/console-models/gamate.py: Bit Corporation's Gamate, dark grey with its yellow buttons, standing; its focused clip slides a card (a made-up game) down into its back, switches on, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
+model = "models/systems/gamate.glb"            # built by tools/console-models/gamate.py: Bit Corporation's Gamate, dark grey with its yellow keys, measured from scans and photographs, standing; its focused clip drops a card (a made-up game) into the bay in its back, slides the knob to ON, shows the console's start-up and the game's title and plays it on the D-pad, A and B, then switches off and takes the card out
+video = "videos/gamate.mp4"                    # drawn by tools/console-models/gamate_video.py: the display through the clip (the start-up, Sandstorm Lancer), played on its video material
 
 [systems.gmaster]
-model = "models/systems/gmaster.glb"           # built by tools/console-models/gmaster.py: Hartung's Game Master, slate grey under its glossy black band, standing; its focused clip drops a cartridge (a made-up game) into its back, shows the start-up screen and the game's title and plays it on its 64 x 64 dots, then takes the cartridge out
+model = "models/systems/gmaster.glb"           # built by tools/console-models/gmaster.py: Hartung's Game Master, slate grey under its glossy black band, measured from scans and photographs, standing; its focused clip drops a cartridge (a made-up game) into the bay in its back, slides the power switch to ON, slides in the game's title and plays it on its 64 x 64 dots with the D-pad, A and B, then switches off and takes the cartridge out
+video = "videos/gmaster.mp4"                   # drawn by tools/console-models/gmaster_video.py: the display through the clip (Gravel Kings), played on its video material
 
 [systems.gp32]
 model = "models/systems/gp32.glb"              # built by tools/console-models/gp32.py: Game Park's GP32, the white unit, standing; its focused clip drops a SmartMedia card (a made-up game) into the slot in its top, lights the power light, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
@@ -448,7 +450,8 @@ model = "models/systems/zmachine.glb"          # a 1980s terminal and a brass la
 
 # Built by tools/console-models/steam_deck.py: Steam has no hardware of its own, so the first Steam Deck.
 [systems.steam]
-model = "models/systems/steam.glb"             # the Steam Deck standing up, its grips and triggers measured from Valve's drawings; its focused clip picks it up, wakes it with STEAM, launches a made-up game from its library and plays it on the sticks, a trackpad and a trigger, then puts it down
+model = "models/systems/steam.glb"             # the Steam Deck standing up, its grips and triggers measured from Valve's drawings; its focused clip picks it up, wakes it with POWER, picks a made-up game with the left stick and A and plays it on the sticks, a trackpad and a trigger, then puts it down
+video = "videos/steam.mp4"                     # drawn by tools/console-models/steam_deck_video.py: the screen through the clip (SteamOS starting, its home, Titan Frame's page and its launch, then the game), played on the display's video material
 
 # Built by tools/console-models/emblems.py: the emblem made solid.
 [systems.doom]
@@ -555,64 +558,81 @@ model = "models/systems/sufami.glb"            # built by tools/console-models/s
 model = "models/systems/gc.glb"                # built by tools/console-models/gamecube.py: an indigo GameCube, its handle and its controller; its focused clip springs the lid open, drops a mini disc in, switches on and plays the controller, and later takes the disc out
 
 [systems.naomi]
-model = "models/systems/naomi.glb"             # built by tools/console-models/naomi.py: NAOMI is an arcade board, so a Sega candy cabinet with NAOMI on its marquee; its focused clip drops a coin in, presses START and plays, then shows NAOMI's logo again
+model = "models/systems/naomi.glb"            # built by tools/console-models/naomi.py: NAOMI is an arcade board, so Sega's NAOMI Universal Cabinet running it, its billboard Sega's own display card; its focused clip drops a coin in, presses START and plays on the stick and buttons, its screen playing the video: the start-up, a made-up game's title and its play
+video = "videos/naomi.mp4"                    # made by tools/console-models/naomi_video.py
 
 [systems.naomi2]
-model = "models/systems/naomi2.glb"            # built by tools/console-models/naomi.py: NAOMI's cabinet with NAOMI 2 on its marquee (the 2 in the O's orange); its focused clip drops a coin in, presses START and plays a made-up game, then shows NAOMI 2's logo again
+model = "models/systems/naomi2.glb"           # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI 2's mark in its left corner as on Sega's; its video starts up with NAOMI 2's logo
+video = "videos/naomi2.mp4"                   # made by tools/console-models/naomi_video.py
 
 [systems.naomigd]
-model = "models/systems/naomigd.glb"           # built by tools/console-models/naomi.py: NAOMI's cabinet with NAOMI over GD-ROM SYSTEM on its marquee, as on its discs, its start-up NOW LOADING; its focused clip drops a coin in, presses START and plays a made-up game, then shows the start-up again
-
-# The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
-# the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
-# coin in, presses START and plays, then shows the board's start-up again.
-[systems.cps]
-model = "models/systems/cps.glb"               # Capcom's Japanese BGS-25: white and blue, CAPCOM along its sides, Q-Sound speakers and a POP sign on its top
-
-[systems.cps1]
-model = "models/systems/cps1.glb"              # Capcom's first "Big Blue": blue sides, the hood over the screen, CP SYSTEM on its marquee
-
-[systems.cps2]
-model = "models/systems/cps2.glb"              # the Q-Sound "Big Blue": its marquee a lightbox on its top, the diamond-plate panel, the CAPCOM badge
-
-[systems.cps3]
-model = "models/systems/cps3.glb"              # Capcom's Impress: white, speakers and a POP sign on its top, the panel blue edged with pink
+model = "models/systems/naomigd.glb"          # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI GD-ROM SYSTEM's mark in its right corner as on Ikaruga's; its video loads the game from the disc first
+video = "videos/naomigd.mp4"                  # made by tools/console-models/naomi_video.py
 
 [systems.model2]
-model = "models/systems/model2.glb"            # a sit-down driving cabinet: the wheel, the shifter, the seat with its race number; its clip steers round the bends
+model = "models/systems/model2.glb"           # built by tools/console-models/model2.py: Model 2 is an arcade board, so Sega's twin sit-down driving cabinet, which its best known game, Daytona USA, came in; its focused clip puts a coin in for each seat, presses both STARTs and races on the two wheels and gear levers, its two screens playing the video: a made-up game's title and its race
+video = "videos/model2.mp4"                   # made by tools/console-models/model2_video.py, the two screens side by side
 
 [systems.model3]
-model = "models/systems/model3.glb"            # Sega's Blast City: white, the swoosh along its sides, MODEL 3 under its hood
+model = "models/systems/model3.glb"           # built by tools/console-models/model3.py: Model 3 is an arcade board, so Sega's Blast City, the cabinet made for it, running it; its focused clip drops a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
+video = "videos/model3.mp4"                   # made by tools/console-models/model3_video.py
+
+[systems.cps1]
+model = "models/systems/cps1.glb"             # built by tools/console-models/cps1.py: the CP System is an arcade board, so Capcom USA's first "Big Blue", the cabinet it sold Street Fighter II: Champion Edition in, running it; its focused clip puts a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
+video = "videos/cps1.mp4"                     # made by tools/console-models/cps1_video.py
+
+[systems.cps2]
+model = "models/systems/cps2.glb"             # built by tools/console-models/cps2.py: the CP System II is an arcade board, so Capcom USA's Q-Sound "Big Blue", its sign in a box of its own on a post, as on Super Street Fighter II's flyer, running it; its focused clip does as CPS-1's, its game a side-scrolling brawler
+video = "videos/cps2.mp4"                     # made by tools/console-models/cps2_video.py
+
+[systems.cps]
+model = "models/systems/cps.glb"              # built by tools/console-models/cps.py: the whole CP System family, so a Japanese cabinet Capcom sold for it, the pink Mini Cute of 1991 with CAPCOM down its sides, running it; its focused clip puts a coin in, presses START and plays on the stick and buttons, its screen playing the video: a made-up ninja game's title and its play
+video = "videos/cps.mp4"                      # made by tools/console-models/cps_video.py
+
+[systems.cps3]
+model = "models/systems/cps3.glb"             # built by tools/console-models/cps3.py: the CP System III is an arcade board, so Capcom's Impress of 1996, whose flyer shows the board's first game on its screen, running it; its focused clip does as CPS-1's, its game a duel of swords
+video = "videos/cps3.mp4"                     # made by tools/console-models/cps3_video.py
 
 [systems.stv]
-model = "models/systems/stv.glb"               # Sega's Versus City: two cabinets back to back under a roof with WINNER on it
+model = "models/systems/stv.glb"               # built by tools/console-models/stv.py: the ST-V is an arcade board, so Sega's Astro City of 1993, the best known of Sega's cabinets that take it, running it; its focused clip does as CPS-1's, its game a puzzle of falling jewels
+video = "videos/stv.mp4"                      # made by tools/console-models/stv_video.py
 
 [systems.atomiswave]
-model = "models/systems/atomiswave.glb"        # Sammy's Atomiswave cabinet: its hood out to the lit marquee, the green band down its sides
+model = "models/systems/atomiswave.glb"        # built by tools/console-models/atomiswave.py: the Atomiswave is an arcade board, so Sammy's own Atomiswave SD cabinet of 2003, running it; its focused clip does as CPS-1's, its game a run and gun
+video = "videos/atomiswave.mp4"               # made by tools/console-models/atomiswave_video.py
 
+# The other arcade systems: each the cabinet its games are remembered in, with a made-up game on its screen.
 [systems.triforce]
-model = "models/systems/triforce.glb"          # a sit-down kart racer: speaker rings beside the screen, a bucket seat on a checkered base
+model = "models/systems/triforce.glb"          # built by tools/console-models/triforce.py: the Triforce is an arcade board, so Sega's blue cockpit of 2003, the Deluxe cabinet of its best known game, F-Zero AX, with a made-up game in it; its focused clip puts a coin in, presses START and races, the seat swinging with the wheel
+video = "videos/triforce.mp4"                 # made by tools/console-models/triforce_video.py
 
 [systems.daphne]
-model = "models/systems/daphne.glb"            # a laserdisc game's black cabinet: its LED scores, a dragon up its side, a made-up animated game on its screen
+model = "models/systems/daphne.glb"            # built by tools/console-models/daphne.py: the cabinet everyone knows laserdisc games by, Cinematronics's black Dragon's Lair upright of 1983, with a made-up cartoon game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/daphne.mp4"                    # made by tools/console-models/daphne_video.py
 
 [systems.arcade]
-model = "models/systems/arcade.glb"            # a classic upright of the early 1980s, its made-up game's side art: a cat burglar in a museum
+model = "models/systems/arcade.glb"            # built by tools/console-models/arcade_midway.py: the cabinet people picture first, Midway's yellow Pac-Man upright of 1980, with a made-up game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/arcade.mp4"                    # made by tools/console-models/arcade_midway_video.py
 
 [systems.mame]
-model = "models/systems/mame.glb"              # the classic upright again, black with yellow trim, its made-up game's bees up its side
+model = "models/systems/mame.glb"              # built by tools/console-models/mame.py: MAME plays every arcade game, so another famous cabinet, Nintendo's sky blue Donkey Kong upright of 1981, with a made-up game in it; its focused clip puts a coin in, presses START and plays
+video = "videos/mame.mp4"                      # made by tools/console-models/mame_video.py
 
 [systems.fbneo]
-model = "models/systems/fbneo.glb"             # a red four-game cabinet, its marquee the four games' own
+model = "models/systems/fbneo.glb"             # built by tools/console-models/fbneo.py: SNK's red Neo Geo MVS upright with four games, the "Big Red", a made-up one on its screen; its focused clip puts a coin in, presses START and plays
+video = "videos/fbneo.mp4"                     # made by tools/console-models/fbneo_video.py
 
 [systems.consolearcade]
-model = "models/systems/consolearcade.glb"     # a twin-monitor cabinet: the game menu and the time left over a made-up Mega Drive game
+model = "models/systems/consolearcade.glb"     # built by tools/console-models/consolearcade.py: every arcade board made from a home console, so Nintendo's PlayChoice-10 upright of 1986, which plays the NES's own games, its menu on the upper screen and a made-up game on the lower; its focused clip puts a coin in, chooses the game and plays it
+video = "videos/consolearcade.mp4"             # made by tools/console-models/consolearcade_video.py
 
 [systems.pcarcade]
-model = "models/systems/pcarcade.glb"          # Taito's Vewlix: black, a white slash down its sides, a widescreen LCD under the red header
+model = "models/systems/pcarcade.glb"          # built by tools/console-models/pcarcade.py: every arcade board made from a PC, so Sega's Lindbergh Universal cabinet of 2006, a widescreen monitor in an aluminium frame under a lit board; its focused clip puts a coin in, presses START and plays a music game
+video = "videos/pcarcade.mp4"                  # made by tools/console-models/pcarcade_video.py
 
 [systems.type-x]
-model = "models/systems/type-x.glb"            # built by tools/console-models/arcade.py (card typex, its file renamed): Taito's Egret II, white, its hood's magenta marquee and side stripes, a POP sign on the hood, a made-up vertical shooter on its turned monitor
+model = "models/systems/type-x.glb"            # built by tools/console-models/typex.py: the Type X is an arcade board, so Taito's red Vewlix F of 2007, the widescreen cabinet its fights are remembered in, running it; its focused clip puts a coin in, presses START and plays
+video = "videos/type-x.mp4"                    # made by tools/console-models/typex_video.py
 
 [systems.n64]
 model = "models/systems/n64.glb"               # built by tools/console-models/n64.py: the console and its controller; its focused clip drops a cartridge in through the dust flaps, slides POWER on, swings the stick and presses the buttons, and later takes the cartridge out

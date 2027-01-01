@@ -22,10 +22,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import arduboy_layout as L  # noqa: E402
 import screens_print as S  # noqa: E402
 from retro_pc_print import rgb, shade  # noqa: E402
-from uzebox_print import rotated_text  # noqa: E402
 from windows_pc_print import FONTS, Region  # noqa: E402
 
 C = {name: rgb(hex_) for name, hex_ in L.COLOURS.items()}
+
+
+def rotated_text(reg, text, font, size, x, y, fill, angle):
+    """Text turned angle degrees anticlockwise, its middle at (x, y)."""
+    f = ImageFont.truetype(FONTS + font, max(1, round(size * reg.sx)))
+    l, t, r, b = f.getbbox(text)
+    tile = Image.new("RGBA", (r - l + 8, b - t + 8), (0, 0, 0, 0))
+    ImageDraw.Draw(tile).text((4 - l, 4 - t), text, font=f, fill=fill)
+    tile = tile.rotate(angle, expand=True, resample=Image.BICUBIC)
+    px, py = reg.p(x, y)
+    reg.img.alpha_composite(tile, (round(px - tile.width / 2), round(py - tile.height / 2)))
 
 
 def face():

@@ -1,6 +1,6 @@
 """Screens from tools/made-up-games's games (made up: no real game's art) for the console theme's later cards'
 televisions, monitors and handhelds: a game's title and two frames of play at a machine's own resolution and, where it
-has one, in its own palette. Shared by the cards' print scripts; the game is arcade_print.Game (its logo, its
+has one, in its own palette. Shared by the cards' print scripts; the game is made_up_game.Game (its logo, its
 screenshot, a second frame rendered from its painting), the palette devices_print.reduced()'s. Run with the system
 Python (Pillow, numpy, scipy).
 """
@@ -11,7 +11,7 @@ import sys
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from arcade_print import Game  # noqa: E402
+from made_up_game import Game  # noqa: E402
 from devices_print import reduced  # noqa: E402
 from vic20_print import chars  # noqa: E402
 
@@ -48,7 +48,7 @@ def title(game, size, palette=None, prompt="PRESS START", ink=(255, 255, 255), d
 
 
 def play(game, size, palette=None, pan=0.35):
-    """Two frames of play: the game's screenshot, and its playfield panned by pan (arcade_print.Game.frame)."""
+    """Two frames of play: the game's screenshot, and its playfield panned by pan (made_up_game.Game.frame)."""
     return native(game.shot, size, palette), native(game.frame(pan), size, palette)
 
 

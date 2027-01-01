@@ -1,30 +1,26 @@
-"""The console theme's NAOMI, NAOMI 2 and NAOMI GD-ROM system models (godot/themes/console/models/systems/naomi.glb,
-naomi2.glb and naomigd.glb): a Sega candy cabinet running each.
+"""The console theme's NAOMI, NAOMI 2 and NAOMI GD-ROM cards (godot/themes/console/models/systems/naomi.glb, naomi2.glb, naomigd.glb): Sega's
+NAOMI Universal Cabinet running each.
 
-NAOMI is an arcade board, played in cabinets (naomi_layout.py): its card is a white candy cabinet, NAOMI on its marquee;
-NAOMI 2's and NAOMI GD-ROM's are the same cabinet with their own marquees, start-ups and games (naomi_layout.KINDS).
-The cabinet is its side outline extruded across its width; the screen's recess is cut into the bezel's slope (its black
-surround), the CRT's curved glass set in it. The control panel's top carries its overlay, the two joysticks (ball tops),
-the buttons and the coin plate; the lower cabinet's front its coin doors, the kick plate at its foot. The printing is two
-textures drawn by naomi_print.py: the marquee, the speaker panel, the control panel's overlay, the lower front and
-swatches; and the screens.
+naomi_layout.py has the cabinet's measurements and the clip's timing, naomi_print.py draws the printing. Two leaning rails (each with its white
+leg inside it) hold the monitor's housing, the control panel and its brackets; behind them are the monitor's dark cover and, on the floor, the
+white box with the board and the coins; the billboard stands on top, over the lamp. The three cards differ in the billboard, the instruction card
+and the start-up on the screen, as the real cabinets did.
 
-A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right side towards the viewer, a
-little from above; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the set; the
-set holding the screens over the glass (the game's title, two frames of play), shrunk to nothing so at rest the glass
-shows NAOMI's logo, the coin (waiting over the coin slot, shrunk to nothing), the 1P stick, two of its buttons and the
-1P START button with its light.
+The tube is the material `video`: while the card is focused the launcher plays the theme's video for it there (videos/<kind>.mp4, drawn by
+naomi_video.py), starting it again each time the clip loops (A6 Card videos); otherwise it shows its own texture, the board's start-up.
 
-The `focused` clip (8 s, looping) plays a credit: a coin drops into the slot, CREDIT 1 and PRESS START come up with
-START flashing; START is pressed and the game plays, the stick waggling and the buttons firing; then back to the logo.
+A node tree: a root (the turn to a three-quarter view from the cabinet's right, where the coins go in, then the model spec's fit) holding the
+set, and in it the 1P stick, its first two buttons, 1P START and the coin. The `focused` clip (12 s, looping): the title comes up, a coin drops
+into the coin guide, START is pressed, and the game plays to the stick and the buttons; then the start-up is back.
 
-Six materials (case, dark, metal, print, glass, button) and two textures, within the system model budget. Run from the
-repo root:
+Five materials (case, rail, gloss, lit, video) and two textures, within the system model budget. Run from the repo root:
 
     python tools/console-models/naomi_print.py naomi artifacts/made-up-games artifacts/naomi
     blender -b --factory-startup --python tools/console-models/naomi.py -- artifacts/naomi naomi godot/themes/console/models/systems/naomi.glb
+    blender -b --factory-startup --python tools/console-models/naomi_game.py -- artifacts/made-up-games artifacts/naomi/play
+    python tools/console-models/naomi_video.py naomi artifacts/made-up-games artifacts/naomi/play godot/themes/console/videos/naomi.mp4
 
-and the same with naomi2 and naomigd.
+and the same, but for the game's frames, with naomi2 and naomigd.
 """
 
 import math
@@ -32,276 +28,237 @@ import os
 import sys
 
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import naomi_layout as L  # noqa: E402
-from amiga import curved, paint, rounded, solid  # noqa: E402
-from clip import HIDDEN, Pose, back_out, ease_in, key, phase, smooth  # noqa: E402
-from mega_drive_cartridge import bevel, boolean, box, export, join, material, prism_x, triangles  # noqa: E402
+from amiga import paint, solid  # noqa: E402
+from arcade_kit import pressed  # noqa: E402
+from arcade_kit_build import Parts, alight, bevelled, diced, dropped, smoothed, trimmed  # noqa: E402
+from card import finish  # noqa: E402
+from clip import Pose  # noqa: E402
+from mega_drive_cartridge import boolean, box, join, material, prism_x  # noqa: E402
+from relief import lathe, shade  # noqa: E402
 
-TILT_YAW = -28.0     # degrees about the vertical: the right side comes towards the viewer
-TILT_PITCH = 12.0    # degrees about the horizontal: seen a little from above
-ROUGHNESS = dict(case=0.45, dark=0.6, metal=0.3, print=0.4, glass=0.1, button=0.35)
-
-# The bezel's frame (x across, s up the slope from its foot, h out of it) and the control panel's (x, v back along its
-# top from its front edge, h up out of it).
-BEZEL_FRAME = Matrix.Translation((0.0, *L.BEZEL[0])) @ Matrix.Rotation(math.radians(L.bezel_angle()), 4, "X")
-PANEL_ANGLE = math.atan2(L.PANEL[1][1] - L.PANEL[0][1], L.PANEL[1][0] - L.PANEL[0][0])
-PANEL_FRAME = Matrix.Translation((0.0, *L.PANEL[0])) @ Matrix.Rotation(PANEL_ANGLE, 4, "X")
-GLASS_TURN = Matrix.Rotation(math.radians(L.bezel_angle() - 90.0), 4, "X")   # a screen facing -y onto the slope
-
-
-def atlas_uv(region, w, h):
-    rx, ry, rw, rh = region
-    return lambda a, b: ((rx + a / w * rw) / L.ATLAS, 1 - (ry + b / h * rh) / L.ATLAS)
+TILT_YAW = -27.0      # degrees about the vertical: the cabinet's right side comes towards the viewer
+TILT_PITCH = 15.0     # degrees about the horizontal: seen a little from above
+ROUGHNESS = dict(case=0.6, rail=0.45, gloss=0.35, lit=0.9, video=0.6)     # the lit parts catch no reflection of the launcher's sky
+P = Parts(L)
+SLOPE_TURN = Matrix.Rotation(math.radians(-L.slope_angle()), 4, "X")
 
 
-def swatch(name):
-    x, y = L.SWATCHES[name]
-    return lambda co: (x / L.ATLAS, 1 - y / L.ATLAS)
+# ---- Painting --------------------------------------------------------------------------------------------------------------
+
+def along(s, h=0.0):
+    """The point (y, z) s up the monitor's slope and h out of it."""
+    y, z = L.slope_point(s)
+    a = math.radians(L.slope_angle())
+    return (y - h * math.cos(a), z + h * math.sin(a))
 
 
-def painted(obj, m, name):
-    paint(obj, m["print"], swatch(name), lambda c, n, _name: True)
-    return obj
+def up_slope(co):
+    (y0, z0), _ = L.SLOPE
+    a = math.radians(L.slope_angle())
+    return (co.x, (co.y - y0) * math.sin(a) + (co.z - z0) * math.cos(a))
 
 
-def circle(cx, cy, r, n=24):
-    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+# ---- The set ---------------------------------------------------------------------------------------------------------------
+
+def monitor(m):
+    """The monitor's housing, its front following the slope, with the opening for the tube; the speakers under it; its dark cover behind."""
+    h, s = L.HOUSING, L.SCREEN
+    outline = [along(h["foot"] + (638.0 - h["foot"]) * k / 12) for k in range(13)] + h["top"] + h["back"]
+    body = bevelled(prism_x("housing", outline, -h["x"], h["x"], m["case"]), 9.0, segments=2, angle=50.0)
+    top = [(s["x"] * (1 - 2 * k / 12), s["s"][1] + s["arch"] * (1 - (1 - 2 * k / 12) ** 2)) for k in range(13)]
+    hole = [(-s["x"], s["s"][0]), (s["x"], s["s"][0])] + top
+    cut = material("cut", "#FFFFFF", 0.9)
+    boolean(body, solid("opening", [[(x, *along(v, d)) for x, v in hole] for d in (-s["depth"] - 30.0, 40.0)], cut))
+    diced(body, 70.0, "xz")
+    P.plain(body, m["case"], "white", lambda c, n, kind: kind == "case")
+    front = P.view("monitor", up_slope)
+    paint(body, m["case"], front, lambda c, n, kind: kind == "case" and n.y < -0.6 and c.z < L.LAMP["z"][0] - 4)
+    trimmed(P.plain(body, m["case"], "well", lambda c, n, kind: kind == "cut"))
+
+    sp = L.SPEAKERS
+    low, high = along(sp["s"][0], -sp["back"]), along(sp["s"][1] + 6.0, -sp["back"])
+    speakers = diced(prism_x("speakers", [low, high, (high[0] + 30.0, high[1]), (low[0] + 30.0, low[1])], -h["x"] + 4.0, h["x"] - 4.0, m["case"]), 60.0, "x")
+    P.plain(speakers, m["case"], "white")
+    paint(speakers, m["case"], front, lambda c, n, kind: n.y < -0.6)
+
+    collar = P.plain(bevelled(prism_x("collar", L.COLLAR["outline"], -L.COLLAR["x"], L.COLLAR["x"], m["case"]), 8.0), m["case"], "collar")
+    near, far, t = L.TUB["near"], L.TUB["far"], L.TUB
+    (ya, za), (yb, zb) = near
+    n = math.hypot(yb - ya, zb - za)
+    side = [near[0]] + far + [near[1]]
+    half = [t["front"] - (t["front"] - t["back"]) * min(1.0, max(0.0, ((y - ya) * (za - zb) - (z - za) * (ya - yb)) / n / 248.0)) for y, z in side]
+    tub = bevelled(solid("tub", [[(k * w, y, z) for w, (y, z) in zip(half, side)] for k in (-1, 1)], m["case"]), 16.0, segments=2)
+    diced(P.plain(tub, m["case"], "tub"), 90.0)
+    paint(tub, m["case"], P.view("side", lambda co: (co.y, co.z)), lambda c, n, kind: abs(n.x) > 0.9)
+    return [body, speakers, collar, tub]
 
 
-def in_frame(name, frame, outline, h0, h1, mat):
-    """A solid from an (x, s) outline in a frame, from h0 to h1 off it."""
-    return solid(name, [[frame @ Vector((x, s, h)) for x, s in outline] for h in (h0, h1)], mat)
+def lit(m):
+    """The lamp, and the billboard over it: both light up."""
+    lamp = solid("lamp", [[(x, y + k * L.LAMP["lean"], L.LAMP["z"][k]) for x, y in L.LAMP["plan"]] for k in (0, 1)], m["lit"])
+    paint(lamp, m["lit"], P.view("lamp", lambda co: (co.x, co.z)), lambda c, n, kind: True)
+    b = L.BILLBOARD
+    foot, top, high = b["outer"]
+    (y0, z0), a = b["foot"], math.radians(b["lean"])
+
+    def sheet(inset, back):
+        w0, w1, h = foot - inset, top - inset, high - inset
+        points = [(-w0, inset), (w0, inset), (w0 - (w0 - w1) * 0.5 + 6.0, h * 0.5), (w1 + 4.0, h - 22.0), (w1 - 5.0, h - 6.0), (w1 - 24.0, h)]
+        points += [(-x, v) for x, v in reversed(points[2:])]
+        return [(x, y0 + v * math.sin(a) + back * math.cos(a), z0 + v * math.cos(a) - back * math.sin(a)) for x, v in points]
+    board = solid("billboard", [sheet(7.0, 0.0), sheet(0.0, 8.0), sheet(0.0, b["depth"] - 6.0), sheet(6.0, b["depth"])], m["case"])
+    P.plain(board, m["case"], "white")
+    front = P.view("billboard", lambda co: (co.x, (co.y - y0) * math.sin(a) + (co.z - z0) * math.cos(a)))
+    paint(board, m["lit"], front, lambda c, n, kind: n.y < -0.9)
+    return [lamp, board]
 
 
-def slanted_uv(region, top, foot, width):
-    """UVs for a sloping face from top to foot ((y, z) each), width across: a, across from the left; b, down it."""
-    (y0, z0), (y1, z1) = top, foot
-    length = math.hypot(y1 - y0, z1 - z0)
-    uv = atlas_uv(region, width, length)
-
-    def of(co):
-        b = ((co.y - y0) * (y1 - y0) + (co.z - z0) * (z1 - z0)) / length
-        return uv(co.x + width / 2, b)
-    return of
-
-
-# ---- The cabinet -----------------------------------------------------------------------------------------------------
-
-def cabinet(m):
-    """The cabinet: its outline across its width, the screen's recess, the printed faces."""
-    w = L.WIDTH
-    body = prism_x("naomi", L.profile(), -w / 2, w / 2, m["case"])
-    bevel(body, 8.0, segments=3)
-    s = L.SCREEN
-    (x0, x1), (s0, s1) = s["x"], s["s"]
-    recess = in_frame("recess", BEZEL_FRAME, rounded(0.0, (s0 + s1) / 2, x1 - x0, s1 - s0, 16.0, 4), -s["depth"],
-                      30.0, m["dark"])
-    boolean(body, recess)
-    # The bezel's black surround: the slope's face round the recess.
-    surround = in_frame("surround", BEZEL_FRAME, rounded(0.0, L.bezel_length() / 2, w - 70.0, L.bezel_length() - 10.0,
-                                                         20.0, 4), -1.0, 1.5, m["dark"])
-    boolean(surround, in_frame("hole", BEZEL_FRAME, rounded(0.0, (s0 + s1) / 2, x1 - x0, s1 - s0, 16.0, 4), -5.0,
-                               5.0, m["dark"]))
-    width = w - 50.0
-    paint(body, m["print"], slanted_uv(L.REGIONS["marquee"], *L.MARQUEE, width),
-          lambda c, n, name: name == "case" and n.y < -0.5 and c.z > L.MARQUEE[1][1] - 1.0 and abs(c.x) < width / 2)
-    paint(body, m["print"], slanted_uv(L.REGIONS["speakers"], *L.SPEAKERS, width),
-          lambda c, n, name: name == "case" and n.y < -0.4 and n.z < 0.0 and L.SPEAKERS[1][1] - 1.0 < c.z
-          < L.SPEAKERS[0][1] + 1.0 and abs(c.x) < width / 2)
-    panel = atlas_uv(L.REGIONS["panel"], w, L.PANEL_DEPTH)
-    paint(body, m["print"], lambda co: panel(co.x + w / 2, L.PANEL_DEPTH - co.y),
-          lambda c, n, name: name == "case" and n.z > 0.9 and c.z < 840.0)
-    front = atlas_uv(L.REGIONS["front"], w, 700.0)
-    paint(body, m["print"], lambda co: front(co.x + w / 2, 700.0 - co.z),
-          lambda c, n, name: name == "case" and n.y < -0.9 and c.z < 700.0 and abs(c.y - L.LOWER_Y) < 1.0)
-    k = L.KICK
-    kick = box("kick", -w / 2 + 6.0, w / 2 - 6.0, L.LOWER_Y - k["out"], L.LOWER_Y + 2.0, *k["z"], m["metal"])
-    glass = curved("glass", *s["glass"], s["bulge"], atlas_uv(L.MEDIA_REGIONS["boot"], 1.0, 1.0), m["glass"], 12, 9)
-    glass.data.transform(Matrix.Translation(BEZEL_FRAME @ Vector((0.0, s["middle"], -s["depth"] + 16.0))) @ GLASS_TURN)
-    return [body, surround, kick, glass]
-
-
-def controls(m):
-    """The control panel's fixed parts: the 2P stick, the buttons but the ones the clip presses, 2P START, the coin
-    plate."""
+def rails(m):
+    """The two silver rails with their lettering, and the white legs inside them."""
     parts = []
-    b = L.BUTTONS
-    for k, (x, v) in enumerate(b["p1"]):
-        if k in (0, 1):
-            continue
-        parts.append(button("p1", x, v, "green", m))
-    for x, v in b["p2"]:
-        parts.append(button("p2", x, v, "pink", m))
-    parts.append(button("start2", *b["start"][1], "yellow", m))
-    shaft, ball = stick(m)
-    paint(ball, m["print"], swatch("pink"), lambda c, n, name: True)
-    for part in (shaft, ball):
-        part.data.transform(PANEL_FRAME @ Matrix.Translation((*L.STICKS["p2"], 0.0)))
-        parts.append(part)
-    cx, cv = L.COIN["at"]
-    pw, pd = L.COIN["plate"]
-    plate = painted(in_frame("coin_plate", PANEL_FRAME, rounded(cx, cv, pw, pd, 5.0, 3), -1.0, 4.0, m["print"]), m,
-                    "metal")
-    sw, sd = L.COIN["slot"]
-    boolean(plate, in_frame("slot", PANEL_FRAME, [(cx - sw / 2, cv - sd / 2), (cx + sw / 2, cv - sd / 2),
-                                                  (cx + sw / 2, cv + sd / 2), (cx - sw / 2, cv + sd / 2)], 1.0, 8.0,
-                            m["dark"]))
-    parts.append(plate)
+    n = math.hypot(1.0, L.LEAN)
+    foot_y, foot_z = L.RAIL_OUTLINE[0]
+
+    def place(co):                                             # along the rail from its foot, and back from its front edge
+        return ((co.y - foot_y) * L.LEAN + (co.z - foot_z)) / n, ((co.y - foot_y) - (co.z - foot_z) * L.LEAN) / n
+    for side in (-1, 1):
+        x0, x1 = sorted(side * x for x in L.RAIL["x"])
+        rail = diced(prism_x("rail", L.RAIL_OUTLINE, x0, x1, m["rail"]), 110.0, "z")
+        P.plain(rail, m["rail"], "rail")
+        face = (lambda co: (place(co)[0], 117.0 - place(co)[1])) if side > 0 else place
+        paint(rail, m["rail"], P.view("rail" if side > 0 else "rail_left", face), lambda c, n, kind: side * n.x > 0.9)
+        P.plain(rail, m["rail"], "cap", lambda c, n, kind: abs(n.x) < 0.9 and place(c)[0] < L.RAIL["cap"] - 20.0)
+        x0, x1 = sorted(side * x for x in L.LEG["x"])
+        leg = diced(prism_x("leg", L.LEG["outline"], x0, x1, m["case"]), 70.0, "z")
+        x0, x1 = sorted(side * x for x in L.CHEEK["x"])
+        (low, high), front, deep = L.CHEEK["z"], L.CHEEK["front"], L.CHEEK["deep"]
+        edge = [(L.rail_front(z) + back, z) for z, back in ((low, front), (low, deep), (high, deep), (high, front))]
+        cheek = P.plain(diced(prism_x("cheek", edge, x0, x1, m["case"]), 110.0, "z"), m["case"], "white")
+        parts += [rail, P.plain(leg, m["case"], "white"), cheek]
     return parts
 
 
-def button(name, x, v, colour, m):
-    r, h = L.BUTTONS["r"], L.BUTTONS["height"]
-    part = in_frame(name, PANEL_FRAME, circle(x, v, r, 24), -2.0, h, m["print"])
-    bevel(part, 1.6, segments=2)            # before painting: a bevel interpolates UVs, a float's last bit varying
-    return painted(part, m, colour)
+def control_panel(m):
+    """The control panel: its moulding, the brackets under it, the coin plate and guide; the sticks' washers and the fixed stick and buttons."""
+    shell = solid("panel", [[(x, y, z) for x, y in L.panel_outline(inset)] for z, inset in L.PANEL_RINGS], m["case"])
+    diced(shell, 60.0, "xy")
+    P.plain(shell, m["case"], "white")
+    P.plain(shell, m["case"], "shade", lambda c, n, kind: c.z < L.PANEL_SPLIT)
+    above = P.view("panel", lambda co: (co.x, co.y))
+    paint(shell, m["case"], above, lambda c, n, kind: n.z > 0.95)
+    parts = [shell]
+    for x0, x1 in (L.BRACKET["left"], L.BRACKET["right"]):
+        bracket = bevelled(prism_x("bracket", L.BRACKET["outline"], x0, x1, m["case"]), 7.0)
+        if x0 > 0:
+            h0, h1, z0, z1 = L.BRACKET["hole"]
+            boolean(bracket, box("return", h0, h1, 120.0, 232.0, z0, z1, material("cut2", "#FFFFFF", 0.9)))
+        P.plain(bracket, m["case"], "white", lambda c, n, kind: kind == "case")
+        parts.append(trimmed(P.plain(bracket, m["case"], "well", lambda c, n, kind: kind == "cut2")))
+    c = L.COIN
+    plate = bevelled(solid("plate", [[(x, y, z) for x, y in c["plate"]] for z in (L.TOP - 2.0, L.TOP + c["high"])], m["case"]), 2.0)
+    P.plain(plate, m["case"], "white")
+    paint(plate, m["case"], above, lambda p, n, kind: n.z > 0.95)
+    gx, gy = c["guide"]
+    long, tall = c["r"]
+    arch = [(gy - long * math.cos(math.pi * k / 12), L.TOP + c["high"] + tall * math.sin(math.pi * k / 12)) for k in range(13)]
+    guide = bevelled(prism_x("guide", arch, gx - c["width"] / 2, gx + c["width"] / 2, m["gloss"]), 5.0, segments=2, angle=50.0)
+    cut = box("slot", gx - c["slot"] / 2, gx + c["slot"] / 2, gy - long - 5.0, gy + 4.0, L.TOP + 14.0, L.TOP + 80.0, material("cut3", "#FFFFFF", 0.9))
+    boolean(guide, cut)
+    P.plain(guide, m["gloss"], "guide", lambda p, n, kind: kind == "gloss")
+    trimmed(P.plain(guide, m["gloss"], "black", lambda p, n, kind: kind == "cut3"))
+    up = L.TOP + c["high"]
+    parts += [plate, smoothed(guide), P.rod("push", (*c["push"], up), 7.0, 5.0, m["rail"], "steel"), P.rod("lock", (*c["lock"], up), 9.0, 7.0, m["rail"], "steel")]
+    for who in ("p1", "p2"):
+        parts.append(P.rod("washer", (*L.STICKS[who], L.TOP), L.STICKS["washer"], 3.0, m["case"], "rubber", n=24))
+        for x, y in L.BUTTONS[who]:
+            parts.append(P.rim(m, x, y, L.BUTTONS["rim"], "redrim" if who == "p1" else "bluerim"))
+        parts += [P.cap(m, x, y, L.BUTTONS["cap"], "red" if who == "p1" else "blue") for x, y in L.BUTTONS[who][2 if who == "p1" else 0:]]
+    for x, y in L.BUTTONS["start"]:
+        parts.append(P.rim(m, x, y, L.BUTTONS["start_rim"], "yellowrim"))
+    parts.append(P.cap(m, *L.BUTTONS["start"][1], L.BUTTONS["start_cap"], "yellow"))
+    lever = P.stick(m, "blue")
+    lever.data.transform(Matrix.Translation((*L.STICKS["p2"], L.TOP - L.STICKS["pivot"])))
+    return parts + [lever]
 
 
-def stick(m):
-    """A joystick, its foot at its origin: the shaft and the ball top."""
-    r, length = L.STICKS["shaft"]
-    shaft = solid("shaft", [[(x, y, z) for x, y in circle(0.0, 0.0, r, 12)] for z in (-2.0, length)], m["dark"])
-    br = L.STICKS["ball"]
-    ball = solid("ball", [[(br * math.cos(math.radians(lat)) * math.cos(2 * math.pi * k / 20),
-                            br * math.cos(math.radians(lat)) * math.sin(2 * math.pi * k / 20),
-                            length + br * 0.8 + br * math.sin(math.radians(lat))) for k in range(20)]
-                          for lat in range(-80, 81, 20)], m["button"])
-    for poly in ball.data.polygons:
-        poly.use_smooth = True
-    return shaft, ball
+def floor_box(m):
+    """The white box behind, with its two doors, the coin chute standing on it, and what the cabinet stands on."""
+    b = L.BOX
+    body = diced(bevelled(prism_x("box", b["outline"], -b["x"], b["x"], m["case"]), 5.0), 70.0)
+    P.plain(body, m["case"], "white")
+    paint(body, m["case"], P.view("front", lambda co: (co.x, co.z)), lambda c, n, kind: n.y < -0.95)
+    paint(body, m["case"], P.view("lid", lambda co: (co.x, co.y)), lambda c, n, kind: n.z > 0.9)
+    paint(body, m["case"], P.view("flank", lambda co: (co.y, co.z)), lambda c, n, kind: abs(n.x) > 0.95)
+    parts = [body]
+    for side in (-1, 1):
+        parts.append(P.rod("foot", (side * L.FEET["front"][0], L.FEET["front"][1], 1.0), 17.0, 12.0, m["case"], "rubber"))
+        parts.append(P.rod("stem", (side * L.FEET["front"][0], L.FEET["front"][1], 10.0), 7.0, 30.0, m["rail"], "steel"))
+        wheel = lathe("caster", [(0.01, -11.0), (22.0, -11.0), (24.0, -8.0), (24.0, 8.0), (22.0, 11.0), (0.0, 11.0)], m["case"], 18)
+        wheel.data.transform(Matrix.Translation((side * L.FEET["back"][0], L.FEET["back"][1], 24.0)) @ Matrix.Rotation(math.radians(90.0), 4, "Y"))
+        parts.append(smoothed(P.plain(wheel, m["case"], "rubber")))
+    y0, z0 = L.BOX["outline"][4]
+    c = L.CHUTE
+    line = [(y0 + 2.0 + L.LEAN * (z - z0), z) for z in c["z"]]
+    chute = prism_x("chute", line + [(y + c["depth"], z) for y, z in reversed(line)], *c["x"], m["case"])
+    parts.append(P.plain(diced(chute, 60.0, "z"), m["case"], "white"))
+    return parts
 
 
-# ---- The moving parts ------------------------------------------------------------------------------------------------
+def locks(m):
+    """The doors' locks."""
+    return [P.rod("lock", (x, L.BOX["outline"][0][0], z), 9.0, 6.0, m["rail"], "steel", Matrix.Rotation(math.radians(90.0), 4, "X")) for x, z in L.LOCKS]
+
+
+# ---- The moving parts, and the clip ----------------------------------------------------------------------------------------
 
 def moving(m):
-    """The 1P stick, its first two buttons, 1P START and its light, the coin; each its origin where it moves from."""
-    parts = {}
-    shaft, ball = stick(m)
-    lever = join([shaft, ball], "stick")
-    paint(lever, m["print"], swatch("green"), lambda c, n, name: name == "button")
-    turn = PANEL_FRAME.to_3x3().to_4x4()
-    lever.data.transform(turn)
-    parts["stick"] = (lever, PANEL_FRAME @ Vector((*L.STICKS["p1"], 0.0)))
-    for k in (0, 1):
-        x, v = L.BUTTONS["p1"][k]
-        b = button(f"button{k + 1}", 0.0, 0.0, "green", m)
-        b.data.transform(Matrix.Translation(-(PANEL_FRAME @ Vector((0.0, 0.0, 0.0)))))
-        parts[f"button{k + 1}"] = (b, PANEL_FRAME @ Vector((x, v, 0.0)))
-    x, v = L.BUTTONS["start"][0]
-    start = button("start", 0.0, 0.0, "yellow", m)
-    start.data.transform(Matrix.Translation(-(PANEL_FRAME @ Vector((0.0, 0.0, 0.0)))))
-    parts["start"] = (start, PANEL_FRAME @ Vector((x, v, 0.0)))
-    lit = button("start_light", 0.0, 0.0, "yellow_lit", m)
-    lit.data.transform(Matrix.Translation(-(PANEL_FRAME @ Vector((0.0, 0.0, 0.0)))))
-    lit.data.transform(Matrix.Scale(1.04, 4))
-    parts["start_light"] = (lit, PANEL_FRAME @ Vector((x, v, 0.4)))
-    coin = painted(solid("coin", [[(xx, yy, zz) for xx, zz in circle(0.0, 0.0, 11.0, 20)] for yy in (-1.0, 1.0)],
-                         m["print"]), m, "coin")
-    coin.data.transform(Matrix.Rotation(math.radians(90.0), 4, "Z"))     # on edge, along the slot
-    cx, cv = L.COIN["at"]
-    parts["coin"] = (coin, PANEL_FRAME @ Vector((cx, cv, 4.0)))
+    """The 1P stick, its first two buttons, 1P START and the coin: each with the place it moves from."""
+    parts = {"stick": (P.stick(m, "red"), (*L.STICKS["p1"], L.TOP - L.STICKS["pivot"]))}
+    for name, (x, y), r, colour in (("gun", L.BUTTONS["p1"][0], L.BUTTONS["cap"], "red"), ("missile", L.BUTTONS["p1"][1], L.BUTTONS["cap"], "red"),
+                                    ("start", L.BUTTONS["start"][0], L.BUTTONS["start_cap"], "yellow")):
+        button = P.cap(m, 0.0, 0.0, r, colour)
+        button.data.transform(Matrix.Translation((0.0, 0.0, -L.TOP)))
+        parts[name] = (button, (x, y, L.TOP))
+    parts["coin"] = (P.coin(m), (L.COIN["guide"][0], L.COIN["guide"][1] - 4.0, L.TOP + L.COIN["high"] + 14.0))
+    for name, (part, _) in parts.items():
+        part.name = name
     return parts
-
-
-def screens(m):
-    s = L.SCREEN
-    out = {}
-    for k, name in enumerate(("title", "game1", "game2")):
-        part = curved("screen_" + name, *s["glass"], s["bulge"], atlas_uv(L.MEDIA_REGIONS[name], 1.0, 1.0),
-                      m["glass"], 12, 9)
-        part.data.transform(GLASS_TURN)
-        out["screen_" + name] = (part, BEZEL_FRAME @ Vector((0.0, s["middle"], -s["depth"] + 16.6 + 0.3 * k)))
-    return out
-
-
-# ---- The focused clip ------------------------------------------------------------------------------------------------
-
-def tap(f, f0, hold=2):
-    return smooth(phase(f, f0, f0 + 2)) * (1 - smooth(phase(f, f0 + 2 + hold, f0 + 5 + hold)))
-
-
-PRESS = PANEL_FRAME.to_3x3() @ Vector((0.0, 0.0, -1.0))
-
-
-def showing(f):
-    """The screen shown at frame f: the title, then two frames of play in turn; None for the start-up's."""
-    if 30 <= f < 64:
-        return "title"
-    if 64 <= f < 200:
-        return "game1" if ((f - 64) // 7) % 2 == 0 else "game2"
-    return None
 
 
 def timeline(f):
-    poses = {}
-    if f < 8 or f >= 29:
-        poses["coin"] = Pose(scale=HIDDEN)
-    elif f < 16:
-        poses["coin"] = Pose(z=60.0, scale=HIDDEN + (1 - HIDDEN) * back_out(phase(f, 8, 14)))
-    else:                                                  # it drops into the slot
-        poses["coin"] = Pose(z=60.0 - 76.0 * ease_in(phase(f, 16, 28)))
-    # A screen stays up a frame after the next comes up: shrunk to hide, a screen sinks behind the CRT's bulge, so
-    # between two keys (the app draws the clip at 60 fps) the start-up would show through.
-    on = (showing(f), showing(f - 1))
-    for name in ("title", "game1", "game2"):
-        poses["screen_" + name] = Pose() if name in on else Pose(scale=HIDDEN)
-    flash = 30 <= f < 60 and (f // 6) % 2 == 0
-    poses["start_light"] = Pose() if flash else Pose(scale=HIDDEN)
-    poses["start"] = Pose(*(PRESS * 3.0 * tap(f, 58)))
-    for k, frames in ((1, (80, 96, 112, 140, 168)), (2, (88, 120, 150, 176))):
-        poses[f"button{k}"] = Pose(*(PRESS * 3.0 * max(tap(f, f0) for f0 in frames)))
-    t = phase(f, 70, 190)
-    poses["stick"] = Pose(pitch=14.0 * math.sin(2 * math.pi * 3 * t) * math.sin(math.pi * t),
-                          roll=18.0 * math.sin(2 * math.pi * 5 * t) * math.sin(math.pi * t))
+    """The clip at frame f: the coin, START, and the stick and buttons the game on the screen answers."""
+    across, towards = L.stick(f)
+    poses = dict(stick=Pose(roll=14.0 * across, pitch=11.0 * towards), coin=dropped(f, L.COIN_SHOWN, L.COIN_IN, -30.0, 78.0))
+    poses["start"] = Pose(z=-4.0 * pressed(f, [(L.START, L.START + 3)]))
+    poses["gun"] = Pose(z=-4.0 * pressed(f, L.GUN))
+    poses["missile"] = Pose(z=-4.0 * pressed(f, [(k, k + 3) for k in L.MISSILES]))
     return poses
 
-
-# ---- Main ------------------------------------------------------------------------------------------------------------
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     images, kind, out = os.path.abspath(args[0]), args[1], os.path.abspath(args[2])
+    yaw, pitch = (float(a) for a in args[3:5]) if len(args) > 4 else (TILT_YAW, TILT_PITCH)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.fps = L.FPS
+    bpy.context.scene.render.fps = L.FPS
     printed = bpy.data.images.load(os.path.join(images, f"{kind}_print.png"))
-    media = bpy.data.images.load(os.path.join(images, L.media_file(kind)))
-    colours = dict(L.COLOURS, button="#1A1A1C")
-    textures = dict(print=printed, glass=media)
-    m = {n: material(n, colours[n], r, textures.get(n)) for n, r in ROUGHNESS.items()}
+    still = bpy.data.images.load(os.path.join(images, f"{kind}_still.png"))
+    m = {name: material(name, "#FFFFFF", r, still if name == "video" else printed) for name, r in ROUGHNESS.items()}
 
-    whole = join(cabinet(m) + controls(m), kind)
-    for poly in whole.data.polygons:
-        poly.use_smooth = True
-    whole.data.set_sharp_from_angle(angle=math.radians(35))
+    solids = [smoothed(part) for part in monitor(m) + rails(m) + floor_box(m)] + control_panel(m)
+    smoothed(solids[-1])
+    lights = [smoothed(part) for part in lit(m)] + [P.tube(m, Matrix.Translation((0.0, *along(sum(L.SCREEN["s"]) / 2, -L.SCREEN["depth"]))) @ SLOPE_TURN)]
+    slim = locks(m)
+    shade(solids + slim, solids + lights, reach=260.0, strength=0.55, rays=56, ground=0.0)
     parts = moving(m)
-    parts.update(screens(m))
-
-    root = bpy.data.objects.new(kind + "_root", None)
-    scene.collection.objects.link(root)
-    whole.parent = root
-    for name, (part, where) in parts.items():
-        part.parent = whole
-        part.location = where
-    nodes = {name: part for name, (part, _) in parts.items()}
-
-    tilt = Matrix.Rotation(math.radians(TILT_PITCH), 4, "X") @ Matrix.Rotation(math.radians(TILT_YAW), 4, "Z")
-    points = [tilt @ v.co for v in whole.data.vertices]
-    lo = Vector([min(p[i] for p in points) for i in range(3)])
-    hi = Vector([max(p[i] for p in points) for i in range(3)])
-    size = hi - lo
-    root.matrix_world = Matrix.Scale(1 / max(size), 4) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2,
-                                                                             -lo.z)) @ tilt
-
-    key("focused", nodes, timeline, L.LENGTH)
-    meshes = [whole] + list(nodes.values())
-    print(f"{kind}: {sum(triangles(o.data) for o in meshes)} triangles ({triangles(whole.data)} the set), "
-          f"{len({mat.name for o in meshes for mat in o.data.materials})} materials, "
-          f"size {size.x:.1f} x {size.y:.1f} x {size.z:.1f} mm tilted, before the fit")
-    export([root] + meshes, out, animations=True)
+    shade(lights + [part for part, _ in parts.values()], [], strength=0.0)
+    whole = join(solids + slim + lights, kind)
+    alight(whole, "lit", L.slope_angle() + 12.0)
+    finish(kind, whole, parts, timeline, L.LENGTH, yaw, pitch, out, L.KINDS[kind], shaded=True)
 
 
 if __name__ == "__main__":

@@ -642,7 +642,7 @@ def print_atlas(kind):
 # ---- The cartridge ---------------------------------------------------------------------------------------------------
 
 def made_up(made_up_dir, kind):
-    from arcade_print import Game
+    from made_up_game import Game
     stem, system = L.MODELS[kind]["made_up"]
     return Game(stem, made_up_dir, system)
 

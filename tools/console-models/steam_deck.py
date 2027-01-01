@@ -10,23 +10,27 @@ rolling back into each grip below its seam. At each top corner, the bumper (a st
 (what its outlines from the end, from behind and from above have in common, each finely divided, so it comes out
 rounded). On the face stand the D-pad, A, B, X and Y, View, Menu, STEAM and the quick access button, each a solid domed
 over; the trackpads, flat plates; the sticks' housings, and the sticks: a light grey dome, a shaft and a dished cap.
-The glass is one flat face in front of the face. On the top edge, POWER and VOL - and +; on the back, the four grip
+The glass is one flat face in front of the face, and the display another in front of that. On the top edge, POWER and VOL - and +; on the back, the four grip
 buttons. The printing is one texture drawn by steam_deck_print.py (the face, the back, the top and the bottom edge,
-planar-mapped onto the faces that look their way; swatches for the rest), the screens another.
+planar-mapped onto the faces that look their way; swatches for the rest).
+
+The display is a `video` material: while the card is focused, the launcher plays the theme's video there
+(godot/themes/console/videos/steam.mp4, drawn by steam_deck_video.py), starting it again each time the clip loops (A6
+Card videos); otherwise, and where there's no decoder, it shows its own texture, the display asleep.
 
 A node tree: a root (the turn to a three-quarter view, TILT_YAW and TILT_PITCH: the right end towards the viewer, the
 face tipped up a little; then the model spec's fit: standing on y = 0, centred, the largest side 1 m) holding the deck,
 which is picked up about its middle; the deck holding the sticks (each about its pivot behind the face), the right
-trackpad, STEAM, A, the right trigger (about its pivot) and the screens, stacked in front of the glass, each shrunk to
-nothing until it's shown.
+trackpad, POWER, A and the right trigger (about its pivot).
 
-The `focused` clip (6 s, looping; steam_deck_layout.py has its timing) picks the Deck up, wakes it with STEAM (the boot
-screen, then the library, its first game chosen), launches the game with A and plays it on the sticks, the right
-trackpad and the right trigger, rumbling once, then puts it to sleep and down.
+The `focused` clip (12 s, looping; its timing is steam_deck_layout.py's, which the video follows) picks the Deck up,
+wakes it with POWER, moves along SteamOS's recent games with the left stick, opens a made-up game's page with A and
+starts it with A again, plays it on the sticks, the right trackpad and the right trigger, rumbling as the last enemy
+blows up, then lets it sleep and puts it down.
 
-Four materials (case, buttons, glass, media) and two textures, within the system model budget. Run from the repo root:
+Four materials (case, buttons, glass, video) and two textures, within the system model budget. Run from the repo root:
 
-    python tools/console-models/steam_deck_print.py artifacts/made-up-games artifacts/steam_deck
+    python tools/console-models/steam_deck_print.py artifacts/steam_deck
     blender -b --factory-startup --python tools/console-models/steam_deck.py -- artifacts/steam_deck godot/themes/console/models/systems/steam.glb
 """
 
@@ -43,22 +47,21 @@ import steam_deck_layout as L  # noqa: E402
 from amiga import paint, rounded, solid  # noqa: E402
 from card import Atlas  # noqa: E402
 from clip import Pose, key, phase, smooth  # noqa: E402
-from devices import showing_poses, tap, taps  # noqa: E402
-from handheld import circle, screens, stadium  # noqa: E402
+from devices import tap, taps  # noqa: E402
+from handheld import circle, stadium  # noqa: E402
 from mega_drive import prism_z  # noqa: E402
 from mega_drive_cartridge import boolean, export, join, material, new_object, prism_x, triangles  # noqa: E402
 from saturn import inset  # noqa: E402
 
 TILT_YAW = -22.0     # degrees about the vertical: the right end (A, B, X and Y) comes towards the viewer
 TILT_PITCH = 10.0    # degrees about the horizontal: seen a little from above
-ROUGHNESS = dict(case=0.62, buttons=0.45, glass=0.35, media=0.55)   # glossier, the key light washes the screen out
+ROUGHNESS = dict(case=0.62, buttons=0.45, glass=0.9, video=0.9)   # any glossier, the black glass reflects the launcher's sky, blue
 PIVOT = Vector((0.0, L.DEPTH / 2, L.HEIGHT / 2))   # the deck is picked up about its middle
 PRESS = 0.8                                        # how far a button goes in
-GLASS_Y = -0.3                                     # the glass in front of the face, the screens in front of it: apart
+GLASS_Y, DISPLAY_Y = -0.3, -0.55                   # the glass in front of the face, the display in front of it: apart
                                                    # enough not to fight for the same pixels at a card's size
 
 ATLAS = Atlas(L.ATLAS, L.REGIONS, L.SWATCHES)
-SCREENS = Atlas(L.SCREEN_SIZE, L.SCREENS)
 
 
 def planar(region, flip=False):
@@ -355,10 +358,7 @@ def controls(m):
         part = domed("pill_" + name, lambda dd, px=px, pz=pz, length=length, width=width:
                      stadium(px, pz, length - 2 * dd, width - 2 * dd, n=8), L.PILL_HEIGHT - 0.5, (0.7, 0.5),
                      m["buttons"])
-        if name == "steam":
-            moving["steam"] = at_origin(part, (px, 0.0, pz))
-        else:
-            still.append(part)
+        still.append(part)
     p = L.PADS
     for side in ("left", "right"):
         px, pz = p[side]
@@ -381,7 +381,7 @@ def controls(m):
 
 
 def top_buttons(m):
-    """POWER and VOL - and +: short buttons standing on the top edge, their tops the top edge's printing."""
+    """POWER (its place first), then VOL - and +: short buttons standing on the top edge, their tops the top edge's printing."""
     t = L.TOP
     parts = []
     for x in (t["power"],) + t["volume"]:
@@ -392,7 +392,7 @@ def top_buttons(m):
         paint(part, m["buttons"], ATLAS.swatch("button"), lambda c, n, kind: True)
         paint(part, m["buttons"], TOP, lambda c, n, kind: n.z > 0.5)
         parts.append(shade(part, 50.0))
-    return parts
+    return at_origin(parts[0], (t["power"], t["y"], L.HEIGHT)), parts[1:]
 
 
 def glass(m):
@@ -406,37 +406,36 @@ def glass(m):
     return obj
 
 
+def display(m):
+    """The display: one flat face in front of the glass, the video's frame across it but for its outermost pixels: the
+    launcher repeats textures, so at the very edge the frame's other side would show as a row of dots."""
+    s, (wide, tall) = L.SCREEN, L.VIDEO_PX
+    x0, z0 = s["x"] - s["width"] / 2, s["z"] - s["height"] / 2
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((x0 + a * s["width"], DISPLAY_Y, z0 + b * s["height"])) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))])
+    obj = new_object("display", bm, m["video"])
+    paint(obj, m["video"], lambda co: ((1 + (co.x - x0) / s["width"] * (wide - 2)) / wide,
+                                       (1 + (co.z - z0) / s["height"] * (tall - 2)) / tall), lambda c, n, kind: True)
+    return obj
+
+
 # ---- The clip --------------------------------------------------------------------------------------------------------
 
-def showing(f):
-    for f0, f1, name in L.SHOWING:
-        if f0 <= f < f1:
-            return name
-    p0, p1 = L.PLAY
-    if p0 <= f < p1:
-        return "game1" if ((f - p0) // 8) % 2 == 0 else "game2"
-    return None
-
-
 def timeline(f):
-    poses = showing_poses(("boot", "library", "game1", "game2"), showing, f)
+    poses = {}
     l0, l1, d0, d1 = L.LIFT
     up = smooth(phase(f, l0, l1)) * (1 - smooth(phase(f, d0, d1)))
     r0, r1 = L.RUMBLE
     shake = 1.6 * math.sin(f * 2.7) if r0 <= f < r1 else 0.0
     poses["deck"] = Pose(z=20.0 * up, pitch=-12.0 * up, roll=shake)
-    poses["steam"] = Pose(y=PRESS * tap(f, L.WAKE))
-    poses["a"] = Pose(y=PRESS * tap(f, L.LAUNCH))
+    poses["power"] = Pose(z=-L.POWER_PRESS * tap(f, L.WAKE))
+    poses["a"] = Pose(y=PRESS * taps(f, (L.CHOOSE, L.LAUNCH)))
     poses["pad_right"] = Pose(y=0.35 * taps(f, L.PAD_TAPS))
     poses["trigger_right"] = Pose(pitch=-L.TRIGGER_PULL * taps(f, L.TRIGGER_PULLS, hold=5))
-    # The sticks play: each swings its cap about its pivot behind the face (spin across, pitch, negated, up).
-    t = phase(f, *L.PLAY)
-    wave = math.sin(math.pi * t)
-    tilt = L.STICK["tilt"]
-    poses["stick_left"] = Pose(spin=tilt * math.sin(2 * math.pi * 2 * t) * wave,
-                               pitch=-tilt * 0.8 * math.sin(2 * math.pi * 3 * t) * wave)
-    poses["stick_right"] = Pose(spin=tilt * 0.7 * math.sin(2 * math.pi * 3 * t + 1.0) * wave,
-                                pitch=-tilt * 0.6 * math.sin(2 * math.pi * 2 * t) * wave)
+    # Each stick swings its cap about its pivot behind the face (spin across, pitch, negated, up).
+    for side, pushes in (("left", L.LEFT_STICK), ("right", L.RIGHT_STICK)):
+        across, raised = L.stick(f, pushes)
+        poses["stick_" + side] = Pose(spin=L.STICK["tilt"] * across, pitch=-L.STICK["tilt"] * raised)
     return poses
 
 
@@ -481,18 +480,15 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = L.FPS
     printed = bpy.data.images.load(os.path.join(images, "steam_deck_print.png"))
-    shown = bpy.data.images.load(os.path.join(images, "steam_deck_screens.jpg"))
-    textures = dict(case=printed, buttons=printed, glass=printed, media=shown)
+    shown = bpy.data.images.load(os.path.join(images, "steam_deck_screen.png"))
+    textures = dict(case=printed, buttons=printed, glass=printed, video=shown)
     m = {n: material(n, "#FFFFFF", r, textures[n]) for n, r in ROUGHNESS.items()}
 
     still, moving = controls(m)
     shoulders = [bumper(side, m) for side in (1, -1)] + [trigger(-1, m)]
-    whole = join([shell(m), glass(m)] + still + top_buttons(m) + shoulders, "deck")
-    parts = dict(moving)
-    s = L.SCREEN
-    for name, (part, where) in screens(["boot", "library", "game1", "game2"], s["width"], s["height"], SCREENS,
-                                       m["media"], (s["x"], GLASS_Y, s["z"]), step=0.25).items():
-        parts[name] = (part, where)
+    power, volume = top_buttons(m)
+    whole = join([shell(m), glass(m), display(m)] + still + volume + shoulders, "deck")
+    parts = dict(moving, power=power)
     y, z = L.TRIGGER_PIVOT
     parts["trigger_right"] = at_origin(trigger(1, m), (132.0, y, z))
     finish(whole, parts, out)

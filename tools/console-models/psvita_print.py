@@ -41,7 +41,7 @@ from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import psvita_layout as L  # noqa: E402
-from arcade_print import Game, painting  # noqa: E402
+from made_up_game import Game, painting  # noqa: E402
 from psp_print import Canvas, font, glossy, grown, paste_region, ps_mark, rgb, symbol  # noqa: E402
 
 CASE = L.COLOURS["case"]
@@ -445,7 +445,7 @@ def half(img):
 
 
 def made_up(made_up_dir):
-    """The game: a made-up game from tools/made-up-games's library (arcade_print.Game)."""
+    """The game: a made-up game from tools/made-up-games's library (made_up_game.Game)."""
     stem, system = L.MADE_UP
     return Game(stem, made_up_dir, system)
 

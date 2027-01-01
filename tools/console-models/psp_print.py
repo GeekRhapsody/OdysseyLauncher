@@ -505,8 +505,8 @@ def print_atlas():
 # ---- The UMD and its door ----------------------------------------------------------------------------------------------
 
 def made_up(made_up_dir):
-    """The UMD's game: a made-up game from tools/made-up-games's library (arcade_print.Game)."""
-    from arcade_print import Game
+    """The UMD's game: a made-up game from tools/made-up-games's library (made_up_game.Game)."""
+    from made_up_game import Game
     stem, system = L.MADE_UP
     return Game(stem, made_up_dir, system)
 

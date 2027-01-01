@@ -25,7 +25,7 @@ from scipy.ndimage import distance_transform_edt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lynx_layout as L  # noqa: E402
-from arcade_print import Game  # noqa: E402
+from made_up_game import Game  # noqa: E402
 from game_gear_print import FONTS, mix, paste, rgb, shade  # noqa: E402
 
 SS = 4                                         # supersampling while drawing

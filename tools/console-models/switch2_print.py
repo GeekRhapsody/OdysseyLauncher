@@ -40,7 +40,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import switch2_layout as L  # noqa: E402
-from arcade_print import painting  # noqa: E402
+from made_up_game import painting  # noqa: E402
 from psp_print import Canvas, font, paste_region, rgb  # noqa: E402
 from psvita_print import poses  # noqa: E402
 
