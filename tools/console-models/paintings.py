@@ -690,6 +690,23 @@ PAINTINGS = {
     "bursting with brown paper parcels, cyan shorts, white knee socks and chunky pink roller skates with yellow wheels; on the left and behind her a leaning cartoon city "
     "with giant loudspeakers, a swirling road of pink and yellow stripes and big floating musical notes under a cyan sky with a yellow sunburst. Her whole figure is "
     "within the middle two thirds of the picture's height. Keep the left half simple: a title will be printed there later. Wide landscape, 3:2." + COURIER_LOOK,
+    # Triforce's Novalane, a race of hovering machines (triforce_screens.py, triforce_game.py)
+    "triforce_nova_keyart": "Title picture for an original futuristic racing game of 2003, painted like a glossy computer-rendered game intro of that year. A sleek cobalt-blue hovering "
+    "racing machine with orange stripes, two long wing pods and blazing white-blue engine flames races towards the viewer's left along a dark glassy track with glowing magenta edges, "
+    "high above a sea of sunlit clouds; behind it two rival machines, one crimson and one yellow, and slender white and teal towers of a city in the sky. Bright cyan sky, strong light, "
+    "motion blur at the sides. The machine fills the lower right half of the picture; the upper third is open sky and far towers, kept simple: a title will be printed there later. "
+    "No people. Landscape, 4:3.",
+    "triforce_nova_horizon": "A wide, distant panorama for the sky of an original futuristic racing game of 2003, like a computer-rendered skybox: a level, dead straight horizon two thirds of the way down the "
+    "picture; below it a sea of soft white clouds lit by the sun, reaching the bottom edge; above it a clear sky going from pale warm cream at the horizon through bright cyan to deep blue at the "
+    "top; far away on the horizon small slender white and teal towers and two thin suspended roads between them, and a few thin high clouds. Nothing near the viewer, no vehicles, no people, "
+    "nothing touching the left and right edges but sky and cloud. Wide landscape, 3:2.",
+    # Console Arcade Systems' Springheel Sam, in the console's own few colours once it's shrunk (consolearcade_screens.py)
+    "consolearcade_sam_poses": "A sprite sheet for an original 8-bit platform game of 1987: exactly six figures on a perfectly flat, pure magenta background (#FF00FF), three across and two down, each in the "
+    "middle of its own equal cell, none touching another or a cell's edge, no shadows, no ground. Chunky pixel-art look: flat areas of a few strong colours, thick dark outlines, no gradients, simple shapes "
+    "that stay clear when shrunk to 40 pixels high. All seen exactly side-on, facing right. Top row, the same small freckled boy each time, cheerful, with a mop of bright orange hair sticking out of a red cap worn back to front, a T-shirt in broad yellow and "
+    "white stripes, short brown trousers, bare knees and big white trainers (no dungarees, no moustache), on a teal pogo stick with a steel spring: first stretched tall, the spring long, legs nearly straight, grinning; second crouched low, knees bent, the spring squashed flat; third tall again but leaning well forward, one arm thrown up in "
+    "joy. Bottom row, a clockwork tin soldier, tall black bearskin hat, red coat, white trousers, a big golden wind-up key on its back: first in mid stride, its legs wide apart; second standing straight, its legs "
+    "together; third squashed flat and wide like an accordion, dizzy.",
 }
 
 

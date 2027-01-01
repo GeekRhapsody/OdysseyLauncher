@@ -601,11 +601,10 @@ video = "videos/stv.mp4"                      # made by tools/console-models/stv
 model = "models/systems/atomiswave.glb"        # built by tools/console-models/atomiswave.py: the Atomiswave is an arcade board, so Sammy's own Atomiswave SD cabinet of 2003, running it; its focused clip does as CPS-1's, its game a run and gun
 video = "videos/atomiswave.mp4"               # made by tools/console-models/atomiswave_video.py
 
-# The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
-# the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
-# coin in, presses START and plays, then shows the board's start-up again.
+# The other arcade systems: each the cabinet its games are remembered in, with a made-up game on its screen.
 [systems.triforce]
-model = "models/systems/triforce.glb"          # a sit-down kart racer: speaker rings beside the screen, a bucket seat on a checkered base
+model = "models/systems/triforce.glb"          # built by tools/console-models/triforce.py: the Triforce is an arcade board, so Sega's blue cockpit of 2003, the Deluxe cabinet of its best known game, F-Zero AX, with a made-up game in it; its focused clip puts a coin in, presses START and races, the seat swinging with the wheel
+video = "videos/triforce.mp4"                 # made by tools/console-models/triforce_video.py
 
 [systems.daphne]
 model = "models/systems/daphne.glb"            # built by tools/console-models/daphne.py: the cabinet everyone knows laserdisc games by, Cinematronics's black Dragon's Lair upright of 1983, with a made-up cartoon game in it; its focused clip puts a coin in, presses START and plays
@@ -624,7 +623,8 @@ model = "models/systems/fbneo.glb"             # built by tools/console-models/f
 video = "videos/fbneo.mp4"                     # made by tools/console-models/fbneo_video.py
 
 [systems.consolearcade]
-model = "models/systems/consolearcade.glb"     # a twin-monitor cabinet: the game menu and the time left over a made-up Mega Drive game
+model = "models/systems/consolearcade.glb"     # built by tools/console-models/consolearcade.py: every arcade board made from a home console, so Nintendo's PlayChoice-10 upright of 1986, which plays the NES's own games, its menu on the upper screen and a made-up game on the lower; its focused clip puts a coin in, chooses the game and plays it
+video = "videos/consolearcade.mp4"             # made by tools/console-models/consolearcade_video.py
 
 [systems.pcarcade]
 model = "models/systems/pcarcade.glb"          # built by tools/console-models/pcarcade.py: every arcade board made from a PC, so Sega's Lindbergh Universal cabinet of 2006, a widescreen monitor in an aluminium frame under a lit board; its focused clip puts a coin in, presses START and plays a music game
