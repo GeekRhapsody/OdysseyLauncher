@@ -15,7 +15,7 @@ Either way the control panel is a box of its own (`panel`) standing out in front
 (`corner`) or rounded (`round`). The body's front faces are named by their spans ((y, z) to (y, z)): the marquee and
 the speaker panel (top, foot), the bezel's slope (foot, top: the monitor's recess cut into it, a CRT's curved glass
 set in), the lower front (foot, top); `spans` paints others a swatch. `tops` are boxes standing on the cabinet (a
-marquee's lightbox, speakers, a POP sign), their fronts printed. Each cabinet names its monitor's glass as a 4:3 game
+marquee's lightbox, a POP sign), their fronts printed. Each cabinet names its monitor's glass as a 4:3 game
 shows it; a vertical game turns it (glass()).
 
 Three textures a card: `<card>_print.png` (PRINT_ATLAS square, PRINT_REGIONS: the marquee, the speakers, the control
@@ -102,47 +102,6 @@ def buttons(cab, card):
 # ---- Cabinets --------------------------------------------------------------------------------------------------------
 
 CABINETS = {
-    # Capcom's Japanese 25-inch cabinet, the BGS-25 ("Q25"): white, blue under the control panel, a broad blue band
-    # rising across each side with CAPCOM along the screen's slope, two Q-Sound speakers on top with a POP sign
-    # between them, the control panel's front carrying the maker's strip.
-    "bgs25": dict(
-        kind="candy", width=760.0, height=1680.0, depth=800.0, round=10.0,
-        body=[(180.0, 0.0), (800.0, 0.0), (800.0, 1290.0), (735.0, 1450.0), (500.0, 1460.0), (455.0, 1420.0),
-              (440.0, 1370.0), (250.0, 850.0), (180.0, 805.0)],
-        bezel=((250.0, 850.0), (440.0, 1370.0)),
-        screen=dict(glass=(500.0, 375.0), middle=282.0, margin=14.0, depth=50.0, bulge=12.0),
-        lower=((180.0, 0.0), (180.0, 700.0)),
-        panel=dict(top=((0.0, 800.0), (270.0, 840.0)), front=690.0, width=760.0, round=40.0, back=290.0,
-                   strip=True),
-        coin=dict(kind="plate", at=(322.0, 236.0), plate=(40.0, 50.0), slot=(4.0, 24.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-270.0, 120.0), p2=(90.0, 120.0), shaft=(5.0, 46.0), ball=17.0),
-        start=[(-30.0, 215.0), (30.0, 215.0)], button=dict(r=12.0, height=8.0),
-        tops=[dict(x=(-370.0, -150.0), y=(480.0, 680.0), z=(1452.0, 1650.0), face="speakers", colour="black",
-                   r=8.0),
-              dict(x=(150.0, 370.0), y=(480.0, 680.0), z=(1452.0, 1650.0), face="speakers", colour="black", r=8.0),
-              dict(x=(-108.0, 108.0), y=(560.0, 580.0), z=(1455.0, 1625.0), face="pop", colour="white", r=3.0)],
-    ),
-    # Capcom's Impress: white and rounded, two speaker boxes on its top and the POP sign standing between them, the
-    # control panel's overlay blue edged with pink.
-    "impress": dict(
-        kind="candy", width=740.0, height=1720.0, depth=880.0, round=12.0,
-        body=[(165.0, 0.0), (880.0, 0.0), (880.0, 1420.0), (840.0, 1460.0), (475.0, 1460.0), (452.0, 1345.0),
-              (255.0, 840.0), (165.0, 795.0)],
-        bezel=((255.0, 840.0), (452.0, 1345.0)),
-        screen=dict(glass=(560.0, 420.0), middle=262.0, margin=14.0, depth=55.0, bulge=13.0),
-        lower=((165.0, 0.0), (165.0, 700.0)),
-        panel=dict(top=((0.0, 800.0), (275.0, 830.0)), front=690.0, width=740.0, round=70.0, back=280.0,
-                   strip=True),
-        coin=dict(kind="plate", at=(312.0, 222.0), plate=(42.0, 52.0), slot=(4.0, 24.0)),
-        kick=(0.0, 60.0),
-        sticks=dict(p1=(-262.0, 118.0), p2=(98.0, 118.0), shaft=(5.0, 46.0), ball=17.0),
-        start=[(-28.0, 210.0), (28.0, 210.0)], button=dict(r=12.0, height=8.0),
-        tops=[dict(x=(-365.0, -150.0), y=(500.0, 700.0), z=(1452.0, 1640.0), face="speakers", colour="black",
-                   r=10.0),
-              dict(x=(150.0, 365.0), y=(500.0, 700.0), z=(1452.0, 1640.0), face="speakers", colour="black", r=10.0),
-              dict(x=(-125.0, 125.0), y=(585.0, 605.0), z=(1458.0, 1720.0), face="pop", colour="white", r=4.0)],
-    ),
     # Sega's Versus City: two players face each other through it, so it is two cabinets back to back under one
     # roof, the roof orange-red with WINNER on it; each side's control panel is one player's.
     "versuscity": dict(
@@ -321,37 +280,7 @@ CABINETS = {
 
 # ---- Cards -----------------------------------------------------------------------------------------------------------
 
-BLUE = "#1F4FB0"
-YELLOW = "#F6D23A"
-
 CARDS = {
-    "cps": dict(cabinet="bgs25", game="crimkuna", screen="4:3", marquee="CP SYSTEM", maker="CAPCOM",
-                colours=dict(case="#EEEEE8", side="#EEEEE8", lower=BLUE, panel_edge="#E4E4DC", bezel="#EEEEE8",
-                             speakers="#18181B", metal="#B4B6BA", kick="#D8D8D0", top="#18181B", strip="#E8DFC0"),
-                buttons=("#E83A30", "#F6D23A", "#3A78E8"), balls=("#3A78E8", "#E83A30"),
-                panel_art=dict(ground="#EEEEE8", band=BLUE, pads="#A9C8F0", rings=False),
-                bezel_art=dict(surround="#121216", lines=(), logo=False),
-                strip_art=dict(text="CP SYSTEM", fill="#C8A020", ground="#E8DFC0"),
-                grilles=dict(kind="round"),
-                front_art=dict(doors="#1A47A0"),
-                side=[("fill", "#EEEEE8"),
-                      ("poly", [(560.0, 0.0), (800.0, 0.0), (800.0, 520.0), (560.0, 0.0)], BLUE),
-                      ("poly", [(180.0, 300.0), (330.0, 0.0), (520.0, 0.0), (800.0, 610.0), (800.0, 1000.0),
-                                (180.0, 700.0)], BLUE),
-                      ("text", "CAPCOM", "ariblk.ttf", 92.0, (420.0, 1140.0), 70.0, YELLOW, (BLUE, 7.0))]),
-    "cps3": dict(cabinet="impress", game="halcystk", screen="4:3", marquee="CP SYSTEM III", maker="CAPCOM",
-                 colours=dict(case="#F0EEF0", side="#F0EEF0", lower="#F0EEF0", panel_edge="#E8E6EA",
-                              bezel="#F0EEF0", speakers="#141416", metal="#B4B6BA", kick="#D8D6DA", top="#141416",
-                              strip="#E890B8"),
-                 buttons=("#E85A9A", "#F4F4F4", "#E85A9A"), balls=("#E85A9A", "#3A6AD8"),
-                 panel_art=dict(ground="#F0EEF0", band="#2F5CC8", band_edge="#E85A9A", rings=False),
-                 bezel_art=dict(surround="#121216", lines=(), logo=False),
-                 strip_art=dict(text="CP SYSTEM III", fill="#FFFFFF", ground="#E85A9A"),
-                 grilles=dict(kind="slots"),
-                 front_art=dict(doors="#D0CED4"),
-                 side=[("fill", "#F0EEF0"),
-                       ("line", [(250.0, 760.0), (870.0, 1390.0)], "#7A4CC0", 14.0),
-                       ("line", [(250.0, 720.0), (870.0, 1350.0)], "#E85A9A", 6.0)]),
     "stv": dict(cabinet="versuscity", game="bubbarr", screen="4:3", marquee="ST-V", maker="SEGA",
                 colours=dict(case="#E8E6E2", side="#E8E6E2", lower="#E8E6E2", panel_edge="#E2E0DC",
                              bezel="#E8E6E2", speakers="#E8642A", metal="#9A9CA0", kick="#B8B6B2", top="#E8642A",
@@ -522,9 +451,6 @@ def region_size(cab, name):
     """The size (width, height) in millimetres a print region is drawn at: the face it is printed on."""
     if name in ("marquee", "speakers") and name in cab:
         return inner_width(cab), span_length(cab[name])
-    if name == "speakers" and top_with(cab, "speakers"):
-        t = top_with(cab, "speakers")
-        return cab["width"], t["z"][1] - t["z"][0]
     if name == "pop" and "seat" in cab:                # a driving cabinet's seat back
         y, z0, z1, _, tilt = cab["seat"]["back"]
         return cab["seat"]["width"], (z1 - z0) / math.cos(math.radians(tilt))

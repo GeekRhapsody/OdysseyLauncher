@@ -1,7 +1,7 @@
 """The arcade cards' printing, side art and screens, for the console theme's arcade cards (arcade.py).
 
 Draws a card's three images, laid out as arcade_layout.py says, into a folder: `<card>_print.png` (the marquee, lit,
-its board's name over its glow; the speaker panel's grilles, or the speaker boxes' fronts, or a roof's sign; the
+its board's name over its glow; the speaker panel's grilles, or a roof's sign; the
 control panel's overlay; the lower front and its doors; the bezel's art round the screen; a POP sign of the game's key
 art; the control panel's front strip; and the swatches the small parts take their colour from), `<card>_side.png` (the
 side art, from the card's shapes: fills, bands, swooshes, flames, lettering, the game's key art) and
@@ -329,32 +329,12 @@ def scores(card, cab):
 
 
 def speakers(card, cab):
-    """The speaker panel's two grilles; or the speaker boxes' fronts, each its grille; or a roof's sign."""
+    """The speaker panel's two grilles; or a roof's sign."""
     c = card["colours"]
     reg, w, h = region(cab, "speakers", c["speakers"])
     if "roof_art" in card:
         r = card["roof_art"]
         reg.text(r["text"], "ariblk.ttf", h * 0.32, w / 2, h * 0.62, rgb(r["fill"]))
-        return reg
-    if L.top_with(cab, "speakers"):
-        grille = card.get("grilles", {}).get("kind", "round")
-        for t in cab["tops"]:
-            if t.get("face") != "speakers":
-                continue
-            x0, x1 = t["x"][0] + w / 2, t["x"][1] + w / 2
-            cx, cy = (x0 + x1) / 2, h / 2
-            if grille == "round":                          # a round grille, its cone behind it
-                r = min(x1 - x0, h) * 0.38
-                reg.circle(cx, cy, r + 6.0, (40, 40, 44))
-                reg.circle(cx, cy, r, (22, 22, 24))
-                for i in range(-8, 9):
-                    for j in range(-8, 9):
-                        if (i * i + j * j) * (r / 8.5) ** 2 < r * r:
-                            reg.circle(cx + i * r / 8.5, cy + j * r / 8.5, 1.4, (60, 60, 66))
-            else:                                          # a slotted grille
-                for k in range(9):
-                    y = h * 0.18 + k * h * 0.08
-                    reg.rect_(x0 + 24.0, y, x1 - 24.0, y + h * 0.04, (52, 52, 58), r=3.0)
         return reg
     for cx in (w * 0.22, w * 0.78):
         reg.rect_(cx - 70.0, h * 0.14, cx + 70.0, h * 0.86, (12, 12, 14), r=10.0)
@@ -395,8 +375,8 @@ def bezel(card, cab, game):
 
 
 def panel(card, cab):
-    """The control panel's top: its overlay (speckled laminate, a band, stripes, a wave), pads under the buttons, the
-    sticks' and buttons' rings, 1P and 2P, START's legends."""
+    """The control panel's top: its overlay (speckled laminate, stripes, a wave), the sticks' and buttons' rings, 1P and
+    2P, START's legends."""
     art = card["panel_art"]
     p = cab["panel"]
     w, d = p["width"], p["back"]
@@ -432,16 +412,6 @@ def panel(card, cab):
         for k in range(int(w) + 1):
             top = d * (0.35 + 0.12 * math.sin(k / w * math.pi * 2))
             reg.rect_(k, top, k + 1.0, d, graded(art["wave"], k / w))
-    if "band" in art:                                      # a band across the panel, under the controls
-        reg.rect_(0.0, d * 0.18, w, d * 0.86, rgb(art["band"]))
-        if "band_edge" in art:
-            for y in (d * 0.18, d * 0.86):
-                reg.rect_(0.0, y - 5.0, w, y + 5.0, rgb(art["band_edge"]))
-    if "pads" in art:
-        for player, spots in L.buttons(cab, card).items():
-            sx, sv = cab["sticks"][player]
-            xs = [x for x, _ in spots] + [sx]
-            reg.rect_(*at(min(xs) - 50.0, sv + 70.0), *at(max(xs) + 30.0, sv - 70.0), rgb(art["pads"]), r=16.0)
     if "frame" in art:                                     # a frame round the stick, as the early panels had
         sx, sv = cab["sticks"]["p1"]
         reg.rect_(*at(sx - 62.0, sv + 62.0), *at(sx + 62.0, sv - 62.0), None, r=8.0, outline=rgb(art["frame"]),
@@ -514,7 +484,7 @@ def print_atlas(card, cab, game, made_up, out):
     regions = [bezel(card, cab, game), panel(card, cab), front(card, cab)]
     if "marquee" in cab or L.top_with(cab, "marquee"):
         regions.append(marquee(card, cab, made_up))
-    if "speakers" in cab or L.top_with(cab, "speakers"):
+    if "speakers" in cab:
         regions.append(scores(card, cab) if card.get("score_art") else speakers(card, cab))
     if L.top_with(cab, "pop") or "seat" in cab:
         regions.append(pop(card, cab, game))

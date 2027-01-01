@@ -1,4 +1,4 @@
-"""A 2D arcade game on a cabinet's screen, for Pillow (cps1_screens.py and cps2_screens.py): sprites cut from a painted sheet of poses and brought down
+"""A 2D arcade game on a cabinet's screen, for Pillow (the CPS cards' cps*_screens.py): sprites cut from a painted sheet of poses and brought down
 to the board's own pixels and a handful of colours, its lettering, and what a fight throws about (sparks, rain, shadows). Everything is drawn on the
 board's 384 x 224 picture and only then stretched to the tube's 4:3, as the real boards' was.
 """
@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from arcade_kit import phase, smooth  # noqa: E402
 from arcade_kit_print import font  # noqa: E402
 
 
@@ -146,3 +147,65 @@ def shown(screen, size):
     """The board's picture on its 4:3 tube, size pixels: its own pixels, softened as a tube's beam does, which also keeps them steadier when the launcher
     shrinks the video, as it doesn't smooth one."""
     return screen.resize((screen.width * 4, screen.height * 6), Image.NEAREST).resize(size, Image.BOX).filter(ImageFilter.GaussianBlur(0.9))
+
+
+# ---- What the Mini Cute's and the Impress's games share (cps_screens.py, cps3_screens.py) ----------------------------------------
+
+
+def turned(sprite, angle):
+    """A sprite turned by an angle in degrees about its middle, in whole pixels, as a board's own turned frames were drawn."""
+    img, _, high = sprite
+    img = img.rotate(angle, Image.NEAREST, expand=True)
+    return img, img.width / 2, (high + img.height) / 2
+
+
+def crescent(screen, x, y, r, a0, a1, wide, colours, squash=0.8):
+    """A blade's sweep: a crescent from the angle a0 to a1 (degrees, up from the right), its leading end the widest, in a colour inside another."""
+    d = ImageDraw.Draw(screen)
+    for k, colour in enumerate(colours):
+        outer, inner = [], []
+        for i in range(15):
+            t = i / 14
+            a = math.radians(a0 + (a1 - a0) * t)
+            deep = wide * (1 - 0.34 * k) * math.sin(math.pi * min(1.0, 0.04 + 0.96 * t) ** 1.6)
+            edge = r - 0.17 * wide * k
+            outer.append((x + edge * math.cos(a), y - edge * squash * math.sin(a)))
+            inner.append((x + (edge - deep) * math.cos(a), y - (edge - deep) * squash * math.sin(a)))
+        d.polygon(outer + inner[::-1], fill=colour)
+
+
+def title_card(L, f, art, name, high, maker, colours):
+    """The title at frame f of the clip, for the card's layout L: the game's painting, drifting slowly all the while it's up, round the loop, its name with
+    its foot at high, and INSERT COIN, or PUSH 1P START once the coin is in."""
+    w, h = L.DRAWN
+    t = (L.title_time(f)) / (L.PLAY[0] + L.LENGTH - L.TITLE[0])
+    x, y = round((art.width - w) * (0.15 + 0.7 * t)), round((art.height - h) * (0.9 - 0.8 * t))
+    shade = np.ones((h, 1, 1))
+    shade[112:, 0, 0] = np.linspace(1.0, 0.3, h - 112)
+    img = Image.fromarray((np.asarray(art.crop((x, y, x + w, y + h)), float) * shade).astype("uint8"))
+    at = ((w - name.width) // 2, high - name.height)
+    dark = Image.new("RGBA", name.size, (8, 4, 10, 0))
+    dark.putalpha(name.getchannel("A").point(lambda a: min(255, a * 2)))
+    img.paste(dark, at, dark)
+    img.paste(name, at, name)
+    credit = L.CREDIT <= f < L.TITLE[0]
+    since = f - L.CREDIT if credit else L.title_time(f) - L.LENGTH + L.TITLE[0]                 # lit at frame 0, the card at rest
+    if L.START <= f < L.TITLE[0] or since % 16 < 11:
+        words(img, "PUSH 1P START" if credit else "INSERT COIN", w // 2, 198, 19, colours[0], top=colours[1], thick=2)
+    words(img, maker, 10, 215, 10, (255, 255, 255), anchor="lm", face="arialbd.ttf")
+    words(img, "CREDIT 1" if credit else "CREDIT 0", w - 10, 215, 10, (255, 255, 255), anchor="rm", face="arialbd.ttf")
+    return img
+
+
+def reel(L, f, title, game):
+    """The board's picture at frame f of the clip: the title, a white flash as START goes down, the game, and a dip to black back to the title."""
+    (p0, p1), (b0, b1) = L.PLAY, L.TITLE
+    white, black = (Image.new("RGB", L.DRAWN, colour) for colour in ("white", "black"))
+    if f < p0:
+        return Image.blend(title(f), white, smooth(phase(f, L.START + 1, p0)))
+    if f < p1:
+        return Image.blend(game(f), white, 1 - smooth(phase(f, p0, p0 + 8)))
+    middle = (b0 + b1) // 2
+    if f < middle:
+        return Image.blend(game(p1 - 1), black, smooth(phase(f, b0 - 1, middle - 1)))
+    return Image.blend(black, title(f), smooth(phase(f, middle, b1)))

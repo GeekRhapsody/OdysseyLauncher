@@ -585,15 +585,17 @@ video = "videos/cps1.mp4"                     # made by tools/console-models/cps
 model = "models/systems/cps2.glb"             # built by tools/console-models/cps2.py: the CP System II is an arcade board, so Capcom USA's Q-Sound "Big Blue", its sign in a box of its own on a post, as on Super Street Fighter II's flyer, running it; its focused clip does as CPS-1's, its game a side-scrolling brawler
 video = "videos/cps2.mp4"                     # made by tools/console-models/cps2_video.py
 
+[systems.cps]
+model = "models/systems/cps.glb"              # built by tools/console-models/cps.py: the whole CP System family, so a Japanese cabinet Capcom sold for it, the pink Mini Cute of 1991 with CAPCOM down its sides, running it; its focused clip puts a coin in, presses START and plays on the stick and buttons, its screen playing the video: a made-up ninja game's title and its play
+video = "videos/cps.mp4"                      # made by tools/console-models/cps_video.py
+
+[systems.cps3]
+model = "models/systems/cps3.glb"             # built by tools/console-models/cps3.py: the CP System III is an arcade board, so Capcom's Impress of 1996, whose flyer shows the board's first game on its screen, running it; its focused clip does as CPS-1's, its game a duel of swords
+video = "videos/cps3.mp4"                     # made by tools/console-models/cps3_video.py
+
 # The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
 # the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
 # coin in, presses START and plays, then shows the board's start-up again.
-[systems.cps]
-model = "models/systems/cps.glb"               # Capcom's Japanese BGS-25: white and blue, CAPCOM along its sides, Q-Sound speakers and a POP sign on its top
-
-[systems.cps3]
-model = "models/systems/cps3.glb"              # Capcom's Impress: white, speakers and a POP sign on its top, the panel blue edged with pink
-
 [systems.stv]
 model = "models/systems/stv.glb"               # Sega's Versus City: two cabinets back to back under a roof with WINNER on it
 

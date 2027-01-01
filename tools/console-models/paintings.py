@@ -73,7 +73,16 @@ STORM_GAME = "fictional 1992 2D one-on-one fighting game for arcade machines"
 KNUCKLES_GAME = "fictional 1994 2D side-scrolling street brawling game for arcade machines"
 SPRITES_16 = (" Painted like the best hand-drawn 2D arcade sprite art of the early 1990s: bold clean shapes, strong dark outlines, a limited bright "
               "palette, three or four flat tones to a colour, no blur and no soft gradients.")
+KUNAI_GAME = "fictional 1990 2D side-scrolling ninja action game for arcade machines"
+PETAL_GAME = "fictional 1997 2D one-on-one sword fighting game for arcade machines"
+SPRITES_32 = (" Painted like the finest hand-drawn 2D arcade sprite art of the late 1990s: fluid, confident line, rich clear colours, four or five flat "
+              "tones to a colour, strong dark outlines, no blur and no soft gradients.")
 POSES_9 = "Nine poses of one original character from a "
+POSES_16 = "Sixteen animation frames of one original character from a "
+FRAMES_LAID = (", in a 4x4 grid of sixteen equal square panels, each frame whole from head to feet with a margin round it, sword and clothes included, all at "
+               "exactly the same scale with the feet at the same height in their panels. ")
+ON_MAGENTA = (" Everything behind and above it is plain flat pure magenta (#FF00FF), with no sky, glow or shadow, so that it can be cut out; nothing in it "
+              "is pink or purple.")
 POSES_LAID = (", in a 3x3 grid of nine equal square panels, each pose whole from head to feet with a margin round it, all at the same scale with "
               "the feet at the same height in their panels. ")
 PAINTINGS = {
@@ -421,6 +430,67 @@ PAINTINGS = {
     "his legs passing each other. Middle row: both fists raised together high over his head; slamming both fists down in front of him; "
     "struck in the face, his head thrown back. Bottom row: doubled over, struck in the stomach; flying backwards through the air to the "
     "right, his feet off the ground; lying flat on his back on the ground." + SPRITES_16 + ON_GREEN,
+    # The CPS card's game, Crimson Kunai (cps_screens.py): its sky, two stretches of its path, its ninja, his foes and the iron spider.
+    "cps_kunai_far": "The far background of a " + KUNAI_GAME + ", seen exactly side-on: a deep blue night sky with an enormous red full moon a little "
+    "right of the middle, thin dark clouds crossing it, a tall black castle on a crag against the moon with a few lit windows, and below, layers "
+    "of blue misty pine ridges down to the foot of the picture. Nobody in it. Wide landscape, 3:2." + SPRITES_16,
+    "cps_kunai_near1": "A stretch of the scrolling foreground of a " + KUNAI_GAME + ", seen exactly side-on and flat, with no perspective: a level path "
+    "along the top of a mossy rock face, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the way "
+    "down, the rock face filling everything under it; on the path, growing up out of the top of the picture, a few thick bamboo stems on the left and "
+    "right, a stone lantern with an orange light, ferns, and a low wooden fence. Nobody in it. Wide landscape, 3:2." + SPRITES_16 + ON_MAGENTA,
+    "cps_kunai_near2": "A stretch of the scrolling foreground of a " + KUNAI_GAME + ", seen exactly side-on and flat, with no perspective: the long tiled "
+    "roof of a Japanese castle wall, whose flat top edge runs dead straight and unbroken across the whole picture at three quarters of the way down, "
+    "with white plaster and dark beams filling everything under it; standing on the roof, two golden fish ornaments, a wooden watchtower's legs on the "
+    "right going up out of the picture, and a tattered red banner on a pole. Nobody in it. Wide landscape, 3:2." + SPRITES_16 + ON_MAGENTA,
+    "cps_kunai_ninja": POSES_16 + KUNAI_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a lean ninja "
+    "in black with a hood and mask, black armoured forearms and shins, a red sash and a very long crimson scarf streaming behind him to the left, a "
+    "straight sword on his back. Top row: four consecutive frames of a fast run to the right, leaning forward: left foot landing; legs passing; right "
+    "foot pushing off in a long stride; legs passing the other way. Second row: two more frames of the same run, a long stride and both feet off the "
+    "ground; standing ready with his knees bent; crouching low on landing. Third row: his front arm drawn back with a throwing knife; that arm flung "
+    "out level, the knife just gone; his sword drawn back over his shoulder; his sword swung right round in front of him at full stretch. Bottom row: "
+    "leaping up with one knee raised; curled tight in a somersault; falling with his sword held over his head in both hands; clinging to an unseen wall "
+    "on his right with both hands and feet." + SPRITES_16 + ON_GREEN,
+    "cps_kunai_foe": POSES_9 + KUNAI_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: an enemy ninja in "
+    "pale grey with a steel mask, a dark blue sash and two short curved swords. Top row: three consecutive frames of a run to the left. Middle row: "
+    "standing with both swords up; slashing to the left with one sword at full stretch; throwing a steel star to the left. Bottom row: struck in the "
+    "chest, arched backwards to the right; flying backwards through the air to the right, his feet off the ground; down on his knees, falling." +
+    SPRITES_16 + ON_GREEN,
+    "cps_kunai_spider": "Four poses of one original machine from a " + KUNAI_GAME + ", in a 2x2 grid of four equal square panels, each whole with a margin "
+    "round it, all at the same scale with its feet at the same height in their panels: a giant mechanical spider of black iron plates, brass rivets and "
+    "red lacquered wood, as big as a cart, a demon mask with glowing yellow eyes on its front, eight jointed iron legs with blade tips, facing left and "
+    "seen exactly side-on. First: standing. Second: walking, its legs the other way. Third: rearing up, its two front legs raised high to strike. "
+    "Fourth: broken, leaning over, its plates split open with fire inside." + SPRITES_16 + ON_GREEN,
+    # The CPS-3 card's game, Ironpetal (cps3_screens.py): its stage, its swordswoman at rest and at her strokes, and the giant she fights.
+    "cps3_petal_stage": "The empty stage of a " + PETAL_GAME + ", seen exactly side-on as the game's camera sees it: a castle town's square on a bright "
+    "spring day, its pale paved ground a level band across the bottom quarter of the picture, seen from a little above; behind it a low wooden fence "
+    "with a small crowd of townspeople in kimonos looking over it, wooden houses with blue tiled roofs, two great cherry trees in full pink blossom at "
+    "either side reaching over the top, a white castle on a green hill far off in the middle, and a clear blue sky with a few white clouds. No "
+    "fighters and nobody on the paving. Wide landscape, 3:2." + SPRITES_32,
+    "cps3_petal_keyart": "The title picture of a " + PETAL_GAME + ": on the right half, close up from the waist, a young swordswoman with long black hair tied "
+    "high with a white ribbon and a pink kimono with white flowers, a slender silver sword held level before her eyes, calm and fierce; behind her on the "
+    "left, huge and dark, the head and shoulders of a giant samurai in black, red and gold armour with a white horned demon mask and a great mane of white "
+    "hair; cherry petals streaming across everything on the wind, a deep red sun behind them both. Keep the bottom third simple and dark: a title will be "
+    "printed there later. Wide landscape, 3:2." + SPRITES_32,
+    "cps3_petal_sayo1": POSES_16 + PETAL_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "swordswoman with long black hair tied high with a white ribbon, a short pink kimono with white flowers and long hanging sleeves, a dark red sash, "
+    "bare legs, white socks and sandals, and a slender silver sword. Top row: four consecutive frames of her standing ready, the sword held forward in "
+    "both hands, breathing, her hair and sleeves swaying. Second row: four consecutive frames of her walking forward to the right in the same guard. "
+    "Third row: blocking, her sword held upright across her body; springing straight up, knees bent; diving down through the air with the sword raised "
+    "over her head; landing in a deep crouch. Bottom row: struck, bent backwards; sliding back on her heels, leaning forward; putting her sword back in "
+    "its sheath; standing calm with her eyes closed, the sword sheathed at her side." + SPRITES_32 + ON_GREEN,
+    "cps3_petal_sayo2": POSES_16 + PETAL_GAME + FRAMES_LAID + "The character, the same in every panel, facing right and seen exactly side-on: a young "
+    "swordswoman with long black hair tied high with a white ribbon, a short pink kimono with white flowers and long hanging sleeves, a dark red sash, "
+    "bare legs, white socks and sandals, and a slender silver sword. Each row is one sword stroke in four consecutive frames, with no trail or light "
+    "drawn after the blade. Top row: a level slash to the right: drawing back; stepping in; the blade level at full stretch; following through. Second "
+    "row: a rising slash: crouching with the blade low behind her; coming up; the blade straight out and up; the blade high over her head. Third row: a "
+    "spinning slash: turning her back; her back to us, hair flying; the blade sweeping round level; the end of the turn, low. Bottom row: a downward "
+    "slash from the air: both hands over her head; the blade coming down; the blade down in front; kneeling with the blade on the ground." + SPRITES_32 + ON_GREEN,
+    "cps3_petal_ogre": POSES_9 + PETAL_GAME + POSES_LAID + "The character, the same in every panel, facing left and seen exactly side-on: a giant of a "
+    "samurai, as broad as a door, in heavy blackened armour laced in red and gold, a white horned demon mask, a huge mane of white hair and a very long "
+    "curved sword held in both hands. Top row: standing ready, the sword upright before him; the same a moment later, his shoulders risen and his mane "
+    "swaying; stepping forward to the left. Middle row: the sword raised high behind his head; the sword halfway down, swinging forward; the blow "
+    "finished, the blade struck into the ground in front of him to the left. Bottom row: struck, his upper body thrown back; down on one knee, leaning on "
+    "his sword; fallen forward on his hands, his head hanging, his mask broken." + SPRITES_32 + ON_GREEN,
 }
 
 

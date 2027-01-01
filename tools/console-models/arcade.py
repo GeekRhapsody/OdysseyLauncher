@@ -6,7 +6,7 @@ outline extruded across their thickness, edged with T-moulding (their edge faces
 body between them its own outline, its front faces set back between the panels; a candy cabinet's body is one outline
 across its whole width, its edges rounded and its sides printed. The body's front faces carry their printing: the
 marquee, lit; the speaker panel; the bezel's slope, the monitor's recess cut into it and a CRT's curved glass set in
-it, its art round the screen; the lower front, its doors. Boxes stand on the top (a marquee's lightbox, speakers, a POP
+it, its art round the screen; the lower front, its doors. Boxes stand on the top (a marquee's lightbox, a POP
 sign), their fronts printed. The control panel is a box standing out in front, its plan's front corners cut or
 rounded, its top printed and its front carrying a strip, the sticks (a shaft and a ball top) and the buttons standing
 on it. The coin goes into a coin door on the lower front (its entries' slots lit red, the coin returns) or a coin
@@ -188,8 +188,7 @@ def media_uv(name):
 
 
 def tops(m, cab):
-    """The boxes standing on the cabinet, their fronts printed: a marquee's lightbox, speakers (one print across them
-    all), a POP sign."""
+    """The boxes standing on the cabinet, their fronts printed: a marquee's lightbox, a POP sign."""
     parts = []
     for k, t in enumerate(cab.get("tops", ())):
         (x0, x1), (y0, y1), (z0, z1) = t["x"], t["y"], t["z"]
@@ -198,11 +197,7 @@ def tops(m, cab):
             bevel(part, t["r"], segments=2, angle=30.0)
         painted(part, m, t.get("colour", "case"))
         face = t.get("face")
-        if face == "speakers":
-            uv = atlas_uv(L.PRINT_REGIONS[face], cab["width"], z1 - z0)
-            paint(part, m["print"], lambda co, z1=z1, uv=uv: uv(co.x + cab["width"] / 2, z1 - co.z),
-                  lambda c, n, kind: n.y < -0.9)
-        elif face:
+        if face:
             uv = atlas_uv(L.PRINT_REGIONS[face], x1 - x0, z1 - z0)
             paint(part, m["gloss" if face == "marquee" else "print"],
                   lambda co, x0=x0, z1=z1, uv=uv: uv(co.x - x0, z1 - co.z), lambda c, n, kind: n.y < -0.9)
