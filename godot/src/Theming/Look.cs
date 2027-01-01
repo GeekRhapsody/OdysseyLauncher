@@ -358,6 +358,7 @@ public static class ShaderParams
     public static readonly StringName SlotState = "slot_state";
     public static readonly StringName PartState = "part_state";
     public static readonly StringName[] Authored = ["authored_1", "authored_2", "authored_3", "authored_4"];
+    public static readonly StringName CardVideo = "card_video";
     public static readonly StringName Titles = "titles";
     public static readonly StringName BlockSize = "block_size";
     public static readonly StringName BlockColumns = "block_columns";

@@ -771,6 +771,11 @@ public sealed partial class ItemGrid : Node3D, ITextureSink
             }
         }
 
+        if (template.VideoTexture >= 0 && template.Authored[template.VideoTexture] is { } picture)
+        {
+            material.SetShaderParameter(ShaderParams.CardVideo, picture);
+        }
+
         _background.ApplyTo(material);
         return material;
     }

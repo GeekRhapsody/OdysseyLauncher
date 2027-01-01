@@ -22,6 +22,9 @@ public sealed class ItemTemplate
     /// <summary>Authored textures a template's materials can sample (the shader's <c>authored_1..4</c>). A7's budget is 4 materials.</summary>
     public const int MaxAuthoredTextures = 4;
 
+    /// <summary>In a face code, the texture index of a card's <c>video</c> material: the shader's <c>card_video</c>, which doesn't repeat.</summary>
+    public const int CardVideoIndex = MaxAuthoredTextures;
+
     private readonly SlotChain?[] _chains;
     private readonly bool[] _whole;
     private readonly float[] _slotAspects;
@@ -79,7 +82,7 @@ public sealed class ItemTemplate
     /// <summary>A system card's video from its theme (A6 Card videos), an absolute path; null for none.</summary>
     public string? VideoPath { get; }
 
-    /// <summary>The authored texture the video replaces while it plays (its <c>video</c> material's); -1 for none.</summary>
+    /// <summary>The authored texture its <c>video</c> material shows when the video isn't playing; -1 for none.</summary>
     public int VideoTexture { get; }
 
     /// <summary>Whether the card plays a video while it's focused: it has one, and a <c>video</c> material to show it on.</summary>

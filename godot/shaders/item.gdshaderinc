@@ -73,6 +73,9 @@ uniform sampler2D authored_1 : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D authored_2 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D authored_3 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D authored_4 : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// A system card's screen (its `video` material, A6 Card videos): its own picture, or its video while that plays. It
+// doesn't repeat as the others do, or the screen's edges would show dots of the opposite edge's colours.
+uniform sampler2D card_video : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 
 // Titles, drawn by a SubViewport (Grid/TitleAtlas.cs): a square block per cell, and a strip per cell for spines.
 // Only the alpha is used.
@@ -310,6 +313,8 @@ vec4 authored_texel(vec2 uv) {
 		texel = linear_texel(texture(authored_3, uv));
 	} else if (v_tex == 3) {
 		texel = linear_texel(texture(authored_4, uv));
+	} else if (v_tex == 4) {
+		texel = linear_texel(texture(card_video, uv));
 	}
 	return texel;
 }
