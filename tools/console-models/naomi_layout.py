@@ -15,16 +15,9 @@ The print (ATLAS square, REGIONS): each region is (x, y, width, height) in pixel
 
 import math
 
+from arcade_kit import keyed
+
 ATLAS = 2048
-
-
-def smooth(t):
-    t = min(1.0, max(0.0, t))
-    return t * t * (3 - 2 * t)
-
-
-def phase(f, f0, f1):
-    return min(1.0, max(0.0, (f - f0) / (f1 - f0)))
 
 
 # ---- The cabinet, seen from its side: (y, z) ---------------------------------------------------------------------------
@@ -124,12 +117,7 @@ VIEWS = dict(rail=(0.0, 1820.0, -3.0, 120.0), rail_left=(0.0, 1820.0, -3.0, 120.
              front=(-360.0, 360.0, 30.0, 390.0), billboard=(-345.0, 345.0, 0.0, 298.0), panel=(-382.0, 382.0, -16.0, 352.0),
              lamp=(-360.0, 360.0, 1680.0, 1730.0), side=(545.0, 985.0, 870.0, 1525.0), lid=(-322.0, 322.0, 185.0, 862.0),
              flank=(185.0, 862.0, 38.0, 392.0))
-SWATCH_AT = (1080, 1820)                                               # the first swatch; each 32 px square, 28 to a row
-
-
-def swatch(name):
-    k = list(COLOURS).index(name)
-    return SWATCH_AT[0] + 16 + 34 * (k % 28), SWATCH_AT[1] + 16 + 34 * (k // 28)
+SWATCH_AT = (1080, 1820)                                               # the first swatch (arcade_kit.swatch)
 
 
 # The three cards: the billboard and the board's mark on it, and the video. Sega's own photographs show the cabinet with its "display card";
@@ -153,20 +141,6 @@ GUN = [(128, 136), (174, 184), (222, 230), (284, 292)]                 # the spa
 MISSILES = [150, 200, 256]                                             # the frames button 2 goes down
 
 
-def keyed(points, f):
-    if f <= points[0][0]:
-        return points[0][1]
-    for (f0, a), (f1, b) in zip(points, points[1:]):
-        if f <= f1:
-            return a + (b - a) * smooth(phase(f, f0, f1))
-    return points[-1][1]
-
-
 def stick(f):
     """Where the 1P stick is at frame f: (across, towards the player), each -1 to 1. The game's jet follows it."""
     return keyed(LEANS, f), keyed(PULLS, f)
-
-
-def pressed(f, spans):
-    """How far down a button is (0 to 1), held over spans, two frames down and three up."""
-    return max(smooth(phase(f, a - 2, a)) * (1 - smooth(phase(f, b, b + 3))) for a, b in spans)

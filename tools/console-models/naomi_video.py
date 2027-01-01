@@ -12,9 +12,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import naomi_layout as L  # noqa: E402
 from card_video import encode  # noqa: E402
-from naomi_screens import Screens, framed  # noqa: E402
+from naomi_screens import GLASS, Screens  # noqa: E402
 
 if __name__ == "__main__":
     kind, made_up, play, out = sys.argv[1:5]
     screens = Screens(kind, made_up, play)
-    encode(out, L.SCREEN_PX, L.FPS, (framed(screens.frame(f)) for f in range(L.LENGTH)), L.KINDS[kind])
+    encode(out, L.SCREEN_PX, L.FPS, (GLASS.framed(screens.frame(f)) for f in range(L.LENGTH)), L.KINDS[kind])

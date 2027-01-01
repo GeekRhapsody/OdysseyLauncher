@@ -23,11 +23,9 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import naomi_layout as L  # noqa: E402
 import naomi_screens as S  # noqa: E402
-from dreamcast_print import mask  # noqa: E402
-from windows_pc_print import Region  # noqa: E402
+from arcade_kit_print import Face, font, sega, sunset, swatches  # noqa: E402
 
 C = L.COLOURS
-SEGA_BLUE = (24, 84, 200)
 
 # The cabinet's lettering, NAOMI under a bar that runs on from its N, in hundredths of its width (x right, y down), measured from a flat print
 NAOMI_SLANTED = [
@@ -44,67 +42,6 @@ NAOMI_HOLES = [
     [(49.4, 20.5), (53.4, 11), (54.5, 10.5), (59.2, 10.5), (59.8, 11.2), (56, 20.5), (55.2, 21.1), (50, 21.1)]]
 
 
-class Face(Region):
-    """A region drawn in its face's own millimetres (naomi_layout.VIEWS): x to the right, v up."""
-
-    def __init__(self, name, ground):
-        self.x0, self.x1, self.v0, self.v1 = L.VIEWS[name]
-        super().__init__(L.REGIONS[name], self.x1 - self.x0, self.v1 - self.v0, ground + (255,))
-
-    def at(self, x, v):
-        return (x - self.x0, self.v1 - v)
-
-    def px(self, x, v):
-        return self.p(*self.at(x, v))
-
-    def area(self, points, fill):
-        self.poly([self.at(*q) for q in points], fill)
-
-    def box_(self, x0, x1, v0, v1, fill, r=0.0):
-        self.rect_(*self.at(x0, v1), *self.at(x1, v0), fill, r=r)
-
-    def dot(self, x, v, r, fill):
-        self.circle(*self.at(x, v), r, fill)
-
-    def soft(self, points, colour, blur, strength=1.0):
-        """A shape with soft edges, blur millimetres wide."""
-        cover = Image.new("L", self.img.size, 0)
-        ImageDraw.Draw(cover).polygon([self.px(*q) for q in points], fill=round(255 * strength))
-        self.img.paste(colour + (255,), (0, 0), cover.filter(ImageFilter.GaussianBlur(blur * self.sx)))
-
-    def seam(self, points, colour, width):
-        self.draw.line([self.px(*q) for q in points], fill=colour, width=max(1, round(width * self.sx)), joint="curve")
-
-    def cut(self, points):
-        cover = Image.new("L", self.img.size, 0)
-        ImageDraw.Draw(cover).polygon([self.px(*q) for q in points], fill=255)
-        return cover
-
-    def stamp(self, image, x, v, width, over=None):
-        """A picture (RGBA), width across, its middle at (x, v), kept inside the shape over."""
-        size = (round(width * self.sx), round(width * image.height / image.width * self.sy))
-        layer = self.layer()
-        cx, cy = self.px(x, v)
-        layer.paste(image.resize(size, Image.LANCZOS), (round(cx - size[0] / 2), round(cy - size[1] / 2)))
-        if over is not None:
-            blank = self.layer()
-            blank.paste(layer, (0, 0), over)
-            layer = blank
-        self.over(layer)
-
-
-def sega(colour=SEGA_BLUE, outline=(250, 250, 250)):
-    """SEGA's mark in its colour, with a pale line round it, as a picture."""
-    ink = mask("sega_logo.svg", 200)
-    cover = Image.new("L", (ink.width + 40, ink.height + 40), 0)
-    cover.paste(ink, (20, 20))
-    out = Image.new("RGBA", cover.size, outline + (0,))
-    out.putalpha(cover.filter(ImageFilter.MaxFilter(25)))
-    top = Image.new("RGBA", cover.size, colour + (0,))
-    top.putalpha(cover)
-    return Image.alpha_composite(out, top)
-
-
 def cabinet_mark(px, ink=(20, 20, 22), bar=True):
     """NAOMI, and with bar UNIVERSAL CABINET in white on its red bar and the red triangle, as a picture px wide."""
     k = px * 2 / 100.0
@@ -117,7 +54,7 @@ def cabinet_mark(px, ink=(20, 20, 22), bar=True):
     if bar:
         d.polygon([(x * k, y * k) for x, y in ((94.3, 13.1), (99.3, 23.9), (90.0, 23.9))], fill=(222, 44, 36, 255))
         d.polygon([(x * k, y * k) for x, y in ((4.8, 26.0), (100.0, 25.2), (100.0, 32.3), (2.0, 33.3))], fill=(222, 44, 36, 255))
-        f = S.ImageFont.truetype(S.FONTS + "arialbd.ttf", round(7.6 * k))
+        f = font("arialbd.ttf", 7.6 * k)
         words = Image.new("L", (round(d.textlength("UNIVERSAL CABINET", font=f)), round(8.0 * k)), 0)
         ImageDraw.Draw(words).text((0, 4.0 * k), "UNIVERSAL CABINET", font=f, fill=255, anchor="lm")
         words = words.resize((round(89.5 * k), words.height), Image.LANCZOS)      # its letters are wide
@@ -125,23 +62,10 @@ def cabinet_mark(px, ink=(20, 20, 22), bar=True):
     return img.resize((px, img.height // 2), Image.LANCZOS)
 
 
-def sunset(w, h, stops, seed, streak=7.0):
-    """A band of cloudy colour, our own: stops of (height 0 at the foot to 1, colour), pulled out sideways by noise."""
-    rng = np.random.default_rng(seed)
-    noise = np.zeros((h, w))
-    for k, size in enumerate((4, 8, 16, 32)):
-        grid = Image.fromarray((rng.random((size + 1, max(2, round(size * w / h / streak)) + 1)) * 255).astype("uint8"))
-        noise += np.asarray(grid.resize((w, h), Image.BICUBIC), float) / 255 / 2 ** k
-    noise = (noise - noise.mean()) / noise.std()
-    level = np.clip(np.linspace(1, 0, h)[:, None] + 0.045 * noise, 0, 1)
-    at = [s[0] for s in stops]
-    return Image.fromarray(np.stack([np.interp(level, at, [s[1][c] for s in stops]) for c in range(3)], -1).clip(0, 255).astype("uint8"))
-
-
 # ---- The faces -------------------------------------------------------------------------------------------------------------
 
 def billboard(kind, made_up):
-    reg = Face("billboard", C["white"])
+    reg = Face(L, "billboard", C["white"])
     foot, top, high = L.BILLBOARD["frame"]
     lift = L.BILLBOARD["lift"]
     frame = [(-foot, lift), (foot, lift), (top, lift + high - 8), (top - 10, lift + high), (-top + 10, lift + high), (-top, lift + high - 8)]
@@ -203,7 +127,7 @@ def plate(reg, kind, v):
 
 def lamp():
     """The strip under the billboard, its tube alight: yellow in the middle, red towards its ends, ribbed along its length."""
-    reg = Face("lamp", C["red"])
+    reg = Face(L, "lamp", C["red"])
     w, h = reg.img.size
     across = np.abs(np.linspace(reg.x0, reg.x1, w)) / 341.0
     up = np.linspace(0, 1, h)
@@ -223,7 +147,7 @@ def arched(x, s0, s1, arch, n=12):
 
 
 def monitor():
-    reg = Face("monitor", C["white"])
+    reg = Face(L, "monitor", C["white"])
     g, s, sp = L.GLASS, L.SCREEN, L.SPEAKERS
     reg.soft(arched(g["x"] + 5, g["s"][0] - 5, g["s"][1] + 5, g["arch"]), C["shade"], 3.0)
     reg.area(arched(g["x"], *g["s"], g["arch"]), C["surround"])
@@ -244,7 +168,7 @@ def monitor():
 
 
 def panel(kind):
-    reg = Face("panel", C["white"])
+    reg = Face(L, "panel", C["white"])
     w, h = reg.img.size
     reg.seam([(-372, 232), (190, 232)], (168, 170, 168), 2.6)                    # where the panel's front opens
     reg.seam([(-82, 346), (-46, 246), (36, 246), (40, 346)], C["shade"], 2.4)
@@ -289,7 +213,7 @@ def panel(kind):
 
 
 def front():
-    reg = Face("front", C["white"])
+    reg = Face(L, "front", C["white"])
     line = (160, 162, 161)
     for x0, x1, z0, z1, r in L.DOORS:
         reg.box_(x0 - 2.4, x1 + 2.4, z0 - 2.4, z1 + 2.4, line, r=r + 2.4)
@@ -301,7 +225,7 @@ def front():
 def rail(left=False):
     """A rail's outer face, its foot at the left: silver, its groove and its lettering. The right rail's front edge is at the top; the left
     one's at the foot, its lettering read from above, so upside down here."""
-    reg = Face("rail_left" if left else "rail", C["rail"])
+    reg = Face(L, "rail_left" if left else "rail", C["rail"])
 
     def up(u):                                                # where a line u back from the rail's front edge is drawn
         return u if left else 117.0 - u
@@ -315,13 +239,13 @@ def rail(left=False):
     words = Image.new("RGBA", (round(655 * k), round(80 * reg.sy)), ink + (0,))
     name = cabinet_mark(round(222 * k), ink, bar=False)
     words.alpha_composite(name.resize((name.width, round(65 * reg.sy)), Image.LANCZOS), (0, 0))
-    f = S.ImageFont.truetype(S.FONTS + "arialbi.ttf", round(47 * k))
+    f = font("arialbi.ttf", 47 * k)
     d = ImageDraw.Draw(words)
     text = Image.new("L", (round(d.textlength("UNIVERSAL CABINET", font=f)) + 20, words.height), 0)
     ImageDraw.Draw(text).text((8, 64.0 * reg.sy), "UNIVERSAL CABINET", font=f, fill=255, anchor="ls")
     text = text.resize((round(437 * k), text.height), Image.LANCZOS)
     words.paste(ink + (255,), (round(212 * k), 0), text)
-    small = S.ImageFont.truetype(S.FONTS + "arialbi.ttf", round(8.2 * k))
+    small = font("arialbi.ttf", 8.2 * k)
     d.text((207 * k, 71.2 * reg.sy), "NAOMI CABINET for worldwide common use with a new link and lighting system.", font=small, fill=(250, 250, 250, 255), anchor="lm")
     x, y = reg.px(888.0, 80.0 if left else 117.0)
     reg.img.alpha_composite(words.rotate(180) if left else words, (round(x), round(y)))
@@ -331,7 +255,7 @@ def rail(left=False):
 
 def side():
     """The monitor cover's side: dark grey, a ridge, and the louvres under it, a shade apart only."""
-    reg = Face("side", C["tub"])
+    reg = Face(L, "side", C["tub"])
     for k in range(15):
         z = 918 + 9.2 * k
         reg.seam([(585, z + 14), (765, z)], (38, 40, 47), 3.4)
@@ -341,14 +265,14 @@ def side():
 
 def lid():
     """The box's top: the gap in front of the lid, which lifts off."""
-    reg = Face("lid", C["white"])
+    reg = Face(L, "lid", C["white"])
     reg.box_(-322, 322, L.SEAM[0] - 1.0, L.SEAM[1] + 1.0, (120, 121, 122))
     return reg
 
 
 def flank():
     """The box's side: the soft ridge along it, a little darker under it, and the three vents."""
-    reg = Face("flank", C["white"])
+    reg = Face(L, "flank", C["white"])
     (y0, z0), (y1, z1) = L.BOX["ridge"]
     reg.soft([(y0 + 20, z0 - 6), (y1, z1 - 6), (y1, 30), (y0 + 20, 30)], C["shade"], 8.0)
     reg.soft([(y0 + 20, z0 - 12), (y1, z1 - 12), (y1, z1 + 4), (y0 + 20, z0 + 4)], (226, 227, 222), 4.0)
@@ -357,21 +281,14 @@ def flank():
     return reg
 
 
-def swatches(image):
-    d = ImageDraw.Draw(image)
-    for name, colour in C.items():
-        x, y = L.swatch(name)
-        d.rectangle([x - 16, y - 16, x + 15, y + 15], fill=colour)
-
-
 def main(kind, made_up, out):
     os.makedirs(out, exist_ok=True)
     image = Image.new("RGB", (L.ATLAS, L.ATLAS), C["white"])
     for reg in (billboard(kind, made_up), lamp(), monitor(), panel(kind), front(), rail(), rail(left=True), side(), lid(), flank()):
         reg.paste(image)
-    swatches(image)
+    swatches(L, image)
     image.save(os.path.join(out, f"{kind}_print.png"), optimize=True)
-    S.framed(S.Screens(kind, made_up).frame(0)).save(os.path.join(out, f"{kind}_still.png"), optimize=True)
+    S.GLASS.framed(S.Screens(kind, made_up).frame(0)).save(os.path.join(out, f"{kind}_still.png"), optimize=True)
     print(f"{L.KINDS[kind]}: {kind}_print.png, {kind}_still.png in {out}")
 
 

@@ -21,46 +21,12 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import naomi_layout as L  # noqa: E402
+from arcade_kit import phase, smooth  # noqa: E402
+from arcade_kit_build import ball, flat, hide, loft, mesh, stage  # noqa: E402
 
 SPEED = 3.4                                    # how far the jet flies in a frame: what's below and ahead comes this much nearer
 SEA = -62.0
 FLIGHT = 17                                    # frames from a missile's launch to its hit
-
-
-def flat(name, colour, strength=0.0, alpha=1.0):
-    """A material: lit, or with strength, glowing."""
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (*((0.0, 0.0, 0.0) if strength > 0.9 else colour), 1.0)      # what burns takes no light
-    b.inputs["Roughness"].default_value = 0.55
-    if strength:
-        b.inputs["Emission Color"].default_value = (*colour, 1.0)
-        b.inputs["Emission Strength"].default_value = strength
-    b.inputs["Alpha"].default_value = alpha
-    return m
-
-
-def mesh(name, verts, faces, mats, which=None, parent=None):
-    data = bpy.data.meshes.new(name)
-    data.from_pydata(verts, [], faces)
-    for m in mats:
-        data.materials.append(m)
-    if which:
-        for poly, k in zip(data.polygons, which):
-            poly.material_index = k
-    obj = bpy.data.objects.new(name, data)
-    bpy.context.scene.collection.objects.link(obj)
-    obj.parent = parent
-    return obj
-
-
-def loft(rings):
-    """Vertices and faces through rings of points, its ends closed."""
-    n = len(rings[0])
-    verts = [p for ring in rings for p in ring]
-    faces = [[r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i] for r in range(len(rings) - 1) for i in range(n)]
-    return verts, faces + [list(reversed(range(n))), [(len(rings) - 1) * n + i for i in range(n)]]
 
 
 def jet(name, body, trim, glass, metal, flame):
@@ -151,16 +117,6 @@ def backdrop(made_up):
             loop.uv = place
 
 
-def ball(name, mat, n=2):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=n, radius=1.0)
-    obj = bpy.context.object
-    obj.name = name
-    obj.data.materials.append(mat)
-    for poly in obj.data.polygons:
-        poly.use_smooth = True
-    return obj
-
-
 class Play:
     """The flight, frame by frame: everything's place follows from the frame alone."""
 
@@ -206,7 +162,7 @@ class Play:
         """Where a red jet is: it comes in from the side, weaves ahead, and is hit FLIGHT frames after its missile leaves."""
         hit = L.MISSILES[k] + FLIGHT
         first = L.PLAY[0] if k == 0 else L.MISSILES[k - 1] + FLIGHT + 4
-        t = L.smooth(L.phase(f, first, first + 24))
+        t = smooth(phase(f, first, first + 24))
         side = (-1, 1, -1)[k]
         x = side * (46 * (1 - t) - 4) + 6 * math.sin((f - first) / 13)
         return (x, 44 + 34 * (1 - t), 7.0 + 3.0 * math.sin((f - first) / 17)), first <= f < hit, side * (1 - t) * 50 + 24 * math.cos((f - first) / 13)
@@ -246,7 +202,7 @@ class Play:
 
     def missile(self, k, f, launch):
         """The missile's flight and smoke, and what's left of the jet it hits."""
-        t = L.phase(f, launch, launch + FLIGHT)
+        t = phase(f, launch, launch + FLIGHT)
         hit = self.foe(k, launch + FLIGHT - 1)[0]
         sx, sz = self.x[launch]
         side = 2.6 if k % 2 else -2.6
@@ -270,14 +226,9 @@ class Play:
             life = 15 if n < 5 else 24
             age = since - late
             hide(piece, not 0 <= age < life)
-            grow = L.smooth(L.phase(age, 0, 7)) * (1 - L.smooth(L.phase(age, life - 9, life)))
+            grow = smooth(phase(age, 0, 7)) * (1 - smooth(phase(age, life - 9, life)))
             piece.scale = (max(0.01, (3.5 if n < 5 else 3.0) * grow * (0.7 + 0.1 * n)),) * 3
             piece.location = Vector(hit) + out * (1.4 + 0.3 * max(0, age)) + Vector((0, 0, -0.12 * max(0, age)))
-
-
-def hide(obj, hidden):
-    for o in [obj] + list(obj.children):
-        o.hide_render = hidden
 
 
 def main():
@@ -285,25 +236,7 @@ def main():
     made_up, out = os.path.abspath(args[0]), os.path.abspath(args[1])
     first, last = (int(a) for a in args[2:4]) if len(args) > 3 else L.PLAY
     os.makedirs(out, exist_ok=True)
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 12
-    scene.view_settings.view_transform = "Standard"
-    scene.render.resolution_x, scene.render.resolution_y = L.SCREEN_PX
-    world = bpy.data.worlds.new("world")
-    scene.world = world
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.55, 0.68, 0.9, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.75
-    light = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    light.data.energy = 3.4
-    light.rotation_euler = Euler((math.radians(38), math.radians(-24), 0))
-    scene.collection.objects.link(light)
-    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-    camera.data.lens, camera.data.clip_end = 30.0, 6000.0
-    scene.collection.objects.link(camera)
-    scene.camera = camera
+    scene, camera = stage(L.SCREEN_PX, (0.55, 0.68, 0.9), 0.75, 3.4, (38, -24, 0), 30.0)
 
     play = Play(made_up)
     marks = {}
