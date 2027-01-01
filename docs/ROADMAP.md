@@ -1828,7 +1828,7 @@ Update this at the end of every milestone: the status, the date, and the evidenc
     - Captures (movie mode, 1280×800, a user folder with one empty Vectrex game): the whole clip on the system's details screen, the overlay sliding in and out on the glass, the game in step with the joystick and the buttons, the loop seamless; the card in the systems grid at 1920×1080.
     - Benches (`bench-export.ps1 -SkipExport`, one export with its `themes/console` Vectrex files as committed and as changed; the same user folder, the Vectrex focused by `--start-system=vectrex --nav-script=back`, 900 frames; 1280×800 windowed, mobile/d3d12, 5 warm runs each): p99 17.01–17.08 ms before and 17.00–17.05 after, no hitches; GPU 0.14 and 0.13 ms; render CPU 0.24–0.26 and 0.26–0.28 ms; main-thread allocation the same (366 and 367.5 KB over a run); textures 293.7 and 294.8 MB; working set 400–404 and 424–427 MB (the decoder, while the video plays; one run 456).
   - **Not done:**
-    - The theme's other 13 videos still have B-frames, so on Windows they come two frames (67 ms) after their clips until they're encoded again.
+    - The theme's other 13 videos still have B-frames, so on Windows they come two frames (67 ms) after their clips until they're encoded again (all are, from 2027-01-01).
     - The wiki's Creating-themes has THEMING.md's ffmpeg command for card videos without `-bf 0`; it wasn't pushed.
     - The frame the video lags the model by at 60 frames a second wasn't looked into.
 - **2026-11-08: the console theme's Amiga card, its screen a video** (the owner's request, after the Vectrex: a video animation for the Amiga as well, in the recent video cards' style).
