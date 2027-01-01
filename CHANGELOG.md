@@ -21,6 +21,7 @@ it releases, and the Release workflow puts it on the release page (tools/release
 ### Changed
 
 - The displays behind 16 of the Console theme's computers are now their real size next to the computer, each raised on a plain stand so that you can see the whole screen.
+- The Console theme's Gamate has been remade to match the real one, with a dark grey case instead of a purple one and the real lettering round its screen. The screen now moves smoothly while a game card goes in the back and its made-up tank game is played.
 - The Console theme's Mega Duck has been remade to match the real one, including its hand-drawn name and the four raised fingers of its D-pad. The screen now moves smoothly while a made-up pinball game is played, and the battery light no longer glows.
 - The Console theme's Super Cassette Vision has been remade to match Epoch's real one: a deeper light grey case, the real lettering on its black panel, and a controller in front of it on its cord. The smoked cover over the controllers' bay is now see-through when it opens.
 - The Console theme's CreatiVision has been remade to match VTech's real one: a lower case that slopes to the front and the back, black joysticks, and the real lettering on its keys and its case. The controller that comes out to play is now on its coiled cord.

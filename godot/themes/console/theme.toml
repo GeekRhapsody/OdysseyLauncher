@@ -277,7 +277,8 @@ model = "models/systems/megaduck.glb"          # built by tools/console-models/m
 video = "videos/megaduck.mp4"                  # drawn by tools/console-models/megaduck_video.py: the display through the clip (the Mega Duck name, Flipside Pinball), played on its video material
 
 [systems.gamate]
-model = "models/systems/gamate.glb"            # built by tools/console-models/gamate.py: Bit Corporation's Gamate, dark grey with its yellow buttons, standing; its focused clip slides a card (a made-up game) down into its back, switches on, shows the start-up screen and the game's title and plays it, then switches off and takes the card out
+model = "models/systems/gamate.glb"            # built by tools/console-models/gamate.py: Bit Corporation's Gamate, dark grey with its yellow keys, measured from scans and photographs, standing; its focused clip drops a card (a made-up game) into the bay in its back, slides the knob to ON, shows the console's start-up and the game's title and plays it on the D-pad, A and B, then switches off and takes the card out
+video = "videos/gamate.mp4"                    # drawn by tools/console-models/gamate_video.py: the display through the clip (the start-up, Sandstorm Lancer), played on its video material
 
 [systems.gmaster]
 model = "models/systems/gmaster.glb"           # built by tools/console-models/gmaster.py: Hartung's Game Master, slate grey under its glossy black band, standing; its focused clip drops a cartridge (a made-up game) into its back, shows the start-up screen and the game's title and plays it on its 64 x 64 dots, then takes the cartridge out
