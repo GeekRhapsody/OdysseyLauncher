@@ -569,6 +569,10 @@ video = "videos/naomi2.mp4"                   # made by tools/console-models/nao
 model = "models/systems/naomigd.glb"          # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI GD-ROM SYSTEM's mark in its right corner as on Ikaruga's; its video loads the game from the disc first
 video = "videos/naomigd.mp4"                  # made by tools/console-models/naomi_video.py
 
+[systems.model2]
+model = "models/systems/model2.glb"           # built by tools/console-models/model2.py: Model 2 is an arcade board, so Sega's twin sit-down driving cabinet, which its best known game, Daytona USA, came in; its focused clip puts a coin in for each seat, presses both STARTs and races on the two wheels and gear levers, its two screens playing the video: a made-up game's title and its race
+video = "videos/model2.mp4"                   # made by tools/console-models/model2_video.py, the two screens side by side
+
 [systems.model3]
 model = "models/systems/model3.glb"           # built by tools/console-models/model3.py: Model 3 is an arcade board, so Sega's Blast City, the cabinet made for it, running it; its focused clip drops a coin in, presses START and fights a round on the stick and buttons, its screen playing the video: a made-up game's title and its play
 video = "videos/model3.mp4"                   # made by tools/console-models/model3_video.py
@@ -587,9 +591,6 @@ model = "models/systems/cps2.glb"              # the Q-Sound "Big Blue": its mar
 
 [systems.cps3]
 model = "models/systems/cps3.glb"              # Capcom's Impress: white, speakers and a POP sign on its top, the panel blue edged with pink
-
-[systems.model2]
-model = "models/systems/model2.glb"            # a sit-down driving cabinet: the wheel, the shifter, the seat with its race number; its clip steers round the bends
 
 [systems.stv]
 model = "models/systems/stv.glb"               # Sega's Versus City: two cabinets back to back under a roof with WINNER on it

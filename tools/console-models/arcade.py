@@ -419,21 +419,6 @@ def wheel(m, cab):
     return part
 
 
-def shifter(m, cab):
-    """The shifter, its foot at its origin: the lever and its knob."""
-    length = cab["shifter"]["length"]
-    lever = painted(solid("lever", [[(x, y, z) for x, y in circle(0.0, 0.0, 7.0, 10)] for z in (-2.0, length)],
-                          m["print"]), m, "chrome")
-    knob = solid("knob", [[(24.0 * math.cos(math.radians(lat)) * math.cos(2 * math.pi * k / 16),
-                            24.0 * math.cos(math.radians(lat)) * math.sin(2 * math.pi * k / 16),
-                            length + 20.0 + 24.0 * math.sin(math.radians(lat))) for k in range(16)]
-                          for lat in range(-75, 76, 25)], m["print"])
-    part = join([lever, painted(knob, m, "rubber")], "shifter")
-    for poly in part.data.polygons:
-        poly.use_smooth = True
-    return part
-
-
 # ---- The moving parts ------------------------------------------------------------------------------------------------
 
 def moving(m, cab, card, slot):
@@ -447,10 +432,6 @@ def moving(m, cab, card, slot):
         paint(lever, m["gloss"], swatch("ball1"), lambda c, n, name: c.z > cab["sticks"]["shaft"][1] - 1.0)
         lever.data.transform(frame.to_3x3().to_4x4())
         parts["stick"] = (lever, frame @ Vector((*cab["sticks"]["p1"], 0.0)))
-    if "shifter" in cab:
-        lever = shifter(m, cab)
-        lever.data.transform(frame.to_3x3().to_4x4())
-        parts["shifter"] = (lever, frame @ Vector((*cab["shifter"]["at"], 0.0)))
     colours = button_colours(card)
     spots = L.buttons(cab, card).get("p1", [])
     for k in (0, 1):
@@ -532,7 +513,6 @@ def timeline(press, plate, f):
     poses["stick"] = Pose(pitch=14.0 * math.sin(2 * math.pi * 3 * t) * math.sin(math.pi * t),
                           roll=18.0 * math.sin(2 * math.pi * 5 * t) * math.sin(math.pi * t))
     poses["wheel"] = Pose(roll=70.0 * math.sin(2 * math.pi * 2 * t) * math.sin(math.pi * t))     # round the bends
-    poses["shifter"] = Pose(pitch=-16.0 * (smooth(phase(f, 86, 91)) - smooth(phase(f, 168, 173))))  # up a gear, down
     poses["screen2_menu2"] = Pose() if 30 <= f < 200 else Pose(scale=HIDDEN)
     return poses
 

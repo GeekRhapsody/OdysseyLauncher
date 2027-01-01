@@ -498,17 +498,12 @@ def front(card, cab):
 
 def pop(card, cab, game):
     """A POP sign: the game's key art in a white frame, its logo over it. A driving cabinet's seat back, its decal:
-    a race number, the game's logo."""
+    the game's logo."""
     if "seat_art" in card:
         art = card["seat_art"]
         reg, w, h = region(cab, "pop", art["ground"])
-        if art.get("number"):
-            reg.draw.text(reg.p(w / 2, h * 0.38), art["number"], font=font("ariblk.ttf", h * 0.42 * reg.sy),
-                          fill=(255, 255, 255), anchor="mm", stroke_width=round(h * 0.03 * reg.sy),
-                          stroke_fill=(20, 20, 24))
         if art.get("logo"):
-            paste_image(reg, game.logo, w * 0.08, h * (0.62 if art.get("number") else 0.3), w * 0.84, h * 0.3,
-                        fit="contain")
+            paste_image(reg, game.logo, w * 0.08, h * 0.3, w * 0.84, h * 0.3, fit="contain")
         return reg
     reg, w, h = region(cab, "pop", "#FFFFFF")
     paste_image(reg, game.keyart, 8.0, 8.0, w - 16.0, h - 16.0)
