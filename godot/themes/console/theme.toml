@@ -558,13 +558,16 @@ model = "models/systems/sufami.glb"            # built by tools/console-models/s
 model = "models/systems/gc.glb"                # built by tools/console-models/gamecube.py: an indigo GameCube, its handle and its controller; its focused clip springs the lid open, drops a mini disc in, switches on and plays the controller, and later takes the disc out
 
 [systems.naomi]
-model = "models/systems/naomi.glb"             # built by tools/console-models/naomi.py: NAOMI is an arcade board, so a Sega candy cabinet with NAOMI on its marquee; its focused clip drops a coin in, presses START and plays, then shows NAOMI's logo again
+model = "models/systems/naomi.glb"            # built by tools/console-models/naomi.py: NAOMI is an arcade board, so Sega's NAOMI Universal Cabinet running it, its billboard Sega's own display card; its focused clip drops a coin in, presses START and plays on the stick and buttons, its screen playing the video: the start-up, a made-up game's title and its play
+video = "videos/naomi.mp4"                    # made by tools/console-models/naomi_video.py
 
 [systems.naomi2]
-model = "models/systems/naomi2.glb"            # built by tools/console-models/naomi.py: NAOMI's cabinet with NAOMI 2 on its marquee (the 2 in the O's orange); its focused clip drops a coin in, presses START and plays a made-up game, then shows NAOMI 2's logo again
+model = "models/systems/naomi2.glb"           # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI 2's mark in its left corner as on Sega's; its video starts up with NAOMI 2's logo
+video = "videos/naomi2.mp4"                   # made by tools/console-models/naomi_video.py
 
 [systems.naomigd]
-model = "models/systems/naomigd.glb"           # built by tools/console-models/naomi.py: NAOMI's cabinet with NAOMI over GD-ROM SYSTEM on its marquee, as on its discs, its start-up NOW LOADING; its focused clip drops a coin in, presses START and plays a made-up game, then shows the start-up again
+model = "models/systems/naomigd.glb"          # built by tools/console-models/naomi.py: NAOMI's cabinet with the made-up game's billboard, NAOMI GD-ROM SYSTEM's mark in its right corner as on Ikaruga's; its video loads the game from the disc first
+video = "videos/naomigd.mp4"                  # made by tools/console-models/naomi_video.py
 
 # The other arcade systems, built by tools/console-models/arcade.py: each a cabinet typical of its board, its name on
 # the marquee (or the POP sign, or the control panel's front), a made-up game on its screen; each focused clip puts a
