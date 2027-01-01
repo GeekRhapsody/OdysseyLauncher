@@ -3,11 +3,10 @@
 (A6 Card videos). The cards' video scripts (game_boy_video.py, psp_video.py, ...) draw its frames, following their
 clips frame for frame; this pipes them to ffmpeg as raw RGB.
 
-The settings are amstrad_cpc_video.py's: H.264 4:2:0 (High profile: Media Foundation decodes it; it can't decode 4:4:4),
-tuned for animation, a key frame every second (so a restart is quick), no sound; and, from 2026-11-08, no B-frames:
-their reordering delays an MP4's timestamps by two frames, which the file's edit list takes back, but Media Foundation
-ignores the edit list, so on Windows every frame came two frames after its moment in the clip (the videos encoded
-before then still do). x264's crf is 18, but higher, for a smaller file, in the videos that had made the theme
+The settings: H.264 4:2:0 (High profile: Media Foundation decodes it; it can't decode 4:4:4), tuned for animation, a key
+frame every second (so a restart is quick), no sound, and no B-frames: their reordering delays an MP4's timestamps by
+two frames, which the file's edit list takes back, but Media Foundation ignores the edit list, so on Windows every
+frame would come two frames after its moment in the clip. x264's crf is 18, but higher, for a smaller file, in the videos that had made the theme
 a big download (2027-01-01): 24 for a device's or a computer's screen, 26 for an arcade cabinet's, which is small on its
 card. Run with the system Python (Pillow; ffmpeg on the PATH).
 """
